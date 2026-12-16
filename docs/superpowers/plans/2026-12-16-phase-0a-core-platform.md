@@ -238,9 +238,9 @@ business-os/
   - `index.ts`: starts pg-boss, schedules a dispatch job every 2s, and `LISTEN outbox` triggers an immediate dispatch.
   - Handlers must be idempotent; the stable event `id` is passed.
 
-- [ ] **Step 1: Failing tests:** two events + succeeding handler → `{processed: 2}`, both `processed_at` set; failing handler → `attempts=1`, `last_error` set, `processed_at` null; two concurrent `dispatchBatch` calls → handler call count equals event count; event with `attempts=10` is not picked.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(worker): outbox dispatcher with retries and skip-locked`.
+- [x] **Step 1: Failing tests:** two events + succeeding handler → `{processed: 2}`, both `processed_at` set; failing handler → `attempts=1`, `last_error` set, `processed_at` null; two concurrent `dispatchBatch` calls → handler call count equals event count; event with `attempts=10` is not picked.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(worker): outbox dispatcher with retries and skip-locked`.
 
 ---
 

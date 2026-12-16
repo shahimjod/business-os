@@ -17,7 +17,7 @@ _Last updated: 2026-12-16_
 | 4 | Money and tax | done | ee88dcc | bigint money, half-even rounding, per-line/per-document tax, inclusive + compound; exponent table tested against seed |
 | 5 | RBAC | done | a83ab38 | permission registry, prefix wildcards, widest-scope merge, scopeFilter, defaultRoleGrants |
 | 6 | Mutation kernel (audit + outbox) | done | a04ba34 | defineMutation/defineQuery; atomic audit + outbox; bigint-safe jsonb serializer |
-| 7 | Worker and outbox dispatcher | pending | | |
+| 7 | Worker and outbox dispatcher | done | 5ec797f, 1d199dc | LISTEN/NOTIFY + 2s poll, SKIP LOCKED claim per event, 30s handler timeout, exponential backoff (available_at), clean shutdown; pg-boss deferred to 0B |
 | 8 | Authentication and signup | pending | | |
 | 9 | Members, invitations, roles, teams, org switching | pending | | |
 | 10 | Org settings, currencies, tax rates | pending | | |
@@ -32,7 +32,7 @@ _Last updated: 2026-12-16_
 
 ## Next step
 
-Dispatch Task 7 (worker and outbox dispatcher).
+Dispatch Task 8 (auth and signup).
 
 ## Known risks / follow-ups
 

@@ -15,3 +15,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Money and tax engine: bigint minor-unit `Money`, ISO 4217 exponents (incl. JPY 0, KWD 3), parse/format/add/multiply with half-even or half-up rounding, line and document tax totals (exclusive, inclusive, compound; per-line or per-document rounding). (Task 4)
 - Role-based access control: permission registry (`module.resource.action`), wildcard grants, own/team/all scopes with SQL scope filter, default Owner/Admin/Member/Viewer role grants. (Task 5)
 - Mutation kernel: `defineMutation` / `defineQuery` (Zod validation → permission check → tenant transaction → audit row + outbox event, all-or-nothing), typed domain errors, bigint-safe JSON for audit/outbox payloads. (Task 6)
+- Background worker: outbox dispatcher (LISTEN/NOTIFY + 2s poll, `FOR UPDATE SKIP LOCKED` one event per transaction, handler timeout, exponential retry backoff up to 1h / 10 attempts, graceful shutdown). (Task 7)
