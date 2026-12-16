@@ -1,8 +1,8 @@
-import { existsSync } from "node:fs";
 import type { NextConfig } from "next";
+import { loadWebEnv } from "./src/lib/web-env";
 
-// Monorepo: DB, auth and SMTP settings live in the root .env (Next only reads apps/web/.env*).
-if (existsSync("../../.env")) process.loadEnvFile("../../.env");
+// Monorepo: settings live in the root .env (Next only reads apps/web/.env*). Allow-listed keys only.
+loadWebEnv("../../.env");
 
 const nextConfig: NextConfig = {
   /* config options here */

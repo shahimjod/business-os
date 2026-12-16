@@ -26,6 +26,13 @@ afterAll(async () => {
   await owner.end();
 });
 
+describe("user email CHECK", () => {
+  it("rejects untrimmed or mixed-case emails", async () => {
+    await expect(insertUser("bad-1", " pad@x.com")).rejects.toThrow(/user_email_lowercase/);
+    await expect(insertUser("bad-2", "Up@x.com")).rejects.toThrow(/user_email_lowercase/);
+  });
+});
+
 describe("createOrganization", () => {
   it("creates a trial tenant with system roles, owner membership, base currency, audit and event", async () => {
     await insertUser("org-user-1", "org1@x.com");

@@ -14,7 +14,7 @@ export const user = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check("user_email_lowercase", sql`${t.email} = lower(${t.email})`)],
+  (t) => [check("user_email_lowercase", sql`${t.email} = lower(btrim(${t.email}))`)],
 );
 
 export const session = pgTable("session", {

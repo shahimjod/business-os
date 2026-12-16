@@ -55,4 +55,28 @@ describe("email signup", () => {
     expect(await db.select().from(user).where(eq(user.email, "ana@x.com"))).toHaveLength(1);
     expect(sent.length).toBe(before);
   });
+
+  it("fails signup with the original error and removes the user when organization creation fails", async () => {
+    const failing = createAuth(db, async (m) => void sent.push(m), async () => {
+      throw new Error("org creation exploded");
+    });
+    await expect(
+      failing.api.signUpEmail({ body: { name: "Di", email: "di@x.com", password: "correct horse battery", orgName: "Di Co" } as { name: string; email: string; password: string } }),
+    ).rejects.toThrow("org creation exploded");
+    expect(await db.select().from(user).where(eq(user.email, "di@x.com"))).toHaveLength(0);
+  });
+});
+
+describe("createAuth base URL", () => {
+  it("throws in production when BETTER_AUTH_URL is unset", () => {
+    const saved = { url: process.env.BETTER_AUTH_URL, env: process.env.NODE_ENV };
+    delete process.env.BETTER_AUTH_URL;
+    (process.env as Record<string, string>).NODE_ENV = "production";
+    try {
+      expect(() => createAuth(db)).toThrow("BETTER_AUTH_URL must be set in production");
+    } finally {
+      (process.env as Record<string, string>).NODE_ENV = saved.env!;
+      if (saved.url !== undefined) process.env.BETTER_AUTH_URL = saved.url;
+    }
+  });
 });

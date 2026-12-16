@@ -11,10 +11,22 @@ import { linkMail, sendMail, type SendMail } from "./mailer";
 
 const normalizeEmail = (e: string) => e.trim().toLowerCase();
 
-export function createAuth(db: Db, mail: SendMail = sendMail) {
+type CreateOrg = (input: { userId: string; name: string }) => Promise<unknown>;
+
+/** Fixed public origin: links in emails must never be derived from the request's Host header. */
+function baseUrl(): string {
+  const url = process.env.BETTER_AUTH_URL;
+  if (url) return url;
+  if (process.env.NODE_ENV === "production") throw new Error("BETTER_AUTH_URL must be set in production");
+  return "http://localhost:3000";
+}
+
+export function createAuth(db: Db, mail: SendMail = sendMail, createOrg: CreateOrg = createOrganization) {
+  const baseURL = baseUrl();
   return betterAuth({
     secret: process.env.BETTER_AUTH_SECRET,
-    baseURL: process.env.BETTER_AUTH_URL,
+    baseURL,
+    trustedOrigins: [new URL(baseURL).origin],
     // Map onto the hand-written tables in @orbit/db; Better Auth never generates or migrates them.
     database: drizzleAdapter(db, { provider: "pg", schema: { user, session, account, verification }, transaction: true }),
     advanced: { database: { generateId: () => uuidv7() } },
@@ -51,10 +63,14 @@ export function createAuth(db: Db, mail: SendMail = sendMail) {
           // On failure remove the user (cascades account/session) so no org-less user remains, then fail signup.
           after: async (u, ctx) => {
             try {
-              await createOrganization({ userId: u.id, name: (ctx?.body as { orgName?: string } | undefined)?.orgName ?? "" });
+              await createOrg({ userId: u.id, name: (ctx?.body as { orgName?: string } | undefined)?.orgName ?? "" });
             } catch (e) {
-              await db.delete(user).where(eq(user.id, u.id));
-              throw e;
+              try {
+                await db.delete(user).where(eq(user.id, u.id));
+              } catch (cleanup) {
+                console.error(`signup: failed to remove user ${u.id} after organization creation failed`, cleanup);
+              }
+              throw e; // always the original error
             }
           },
         },
