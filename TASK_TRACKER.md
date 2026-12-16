@@ -1,6 +1,6 @@
 # Task Tracker
 
-_Last updated: 2026-12-16. Updated by the orchestrator after every task, review round, and wave._
+_Last updated: 2026-12-16 (end of day). Updated by the orchestrator after every task, review round, and wave._
 
 Legend: **done** · **in progress** · **review** · **pending** · **blocked**.
 Lane = parallel work stream (each parallel lane runs in its own git worktree with its own test database).
@@ -19,13 +19,20 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | 6 | Mutation kernel (audit + outbox) | done | — | engineer | reviewer | a04ba34 | 3, 5 |
 | 7 | Worker and outbox dispatcher | done | — | engineer | reviewer | 5ec797f, 1d199dc | 6 |
 | 8 | Authentication and signup | done | — | engineer (opus) | security-reviewer (opus), reviewer | 350e66f, eadc6b6 | 5, 6 |
-| 9 | Members, invitations, roles, teams, org switching | in progress | B / lane B1 (`org/src/members/*`) | engineer | security-reviewer | | 8 |
+| 9 | Members, invitations, roles, teams, org switching | review (security review running) | B / lane B1 (`org/src/members/*`) | engineer | security-reviewer | 5cd21a0 (unmerged) | 8 |
 | 10 | Org settings, currencies, tax rates | done | B / lane B2 (`org/src/settings/*`) | engineer | reviewer | d057b63 | 4, 8 |
-| 11 | Design system v1 | review | A / lane A1 (`packages/ui/**`) | engineer | reviewer | | 1 |
+| 11 | Design system v1 | fixing (round 1: F1 Critical focus ring, F2–F7) | A / lane A1 (`packages/ui/**`) | engineer | reviewer | 8d6f2c4 + uncommitted fix (unmerged) | 1 |
 | 12 | App shell, auth pages, home, command palette | pending | C | engineer (opus) | reviewer + qa-engineer | | 8, 9, 10, 11 |
 | 13 | Settings screens and e2e isolation | pending | D | engineer | security-reviewer + qa-engineer | | 9, 10, 12 |
 | 14 | CI and developer docs | pending | E | engineer | reviewer | | all |
 | — | Final whole-branch review | pending | E | — | security-reviewer + reviewer (opus) | | 1–14 |
+
+## Current work (end of day 2026-12-16)
+
+- Task 9: security-reviewer (opus) reviewing 5cd21a0 → result in task-9-review.md (ledger folder).
+- Task 11: engineer (sonnet) fixing F1–F7 in worktree t11; uncommitted edits present at stop.
+- Next: T11 re-review → merge T9, then T11 → migration 0009 (tax-rate + team name unique indexes, 23505 mapping) → QA regression → Task 12.
+- Full resume procedure: PROJECT_STATUS.md → End-of-day checkpoint.
 
 ## Blocked
 
