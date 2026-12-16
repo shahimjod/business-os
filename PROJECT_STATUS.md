@@ -15,7 +15,7 @@ _Last updated: 2026-12-16_
 | 2 | Core schema and migrations | done | aad03a1, bef73ec | Better Auth tables hand-written (text ids); audit_log append-only + currencies read-only via REVOKE; test reset uses superuser only for CREATE EXTENSION vector |
 | 3 | RLS and tenant transactions | done | b3de877, 225687a | forced RLS on all tenant_id tables; per-table isolation tests; test DB override only via `@orbit/core/testing` (NODE_ENV=test guard) |
 | 4 | Money and tax | done | ee88dcc | bigint money, half-even rounding, per-line/per-document tax, inclusive + compound; exponent table tested against seed |
-| 5 | RBAC | pending | | |
+| 5 | RBAC | done | a83ab38 | permission registry, prefix wildcards, widest-scope merge, scopeFilter, defaultRoleGrants |
 | 6 | Mutation kernel (audit + outbox) | pending | | |
 | 7 | Worker and outbox dispatcher | pending | | |
 | 8 | Authentication and signup | pending | | |
@@ -32,8 +32,9 @@ _Last updated: 2026-12-16_
 
 ## Next step
 
-Dispatch Task 5 (RBAC).
+Dispatch Task 6 (mutation kernel).
 
 ## Known risks / follow-ups
 
+- OPEN PRODUCT QUESTION: Member and Viewer roles currently get `org.audit.read` (see full audit log incl. before/after values). Confirm or restrict to Admin/Owner.
 - Better Auth / Next.js 16 APIs written without current docs (context7 needs `/mcp` auth); adjust in Task 8 if APIs differ.

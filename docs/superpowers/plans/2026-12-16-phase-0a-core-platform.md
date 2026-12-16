@@ -198,9 +198,9 @@ business-os/
   - `registerPermissions` takes an optional third arg `memberWritable?: readonly string[]` (perms a Member gets at `own` scope; org module passes none).
   - `defaultRoleGrants(roleKey: 'owner'|'admin'|'member'|'viewer', permissions: string[] = allPermissions()): Grant[]` — expands to concrete permission strings at role-creation time (no suffix wildcards). owner and admin: `[{permission:'*', scope:'all'}]` (they differ only by role key, which Task 9's last-owner rule reads); member: every registered `*.read` permission at `all` + every `memberWritable` permission at `own`; viewer: every `*.read` permission at `all`.
 
-- [ ] **Step 1: Failing tests:** `can([{permission:'org.*',scope:'all'}],'org.member.invite')` → `'all'`; `own`+`team` grants → `'team'`; unknown permission → `null`; `scopeFilter` for `own`/`team`/`all` renders the expected SQL (via `new PgDialect().sqlToQuery`); `defaultRoleGrants('viewer')` contains nothing matching `/\.(create|update|invite|remove|manage)$/`; `defaultRoleGrants('member')` contains `org.member.read` and not `org.member.invite`.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(core): permissions, scopes, default roles`.
+- [x] **Step 1: Failing tests:** `can([{permission:'org.*',scope:'all'}],'org.member.invite')` → `'all'`; `own`+`team` grants → `'team'`; unknown permission → `null`; `scopeFilter` for `own`/`team`/`all` renders the expected SQL (via `new PgDialect().sqlToQuery`); `defaultRoleGrants('viewer')` contains nothing matching `/\.(create|update|invite|remove|manage)$/`; `defaultRoleGrants('member')` contains `org.member.read` and not `org.member.invite`.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(core): permissions, scopes, default roles`.
 
 ---
 
