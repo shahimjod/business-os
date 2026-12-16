@@ -219,9 +219,9 @@ business-os/
   - `defineQuery<I, O>(def: { name: string; permission: string; input: ZodType<I>; run: (args: { tx: AppTx; ctx: RequestContext; input: I; scope: Scope }) => Promise<O> })` — same flow without audit/emit.
   - Low-level helpers for system flows that cannot use `defineMutation` (e.g. creating a tenant before it exists): `writeAudit(tx: AppTx, ctx: RequestContext, e: AuditEntry): Promise<void>` and `emitEvent(tx: AppTx, ctx: RequestContext, type: string, payload: unknown): Promise<void>`; `defineMutation` uses them internally.
 
-- [ ] **Step 1: Failing tests:** a test mutation inserting a `teams` row, auditing and emitting `org.team.created` → afterwards 1 team, 1 `audit_log` row (`via` from ctx, `after.name` set), 1 `outbox_events` row (`type='org.team.created'`); a variant that throws after emitting → 0 teams, 0 audit, 0 outbox; ctx without the grant → `ForbiddenError`, nothing written; bad input → `ValidationError` whose issues include the field path.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(core): mutation kernel with atomic audit and outbox`.
+- [x] **Step 1: Failing tests:** a test mutation inserting a `teams` row, auditing and emitting `org.team.created` → afterwards 1 team, 1 `audit_log` row (`via` from ctx, `after.name` set), 1 `outbox_events` row (`type='org.team.created'`); a variant that throws after emitting → 0 teams, 0 audit, 0 outbox; ctx without the grant → `ForbiddenError`, nothing written; bad input → `ValidationError` whose issues include the field path.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(core): mutation kernel with atomic audit and outbox`.
 
 ---
 

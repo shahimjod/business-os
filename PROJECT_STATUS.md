@@ -16,7 +16,7 @@ _Last updated: 2026-12-16_
 | 3 | RLS and tenant transactions | done | b3de877, 225687a | forced RLS on all tenant_id tables; per-table isolation tests; test DB override only via `@orbit/core/testing` (NODE_ENV=test guard) |
 | 4 | Money and tax | done | ee88dcc | bigint money, half-even rounding, per-line/per-document tax, inclusive + compound; exponent table tested against seed |
 | 5 | RBAC | done | a83ab38 | permission registry, prefix wildcards, widest-scope merge, scopeFilter, defaultRoleGrants |
-| 6 | Mutation kernel (audit + outbox) | pending | | |
+| 6 | Mutation kernel (audit + outbox) | done | a04ba34 | defineMutation/defineQuery; atomic audit + outbox; bigint-safe jsonb serializer |
 | 7 | Worker and outbox dispatcher | pending | | |
 | 8 | Authentication and signup | pending | | |
 | 9 | Members, invitations, roles, teams, org switching | pending | | |
@@ -32,7 +32,7 @@ _Last updated: 2026-12-16_
 
 ## Next step
 
-Dispatch Task 6 (mutation kernel).
+Dispatch Task 7 (worker and outbox dispatcher).
 
 ## Known risks / follow-ups
 
