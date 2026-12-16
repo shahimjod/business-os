@@ -1,0 +1,52 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+  --color-focus-ring: var(--focus-ring);
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.5;
+  }
+  code, kbd, samp, .tabular { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+}
+
+/* All motion lives here, gated on the user's motion preference. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes orbit-fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes orbit-fade-out { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes orbit-pop-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+  @keyframes orbit-pop-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.97); } }
+  @keyframes orbit-slide-in-right { from { transform: translateX(100%); } to { transform: translateX(0); } }
+  @keyframes orbit-slide-out-right { from { transform: translateX(0); } to { transform: translateX(100%); } }
+  @keyframes orbit-slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+  @keyframes orbit-slide-out-left { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+  @keyframes orbit-pulse { 50% { opacity: 0.5; } }
+  .orbit-overlay[data-state="open"] { animation: orbit-fade-in var(--dur-base) var(--ease-out); }
+  .orbit-overlay[data-state="closed"] { animation: orbit-fade-out var(--dur-fast) var(--ease-out); }
+  .orbit-pop[data-state="open"], .orbit-pop[data-state="delayed-open"] { animation: orbit-pop-in var(--dur-fast) var(--ease-out); }
+  .orbit-pop[data-state="closed"] { animation: orbit-pop-out var(--dur-fast) var(--ease-out); }
+  .orbit-sheet-right[data-state="open"] { animation: orbit-slide-in-right var(--dur-base) var(--ease-out); }
+  .orbit-sheet-right[data-state="closed"] { animation: orbit-slide-out-right var(--dur-fast) var(--ease-out); }
+  .orbit-sheet-left[data-state="open"] { animation: orbit-slide-in-left var(--dur-base) var(--ease-out); }
+  .orbit-sheet-left[data-state="closed"] { animation: orbit-slide-out-left var(--dur-fast) var(--ease-out); }
+  .orbit-skeleton { animation: orbit-pulse 1.6s var(--ease-out) infinite; }
+  .orbit-transition { transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+}
