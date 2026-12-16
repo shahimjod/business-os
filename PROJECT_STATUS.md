@@ -11,7 +11,7 @@ _Last updated: 2026-12-16_
 
 | # | Task | Status | Commits | Notes |
 |---|---|---|---|---|
-| 1 | Monorepo, toolchain, local services | pending | | |
+| 1 | Monorepo, toolchain, local services | done | 9b086f5, 11ce209 | MinIO image chainguard/minio (minio/minio gone); vitest.config.ts projects unit/int |
 | 2 | Core schema and migrations | pending | | |
 | 3 | RLS and tenant transactions | pending | | |
 | 4 | Money and tax | pending | | |
@@ -32,7 +32,7 @@ _Last updated: 2026-12-16_
 
 ## Next step
 
-Dispatch Task 1.
+Dispatch Task 2 (core schema and migrations).
 
 ## Known risks / follow-ups
 

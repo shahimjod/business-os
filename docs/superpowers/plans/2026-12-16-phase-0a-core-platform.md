@@ -87,12 +87,12 @@ business-os/
 - Produces: package names `@orbit/db`, `@orbit/core`, `@orbit/ui`, `@orbit/module-org`, `@orbit/web`, `@orbit/worker`. Root scripts: `dev`, `build`, `lint`, `typecheck`, `test` (unit), `test:int` (integration, needs DB), `e2e`, `db:migrate`, `db:seed`, `services:up` (`docker compose up -d --wait`).
 - `.env.example` keys: `DATABASE_URL_OWNER`, `DATABASE_URL_APP`, `DATABASE_URL_WORKER`, `DATABASE_URL_TEST_OWNER`, `DATABASE_URL_TEST_APP`, `DATABASE_URL_TEST_WORKER`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL=http://localhost:3000`, `SMTP_HOST=localhost`, `SMTP_PORT=1025`, `MAILPIT_API=http://localhost:8025`, `S3_ENDPOINT=http://localhost:9000`.
 
-- [ ] **Step 1:** `npm i -g pnpm@latest` (git repo, branch `phase-0a-core-platform` and `.gitignore` already exist — extend `.gitignore`, don't replace it). Verify: `pnpm -v` prints a version.
-- [ ] **Step 2:** Write workspace + turbo + tsconfig + eslint config (boundary rule and `no-explicit-any` per Global Constraints).
-- [ ] **Step 3:** `docker-compose.yml`: `pgvector/pgvector:pg17` on 5432 with `init.sql` mounted to `/docker-entrypoint-initdb.d`, healthcheck `pg_isready`; `axllent/mailpit` (1025/8025); `minio/minio` (9000/9001). `init.sql` creates roles `orbit_owner` (LOGIN), `orbit_app` (LOGIN NOSUPERUSER NOBYPASSRLS) and `orbit_worker` (LOGIN NOSUPERUSER BYPASSRLS — cross-tenant system process, DML only, never table owner), databases `orbit` and `orbit_test` owned by `orbit_owner`, `CREATE EXTENSION vector` in both, grants `orbit_app` and `orbit_worker` CONNECT + USAGE on schema `public` + default privileges SELECT/INSERT/UPDATE/DELETE on tables and USAGE on sequences created by `orbit_owner`. The web app never holds owner or worker credentials at runtime.
-- [ ] **Step 4:** Sanity test `expect(1 + 1).toBe(2)` in `packages/core/src/index.test.ts`.
-- [ ] **Step 5:** Run `pnpm install && pnpm services:up && pnpm typecheck && pnpm lint && pnpm test`. Expected: all pass; `docker compose ps` shows 3 services running, postgres healthy.
-- [ ] **Step 6:** Commit `chore: monorepo scaffold, toolchain, local services`.
+- [x] **Step 1:** `npm i -g pnpm@latest` (git repo, branch `phase-0a-core-platform` and `.gitignore` already exist — extend `.gitignore`, don't replace it). Verify: `pnpm -v` prints a version.
+- [x] **Step 2:** Write workspace + turbo + tsconfig + eslint config (boundary rule and `no-explicit-any` per Global Constraints).
+- [x] **Step 3:** `docker-compose.yml`: `pgvector/pgvector:pg17` on 5432 with `init.sql` mounted to `/docker-entrypoint-initdb.d`, healthcheck `pg_isready`; `axllent/mailpit` (1025/8025); `minio/minio` (9000/9001). `init.sql` creates roles `orbit_owner` (LOGIN), `orbit_app` (LOGIN NOSUPERUSER NOBYPASSRLS) and `orbit_worker` (LOGIN NOSUPERUSER BYPASSRLS — cross-tenant system process, DML only, never table owner), databases `orbit` and `orbit_test` owned by `orbit_owner`, `CREATE EXTENSION vector` in both, grants `orbit_app` and `orbit_worker` CONNECT + USAGE on schema `public` + default privileges SELECT/INSERT/UPDATE/DELETE on tables and USAGE on sequences created by `orbit_owner`. The web app never holds owner or worker credentials at runtime.
+- [x] **Step 4:** Sanity test `expect(1 + 1).toBe(2)` in `packages/core/src/index.test.ts`.
+- [x] **Step 5:** Run `pnpm install && pnpm services:up && pnpm typecheck && pnpm lint && pnpm test`. Expected: all pass; `docker compose ps` shows 3 services running, postgres healthy.
+- [x] **Step 6:** Commit `chore: monorepo scaffold, toolchain, local services`.
 
 ---
 
