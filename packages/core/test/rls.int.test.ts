@@ -77,6 +77,20 @@ describe("RLS tenant isolation", () => {
     expect(rows.map((r) => r.relname)).toEqual(expect.arrayContaining(tenantTables));
   });
 
+  it("only allow-listed RLS-bypassing objects exist (SECURITY DEFINER functions, extra policies)", async () => {
+    const definers = await owner.query(
+      "select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef order by 1",
+    );
+    expect(definers.rows.map((r) => r.proname)).toEqual(["user_memberships"]);
+    for (const r of definers.rows) expect(r.proconfig, r.proname).toContainEqual(expect.stringMatching(/^search_path=/));
+    const policies = await owner.query(
+      "select tablename, policyname, cmd, roles::text[] as roles from pg_policies where schemaname = 'public' and policyname <> 'tenant_isolation' order by 1",
+    );
+    expect(policies.rows).toEqual(
+      ["membership_roles", "memberships", "roles"].map((tablename) => ({ tablename, policyname: "identity_lookup", cmd: "SELECT", roles: ["orbit_owner"] })),
+    );
+  });
+
   it("tenant B cannot read tenant A rows; tenant A can", async () => {
     for (const t of tenantTables) {
       expect(await withTenant(B, (tx) => count(tx, t)), `${t} as B`).toBe(0);

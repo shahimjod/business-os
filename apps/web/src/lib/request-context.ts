@@ -1,0 +1,56 @@
+import { and, eq, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { memberships, membershipRoles, rolePermissions, session, teamMembers } from "@orbit/db";
+import { ForbiddenError, withoutTenant, withTenant, type RequestContext, type Scope } from "@orbit/core";
+import { auth } from "./auth";
+
+const peers = alias(teamMembers, "peers");
+
+/** Session -> tenant -> grants + team user ids. Redirects to /login without a session. */
+export async function getRequestContext(): Promise<RequestContext> {
+  const h = await headers();
+  const s = await auth.api.getSession({ headers: h });
+  if (!s) redirect("/login");
+  const userId = s.user.id;
+
+  // Cross-tenant lookup goes through the SECURITY DEFINER function, never owner credentials.
+  const active = await withoutTenant((tx) =>
+    tx.execute<{ tenant_id: string }>(sql`select tenant_id from user_memberships(${userId})`),
+  ).then((r) => r.rows.map((m) => m.tenant_id));
+
+  // A stored tenant is honored only while the membership is still active.
+  let tenantId = s.session.activeTenantId as string | null | undefined;
+  if (!tenantId || !active.includes(tenantId)) {
+    tenantId = active[0];
+    if (!tenantId) throw new ForbiddenError("no active organization membership");
+    const id = tenantId;
+    await withoutTenant((tx) => tx.update(session).set({ activeTenantId: id }).where(eq(session.id, s.session.id)));
+  }
+
+  const { grants, teamUserIds } = await withTenant(tenantId, async (tx) => {
+    const grants = await tx
+      .select({ permission: rolePermissions.permission, scope: rolePermissions.scope })
+      .from(memberships)
+      .innerJoin(membershipRoles, eq(membershipRoles.membershipId, memberships.id))
+      .innerJoin(rolePermissions, eq(rolePermissions.roleId, membershipRoles.roleId))
+      .where(and(eq(memberships.userId, userId), eq(memberships.status, "active")));
+    const team = await tx
+      .selectDistinct({ userId: peers.userId })
+      .from(teamMembers)
+      .innerJoin(peers, eq(peers.teamId, teamMembers.teamId))
+      .where(eq(teamMembers.userId, userId));
+    return { grants: grants as { permission: string; scope: Scope }[], teamUserIds: team.map((t) => t.userId) };
+  });
+
+  return {
+    userId,
+    tenantId,
+    grants,
+    teamUserIds,
+    via: "ui",
+    ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? undefined,
+    userAgent: h.get("user-agent") ?? undefined,
+  };
+}
