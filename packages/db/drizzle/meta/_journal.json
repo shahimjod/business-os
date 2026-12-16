@@ -29,6 +29,13 @@
       "when": 1797415052390,
       "tag": "0003_currencies_read_only",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797416204554,
+      "tag": "0004_outbox_notify",
+      "breakpoints": true
     }
   ]
 }

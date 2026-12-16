@@ -1,0 +1,72 @@
+import { fileURLToPath } from "node:url";
+import { inArray } from "drizzle-orm";
+import { outboxEvents, tenants, workerDb } from "@orbit/db";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { clearHandlers, registerHandler } from "../src/handlers";
+import { dispatchBatch } from "../src/outbox-dispatcher";
+
+process.loadEnvFile(fileURLToPath(new URL("../../../.env", import.meta.url)));
+
+const T = "0190a000-0000-7000-8000-0000000000d7";
+const db = workerDb(process.env.DATABASE_URL_TEST_WORKER);
+
+const seed = async (n: number, attempts = 0) => {
+  const rows = await db.insert(outboxEvents).values(Array.from({ length: n }, () => ({ tenantId: T, type: "t.x", payload: { a: 1 }, attempts }))).returning();
+  return rows.map((r) => r.id);
+};
+const get = async (ids: string[]) => db.select().from(outboxEvents).where(inArray(outboxEvents.id, ids));
+
+beforeAll(async () => {
+  await db.insert(tenants).values({ id: T, name: "Disp", slug: "disp-t7" }).onConflictDoNothing();
+});
+beforeEach(async () => {
+  clearHandlers();
+  await db.delete(outboxEvents); // dispatcher is cross-tenant: clear leftovers from other test files
+});
+afterAll(async () => {
+  await db.delete(outboxEvents); // dispatcher is cross-tenant: clear leftovers from other test files
+  await db.$client.end();
+});
+
+describe("dispatchBatch", () => {
+  it("processes events and marks processed_at", async () => {
+    const ids = await seed(2);
+    const seen: string[] = [];
+    registerHandler("t.x", async (e) => void seen.push(e.id));
+    expect(await dispatchBatch({ db })).toEqual({ processed: 2, failed: 0 });
+    expect(seen.sort()).toEqual([...ids].sort());
+    expect((await get(ids)).every((r) => r.processedAt)).toBe(true);
+  });
+
+  it("failing handler increments attempts, stores error, stays unprocessed", async () => {
+    const ids = await seed(1);
+    registerHandler("t.x", async () => { throw new Error("boom"); });
+    expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 1 });
+    const [r] = await get(ids);
+    expect(r).toMatchObject({ attempts: 1, lastError: "boom", processedAt: null });
+  });
+
+  it("concurrent calls run each event exactly once", async () => {
+    const ids = await seed(6);
+    let calls = 0;
+    registerHandler("t.x", async () => { calls++; await new Promise((r) => setTimeout(r, 40)); });
+    const [a, b] = await Promise.all([dispatchBatch({ db }), dispatchBatch({ db })]);
+    expect(calls).toBe(ids.length);
+    expect(a.processed + b.processed).toBe(ids.length);
+  });
+
+  it("skips events with attempts >= 10", async () => {
+    const ids = await seed(1, 10);
+    let calls = 0;
+    registerHandler("t.x", async () => void calls++);
+    expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 0 });
+    expect(calls).toBe(0);
+    expect((await get(ids))[0]!.processedAt).toBeNull();
+  });
+
+  it("event with no handler is marked processed", async () => {
+    const ids = await seed(1);
+    expect(await dispatchBatch({ db })).toEqual({ processed: 1, failed: 0 });
+    expect((await get(ids))[0]!.processedAt).not.toBeNull();
+  });
+});
