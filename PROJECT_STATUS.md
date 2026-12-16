@@ -5,7 +5,8 @@ _Last updated: 2026-12-16_
 **Current phase:** 0A — Core platform skeleton
 **Branch:** `phase-0a-core-platform`
 **Plan:** `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
-**Execution mode:** subagent-driven (implementer + reviewer per task, final whole-branch review)
+**Execution mode:** hybrid orchestration (see CLAUDE.md): parallel engineer lanes in worktrees, independent reviewers, security review for auth/tenancy.
+**Detailed tracker:** `TASK_TRACKER.md` (lanes, rulings, deferred issues). **Architecture as built:** `docs/ARCHITECTURE.md`.
 
 ## Phase 0A tasks
 
@@ -18,7 +19,7 @@ _Last updated: 2026-12-16_
 | 5 | RBAC | done | a83ab38 | permission registry, prefix wildcards, widest-scope merge, scopeFilter, defaultRoleGrants |
 | 6 | Mutation kernel (audit + outbox) | done | a04ba34 | defineMutation/defineQuery; atomic audit + outbox; bigint-safe jsonb serializer |
 | 7 | Worker and outbox dispatcher | done | 5ec797f, 1d199dc | LISTEN/NOTIFY + 2s poll, SKIP LOCKED claim per event, 30s handler timeout, exponential backoff (available_at), clean shutdown; pg-boss deferred to 0B |
-| 8 | Authentication and signup | pending | | |
+| 8 | Authentication and signup | done | 350e66f, eadc6b6 | Better Auth on hand-written tables, Argon2id, verified email; signup creates org in one tx; user_memberships SECURITY DEFINER; web env allow-list (no owner/worker creds); anti-enumeration on duplicate signup |
 | 9 | Members, invitations, roles, teams, org switching | pending | | |
 | 10 | Org settings, currencies, tax rates | pending | | |
 | 11 | Design system v1 | pending | | |
@@ -32,9 +33,10 @@ _Last updated: 2026-12-16_
 
 ## Next step
 
-Dispatch Task 8 (auth and signup).
+Wave A: Task 11 (design system) in lane A1 worktree. Then Wave B: Task 9 ∥ Task 10 in separate worktrees (org module split into members/ and settings/).
 
 ## Known risks / follow-ups
 
 - OPEN PRODUCT QUESTION: Member and Viewer roles currently get `org.audit.read` (see full audit log incl. before/after values). Confirm or restrict to Admin/Owner.
-- Better Auth / Next.js 16 APIs written without current docs (context7 needs `/mcp` auth); adjust in Task 8 if APIs differ.
+- OPEN PRODUCT QUESTION: duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm.
+- Better Auth / Next.js 16 APIs verified from installed packages (context7 needs `/mcp` auth for live docs).

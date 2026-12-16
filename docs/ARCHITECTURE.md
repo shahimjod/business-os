@@ -1,0 +1,56 @@
+# Architecture (as built)
+
+_Last updated: 2026-12-16 (after Phase 0A Task 8)._
+
+This describes what exists in the code today. The binding design is `docs/specs/2026-12-16-business-os-design.md`; decisions and their reasons are in `docs/DECISIONS.md`. When the code and this file disagree, fix this file in the same commit.
+
+## Layout
+
+| Path | Role |
+|---|---|
+| `apps/web` | Next.js 16 App Router (React 19). Auth route, request context, later UI. Runs as DB role `orbit_app` only. |
+| `apps/worker` | Node process: outbox dispatcher. Runs as DB role `orbit_worker`. |
+| `packages/db` | Drizzle schema, SQL migrations (`drizzle/`), `rls.sql`, clients `appDb` / `workerDb` / `ownerDb`, currency seed. |
+| `packages/core` | Platform kernel: tenancy (`withTenant`), mutation kernel, RBAC, money and tax. Test-only DB override in `@orbit/core/testing`. |
+| `packages/modules/org` | Organization module (tenant creation; members, settings in Tasks 9–10). Public surface only via `./service` and `./events`. |
+| `packages/ui` | Design system (Task 11). |
+
+Module boundaries are enforced by ESLint (`eslint.config.mjs`): apps may import modules only through their `service`/`events` exports; modules never import apps or other modules' internals.
+
+## Database and tenancy
+
+- PostgreSQL 17 (+ pgvector), shared schema, `tenant_id uuid` on every tenant-owned table.
+- Row-level security is **enabled and forced** on every table with `tenant_id`, policy `tenant_isolation`: `tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid`. Applied idempotently by `packages/db/src/rls.sql` after migrations. A test fails if any tenant table lacks it.
+- `withTenant(tenantId, fn)` opens a transaction and sets `app.tenant_id` with `set_config(..., true)` (transaction-local, safe with pooling). `withoutTenant(fn)` is for global tables only.
+- Roles:
+  - `orbit_owner`: owns schema, runs migrations. Never used by web or worker at runtime.
+  - `orbit_app`: NOBYPASSRLS, DML only. The web process's only DB credential (`apps/web/src/lib/web-env.ts` allow-list loads only `DATABASE_URL_APP` and app settings from `.env`).
+  - `orbit_worker`: BYPASSRLS, DML only. Used by the worker to read all tenants' outbox.
+- Cross-tenant identity lookups use `SECURITY DEFINER` functions (owned by `orbit_owner`, `search_path` pinned, `EXECUTE` to `orbit_app` only): `user_memberships(p_user_id text)`. Narrow `identity_lookup` SELECT policies for `orbit_owner` on memberships/membership_roles/roles let the function read through forced RLS. A test fails on any other definer function or policy.
+- Append-only/read-only enforced by grants: `audit_log` (no UPDATE/DELETE), `currencies` (no writes from app/worker).
+- Ids: UUIDv7 generated app-side for tenant data; Better Auth tables use text ids (UUIDv7 strings). User references are `text`.
+- Money: `bigint` minor units + `char(3)` currency; tax rates in basis points.
+
+Migrations so far: `0000` base schema · `0001` audit append-only · `0002` tenant indexes · `0003` currencies read-only · `0004` outbox NOTIFY trigger · `0005` outbox `available_at` (backoff) · `0006` `user_memberships` · `0007` trimmed lowercase email CHECK.
+
+## Write path (mutation kernel)
+
+`defineMutation({ input: zod, permission, run })` → validate (Zod → `ValidationError`) → permission check with `can(grants, permission)` (→ `ForbiddenError`, before any transaction) → `withTenant(ctx.tenantId)` transaction → `run(tx, input, { scope, audit, emit })` → queued audit rows and outbox events written in the same transaction, in order. All-or-nothing. JSON payloads are bigint-safe (bigint → decimal string). `defineQuery` is the read counterpart. Services must not call one mutation inside another (each opens its own transaction); inside one transaction use `writeAudit`/`emitEvent` directly.
+
+## RBAC
+
+Permissions are `module.resource.action`, registered per module. Grants carry a scope `own | team | all`; `can()` returns the widest matching scope; wildcards are trailing `.*` prefixes and `*`. `scopeFilter(scope, ctx, ownerColumn)` turns a scope into a SQL condition. `defaultRoleGrants(roleKey)` expands the four system roles (owner, admin, member, viewer) into concrete permissions at tenant creation.
+
+## Events and worker
+
+Every mutation writes `outbox_events` rows. Trigger `pg_notify('outbox', …)` wakes the worker; a 2 s poll is the fallback. The dispatcher claims one event per short transaction (`FOR UPDATE SKIP LOCKED`, `available_at <= now()`), runs all handlers for the type (30 s timeout each), marks processed, or on failure increments `attempts`, stores `last_error`, and backs off exponentially (max 1 h, 10 attempts). Handlers must be idempotent. pg-boss is not used in 0A (planned for scheduled jobs from 0B).
+
+## Authentication
+
+Better Auth (Drizzle adapter on hand-written tables, no Better Auth migrations), email + password with required verification, Argon2id (`@node-rs/argon2`). Emails normalized `trim().toLowerCase()` in a before-hook, with a DB CHECK backstop. `BETTER_AUTH_URL` is required in production (links are never built from the Host header); `trustedOrigins` is that origin only. Signup carries `orgName`; `databaseHooks.user.create.after` calls `createOrganization` (one transaction: tenant in trial for 14 days, 4 system roles, owner membership, base currency, audit + `org.tenant.created`). If that fails, the user is deleted and the original error is returned. Duplicate signup returns a generic success (no account enumeration). `getRequestContext()` resolves session → active tenant (validated against `user_memberships`) → grants and team members.
+
+Mail: nodemailer over SMTP (Mailpit in dev).
+
+## Testing
+
+Vitest projects: `unit` (`*.test.ts`) and `int` (`*.int.test.ts`, real Postgres `orbit_test`, reset + migrate in global setup, `fileParallelism: false`). Parallel lanes use separate test databases via their worktree `.env`. Playwright e2e arrives in Task 12.

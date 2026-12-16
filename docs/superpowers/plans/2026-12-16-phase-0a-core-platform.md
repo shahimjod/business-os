@@ -257,9 +257,9 @@ business-os/
   - `createOrganization(input: { userId: string; name: string }): Promise<{ tenantId: string }>` (org service, `via:'system'`, not a `defineMutation`): generates the tenant id app-side, inserts the `tenants` row (global table) via `withoutTenant`, then `withTenant(newId)` for the rest, using `writeAudit`/`emitEvent` (Task 6). Creates tenant (`trial_ends_at = now + 14 days`, `status='trial'`, unique slug from name), the 4 system roles from `defaultRoleGrants`, membership + `owner` role for the user, enables the base currency, audit + event `org.tenant.created`. Called from Better Auth `databaseHooks.user.create.after` with the org name entered at signup.
   - `getRequestContext(): Promise<RequestContext>` — reads session and `active_tenant_id` (falls back to the first active membership and persists it), loads grants from membership roles and team user ids; redirects to `/login` without a session.
 
-- [ ] **Step 1: Failing tests:** `createOrganization` → tenant with `trial_ends_at` within 1 minute of now+14d, 4 system roles, owner membership with role key `owner`, 1 audit row, 1 `org.tenant.created` event; signing up `Ana@X.com` then `ana@x.com` → second fails with a user-exists error and exactly 1 user exists.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(auth): email signup with verification creates organization`.
+- [x] **Step 1: Failing tests:** `createOrganization` → tenant with `trial_ends_at` within 1 minute of now+14d, 4 system roles, owner membership with role key `owner`, 1 audit row, 1 `org.tenant.created` event; signing up `Ana@X.com` then `ana@x.com` → second fails with a user-exists error and exactly 1 user exists.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(auth): email signup with verification creates organization`.
 
 ---
 

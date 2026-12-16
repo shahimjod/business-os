@@ -14,3 +14,6 @@ Newest first. Each entry: date · decision · why · who.
 - 2026-12-16 · Commercial SaaS sold to other companies · — · user
 - 2026-12-16 · Outbox dispatch uses LISTEN/NOTIFY + 2s poll in the worker (no pg-boss in 0A); pg-boss remains the planned job runner for scheduled/background jobs from Phase 0B, with its schema created by migration · pg-boss unused for dispatch and needs DDL rights the worker role must not have · Claude
 - 2026-12-16 · Outbox retries use exponential backoff (`available_at`, max 1h, 10 attempts) · poison events must not burn all retries in seconds · Claude
+- 2026-12-16 · Hybrid orchestration: main Claude orchestrates; roles architect-researcher / engineer / qa-engineer / security-reviewer / reviewer in `.claude/agents/`; parallel engineers only on disjoint file scopes, each in its own worktree + test DB; orchestrator owns shared files and merges · faster safe parallelism, independent security review · user
+- 2026-12-16 · Org module split into `src/members/*` (Task 9) and `src/settings/*` (Task 10), `service.ts` re-exports only · lets Tasks 9 and 10 run in parallel without file conflicts · Claude
+- 2026-12-16 · Duplicate signup returns Better Auth's generic success (no "user exists" error) · prevents account enumeration · Claude (pending user confirmation)
