@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { inArray } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import { outboxEvents, tenants, workerDb } from "@orbit/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { clearHandlers, registerHandler } from "../src/handlers";
@@ -68,5 +68,22 @@ describe("dispatchBatch", () => {
     const ids = await seed(1);
     expect(await dispatchBatch({ db })).toEqual({ processed: 1, failed: 0 });
     expect((await get(ids))[0]!.processedAt).not.toBeNull();
+  });
+
+  it("backs off after failure until available_at passes", async () => {
+    const ids = await seed(1);
+    registerHandler("t.x", async () => { throw new Error("boom"); });
+    expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 1 });
+    expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 0 });
+    await db.update(outboxEvents).set({ availableAt: sql`now() - interval '1 second'` }).where(inArray(outboxEvents.id, ids));
+    expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 1 });
+    expect((await get(ids))[0]!.attempts).toBe(2);
+  });
+
+  it("hung handler times out and counts as failure", async () => {
+    const ids = await seed(1);
+    registerHandler("t.x", () => new Promise<void>(() => {}));
+    expect(await dispatchBatch({ db, handlerTimeoutMs: 100 })).toEqual({ processed: 0, failed: 1 });
+    expect((await get(ids))[0]).toMatchObject({ attempts: 1, lastError: "handler timeout", processedAt: null });
   });
 });

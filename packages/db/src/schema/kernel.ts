@@ -32,10 +32,11 @@ export const outboxEvents = pgTable(
     processedAt: timestamp("processed_at", { withTimezone: true }),
     attempts: integer("attempts").notNull().default(0),
     lastError: text("last_error"),
+    availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("outbox_events_tenant_created_idx").on(t.tenantId, t.createdAt),
-    index("outbox_events_pending_idx").on(t.createdAt).where(sql`${t.processedAt} is null`)],
+    index("outbox_events_pending_idx").on(t.availableAt).where(sql`${t.processedAt} is null`)],
 );
 
 export const activities = pgTable(
