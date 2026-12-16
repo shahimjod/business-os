@@ -1,0 +1,1 @@
+-- Task 3 fills this: idempotent RLS for every table with a tenant_id column.

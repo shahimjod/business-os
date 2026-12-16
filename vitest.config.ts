@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     projects: [
       { test: { name: "unit", include: ["{packages,apps}/**/*.test.ts"], exclude: ["**/node_modules/**", "**/*.int.test.ts"] } },
-      { test: { name: "int", include: ["{packages,apps}/**/*.int.test.ts"], exclude: ["**/node_modules/**"] } },
+      { test: { name: "int", globalSetup: ["packages/db/test/global-setup.ts"], fileParallelism: false, include: ["{packages,apps}/**/*.int.test.ts"], exclude: ["**/node_modules/**"] } },
     ],
   },
 });

@@ -1,0 +1,51 @@
+import { boolean, char, integer, jsonb, pgTable, smallint, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { createdAt, id, tenantId } from "./_helpers";
+
+export const fieldDefinitions = pgTable(
+  "field_definitions",
+  {
+    id: id(),
+    createdAt: createdAt(),
+    tenantId: tenantId(),
+    objectType: text("object_type").notNull(),
+    key: text("key").notNull(),
+    label: text("label").notNull(),
+    type: text("type", {
+      enum: ["text", "long_text", "number", "money", "date", "datetime", "boolean", "select", "multi_select", "email", "url", "phone"],
+    }).notNull(),
+    options: jsonb("options"),
+    required: boolean("required").notNull().default(false),
+  },
+  (t) => [unique().on(t.tenantId, t.objectType, t.key)],
+);
+
+export const currencies = pgTable("currencies", {
+  code: char("code", { length: 3 }).primaryKey(),
+  name: text("name").notNull(),
+  exponent: smallint("exponent").notNull(),
+});
+
+export const tenantCurrencies = pgTable(
+  "tenant_currencies",
+  {
+    id: id(),
+    createdAt: createdAt(),
+    tenantId: tenantId(),
+    code: char("code", { length: 3 }).notNull().references(() => currencies.code),
+    enabled: boolean("enabled").notNull().default(true),
+  },
+  (t) => [unique().on(t.tenantId, t.code)],
+);
+
+export const taxRates = pgTable("tax_rates", {
+  id: id(),
+  createdAt: createdAt(),
+  tenantId: tenantId(),
+  name: text("name").notNull(),
+  rateBps: integer("rate_bps").notNull(),
+  inclusive: boolean("inclusive").notNull().default(false),
+  compound: boolean("compound").notNull().default(false),
+  regionTag: text("region_tag"),
+  reverseCharge: boolean("reverse_charge").notNull().default(false),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+});
