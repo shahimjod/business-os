@@ -13,3 +13,7 @@ export {
   type Rounding,
 } from "./money/money";
 export { computeDocument, computeLine, type LineInput, type RoundingMode, type TaxRate, type Totals } from "./tax/compute";
+export { allPermissions, registerPermissions, type Grant, type Scope } from "./rbac/permissions";
+export { can } from "./rbac/can";
+export { scopeFilter } from "./rbac/scope";
+export { defaultRoleGrants } from "./rbac/default-roles";
