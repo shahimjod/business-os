@@ -5,8 +5,9 @@ export type AppTx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 let db: Db | undefined;
 
-/** Point withTenant at a specific db (tests). Production uses appDb() from DATABASE_URL_APP, created lazily. */
+/** Point withTenant at a specific db (tests only, via @orbit/core/testing). Production uses appDb() from DATABASE_URL_APP, created lazily. */
 export const setAppDb = (d: Db | undefined): void => {
+  if (process.env.NODE_ENV !== "test") throw new Error("setAppDb is only available when NODE_ENV=test");
   db = d;
 };
 const get = (): Db => (db ??= appDb());

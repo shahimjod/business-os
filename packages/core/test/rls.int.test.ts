@@ -3,7 +3,8 @@ import pg from "pg";
 import { sql } from "drizzle-orm";
 import { appDb } from "@orbit/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { setAppDb, withTenant } from "../src";
+import { withTenant } from "../src";
+import { setAppDb } from "../src/testing";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../.env", import.meta.url)));
 
