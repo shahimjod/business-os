@@ -1,6 +1,6 @@
 import * as React from "react";
 import * as M from "@radix-ui/react-dropdown-menu";
-import { cn } from "../lib/cn";
+import { cn, highlightItem } from "../lib/cn";
 
 export const DropdownMenu = M.Root;
 export const DropdownMenuTrigger = M.Trigger;
@@ -15,7 +15,7 @@ export function DropdownMenuContent({ className, sideOffset = 4, ...props }: Rea
   );
 }
 
-const itemClass = "flex h-8 cursor-default select-none items-center gap-2 rounded-(--radius-sm) px-2 text-sm outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-surface-2";
+const itemClass = `flex h-8 cursor-default select-none items-center gap-2 rounded-(--radius-sm) px-2 text-sm outline-none data-[disabled]:opacity-50 ${highlightItem}`;
 
 export const DropdownMenuItem = ({ className, ...props }: React.ComponentProps<typeof M.Item>) => <M.Item className={cn(itemClass, className)} {...props} />;
 export const DropdownMenuRadioItem = ({ className, children, ...props }: React.ComponentProps<typeof M.RadioItem>) => (

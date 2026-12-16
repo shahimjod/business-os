@@ -1,7 +1,7 @@
 import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown } from "lucide-react";
-import { cn, focusRing } from "../lib/cn";
+import { cn, focusRing, highlightItem } from "../lib/cn";
 
 export const Select = SelectPrimitive.Root;
 export const SelectValue = SelectPrimitive.Value;
@@ -11,7 +11,7 @@ export function SelectTrigger({ className, children, ...props }: React.Component
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        `orbit-transition flex h-8 w-full items-center justify-between gap-2 rounded-(--radius-sm) border border-border bg-surface-1 px-3 text-sm text-text data-[placeholder]:text-text-muted disabled:opacity-50 aria-[invalid=true]:border-danger ${focusRing}`,
+        `orbit-transition flex h-8 w-full items-center justify-between gap-2 rounded-(--radius-sm) border border-border-strong bg-surface-1 px-3 text-sm text-text data-[placeholder]:text-text-muted disabled:opacity-50 aria-[invalid=true]:border-danger ${focusRing}`,
         className,
       )}
       {...props}
@@ -46,7 +46,8 @@ export function SelectItem({ className, children, ...props }: React.ComponentPro
   return (
     <SelectPrimitive.Item
       className={cn(
-        "relative flex h-8 cursor-default select-none items-center rounded-(--radius-sm) pr-8 pl-2 text-sm outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-surface-2",
+        "relative flex h-8 cursor-default select-none items-center rounded-(--radius-sm) pr-8 pl-2 text-sm outline-none data-[disabled]:opacity-50",
+        highlightItem,
         className,
       )}
       {...props}

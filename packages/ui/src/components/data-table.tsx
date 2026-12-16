@@ -6,6 +6,7 @@ import { Button } from "./button";
 import { EmptyState, type EmptyStateProps } from "./empty-state";
 import { Skeleton } from "./skeleton";
 import { cn, focusRing } from "../lib/cn";
+import { pageRange } from "../lib/page-range";
 
 export type SortState = { id: string; desc: boolean } | null;
 
@@ -24,10 +25,18 @@ export type DataTableProps<TData> = {
   onSortChange: (sort: SortState) => void;
   loading?: boolean;
   empty?: EmptyStateProps;
-  labels?: { previous: string; next: string; range: (from: number, to: number, total: number) => string };
+  labels?: DataTableLabels;
 };
 
-const defaultLabels = { previous: "Previous", next: "Next", range: (a: number, b: number, t: number) => `${a}–${b} of ${t}` };
+export type DataTableLabels = {
+  previous: string;
+  next: string;
+  range: (from: number, to: number, total: number) => string;
+  outOfRangeTitle: string;
+  lastPage: string;
+};
+
+const defaultLabels: DataTableLabels = { previous: "Previous", next: "Next", outOfRangeTitle: "This page no longer exists", lastPage: "Go to last page", range: (a: number, b: number, t: number) => `${a}–${b} of ${t}` };
 
 export function DataTable<TData>({
   caption, columns, rows, total, page, pageSize, onPageChange, sort, onSortChange, loading = false,
@@ -42,9 +51,7 @@ export function DataTable<TData>({
     rowCount: total,
     state: { sorting: sort ? [sort] : [], pagination: { pageIndex: page - 1, pageSize } },
   });
-  const lastPage = Math.max(1, Math.ceil(total / pageSize));
-  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
-  const to = Math.min(page * pageSize, total);
+  const { from, to, lastPage, outOfRange } = pageRange(page, pageSize, total);
   const colCount = table.getVisibleLeafColumns().length;
 
   const toggleSort = (id: string) =>
@@ -86,6 +93,15 @@ export function DataTable<TData>({
                 ))}
               </tr>
             ))
+          ) : outOfRange ? (
+            <tr>
+              <td colSpan={colCount}>
+                <EmptyState
+                  title={labels.outOfRangeTitle}
+                  action={<Button variant="secondary" onClick={() => onPageChange(lastPage)}>{labels.lastPage}</Button>}
+                />
+              </td>
+            </tr>
           ) : rows.length === 0 ? (
             <tr>
               <td colSpan={colCount}><EmptyState {...empty} /></td>
@@ -104,7 +120,7 @@ export function DataTable<TData>({
       <div className="flex items-center justify-between border-t border-border px-3 py-2 text-text-muted">
         <span aria-live="polite">{labels.range(from, to, total)}</span>
         <div className="flex gap-2">
-          <Button variant="secondary" size="sm" disabled={page <= 1 || loading} onClick={() => onPageChange(page - 1)}>{labels.previous}</Button>
+          <Button variant="secondary" size="sm" disabled={page <= 1 || loading} onClick={() => onPageChange(Math.min(page - 1, lastPage))}>{labels.previous}</Button>
           <Button variant="secondary" size="sm" disabled={page >= lastPage || loading} onClick={() => onPageChange(page + 1)}>{labels.next}</Button>
         </div>
       </div>

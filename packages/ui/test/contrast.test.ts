@@ -23,6 +23,15 @@ describe.each(["light", "dark"] as const)("%s theme contrast", (theme) => {
   it("focus-ring on bg >= 3", () => {
     expect(contrastRatio(tokens["focus-ring"]!, tokens["bg"]!)).toBeGreaterThanOrEqual(3);
   });
+  // WCAG 1.4.11: form control borders, and the highlighted-item bar on its tint
+  it.each([["border-strong", "bg"], ["border-strong", "surface-1"], ["border-strong", "surface-2"], ["focus-ring", "surface-1"], ["focus-ring", "surface-2"]])(
+    "%s on %s >= 3",
+    (fg, bg) => expect(contrastRatio(tokens[fg]!, tokens[bg]!)).toBeGreaterThanOrEqual(3),
+  );
+  // accent used as text (Badge accent tone)
+  it.each(["bg", "surface-1", "surface-2"])("accent-text on %s >= 4.5", (bg) => {
+    expect(contrastRatio(tokens["accent-text"]!, tokens[bg]!)).toBeGreaterThanOrEqual(4.5);
+  });
   it("exposes required tokens", () => {
     for (const k of ["surface-2", "border", "success", "warning", "info", "radius-sm", "radius-md", "space-1", "space-12", "font-sans", "font-mono", "text-base", "ease-out", "dur-fast", "dur-base"]) {
       expect(tokens[k], k).toBeTruthy();

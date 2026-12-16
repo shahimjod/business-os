@@ -6,7 +6,7 @@ const badgeVariants = cva("inline-flex items-center rounded-(--radius-sm) border
   variants: {
     tone: {
       neutral: "border-border bg-surface-2 text-text",
-      accent: "border-accent text-accent",
+      accent: "border-accent text-accent-text",
       success: "border-success text-success",
       warning: "border-warning text-warning",
       danger: "border-danger text-danger",
