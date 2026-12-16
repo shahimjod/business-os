@@ -19,7 +19,7 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | 6 | Mutation kernel (audit + outbox) | done | — | engineer | reviewer | a04ba34 | 3, 5 |
 | 7 | Worker and outbox dispatcher | done | — | engineer | reviewer | 5ec797f, 1d199dc | 6 |
 | 8 | Authentication and signup | done | — | engineer (opus) | security-reviewer (opus), reviewer | 350e66f, eadc6b6 | 5, 6 |
-| 9 | Members, invitations, roles, teams, org switching | review (security review running) | B / lane B1 (`org/src/members/*`) | engineer | security-reviewer | 5cd21a0 (unmerged) | 8 |
+| 9 | Members, invitations, roles, teams, org switching | review done — fix round 1 pending (I1 + M1, M3) | B / lane B1 (`org/src/members/*`) | engineer | security-reviewer | 5cd21a0 (unmerged) | 8 |
 | 10 | Org settings, currencies, tax rates | done | B / lane B2 (`org/src/settings/*`) | engineer | reviewer | d057b63 | 4, 8 |
 | 11 | Design system v1 | fixing (round 1: F1 Critical focus ring, F2–F7) | A / lane A1 (`packages/ui/**`) | engineer | reviewer | 8d6f2c4 + uncommitted fix (unmerged) | 1 |
 | 12 | App shell, auth pages, home, command palette | pending | C | engineer (opus) | reviewer + qa-engineer | | 8, 9, 10, 11 |
@@ -29,7 +29,7 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 
 ## Current work (end of day 2026-12-16)
 
-- Task 9: security-reviewer (opus) reviewing 5cd21a0 → result in task-9-review.md (ledger folder).
+- Task 9: security review done (0C/1I/5M) — fix round 1 pending: I1 revoke other pending invitations on accept/removeMember; M1, M3 folded in.
 - Task 11: engineer (sonnet) fixing F1–F7 in worktree t11; uncommitted edits present at stop.
 - Next: T11 re-review → merge T9, then T11 → migration 0009 (tax-rate + team name unique indexes, 23505 mapping) → QA regression → Task 12.
 - Full resume procedure: PROJECT_STATUS.md → End-of-day checkpoint.
@@ -150,3 +150,6 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 | 10 | tenant_currencies join relies on RLS alone (no tenant predicate) |
 | 10 | when tax-rate partial unique index lands, map 23505 → tax_rate_name_taken |
 | 10 | test gaps (re-enable base currency, UTC accepted, empty update) |
+| 9 | M2 grant scope ignored in member/team mutations |
+| 9 | M4 owner-role invitation stays valid after inviter loses owner |
+| 9 | M5 ForbiddenError message prefix; expose a code field |
