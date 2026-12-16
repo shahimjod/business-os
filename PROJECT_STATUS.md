@@ -13,7 +13,7 @@ _Last updated: 2026-12-16_
 |---|---|---|---|---|
 | 1 | Monorepo, toolchain, local services | done | 9b086f5, 11ce209 | MinIO image chainguard/minio (minio/minio gone); vitest.config.ts projects unit/int |
 | 2 | Core schema and migrations | done | aad03a1, bef73ec | Better Auth tables hand-written (text ids); audit_log append-only + currencies read-only via REVOKE; test reset uses superuser only for CREATE EXTENSION vector |
-| 3 | RLS and tenant transactions | pending | | |
+| 3 | RLS and tenant transactions | done | b3de877, 225687a | forced RLS on all tenant_id tables; per-table isolation tests; test DB override only via `@orbit/core/testing` (NODE_ENV=test guard) |
 | 4 | Money and tax | pending | | |
 | 5 | RBAC | pending | | |
 | 6 | Mutation kernel (audit + outbox) | pending | | |
@@ -32,7 +32,7 @@ _Last updated: 2026-12-16_
 
 ## Next step
 
-Dispatch Task 3 (RLS and tenant transactions).
+Dispatch Task 4 (money and tax).
 
 ## Known risks / follow-ups
 

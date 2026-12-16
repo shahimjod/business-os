@@ -139,15 +139,15 @@ business-os/
 - Produces: `withTenant<T>(tenantId: string, fn: (tx: AppTx) => Promise<T>): Promise<T>` — transaction on `appDb`, first statement `select set_config('app.tenant_id', $1, true)`, then `fn`. `type AppTx` = the Drizzle transaction type. `withoutTenant<T>(fn: (tx: AppTx) => Promise<T>)` for global/auth tables only.
 - `rls.sql`: `DO $$ … $$` block that, for every `public` table with a `tenant_id` column, runs `ENABLE ROW LEVEL SECURITY`, `FORCE ROW LEVEL SECURITY`, `DROP POLICY IF EXISTS tenant_isolation`, and `CREATE POLICY tenant_isolation USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (same)`. Idempotent.
 
-- [ ] **Step 1: Failing tests** in `rls.int.test.ts`, generated per table from `information_schema` so future tables are covered automatically:
+- [x] **Step 1: Failing tests** in `rls.int.test.ts`, generated per table from `information_schema` so future tables are covered automatically:
   - `it.each(tenantTables)('%s: tenant B cannot read tenant A rows')` — owner inserts a minimal row for tenant A via a per-table fixture factory map (the test fails loudly if a tenant table has no factory); `withTenant(B, …count(*))` → `0`; `withTenant(A, …)` → `1`.
   - `it.each(tenantTables)('%s: cannot insert row for another tenant')` — inside `withTenant(B)`, insert with `tenant_id = A` rejects with `new row violates row-level security policy`.
   - `'reused pooled connection outside withTenant sees no rows'` — `appDb(url, { max: 1 })`; run `withTenant(A, …)`; then bare `select count(*) from memberships` on the same pool → `0`.
   - `'every tenant table has RLS forced'` — `select relname from pg_class where relrowsecurity and relforcerowsecurity` ⊇ tenantTables.
-- [ ] **Step 2:** Run `pnpm --filter @orbit/core test:int` → FAIL.
-- [ ] **Step 3:** Implement `rls.sql` (wired into `migrate`) and `with-tenant.ts`.
-- [ ] **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(core): forced RLS tenant isolation and withTenant`.
+- [x] **Step 2:** Run `pnpm --filter @orbit/core test:int` → FAIL.
+- [x] **Step 3:** Implement `rls.sql` (wired into `migrate`) and `with-tenant.ts`.
+- [x] **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(core): forced RLS tenant isolation and withTenant`.
 
 ---
 
