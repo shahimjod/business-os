@@ -1,0 +1,13 @@
+{
+  "name": "@orbit/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "lint": "eslint src",
+    "typecheck": "tsc -p tsconfig.json",
+    "db:migrate": "node -e \"console.log(\\\"db:migrate: not implemented yet\\\")\"",
+    "db:seed": "node -e \"console.log(\\\"db:seed: not implemented yet\\\")\""
+  }
+}
