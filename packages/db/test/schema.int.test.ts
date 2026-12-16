@@ -39,4 +39,27 @@ describe("core schema", () => {
     await expect(app.query("delete from audit_log")).rejects.toThrow(/permission denied/);
     await expect(app.query("update audit_log set action='x'")).rejects.toThrow(/permission denied/);
   });
+
+  it("currencies is read-only for orbit_app", async () => {
+    await expect(app.query("insert into currencies values ('ZZZ','x',2)")).rejects.toThrow(/permission denied/);
+    await expect(app.query("update currencies set exponent=9")).rejects.toThrow(/permission denied/);
+    await expect(app.query("delete from currencies")).rejects.toThrow(/permission denied/);
+  });
+
+  it("every tenant_id table has an index leading with tenant_id", async () => {
+    const { rows } = await owner.query(`
+      select c.table_name from information_schema.columns c
+      where c.column_name = 'tenant_id' and c.table_schema = 'public'
+        and not exists (
+          select 1 from pg_index i
+          where i.indrelid = ('public.' || quote_ident(c.table_name))::regclass
+            and i.indkey[0] = (select attnum from pg_attribute a
+              where a.attrelid = i.indrelid and a.attname = 'tenant_id'))`);
+    expect(rows).toEqual([]);
+  });
+
+  it("keeps pgvector installed", async () => {
+    const { rows } = await owner.query("select 1 from pg_extension where extname='vector'");
+    expect(rows).toHaveLength(1);
+  });
 });

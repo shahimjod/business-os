@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { createdAt, id, tenantId } from "./_helpers";
 import { user } from "./auth";
 
@@ -22,7 +22,7 @@ export const roles = pgTable("roles", {
   name: text("name").notNull(),
   key: text("key", { enum: ["owner", "admin", "member", "viewer", "custom"] }).notNull(),
   isSystem: boolean("is_system").notNull().default(false),
-});
+}, (t) => [index("roles_tenant_idx").on(t.tenantId)]);
 
 export const rolePermissions = pgTable(
   "role_permissions",
@@ -34,7 +34,7 @@ export const rolePermissions = pgTable(
     permission: text("permission").notNull(),
     scope: text("scope", { enum: ["own", "team", "all"] }).notNull(),
   },
-  (t) => [unique().on(t.roleId, t.permission)],
+  (t) => [unique().on(t.tenantId, t.roleId, t.permission)],
 );
 
 export const membershipRoles = pgTable("membership_roles", {
@@ -43,14 +43,14 @@ export const membershipRoles = pgTable("membership_roles", {
   tenantId: tenantId(),
   membershipId: uuid("membership_id").notNull().references(() => memberships.id, { onDelete: "cascade" }),
   roleId: uuid("role_id").notNull().references(() => roles.id, { onDelete: "cascade" }),
-});
+}, (t) => [index("membership_roles_tenant_idx").on(t.tenantId)]);
 
 export const teams = pgTable("teams", {
   id: id(),
   createdAt: createdAt(),
   tenantId: tenantId(),
   name: text("name").notNull(),
-});
+}, (t) => [index("teams_tenant_idx").on(t.tenantId)]);
 
 export const teamMembers = pgTable(
   "team_members",
@@ -61,7 +61,7 @@ export const teamMembers = pgTable(
     teamId: uuid("team_id").notNull().references(() => teams.id, { onDelete: "cascade" }),
     userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   },
-  (t) => [unique().on(t.teamId, t.userId)],
+  (t) => [unique().on(t.tenantId, t.teamId, t.userId)],
 );
 
 export const invitations = pgTable(
@@ -78,5 +78,5 @@ export const invitations = pgTable(
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
   },
-  (t) => [check("invitations_email_lowercase", sql`${t.email} = lower(${t.email})`)],
+  (t) => [index("invitations_tenant_idx").on(t.tenantId), check("invitations_email_lowercase", sql`${t.email} = lower(${t.email})`)],
 );

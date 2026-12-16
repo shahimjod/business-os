@@ -33,7 +33,9 @@ export const outboxEvents = pgTable(
     attempts: integer("attempts").notNull().default(0),
     lastError: text("last_error"),
   },
-  (t) => [index("outbox_events_pending_idx").on(t.createdAt).where(sql`${t.processedAt} is null`)],
+  (t) => [
+    index("outbox_events_tenant_created_idx").on(t.tenantId, t.createdAt),
+    index("outbox_events_pending_idx").on(t.createdAt).where(sql`${t.processedAt} is null`)],
 );
 
 export const activities = pgTable(

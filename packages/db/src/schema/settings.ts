@@ -1,4 +1,4 @@
-import { boolean, char, integer, jsonb, pgTable, smallint, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { index, boolean, char, integer, jsonb, pgTable, smallint, text, timestamp, unique } from "drizzle-orm/pg-core";
 import { createdAt, id, tenantId } from "./_helpers";
 
 export const fieldDefinitions = pgTable(
@@ -48,4 +48,4 @@ export const taxRates = pgTable("tax_rates", {
   regionTag: text("region_tag"),
   reverseCharge: boolean("reverse_charge").notNull().default(false),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
-});
+}, (t) => [index("tax_rates_tenant_idx").on(t.tenantId)]);
