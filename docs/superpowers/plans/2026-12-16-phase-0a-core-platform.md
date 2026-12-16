@@ -168,7 +168,7 @@ business-os/
   - `computeDocument(lines: Array<Parameters<typeof computeLine>[0]>, mode: 'per_line' | 'per_document'): Totals`
   - Default rounding `half_even`. Compound taxes apply to net + preceding non-compound taxes, in array order.
 
-- [ ] **Step 1: Failing tests** (exact values):
+- [x] **Step 1: Failing tests** (exact values):
   - `parseMoney('19.99','USD').amount` → `1999n`; `parseMoney('1500','JPY').amount` → `1500n`; `parseMoney('1.5','JPY')` throws; `parseMoney('2.125','KWD').amount` → `2125n`.
   - `formatMoney({amount: 2125n, currency:'KWD'})` contains `2.125`; `formatMoney({amount:1500n, currency:'JPY'})` contains `1,500` and no `.`.
   - `addMoney(usd, eur)` throws `CurrencyMismatchError`.
@@ -176,10 +176,10 @@ business-os/
   - Inclusive 20%: unit 12.00 USD × 1 → gross `1200n`, net `1000n`, tax `200n`.
   - Compound: 10% then compound 5% on 100.00 USD → taxByRate `1000n` and `550n`, tax `1550n`.
   - Rounding: 3 lines of 0.10 USD at 7.5% — `per_line` tax `3n`; `per_document` tax `2n`.
-- [ ] **Step 2:** Run `pnpm --filter @orbit/core test` → FAIL.
-- [ ] **Step 3:** Implement with `bigint` arithmetic only; helper `roundDiv(num: bigint, den: bigint, mode): bigint`.
-- [ ] **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(core): bigint money and tax computation`.
+- [x] **Step 2:** Run `pnpm --filter @orbit/core test` → FAIL.
+- [x] **Step 3:** Implement with `bigint` arithmetic only; helper `roundDiv(num: bigint, den: bigint, mode): bigint`.
+- [x] **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(core): bigint money and tax computation`.
 
 ---
 
