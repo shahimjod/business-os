@@ -3,7 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "main": "src/index.ts",
+  "exports": {
+    "./service": "./src/service.ts",
+    "./events": "./src/events.ts"
+  },
   "scripts": {
     "lint": "eslint src",
     "typecheck": "tsc -p tsconfig.json"

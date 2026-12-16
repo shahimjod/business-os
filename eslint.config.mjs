@@ -8,8 +8,12 @@ const boundary = {
       message: "Modules may not import apps.",
     },
     {
-      group: ["@orbit/module-*/*", "!@orbit/module-*/service", "!@orbit/module-*/events"],
+      regex: "^@orbit/module-[^/]+$|^@orbit/module-[^/]+/(?!service$|events$)",
       message: "Modules may import other modules only via their service/events entry points.",
+    },
+    {
+      group: ["../../*/src/*", "**/modules/*/src/*"],
+      message: "No relative imports into another module.",
     },
   ],
 };
