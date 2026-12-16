@@ -121,11 +121,11 @@ business-os/
 - `migrate.ts`: `migrate(opts: { url: string }): Promise<void>` — drizzle migrations, then executes `src/rls.sql`. Create `src/rls.sql` in this task containing only a comment; Task 3 fills it.
 - `seed.ts`: `seedCurrencies(db)` upserts the ISO 4217 list with exponents (must include USD 2, EUR 2, GBP 2, JPY 0, KWD 3, INR 2, AED 2).
 
-- [ ] **Step 1: Failing test** `schema.int.test.ts`: after global setup migrates `orbit_test`, `select table_name from information_schema.columns where column_name='tenant_id'` contains every tenant table above; `currencies` row `JPY` has `exponent = 0`.
-- [ ] **Step 2:** Run `pnpm --filter @orbit/db test:int` → FAIL (tables missing).
-- [ ] **Step 3:** Implement schema, generate migration (`drizzle-kit generate`), `migrate.ts`, `seed.ts`, global setup (drop+recreate `public` schema in `orbit_test` as owner, re-grant, migrate, seed).
-- [ ] **Step 4:** Run test → PASS. Also `pnpm db:migrate && pnpm db:seed` against `orbit` → no errors.
-- [ ] **Step 5:** Commit `feat(db): core schema, migrations, currency seed`.
+- [x] **Step 1: Failing test** `schema.int.test.ts`: after global setup migrates `orbit_test`, `select table_name from information_schema.columns where column_name='tenant_id'` contains every tenant table above; `currencies` row `JPY` has `exponent = 0`.
+- [x] **Step 2:** Run `pnpm --filter @orbit/db test:int` → FAIL (tables missing).
+- [x] **Step 3:** Implement schema, generate migration (`drizzle-kit generate`), `migrate.ts`, `seed.ts`, global setup (drop+recreate `public` schema in `orbit_test` as owner, re-grant, migrate, seed).
+- [x] **Step 4:** Run test → PASS. Also `pnpm db:migrate && pnpm db:seed` against `orbit` → no errors.
+- [x] **Step 5:** Commit `feat(db): core schema, migrations, currency seed`.
 
 ---
 
