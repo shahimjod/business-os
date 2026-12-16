@@ -22,7 +22,7 @@ _Last updated: 2026-12-16 (end of day)_
 | 8 | Authentication and signup | done | 350e66f, eadc6b6 | Better Auth on hand-written tables, Argon2id, verified email; signup creates org in one tx; user_memberships SECURITY DEFINER; web env allow-list (no owner/worker creds); anti-enumeration on duplicate signup |
 | 9 | Members, invitations, roles, teams, org switching | review | 5cd21a0 (branch phase-0a/t9, unmerged) | security review done: 0 Critical, 1 Important (I1), 5 Minor — fix round 1 pending |
 | 10 | Org settings, currencies, tax rates | done | d057b63 | org profile (tz, fiscal month, base currency), currency enable/disable, tax rates CRUD + archive; all audited |
-| 11 | Design system v1 | fixing | 8d6f2c4 (branch phase-0a/t11, unmerged) | review: 1 Critical (invisible focus ring) + 6 Important; fix round 1 running |
+| 11 | Design system v1 | review | 8d6f2c4, fc0c09d (branch phase-0a/t11, unmerged) | fix round 1 committed (F1–F7, unit 87/87); scoped re-review pending |
 | 12 | App shell, auth pages, home, command palette | pending | | |
 | 13 | Settings screens and e2e isolation | pending | | |
 | 14 | CI and developer docs | pending | | |
@@ -33,7 +33,7 @@ _Last updated: 2026-12-16 (end of day)_
 
 ## Next step
 
-See **End-of-day checkpoint** below: finish Task 11 fix round and Task 9 security review, merge T9 then T11, migration 0009, then Task 12.
+See **End-of-day checkpoint** below: re-review Task 11 fixes, Task 9 fix round 1 (I1), merge T9 then T11, migration 0009, then Task 12.
 
 ## Known risks / follow-ups
 
@@ -50,7 +50,7 @@ See **End-of-day checkpoint** below: finish Task 11 fix round and Task 9 securit
 | Task | Branch / worktree | Commit | State at stop | Exact next step |
 |---|---|---|---|---|
 | 9 Members, invitations, roles, teams, switching | `phase-0a/t9` · `D:/claude projects/business-os-wt/t9` · test DB `orbit_test_b1` | `5cd21a0` (1 ahead of main) | implementation done (int 61/61); **security review DONE: 0 Critical, 1 Important** — I1: a second pending invitation lets a removed member rejoin within 7 days; plus M1 (no event on already_member accept), M3 (lock target membership) | fix round 1 in the t9 worktree (new engineer dispatch with task-9-review.md I1, M1, M3): revoke other pending invitations for the email on accept and on removeMember (+ test), emit event on already_member accept, FOR UPDATE on target membership; then scoped re-review; when clean → merge into `phase-0a-core-platform`, full suite, docs |
-| 11 Design system v1 | `phase-0a/t11` · `D:/claude projects/business-os-wt/t11` · test DB `orbit_test` | `8d6f2c4` (1 ahead) + **uncommitted fix-round edits** (`packages/ui/src/tokens.css`, …) | **fix round 1 running** (sonnet): F1 invisible focus ring (Critical), F2–F7 contrast/combobox/table range/unused `geist` dep | if the engineer committed `fix(ui): …` → scoped re-review of `8d6f2c4..HEAD`; if the worktree still has uncommitted edits and no commit → inspect `git -C ../business-os-wt/t11 diff`, resume the fix round (do not discard) |
+| 11 Design system v1 | `phase-0a/t11` · `D:/claude projects/business-os-wt/t11` · test DB `orbit_test` | `8d6f2c4`, `fc0c09d` (2 ahead, worktree clean) | **fix round 1 committed** (F1–F7; unit 87/87; focus ring now proven by a Tailwind compile test) | scoped re-review of `8d6f2c4..fc0c09d` (reviewer, sonnet) against task-11-review.md F1–F7; when clean → merge after T9 |
 | 10 Org settings | `phase-0a/t10` | `d057b63` | **merged** (fast-forward) | remove worktree after the wave: `git worktree remove ../business-os-wt/t10` |
 
 Merge order still to do: **T9, then T11** (T11 brings `pnpm-lock.yaml` changes → `pnpm install`, then full suite).
@@ -84,4 +84,4 @@ Lane DBs `orbit_test_b1` / `orbit_test_b2` live in the Postgres volume; they sur
 1. Start Docker Desktop; `pnpm services:up`.
 2. Follow `CLAUDE.md` session start (PROJECT_STATUS, TASK_TRACKER, `git status`, `git worktree list`, ledger `.superpowers/sdd/2026-12-16-phase-0a-core-platform/progress.md`).
 3. Check each worktree: `git -C ../business-os-wt/t9 status`, `git -C ../business-os-wt/t11 status` and the review/report files for Tasks 9 and 11.
-4. Continue: finish T11 fix round + re-review; T9 security-review verdict (+ fix round); merge T9 then T11; follow-up migration 0009; QA regression run; then Task 12.
+4. Continue: T11 re-review; T9 security-review verdict (+ fix round); merge T9 then T11; follow-up migration 0009; QA regression run; then Task 12.
