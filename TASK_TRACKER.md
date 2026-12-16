@@ -19,9 +19,9 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | 6 | Mutation kernel (audit + outbox) | done | — | engineer | reviewer | a04ba34 | 3, 5 |
 | 7 | Worker and outbox dispatcher | done | — | engineer | reviewer | 5ec797f, 1d199dc | 6 |
 | 8 | Authentication and signup | done | — | engineer (opus) | security-reviewer (opus), reviewer | 350e66f, eadc6b6 | 5, 6 |
-| 9 | Members, invitations, roles, teams, org switching | pending | B / lane B1 (`org/src/members/*`) | engineer | security-reviewer | | 8 |
-| 10 | Org settings, currencies, tax rates | pending | B / lane B2 (`org/src/settings/*`) | engineer | reviewer | | 4, 8 |
-| 11 | Design system v1 | pending | A / lane A1 (`packages/ui/**`) | engineer | reviewer | | 1 |
+| 9 | Members, invitations, roles, teams, org switching | in progress | B / lane B1 (`org/src/members/*`) | engineer | security-reviewer | | 8 |
+| 10 | Org settings, currencies, tax rates | done | B / lane B2 (`org/src/settings/*`) | engineer | reviewer | d057b63 | 4, 8 |
+| 11 | Design system v1 | review | A / lane A1 (`packages/ui/**`) | engineer | reviewer | | 1 |
 | 12 | App shell, auth pages, home, command palette | pending | C | engineer (opus) | reviewer + qa-engineer | | 8, 9, 10, 11 |
 | 13 | Settings screens and e2e isolation | pending | D | engineer | security-reviewer + qa-engineer | | 9, 10, 12 |
 | 14 | CI and developer docs | pending | E | engineer | reviewer | | all |
@@ -69,6 +69,11 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 - duplicate-email test in apps/web (module may not import apps) — none.
 - M3 elevated to Important — web loading owner/worker DB creds from root .env violates global constraint "web never holds owner or worker credentials" — fix in round 1.
 - M4 (btrim in email CHECK) folded into round 1 — closes the spec partial — one migration.
+
+## Follow-ups scheduled
+
+- Tax-rate name race: partial unique index (tenant_id, lower(name)) WHERE archived_at IS NULL + 23505 mapping — after Task 9 lane merges.
+- Task 12 must: compile packages/ui tailwind.css (@source), load Geist / Geist Mono, add theme flash-prevention script.
 
 ## Deferred issues (minor; triaged in the final branch review)
 
@@ -132,3 +137,9 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 | 8 | 0007 CHECK not NOT VALID — fails on existing padded emails (none exist pre-launch) |
 | 8 | invitations email CHECK lacks btrim (Task 9 owner should align) |
 | 8 | owner/worker creds already in shell env still inherited by web process (deploy concern) |
+| 10 | base-currency auto-enable writes tenant_currencies without its own audit/event |
+| 10 | setCurrencyEnabled audits/emits on no-ops |
+| 10 | org.settings.updated `changed` lists submitted keys, not changed ones |
+| 10 | tenant_currencies join relies on RLS alone (no tenant predicate) |
+| 10 | when tax-rate partial unique index lands, map 23505 → tax_rate_name_taken |
+| 10 | test gaps (re-enable base currency, UTC accepted, empty update) |

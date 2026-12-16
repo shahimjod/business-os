@@ -20,9 +20,9 @@ _Last updated: 2026-12-16_
 | 6 | Mutation kernel (audit + outbox) | done | a04ba34 | defineMutation/defineQuery; atomic audit + outbox; bigint-safe jsonb serializer |
 | 7 | Worker and outbox dispatcher | done | 5ec797f, 1d199dc | LISTEN/NOTIFY + 2s poll, SKIP LOCKED claim per event, 30s handler timeout, exponential backoff (available_at), clean shutdown; pg-boss deferred to 0B |
 | 8 | Authentication and signup | done | 350e66f, eadc6b6 | Better Auth on hand-written tables, Argon2id, verified email; signup creates org in one tx; user_memberships SECURITY DEFINER; web env allow-list (no owner/worker creds); anti-enumeration on duplicate signup |
-| 9 | Members, invitations, roles, teams, org switching | pending | | |
-| 10 | Org settings, currencies, tax rates | pending | | |
-| 11 | Design system v1 | pending | | |
+| 9 | Members, invitations, roles, teams, org switching | in progress | | |
+| 10 | Org settings, currencies, tax rates | done | d057b63 | org profile (tz, fiscal month, base currency), currency enable/disable, tax rates CRUD + archive; all audited |
+| 11 | Design system v1 | review | | |
 | 12 | App shell, auth pages, home, command palette | pending | | |
 | 13 | Settings screens and e2e isolation | pending | | |
 | 14 | CI and developer docs | pending | | |

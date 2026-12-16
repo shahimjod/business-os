@@ -298,9 +298,9 @@ business-os/
   - `listCurrencies()` (all with `enabled` flag), `setCurrencyEnabled({ code, enabled })` — disabling the base currency → `ConflictError('base_currency')`.
   - `listTaxRates({ includeArchived?: boolean })`, `createTaxRate({ name, rateBps: 0..100000, inclusive, compound, regionTag?, reverseCharge })`, `updateTaxRate({ id, ...partial })`, `archiveTaxRate({ id })`, `restoreTaxRate({ id })`.
 
-- [ ] **Step 1: Failing tests:** invalid time zone → `ValidationError`; unknown currency → `ValidationError`; disabling base currency → `base_currency`; tax rate create/update/archive each audited with before/after; archived excluded unless `includeArchived`.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(org): organization profile, currencies, tax rates`.
+- [x] **Step 1: Failing tests:** invalid time zone → `ValidationError`; unknown currency → `ValidationError`; disabling base currency → `base_currency`; tax rate create/update/archive each audited with before/after; archived excluded unless `includeArchived`.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(org): organization profile, currencies, tax rates`.
 
 ---
 
