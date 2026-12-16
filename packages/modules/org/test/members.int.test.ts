@@ -1,0 +1,348 @@
+import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import pg from "pg";
+import { and, eq } from "drizzle-orm";
+import { appDb, auditLog, invitations, memberships, outboxEvents, roles, type Db } from "@orbit/db";
+import { ConflictError, defaultRoleGrants, ForbiddenError, NotFoundError, ValidationError, withTenant, type Grant, type RequestContext } from "@orbit/core";
+import { setAppDb } from "@orbit/core/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  acceptInvitation,
+  changeMemberRole,
+  createOrganization,
+  inviteMember,
+  listInvitations,
+  listMembers,
+  listMyOrganizations,
+  removeMember,
+  revokeInvitation,
+  switchOrganization,
+} from "../src/service";
+
+process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
+
+let owner: pg.Pool;
+let db: Db;
+let seq = 0;
+const ALL: Grant[] = [{ permission: "*", scope: "all" }];
+type Key = "owner" | "admin" | "member" | "viewer";
+type Org = { tenantId: string; ownerId: string; ownerCtx: RequestContext; role: Record<Key, string> };
+
+const newUser = async (email?: string): Promise<{ id: string; email: string }> => {
+  const id = `mem-${++seq}-${Date.now()}`;
+  const e = email ?? `${id}@x.com`;
+  await owner.query(`insert into "user" (id, name, email) values ($1, $2, $3)`, [id, `Name ${id}`, e]);
+  return { id, email: e };
+};
+const ctxOf = (userId: string, tenantId: string, grants: Grant[] = ALL): RequestContext => ({ userId, tenantId, grants, teamUserIds: [], via: "ui" });
+
+async function org(): Promise<Org> {
+  const u = await newUser();
+  const { tenantId } = await createOrganization({ userId: u.id, name: `Org ${u.id}` });
+  const rs = await withTenant(tenantId, (tx) => tx.select().from(roles));
+  const role = Object.fromEntries(rs.map((r) => [r.key, r.id])) as Record<Key, string>;
+  return { tenantId, ownerId: u.id, ownerCtx: ctxOf(u.id, tenantId), role };
+}
+
+/** Invites a fresh user with the given role and accepts; returns the user id. */
+async function join(o: Org, key: Key): Promise<string> {
+  const u = await newUser();
+  const { token } = await inviteMember(o.ownerCtx, { email: u.email, roleId: o.role[key] });
+  await acceptInvitation(ctxOf(u.id, o.tenantId, []), { token });
+  return u.id;
+}
+
+const invitationRow = (tenantId: string, id: string) =>
+  withTenant(tenantId, (tx) => tx.select().from(invitations).where(eq(invitations.id, id))).then((r) => r[0]!);
+const events = (tenantId: string, type: string) =>
+  withTenant(tenantId, (tx) => tx.select().from(outboxEvents).where(eq(outboxEvents.type, type)));
+const audits = (tenantId: string, action: string) =>
+  withTenant(tenantId, (tx) => tx.select().from(auditLog).where(eq(auditLog.action, action)));
+const membersOf = async (o: Org) => listMembers(o.ownerCtx, undefined);
+
+beforeAll(() => {
+  owner = new pg.Pool({ connectionString: process.env.DATABASE_URL_TEST_OWNER });
+  db = appDb(process.env.DATABASE_URL_TEST_APP);
+  setAppDb(db);
+});
+
+afterAll(async () => {
+  setAppDb(undefined);
+  await db.$client.end();
+  await owner.end();
+});
+
+describe("invitations", () => {
+  it("invite + accept happy path: hashed token, normalized email, membership with role, audit and events", async () => {
+    const o = await org();
+    const u = await newUser();
+    const { invitationId, token } = await inviteMember(o.ownerCtx, { email: `  ${u.email.toUpperCase()} `, roleId: o.role.member });
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+    const row = await invitationRow(o.tenantId, invitationId);
+    expect(row.email).toBe(u.email);
+    expect(row.tokenHash).toBe(createHash("sha256").update(token).digest("hex"));
+    expect(Math.abs(row.expiresAt.getTime() - (Date.now() + 7 * 864e5))).toBeLessThan(60_000);
+    const [invited] = await events(o.tenantId, "org.member.invited");
+    expect(JSON.stringify(invited!.payload)).not.toContain(token);
+    expect(JSON.stringify(await audits(o.tenantId, "member.invited"))).not.toContain(token);
+    expect(await listInvitations(o.ownerCtx, undefined)).toEqual([expect.objectContaining({ id: invitationId, email: u.email })]);
+
+    expect(await acceptInvitation(ctxOf(u.id, o.tenantId, []), { token })).toEqual({ tenantId: o.tenantId });
+    expect((await invitationRow(o.tenantId, invitationId)).acceptedAt).not.toBeNull();
+    expect(await listInvitations(o.ownerCtx, undefined)).toEqual([]);
+    expect(await membersOf(o)).toContainEqual({ userId: u.id, name: `Name ${u.id}`, email: u.email, roles: ["Member"], teams: [] });
+    expect(await events(o.tenantId, "org.member.joined")).toHaveLength(1);
+    expect(await audits(o.tenantId, "member.joined")).toHaveLength(1);
+  });
+
+  it("rejects an expired token", async () => {
+    const o = await org();
+    const u = await newUser();
+    const { invitationId, token } = await inviteMember(o.ownerCtx, { email: u.email, roleId: o.role.member });
+    await withTenant(o.tenantId, (tx) =>
+      tx.update(invitations).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(invitations.id, invitationId)),
+    );
+    await expect(acceptInvitation(ctxOf(u.id, o.tenantId, []), { token })).rejects.toThrow(/invitation_invalid/);
+  });
+
+  it("rejects a reused token, and two concurrent accepts yield exactly one success", async () => {
+    const o = await org();
+    const u = await newUser();
+    const { token } = await inviteMember(o.ownerCtx, { email: u.email, roleId: o.role.member });
+    const ctx = ctxOf(u.id, o.tenantId, []);
+    const results = await Promise.allSettled([acceptInvitation(ctx, { token }), acceptInvitation(ctx, { token })]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    await expect(acceptInvitation(ctx, { token })).rejects.toThrow(ForbiddenError);
+    await expect(acceptInvitation(ctx, { token })).rejects.toThrow(/invitation_invalid/);
+    const ms = await withTenant(o.tenantId, (tx) => tx.select().from(memberships).where(eq(memberships.userId, u.id)));
+    expect(ms).toHaveLength(1);
+  });
+
+  it("rejects a revoked token", async () => {
+    const o = await org();
+    const u = await newUser();
+    const { invitationId, token } = await inviteMember(o.ownerCtx, { email: u.email, roleId: o.role.member });
+    await revokeInvitation(o.ownerCtx, { invitationId });
+    expect((await invitationRow(o.tenantId, invitationId)).revokedAt).not.toBeNull();
+    expect(await audits(o.tenantId, "invitation.revoked")).toHaveLength(1);
+    await expect(acceptInvitation(ctxOf(u.id, o.tenantId, []), { token })).rejects.toThrow(/invitation_invalid/);
+    await expect(revokeInvitation(o.ownerCtx, { invitationId })).rejects.toThrow(NotFoundError);
+  });
+
+  it("rejects acceptance by a different email and leaves the invitation usable", async () => {
+    const o = await org();
+    const u = await newUser();
+    const other = await newUser();
+    const { invitationId, token } = await inviteMember(o.ownerCtx, { email: u.email, roleId: o.role.member });
+    await expect(acceptInvitation(ctxOf(other.id, o.tenantId, []), { token })).rejects.toThrow(/invitation_invalid/);
+    expect((await invitationRow(o.tenantId, invitationId)).acceptedAt).toBeNull();
+    await expect(acceptInvitation(ctxOf(u.id, o.tenantId, []), { token })).resolves.toEqual({ tenantId: o.tenantId });
+  });
+
+  it("rejects an unknown token and a missing user", async () => {
+    await expect(acceptInvitation(ctxOf("nobody", "00000000-0000-7000-8000-000000000000", []), { token: "x".repeat(43) })).rejects.toThrow(
+      /invitation_invalid/,
+    );
+  });
+
+  it("inviting an existing active member -> already_member", async () => {
+    const o = await org();
+    const ownerEmail = (await owner.query(`select email from "user" where id = $1`, [o.ownerId])).rows[0].email as string;
+    await expect(inviteMember(o.ownerCtx, { email: ownerEmail, roleId: o.role.member })).rejects.toThrow(ConflictError);
+    await expect(inviteMember(o.ownerCtx, { email: ownerEmail, roleId: o.role.member })).rejects.toThrow(/already_member/);
+  });
+
+  it("accepting while already a member -> already_member, invitation is consumed", async () => {
+    const o = await org();
+    const u = await newUser();
+    const a = await inviteMember(o.ownerCtx, { email: u.email, roleId: o.role.member });
+    const b = await inviteMember(o.ownerCtx, { email: u.email, roleId: o.role.admin });
+    await acceptInvitation(ctxOf(u.id, o.tenantId, []), { token: a.token });
+    await expect(acceptInvitation(ctxOf(u.id, o.tenantId, []), { token: b.token })).rejects.toThrow(/already_member/);
+    expect((await invitationRow(o.tenantId, b.invitationId)).acceptedAt).not.toBeNull();
+    expect((await membersOf(o)).find((m) => m.userId === u.id)!.roles).toEqual(["Member"]);
+  });
+
+  it("a removed member who accepts a new invitation is reactivated, not duplicated", async () => {
+    const o = await org();
+    const u = await newUser();
+    const a = await inviteMember(o.ownerCtx, { email: u.email, roleId: o.role.admin });
+    await acceptInvitation(ctxOf(u.id, o.tenantId, []), { token: a.token });
+    await removeMember(o.ownerCtx, { userId: u.id, reassignToUserId: o.ownerId });
+    const b = await inviteMember(o.ownerCtx, { email: u.email, roleId: o.role.viewer });
+    await acceptInvitation(ctxOf(u.id, o.tenantId, []), { token: b.token });
+    const ms = await withTenant(o.tenantId, (tx) => tx.select().from(memberships).where(eq(memberships.userId, u.id)));
+    expect(ms.map((m) => m.status)).toEqual(["active"]);
+    expect((await membersOf(o)).find((m) => m.userId === u.id)!.roles).toEqual(["Viewer"]);
+  });
+
+  it("member role (no org.member.invite) -> ForbiddenError", async () => {
+    const o = await org();
+    const m = await join(o, "member");
+    const memberCtx = ctxOf(m, o.tenantId, defaultRoleGrants("member"));
+    await expect(inviteMember(memberCtx, { email: "z@x.com", roleId: o.role.member })).rejects.toThrow(ForbiddenError);
+    await expect(listMembers(memberCtx, undefined)).resolves.toHaveLength(2);
+  });
+
+  it("refuses a role id from another tenant", async () => {
+    const o = await org();
+    const other = await org();
+    await expect(inviteMember(o.ownerCtx, { email: "cross@x.com", roleId: other.role.member })).rejects.toThrow(NotFoundError);
+  });
+
+  it("only an owner may invite with the owner role", async () => {
+    const o = await org();
+    const admin = await join(o, "admin");
+    await expect(inviteMember(ctxOf(admin, o.tenantId), { email: "boss@x.com", roleId: o.role.owner })).rejects.toThrow(/owner_only/);
+  });
+});
+
+describe("roles and removal", () => {
+  it("demoting the sole owner -> last_owner", async () => {
+    const o = await org();
+    await expect(changeMemberRole(o.ownerCtx, { userId: o.ownerId, roleId: o.role.admin })).rejects.toThrow(/last_owner/);
+  });
+
+  it("removing the sole owner -> last_owner", async () => {
+    const o = await org();
+    const m = await join(o, "member");
+    await expect(removeMember(o.ownerCtx, { userId: o.ownerId, reassignToUserId: m })).rejects.toThrow(/last_owner/);
+  });
+
+  it("with two owners, demotion succeeds and is audited", async () => {
+    const o = await org();
+    const second = await join(o, "owner");
+    await changeMemberRole(o.ownerCtx, { userId: second, roleId: o.role.member });
+    expect((await membersOf(o)).find((m) => m.userId === second)!.roles).toEqual(["Member"]);
+    expect(await audits(o.tenantId, "member.role_changed")).toHaveLength(1);
+    expect(await events(o.tenantId, "org.member.role_changed")).toHaveLength(1);
+  });
+
+  it("two concurrent demotions of the two owners: exactly one succeeds", async () => {
+    const o = await org();
+    const second = await join(o, "owner");
+    // Hold the owners' role rows so both demotions pass their own checks before either can write:
+    // without the service's FOR UPDATE on owner memberships, both would then succeed.
+    const blocker = await owner.connect();
+    let results: PromiseSettledResult<void>[];
+    try {
+      await blocker.query("begin");
+      await blocker.query("select set_config('app.tenant_id', $1, true)", [o.tenantId]);
+      await blocker.query("select id from membership_roles where role_id = $1 for update", [o.role.owner]);
+      const both = Promise.allSettled([
+        changeMemberRole(o.ownerCtx, { userId: second, roleId: o.role.member }),
+        changeMemberRole(ctxOf(second, o.tenantId), { userId: o.ownerId, roleId: o.role.member }),
+      ]);
+      await new Promise((r) => setTimeout(r, 500));
+      await blocker.query("commit");
+      results = await both;
+    } finally {
+      blocker.release();
+    }
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    // The loser was demoted by the winner first, so it is refused as a non-owner (or as the last owner).
+    expect(results.find((r) => r.status === "rejected")).toMatchObject({ reason: { message: expect.stringMatching(/owner_only|last_owner/) } });
+    const owners = (await membersOf(o)).filter((m) => m.roles.includes("Owner"));
+    expect(owners).toHaveLength(1);
+  });
+
+  it("an admin cannot promote to owner or demote/remove an owner -> owner_only", async () => {
+    const o = await org();
+    const admin = await join(o, "admin");
+    const m = await join(o, "member");
+    const adminCtx = ctxOf(admin, o.tenantId);
+    await expect(changeMemberRole(adminCtx, { userId: m, roleId: o.role.owner })).rejects.toThrow(ForbiddenError);
+    await expect(changeMemberRole(adminCtx, { userId: m, roleId: o.role.owner })).rejects.toThrow(/owner_only/);
+    await expect(changeMemberRole(adminCtx, { userId: admin, roleId: o.role.owner })).rejects.toThrow(/owner_only/);
+    await expect(changeMemberRole(adminCtx, { userId: o.ownerId, roleId: o.role.member })).rejects.toThrow(/owner_only/);
+    await expect(removeMember(adminCtx, { userId: o.ownerId, reassignToUserId: admin })).rejects.toThrow(/owner_only/);
+    // Non-owner role changes are fine for an admin.
+    await changeMemberRole(adminCtx, { userId: m, roleId: o.role.viewer });
+  });
+
+  it("changeMemberRole refuses unknown members and roles from another tenant", async () => {
+    const o = await org();
+    const other = await org();
+    const m = await join(o, "member");
+    await expect(changeMemberRole(o.ownerCtx, { userId: other.ownerId, roleId: o.role.admin })).rejects.toThrow(NotFoundError);
+    await expect(changeMemberRole(o.ownerCtx, { userId: m, roleId: other.role.admin })).rejects.toThrow(NotFoundError);
+  });
+
+  it("removeMember validates reassignToUserId, then removes and emits reassignment", async () => {
+    const o = await org();
+    const m = await join(o, "member");
+    const outsider = await newUser();
+    await expect(removeMember(o.ownerCtx, { userId: m, reassignToUserId: m })).rejects.toThrow(ValidationError);
+    await expect(removeMember(o.ownerCtx, { userId: m, reassignToUserId: outsider.id })).rejects.toThrow(ValidationError);
+
+    await removeMember(o.ownerCtx, { userId: m, reassignToUserId: o.ownerId });
+    const [row] = await withTenant(o.tenantId, (tx) =>
+      tx.select().from(memberships).where(and(eq(memberships.userId, m), eq(memberships.tenantId, o.tenantId))),
+    );
+    expect(row!.status).toBe("removed");
+    expect((await membersOf(o)).map((x) => x.userId)).toEqual([o.ownerId]);
+    const [ev] = await events(o.tenantId, "org.member.removed");
+    expect(ev!.payload).toMatchObject({ userId: m, reassignToUserId: o.ownerId });
+    await expect(removeMember(o.ownerCtx, { userId: o.ownerId, reassignToUserId: m })).rejects.toThrow(ValidationError);
+  });
+
+  it("listMembers only returns members of the current tenant", async () => {
+    const o = await org();
+    await org();
+    expect((await membersOf(o)).map((m) => m.userId)).toEqual([o.ownerId]);
+  });
+});
+
+describe("organization switching", () => {
+  const newSession = async (userId: string): Promise<string> => {
+    const id = `sess-${++seq}-${Date.now()}`;
+    await owner.query(`insert into session (id, expires_at, token, user_id) values ($1, now() + interval '1 day', $1, $2)`, [id, userId]);
+    return id;
+  };
+  const activeTenant = async (sessionId: string) =>
+    (await owner.query(`select active_tenant_id from session where id = $1`, [sessionId])).rows[0].active_tenant_id as string | null;
+
+  it("lists my organizations and switches the current session to one", async () => {
+    const a = await org();
+    const b = await org();
+    const u = await join(a, "member");
+    const inv = await inviteMember(b.ownerCtx, {
+      email: (await owner.query(`select email from "user" where id = $1`, [u])).rows[0].email,
+      roleId: b.role.admin,
+    });
+    await acceptInvitation(ctxOf(u, b.tenantId, []), { token: inv.token });
+
+    const mine = await listMyOrganizations(ctxOf(u, a.tenantId, []), undefined);
+    expect(mine.map((x) => x.tenantId).sort()).toEqual([a.tenantId, b.tenantId].sort());
+    expect(mine.find((x) => x.tenantId === b.tenantId)!.roles).toEqual(["admin"]);
+
+    const sid = await newSession(u);
+    expect(await switchOrganization(ctxOf(u, a.tenantId, []), { tenantId: b.tenantId, sessionId: sid })).toEqual({ tenantId: b.tenantId });
+    expect(await activeTenant(sid)).toBe(b.tenantId);
+  });
+
+  it("switching to a tenant without membership -> ForbiddenError", async () => {
+    const a = await org();
+    const b = await org();
+    const sid = await newSession(a.ownerId);
+    await expect(switchOrganization(a.ownerCtx, { tenantId: b.tenantId, sessionId: sid })).rejects.toThrow(ForbiddenError);
+    expect(await activeTenant(sid)).toBeNull();
+  });
+
+  it("cannot switch another user's session", async () => {
+    const a = await org();
+    const b = await org();
+    const sid = await newSession(b.ownerId);
+    await expect(switchOrganization(a.ownerCtx, { tenantId: a.tenantId, sessionId: sid })).rejects.toThrow(ForbiddenError);
+    expect(await activeTenant(sid)).toBeNull();
+  });
+
+  it("a removed member cannot switch to that tenant", async () => {
+    const a = await org();
+    const m = await join(a, "member");
+    await removeMember(a.ownerCtx, { userId: m, reassignToUserId: a.ownerId });
+    const sid = await newSession(m);
+    await expect(switchOrganization(ctxOf(m, a.tenantId, []), { tenantId: a.tenantId, sessionId: sid })).rejects.toThrow(ForbiddenError);
+  });
+});
