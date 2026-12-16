@@ -1,0 +1,39 @@
+# Project Status
+
+_Last updated: 2026-12-16_
+
+**Current phase:** 0A — Core platform skeleton
+**Branch:** `phase-0a-core-platform`
+**Plan:** `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
+**Execution mode:** subagent-driven (implementer + reviewer per task, final whole-branch review)
+
+## Phase 0A tasks
+
+| # | Task | Status | Commits | Notes |
+|---|---|---|---|---|
+| 1 | Monorepo, toolchain, local services | pending | | |
+| 2 | Core schema and migrations | pending | | |
+| 3 | RLS and tenant transactions | pending | | |
+| 4 | Money and tax | pending | | |
+| 5 | RBAC | pending | | |
+| 6 | Mutation kernel (audit + outbox) | pending | | |
+| 7 | Worker and outbox dispatcher | pending | | |
+| 8 | Authentication and signup | pending | | |
+| 9 | Members, invitations, roles, teams, org switching | pending | | |
+| 10 | Org settings, currencies, tax rates | pending | | |
+| 11 | Design system v1 | pending | | |
+| 12 | App shell, auth pages, home, command palette | pending | | |
+| 13 | Settings screens and e2e isolation | pending | | |
+| 14 | CI and developer docs | pending | | |
+
+## Blocked
+
+- None.
+
+## Next step
+
+Dispatch Task 1.
+
+## Known risks / follow-ups
+
+- Better Auth / Next.js 16 APIs written without current docs (context7 needs `/mcp` auth); adjust in Task 8 if APIs differ.
