@@ -17,3 +17,8 @@ export { allPermissions, registerPermissions, type Grant, type Scope } from "./r
 export { can } from "./rbac/can";
 export { scopeFilter } from "./rbac/scope";
 export { defaultRoleGrants } from "./rbac/default-roles";
+export { defineMutation, defineQuery } from "./kernel/mutation";
+export { writeAudit, type AuditEntry } from "./kernel/audit";
+export { emitEvent } from "./kernel/outbox";
+export type { RequestContext } from "./kernel/context";
+export { ForbiddenError, NotFoundError, ValidationError, ConflictError } from "./kernel/errors";
