@@ -4,7 +4,7 @@ import { ownerDb, type Db } from "./client";
 import { currencies } from "./schema";
 
 // ISO 4217 active codes: code, exponent, name.
-const ISO: [string, number, string][] = [
+export const ISO_CURRENCIES: [string, number, string][] = [
   ["AED",2,"UAE Dirham"],["AFN",2,"Afghani"],["ALL",2,"Lek"],["AMD",2,"Armenian Dram"],["ANG",2,"Netherlands Antillean Guilder"],
   ["AOA",2,"Kwanza"],["ARS",2,"Argentine Peso"],["AUD",2,"Australian Dollar"],["AWG",2,"Aruban Florin"],["AZN",2,"Azerbaijan Manat"],
   ["BAM",2,"Convertible Mark"],["BBD",2,"Barbados Dollar"],["BDT",2,"Taka"],["BGN",2,"Bulgarian Lev"],["BHD",3,"Bahraini Dinar"],
@@ -41,7 +41,7 @@ const ISO: [string, number, string][] = [
 export async function seedCurrencies(db: Db): Promise<void> {
   await db
     .insert(currencies)
-    .values(ISO.map(([code, exponent, name]) => ({ code, exponent, name })))
+    .values(ISO_CURRENCIES.map(([code, exponent, name]) => ({ code, exponent, name })))
     .onConflictDoUpdate({ target: currencies.code, set: { name: sql`excluded.name`, exponent: sql`excluded.exponent` } });
 }
 
@@ -50,5 +50,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const db = ownerDb();
   await seedCurrencies(db);
   await db.$client.end();
-  console.log(`seeded ${ISO.length} currencies`);
+  console.log(`seeded ${ISO_CURRENCIES.length} currencies`);
 }

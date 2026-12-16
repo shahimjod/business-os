@@ -1,4 +1,4 @@
 export * from "./schema";
 export * from "./client";
 export { migrate } from "./migrate";
-export { seedCurrencies } from "./seed";
+export { seedCurrencies, ISO_CURRENCIES } from "./seed";
