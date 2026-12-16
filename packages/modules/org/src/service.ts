@@ -89,3 +89,6 @@ async function create(userId: string, name: string, baseSlug: string): Promise<{
     return { tenantId };
   });
 }
+
+export * from "./members/service";
+export * from "./settings/service";
