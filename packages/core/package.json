@@ -6,6 +6,16 @@
   "main": "src/index.ts",
   "scripts": {
     "lint": "eslint src",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test:int": "vitest run --project int --root ../.. packages/core"
+  },
+  "dependencies": {
+    "@orbit/db": "workspace:*",
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
+    "@types/node": "^20.19.43"
   }
 }
