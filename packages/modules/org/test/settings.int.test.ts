@@ -178,3 +178,32 @@ describe("tax rates", () => {
     expect((await listTaxRates(ctx, { includeArchived: true })).some((x) => x.id === theirs.id)).toBe(false);
   });
 });
+
+describe("tax rate name uniqueness (db index)", () => {
+  const settle = (ps: Promise<unknown>[]) => Promise.allSettled(ps);
+
+  it("concurrent creates differing only by case: one wins, other tax_rate_name_taken", async () => {
+    const r = await settle([createTaxRate(ctx, { ...rate, name: "RaceVAT" }), createTaxRate(ctx, { ...rate, name: "racevat" })]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    const bad = r.find((x): x is PromiseRejectedResult => x.status === "rejected")!;
+    expect(bad.reason).toBeInstanceOf(ConflictError);
+    expect(String(bad.reason.message)).toMatch(/tax_rate_name_taken/);
+  });
+
+  it("same name allowed in another tenant; archived name reusable; restore into taken name conflicts", async () => {
+    await createTaxRate(other, { ...rate, name: "Reuse" });
+    const a = await createTaxRate(ctx, { ...rate, name: "Reuse" });
+    await archiveTaxRate(ctx, { id: a.id });
+    await createTaxRate(ctx, { ...rate, name: "reuse" });
+    await expect(restoreTaxRate(ctx, { id: a.id })).rejects.toThrow(/tax_rate_name_taken/);
+  });
+
+  it("db index maps a racing restore/rename to tax_rate_name_taken", async () => {
+    const a = await createTaxRate(ctx, { ...rate, name: "RaceA" });
+    await archiveTaxRate(ctx, { id: a.id });
+    const b = await createTaxRate(ctx, { ...rate, name: "RaceB" });
+    const r = await settle([restoreTaxRate(ctx, { id: a.id }), updateTaxRate(ctx, { id: b.id, name: "RaceA" })]);
+    expect(r.filter((x) => x.status === "fulfilled").length).toBeLessThanOrEqual(1);
+    for (const x of r) if (x.status === "rejected") expect(String(x.reason.message)).toMatch(/tax_rate_name_taken/);
+  });
+});

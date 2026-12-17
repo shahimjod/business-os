@@ -137,4 +137,23 @@ describe("teams", () => {
     const o = await org();
     await expect(createTeam(ctxOf(o.ownerId, o.tenantId, defaultRoleGrants("member")), { name: "Z" })).rejects.toThrow(ForbiddenError);
   });
+
+  it("concurrent creates with same name (case-insensitive): one wins, other team_name_taken", async () => {
+    const o = await org();
+    const r = await Promise.allSettled([createTeam(o.ctx, { name: "Ops" }), createTeam(o.ctx, { name: "ops" })]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    const bad = r.find((x): x is PromiseRejectedResult => x.status === "rejected")!;
+    expect(bad.reason).toBeInstanceOf(ConflictError);
+    expect(String(bad.reason.message)).toMatch(/team_name_taken/);
+  });
+
+  it("concurrent rename into the same name: one wins, other team_name_taken", async () => {
+    const o = await org();
+    const a = await createTeam(o.ctx, { name: "A1" });
+    const b = await createTeam(o.ctx, { name: "B1" });
+    const r = await Promise.allSettled([renameTeam(o.ctx, { teamId: a.teamId, name: "Same" }), renameTeam(o.ctx, { teamId: b.teamId, name: "SAME" })]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    const bad = r.find((x): x is PromiseRejectedResult => x.status === "rejected")!;
+    expect(String(bad.reason.message)).toMatch(/team_name_taken/);
+  });
 });

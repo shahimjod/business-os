@@ -401,6 +401,17 @@ export const removeMember = defineMutation({
 
 // ---------------------------------------------------------------- teams
 
+// Backstop for the check-then-write race: the unique index (migration 0009) rejects the loser.
+const teamNameRace = async <T>(p: Promise<T>): Promise<T> => {
+  try {
+    return await p;
+  } catch (e) {
+    const c = (e as { cause?: { code?: string; constraint?: string } }).cause;
+    if (c?.code === "23505" && c.constraint === "teams_tenant_name_uq") throw new ConflictError("team_name_taken");
+    throw e;
+  }
+};
+
 async function assertTeamNameFree(tx: AppTx, name: string, exceptId?: string): Promise<void> {
   // shortcut: app-level check only (no unique index on lower(name)), so two concurrent creates can race; add an index if that matters.
   const taken = await tx
@@ -422,7 +433,7 @@ export const createTeam = defineMutation({
   input: createTeamInput,
   run: async ({ tx, ctx, input, audit, emit }) => {
     await assertTeamNameFree(tx, input.name);
-    const [t] = await tx.insert(teams).values({ tenantId: ctx.tenantId, name: input.name }).returning({ id: teams.id, name: teams.name });
+    const [t] = await teamNameRace(tx.insert(teams).values({ tenantId: ctx.tenantId, name: input.name }).returning({ id: teams.id, name: teams.name }));
     audit({ action: "team.created", entityType: "team", entityId: t!.id, after: t });
     const event: OrgTeamChanged = { teamId: t!.id, name: t!.name };
     emit(ORG_TEAM_CREATED, event);
@@ -437,7 +448,7 @@ export const renameTeam = defineMutation({
   run: async ({ tx, input, audit, emit }) => {
     const before = await tenantTeam(tx, input.teamId);
     await assertTeamNameFree(tx, input.name, before.id);
-    await tx.update(teams).set({ name: input.name }).where(eq(teams.id, before.id));
+    await teamNameRace(tx.update(teams).set({ name: input.name }).where(eq(teams.id, before.id)));
     audit({ action: "team.renamed", entityType: "team", entityId: before.id, before, after: { id: before.id, name: input.name } });
     const event: OrgTeamChanged = { teamId: before.id, name: input.name };
     emit(ORG_TEAM_RENAMED, event);

@@ -64,6 +64,13 @@
       "when": 1797422487253,
       "tag": "0008_invitation_by_token_hash",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797483363448,
+      "tag": "0009_unique_tax_rate_and_team_names",
+      "breakpoints": true
     }
   ]
 }

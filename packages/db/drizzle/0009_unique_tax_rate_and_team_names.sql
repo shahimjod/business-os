@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "teams_tenant_name_uq" ON "teams" USING btree ("tenant_id",lower("name"));--> statement-breakpoint
+CREATE UNIQUE INDEX "tax_rates_tenant_name_active_uq" ON "tax_rates" USING btree ("tenant_id",lower("name")) WHERE "tax_rates"."archived_at" is null;

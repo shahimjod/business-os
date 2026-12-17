@@ -125,7 +125,18 @@ async function getRate(tx: AppTx, id: string) {
   return r;
 }
 
-// shortcut: name uniqueness is check-then-write, no DB unique index (needs a migration); a racing duplicate is possible.
+
+// Backstop for the check-then-write race: the unique index (migration 0009) rejects the loser.
+const nameRace = async <T>(p: Promise<T>): Promise<T> => {
+  try {
+    return await p;
+  } catch (e) {
+    const c = (e as { cause?: { code?: string; constraint?: string } }).cause;
+    if (c?.code === "23505" && c.constraint === "tax_rates_tenant_name_active_uq") throw new ConflictError("tax_rate_name_taken");
+    throw e;
+  }
+};
+
 async function assertNameFree(tx: AppTx, name: string, exceptId?: string): Promise<void> {
   const rows = await tx
     .select({ id: taxRates.id })
@@ -165,7 +176,7 @@ export const updateTaxRate = defineMutation({
     }
     if (patch.name) await assertNameFree(tx, patch.name, id);
     if (!Object.keys(patch).length) return before;
-    const [after] = await tx.update(taxRates).set(patch).where(eq(taxRates.id, id)).returning();
+    const [after] = await nameRace(tx.update(taxRates).set(patch).where(eq(taxRates.id, id)).returning());
     audit({ action: "tax_rate.updated", entityType: "tax_rate", entityId: id, before, after });
     emit(ORG_TAX_RATE_UPDATED, { tenantId: ctx.tenantId, taxRateId: id });
     return after!;
@@ -194,7 +205,7 @@ export const restoreTaxRate = defineMutation({
     const before = await getRate(tx, input.id);
     if (!before.archivedAt) throw new ConflictError("not_archived");
     await assertNameFree(tx, before.name, input.id);
-    const [after] = await tx.update(taxRates).set({ archivedAt: null }).where(eq(taxRates.id, input.id)).returning();
+    const [after] = await nameRace(tx.update(taxRates).set({ archivedAt: null }).where(eq(taxRates.id, input.id)).returning());
     audit({ action: "tax_rate.restored", entityType: "tax_rate", entityId: input.id, before, after });
     emit(ORG_TAX_RATE_RESTORED, { tenantId: ctx.tenantId, taxRateId: input.id });
     return after!;

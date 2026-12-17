@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, uniqueIndex, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { createdAt, id, tenantId } from "./_helpers";
 import { user } from "./auth";
 
@@ -50,7 +50,10 @@ export const teams = pgTable("teams", {
   createdAt: createdAt(),
   tenantId: tenantId(),
   name: text("name").notNull(),
-}, (t) => [index("teams_tenant_idx").on(t.tenantId)]);
+}, (t) => [
+  index("teams_tenant_idx").on(t.tenantId),
+  uniqueIndex("teams_tenant_name_uq").on(t.tenantId, sql`lower(${t.name})`),
+]);
 
 export const teamMembers = pgTable(
   "team_members",
