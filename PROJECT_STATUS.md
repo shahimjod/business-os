@@ -1,9 +1,10 @@
 # Project Status
 
-_Last updated: 2026-12-17 (Task 14 done)_
+_Last updated: 2026-12-17 (Phase 0A merged to main, v0.1.0-phase0a)_
 
-**Current phase:** 0A — Core platform skeleton
-**Branch:** `phase-0a-core-platform`
+**Current phase:** 0A done (merged via PR #14, tag `v0.1.0-phase0a`); 0B planning
+**Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
+**GitHub:** https://github.com/shahimjod/business-os · board https://github.com/users/shahimjod/projects/1
 **Plan:** `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 **Execution mode:** hybrid orchestration (see CLAUDE.md): parallel engineer lanes in worktrees, independent reviewers, security review for auth/tenancy.
 **Detailed tracker:** `TASK_TRACKER.md` (lanes, rulings, deferred issues). **Architecture as built:** `docs/ARCHITECTURE.md`.
@@ -33,7 +34,7 @@ _Last updated: 2026-12-17 (Task 14 done)_
 
 ## Next step
 
-Pre-merge fixes on `fix/phase0a-premerge` → security re-review → merge into `phase-0a-core-platform` → PR into `main` on GitHub (`shahimjod/business-os`) → first green CI run → merge, tag `v0.1.0-phase0a`, create `develop`. Team process: `docs/team/`, `AGENTS.md`.
+Team onboarding: teammates accept repo invites; Technical Lead supplies skills/capacity and approves `docs/team/MODULE_OWNERSHIP.md`; then plans for Directory (#13) and 0B workstreams (#7–12) and first assignments. Open product questions in `TASK_TRACKER.md`.
 
 ## Known risks / follow-ups
 

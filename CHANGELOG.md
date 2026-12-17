@@ -5,6 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Team process: `AGENTS.md`, `docs/team/*`, PR/issue templates, CODEOWNERS; GitHub repo, labels, milestones, issues, Projects board.
+
+### Security
+- Unverified sign-in re-sends the verification email; password reset revokes all sessions (closes email-squatting / pre-hijack).
+- Migration 0010: app and worker roles can no longer DELETE tenants.
+
+### Fixed
+- Signed-in user with no active organization sees a "no organization" page with sign-out instead of a crash; root and app error boundaries.
+- Signup organization-name max length matches server (100).
+
+## [0.1.0-phase0a] — 2026-12-17 (internal, not deployed)
+
+### Added
 - Product vision, competitor research, design direction (`docs/01-vision-research-recommendations.md`).
 - Approved design spec / PRD (`docs/specs/2026-12-16-business-os-design.md`).
 - Phase 0A implementation plan (`docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`).
