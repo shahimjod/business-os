@@ -71,6 +71,13 @@
       "when": 1797483363448,
       "tag": "0009_unique_tax_rate_and_team_names",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797506360653,
+      "tag": "0010_tenants_no_delete",
+      "breakpoints": true
     }
   ]
 }

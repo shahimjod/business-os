@@ -42,6 +42,12 @@ export const en = {
   "auth.invite.signedOut": "Log in or create an account with the invited email address to accept.",
   "auth.invite.invalid": "This invitation is invalid, expired, or for a different email address.",
   "auth.invite.alreadyMember": "You are already a member of this organization.",
+  "auth.noOrg.title": "You are not in any organization",
+  "auth.noOrg.body": "Your account is no longer a member of an organization. Ask an owner or admin to invite you again, then open the invitation link.",
+  "auth.signOut": "Sign out",
+  "errors.page.title": "Something went wrong",
+  "errors.page.body": "This page could not be loaded. Try again, or come back later.",
+  "errors.page.retry": "Try again",
 
   "shell.skip": "Skip to content",
   "shell.modules": "Modules",

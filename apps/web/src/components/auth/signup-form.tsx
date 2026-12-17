@@ -48,7 +48,7 @@ export function SignupForm() {
         {(p) => <Input {...p} name="password" type="password" autoComplete="new-password" minLength={8} required />}
       </FormField>
       <FormField label={t("auth.orgName")}>
-        {(p) => <Input {...p} name="orgName" autoComplete="organization" required maxLength={120} />}
+        {(p) => <Input {...p} name="orgName" autoComplete="organization" required maxLength={100} />}
       </FormField>
       <FormError message={error} />
       <Button type="submit" disabled={pending}>
