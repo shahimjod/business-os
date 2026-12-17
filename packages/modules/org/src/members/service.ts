@@ -449,7 +449,6 @@ const teamNameRace = async <T>(p: Promise<T>): Promise<T> => {
 };
 
 async function assertTeamNameFree(tx: AppTx, name: string, exceptId?: string): Promise<void> {
-  // shortcut: app-level check only (no unique index on lower(name)), so two concurrent creates can race; add an index if that matters.
   const taken = await tx
     .select({ id: teams.id })
     .from(teams)
