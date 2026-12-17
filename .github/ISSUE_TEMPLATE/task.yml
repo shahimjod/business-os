@@ -1,0 +1,45 @@
+name: Task
+description: A unit of planned work (feature, chore, docs, tests)
+labels: []
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What needs to exist when this is done, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: business
+    attributes:
+      label: Business requirements
+      description: Who needs this and what they must be able to do.
+  - type: textarea
+    id: technical
+    attributes:
+      label: Technical requirements
+      description: Services, schema/migrations, API, UI, events, permissions. Name the files or folders likely to change.
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Issues that must land first (#123), shared files touched, migrations.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Checkable statements. The task is done only when all hold and the PR is reviewed and merged.
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: testing
+    attributes:
+      label: Testing instructions
+      description: Unit / integration / e2e tests expected, and how a reviewer verifies.
+  - type: dropdown
+    id: size
+    attributes:
+      label: Estimated size
+      options: ["S (≤ 1 day)", "M (2–3 days)", "L (≤ 1 week)", "XL (split it)"]

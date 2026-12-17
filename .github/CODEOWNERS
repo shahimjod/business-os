@@ -1,0 +1,19 @@
+# Shared and high-risk areas: Technical Lead review.
+# Module folders get their owner added here once module ownership is approved (docs/team/MODULE_OWNERSHIP.md).
+# Note: on the current GitHub plan this requests review automatically but cannot block merges.
+
+*                               @shahimjod
+/packages/core/                 @shahimjod
+/packages/db/                   @shahimjod
+/packages/ui/                   @shahimjod
+/apps/web/src/components/shell/ @shahimjod
+/apps/web/src/lib/auth.ts       @shahimjod
+/apps/web/next.config.ts        @shahimjod
+/.github/                       @shahimjod
+/package.json                   @shahimjod
+/pnpm-lock.yaml                 @shahimjod
+/pnpm-workspace.yaml            @shahimjod
+/turbo.json                     @shahimjod
+/.env.example                   @shahimjod
+/docker/                        @shahimjod
+/docs/                          @shahimjod

@@ -1,0 +1,35 @@
+import { expect, test } from "@playwright/test";
+import { expectNoSeriousA11yViolations } from "./helpers/a11y";
+import { fillSignup, uniqueStamp, verifyAndLogIn } from "./helpers/auth";
+import { openPalette } from "./helpers/palette";
+
+test("sign up, verify, land on Home, navigate with the command palette", async ({ page }) => {
+  const stamp = uniqueStamp();
+  const email = `e2e-${stamp}@example.com`;
+  const orgName = `Acme ${stamp}`;
+
+  const res = await page.goto("/signup");
+  const h = res!.headers();
+  expect.soft(h["x-frame-options"]).toBe("DENY");
+  expect.soft(h["content-security-policy"]).toBe("frame-ancestors 'none'");
+  expect.soft(h["referrer-policy"]).toBe("no-referrer");
+  expect.soft(h["x-content-type-options"]).toBe("nosniff");
+  await expectNoSeriousA11yViolations(page);
+  await fillSignup(page, { name: "Ada Lovelace", email, orgName });
+
+  // No auto sign-in: the link proves inbox access only, so the password is still required (anti pre-hijack).
+  await verifyAndLogIn(page, email);
+
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("main")).toContainText(orgName);
+  await expect(page.getByText("14 days left")).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+
+  await openPalette(page, "tax");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/settings\/tax-rates$/);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(page.getByRole("navigation", { name: "Modules" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Open navigation" })).toBeVisible();
+});

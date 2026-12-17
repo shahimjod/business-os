@@ -1,0 +1,13 @@
+import { listTaxRates } from "@orbit/module-org/service";
+import { toTaxRateRow } from "@/components/settings/rows";
+import { TaxRatesView } from "@/components/settings/tax-rates-view";
+import { guardPage } from "@/lib/settings-guard";
+
+// Reads the session; instant-navigation validation renders without one and hits the login redirect.
+export const instant = false;
+
+export default async function TaxRatesPage() {
+  const { ctx, can } = await guardPage("org.settings.read");
+  const rates = await listTaxRates(ctx, {});
+  return <TaxRatesView rates={rates.map(toTaxRateRow)} canManage={can("org.tax.manage")} />;
+}

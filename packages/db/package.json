@@ -1,0 +1,26 @@
+{
+  "name": "@orbit/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "lint": "eslint src",
+    "typecheck": "tsc -p tsconfig.json",
+    "db:migrate": "tsx src/migrate-cli.ts",
+    "db:seed": "tsx src/seed.ts",
+    "db:generate": "drizzle-kit generate",
+    "test:int": "vitest run --project int --root ../.. packages/db"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
+    "uuidv7": "^1.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.16"
+  }
+}

@@ -1,0 +1,43 @@
+"use server";
+import { t } from "@orbit/core/i18n";
+import { archiveTaxRate, createTaxRate, restoreTaxRate, updateTaxRate } from "@orbit/module-org/service";
+import { done, runAction, type ActionResult } from "@/lib/action-result";
+import { getRequestContext } from "@/lib/request-context";
+import { percentToBps } from "@/lib/tax-percent";
+
+export type TaxRateInput = {
+  id?: string;
+  name: string;
+  /** Percent as typed, e.g. "7.25"; stored as basis points. */
+  rate: string;
+  inclusive: boolean;
+  compound: boolean;
+  reverseCharge: boolean;
+  regionTag: string;
+};
+
+export async function saveTaxRateAction(f: TaxRateInput): Promise<ActionResult<{ id: string }>> {
+  const ctx = await getRequestContext();
+  const rateBps = percentToBps(String(f.rate));
+  if (rateBps === null) return { ok: false, fieldErrors: { rateBps: t("tax.rateInvalid") } };
+  const input = {
+    name: f.name,
+    rateBps,
+    inclusive: f.inclusive === true,
+    compound: f.compound === true,
+    reverseCharge: f.reverseCharge === true,
+    regionTag: String(f.regionTag ?? "").trim() || null,
+  };
+  const r = await runAction(() => (f.id ? updateTaxRate(ctx, { id: f.id, ...input }) : createTaxRate(ctx, input)));
+  return r.ok ? { ok: true, data: { id: r.data.id } } : r;
+}
+
+export async function archiveTaxRateAction(id: string): Promise<ActionResult> {
+  const ctx = await getRequestContext();
+  return done(await runAction(() => archiveTaxRate(ctx, { id })));
+}
+
+export async function restoreTaxRateAction(id: string): Promise<ActionResult> {
+  const ctx = await getRequestContext();
+  return done(await runAction(() => restoreTaxRate(ctx, { id })));
+}

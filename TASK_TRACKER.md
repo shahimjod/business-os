@@ -1,0 +1,190 @@
+# Task Tracker
+
+_Last updated: 2026-12-17 (final review done; pre-merge fixes in progress; team process set up)_
+
+Legend: **done** · **in progress** · **review** · **pending** · **blocked**.
+Lane = parallel work stream (each parallel lane runs in its own git worktree with its own test database).
+
+## Phase 0A — Core platform (`phase-0a-core-platform`)
+
+Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
+
+| # | Task | Status | Wave / lane | Implementer | Reviewer(s) | Commits | Depends on |
+|---|---|---|---|---|---|---|---|
+| 1 | Monorepo, toolchain, local services | done | — | engineer | reviewer | 9b086f5, 11ce209 | — |
+| 2 | Core schema and migrations | done | — | engineer | reviewer | aad03a1, bef73ec | 1 |
+| 3 | RLS and tenant transactions | done | — | engineer | reviewer | b3de877, 225687a | 2 |
+| 4 | Money and tax | done | — | engineer | reviewer | ee88dcc | 1 |
+| 5 | RBAC | done | — | engineer | reviewer | a83ab38 | 1 |
+| 6 | Mutation kernel (audit + outbox) | done | — | engineer | reviewer | a04ba34 | 3, 5 |
+| 7 | Worker and outbox dispatcher | done | — | engineer | reviewer | 5ec797f, 1d199dc | 6 |
+| 8 | Authentication and signup | done | — | engineer (opus) | security-reviewer (opus), reviewer | 350e66f, eadc6b6 | 5, 6 |
+| 9 | Members, invitations, roles, teams, org switching | done | B / lane B1 (`org/src/members/*`) | engineer | security-reviewer | 5cd21a0, 0f828cc, merge a50ce8d | 8 |
+| 10 | Org settings, currencies, tax rates | done | B / lane B2 (`org/src/settings/*`) | engineer | reviewer | d057b63 | 4, 8 |
+| 11 | Design system v1 | done | A / lane A1 (`packages/ui/**`) | engineer | reviewer | 8d6f2c4, fc0c09d (merged) | 1 |
+| 12 | App shell, auth pages, home, command palette | done | C | engineer (opus) | reviewer, security-reviewer (2 re-reviews) | 726bc28, f817f8b, 89000ac | 8, 9, 10, 11 |
+| 13 | Settings screens and e2e isolation | done | D | engineer (opus) | reviewer, security-reviewer (1 re-review), qa-engineer | b6997ee, 8673793, QA 077da54 | 9, 10, 12 |
+| 14 | CI and developer docs | done | E | engineer | reviewer | 7ec8149, e9a4359, 86fa008, e703638, f7c611c | all |
+| — | Final whole-branch review | done (changes requested) | E | — | security-reviewer + reviewer (opus) | final-review.md, final-security-review.md | 1–14 |
+| — | Pre-merge fixes (sec I-1, quality I-1, sec M-1 migration 0010, quality M-1/M-2) | in progress | F (`fix/phase0a-premerge`) | engineer (opus) | security-reviewer | | final review |
+
+## Current work (2026-12-17)
+
+- Tasks 1–14 done; `pnpm check` green at f7c611c (unit 153, int 94, e2e 9).
+- Final reviews: quality (0 Critical / 4 Important / 8 Minor) and security (0 / 2 / 6) — both "not ready to merge".
+- Pre-merge fix branch `fix/phase0a-premerge` in progress (see row F).
+- GitHub: private repo `shahimjod/business-os` created; `main` = docs root commit 7f59610 until Phase 0A merges via PR; teammates invited (write). Team process docs in `docs/team/` + `AGENTS.md`.
+
+## Blocked
+
+- None.
+
+## Open questions for the user
+
+- Member and Viewer roles currently get `org.audit.read` (full audit log incl. before/after values). Confirm, or restrict to Admin/Owner.
+- Duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm (UI will say "check your email").
+- Invitees must create their own organization at signup (they become Owner of an extra trial tenant). Proposed: 0B adds an invite-aware signup that skips org creation. Confirm.
+- Invite cap 50 per tenant per hour. Confirm the number.
+- Module ownership and developer skills/capacity (`docs/team/MODULE_OWNERSHIP.md` is a proposal).
+
+## Pre-flight rulings (cross-task conflicts found before Task 1)
+
+| Pair / task | Produces vs consumes | Finding | Ruling |
+|---|---|---|---|
+| T1 self | Step 1 git init | repo + branch + .gitignore already created in bootstrap | Ruling: T1 extends .gitignore, skips git init — done by controller — none |
+| T2↔T3 | T2 migrate executes rls.sql; T3 creates it | T2 can't run before file exists | Ruling: T2 creates placeholder rls.sql — plan edited — none |
+| T3↔T7 | worker reads all tenants' outbox | plan used ownerDb at runtime | Ruling: role orbit_worker (BYPASSRLS, DML only, not owner) + workerDb; app never holds owner creds — security hardening within spec §6.3 intent — extra role to manage |
+| T5↔T8 | DEFAULT_ROLES member "module create/update" + `*.read` wildcard | can() supports only prefix wildcards; org module has no member-writable perms | Ruling: defaultRoleGrants(roleKey) expands concrete perms at role creation; memberWritable arg — plan edited — existing tenants' roles need re-sync when modules add perms (Phase 1) |
+| T6↔T8 | createOrganization needs tenant before ctx.tenantId exists | defineMutation unusable | Ruling: T6 exports writeAudit/emitEvent; T8 uses withoutTenant + withTenant — plan edited — none |
+| T8/T9↔T3 | memberships/invitations cross-tenant lookups under RLS | would need owner creds | Ruling: SECURITY DEFINER functions user_memberships / invitation_by_token_hash — plan edited — must pin search_path |
+| T9↔T13 | inviteMember "sends email" | outbox payload would carry token / service-mailer coupling | Ruling: service returns token, web action emails after commit — plan edited — none |
+
+## Rulings during execution
+
+Format: decision — why — cost if wrong. Architecture-level decisions are also in `docs/DECISIONS.md`.
+
+- implementers run strictly sequentially (skill forbids parallel implementers; shared root files) — user asked for parallel "wherever possible"; parallelism limited to controller bookkeeping during reviews — slower wall-clock.
+- MinIO image chainguard/minio:latest (minio/minio removed from Docker Hub, quay 401) — dev-only service — swap if a pinned image is preferred.
+- vitest.config.ts with projects unit/int (Vitest 4 dropped workspace file) — plan file name outdated — none.
+- "ports bound 0.0.0.0 with weak creds" elevated Minor→Important (security: superuser postgres/postgres reachable on LAN) — cheap fix — none.
+- I3 audit_log UPDATE/DELETE revoke → carried into Task 2 dispatch (audit_log table created there) + test that app DELETE fails — none.
+- Important 1 fix shape — later tasks' int tests (T6, T8-T10) also need DB injection, so keep the setter but move it to subpath export `@orbit/core/testing` and make it throw unless NODE_ENV === 'test' — removing it entirely would force env juggling in every package — cost: subpath still importable, guarded at runtime.
+- C1 remove pg-boss from the worker for now (unused for outbox dispatch; boss.start needs DDL the DML-only worker role lacks). Spec's "Jobs: pg-boss" stays for scheduled/background jobs in 0B, which will provision its schema via migration as orbit_owner — not an architecture change, YAGNI for 0A — cost: 0B re-adds dependency.
+- I4 backoff needs a column — add outbox_events.available_at timestamptz not null default now(); failure sets available_at = now() + least(2^attempts, 3600) seconds; claim requires available_at <= now(); partial index updated — small schema addition within T7 scope — none.
+- user_memberships(p_user_id text) not uuid — Better Auth ids are text (plan typo) — none.
+- Better Auth/Next 16 APIs verified from installed node_modules types (context7 unauthenticated); BA must map to hand-written tables, no BA migrations — if BA can't, implementer reports BLOCKED.
+- slug collision → -2, -3…; unique index backstop with one random-suffix retry.
+- getRequestContext not int-tested here; covered by T13 e2e.
+- duplicate signup returns Better Auth's generic success (token null, no 2nd email, 1 user) instead of user-exists error — anti-enumeration is the safer behaviour; brief's literal "error" would leak registered emails — cost: brief test wording changed; UI must say "check your email".
+- createOrganization uses one withTenant tx incl. tenants insert (tenants has no RLS) instead of withoutTenant+withTenant — avoids orphan tenant on failure — none.
+- duplicate-email test in apps/web (module may not import apps) — none.
+- M3 elevated to Important — web loading owner/worker DB creds from root .env violates global constraint "web never holds owner or worker credentials" — fix in round 1.
+- M4 (btrim in email CHECK) folded into round 1 — closes the spec partial — one migration.
+
+## Follow-ups scheduled
+
+- **Before any internet-facing deployment (security I-2):** Better Auth rate limit runs only with NODE_ENV=production, keeps counters in process memory, and keys on the left-most X-Forwarded-For (spoofable; absent header = one shared bucket). Configure `advanced.ipAddress` for the real proxy and shared `rateLimit` storage (DB/Redis). Spec §6.4.
+- Spec §8 demo-tenant seed + per-phase walkthrough not done for 0A — ruling: deferred to 0B start (seed script for a demo tenant with members/teams/tax rates) — cost: 0A demo is manual.
+- Deferred from 0A scope (not built, now tracked): org logo upload (needs files/S3, 0B-d), pricing page (needs billing, 0B-a).
+- 0B security hardening from final review: worker role DML on Better Auth tables + worker loads full .env (M-2); production config validation — reject http BETTER_AUTH_URL and the .env.example secret (M-3); HSTS + full CSP (M-4); pin CI actions by SHA (M-5); invite token in URL path hits access logs (M-6).
+
+- Invariant: any server `redirect()` of a post-auth target must use `safeNext()` output verbatim, never decoded again.
+
+
+## Deferred issues (minor; triaged in the final branch review)
+
+| Task | Issue |
+|---|---|
+| 1 | unpinned images, no minio/mailpit healthchecks |
+| 1 | apps/web tsconfig does not extend tsconfig.base.json |
+| 1 | eslint 10 unmet peer warning (eslint-plugin-import via eslint-config-next) |
+| 1 | root package.json lacks "type":"module" (vite config warning noise) |
+| 1 | placeholder db:migrate/db:seed/e2e scripts exit 0 |
+| 1 | boundary relative-path rule covers only ../../ depth; deeper traversal bypasses |
+| 1 | init.sql comment relies on Task 2 USAGE re-grant (carried into T2 dispatch) |
+| 2 | no DB CHECK constraints for enum-like text columns |
+| 2 | no composite (tenant_id, id) FKs; membership_roles lacks unique (membership_id, role_id) |
+| 2 | activities/audit_log PK (id) must become (id, created_at) before monthly partitioning |
+| 2 | global-setup / CLI env + pool handling |
+| 2 | test gaps (see task-2-review.md) |
+| 2 | vitest config coupling to packages/db global setup |
+| 2 | test setup superuser fallback postgres/postgres; document DATABASE_URL_TEST_SUPERUSER in .env.example + README, clear error — carry to Task 14 |
+| 2 | currencies revoke test covers orbit_app only (TRUNCATE not granted by defaults — checked init.sql grants S/I/U/D only) |
+| 3 | withTenant doesn't validate tenantId as UUID (fails closed; obscure cast error) |
+| 3 | withoutTenant doesn't reset app.tenant_id to '' (defense in depth) |
+| 3 | rls test never closes its pool; resets setter to undefined |
+| 3 | rls.sql idempotency checked by hand only, no test |
+| 3 | test fixtures interpolate SQL strings (test-only) |
+| 3 | exports map blocks deep imports into @orbit/core (intended); tsconfig uses bundler resolution so ./testing resolves |
+| 4 | per_document same tax id in inclusive + exclusive lines rounded twice |
+| 4 | POLICY to record in Phase 2 spec — tax computed on unrounded net for fractional quantities |
+| 4 | rateBps not validated in compute (negative / inclusive -10000 → zero divisor); Task 10 validates 0..100000 at input |
+| 4 | quantity with negative den accepted |
+| 4 | taxByRate plain object — "__proto__" id hazard (ids are UUIDs in practice); use Map or Object.create(null) |
+| 4 | test gaps — ISO check one-directional; no tests for den 0, zero rate, parseMoney edge inputs, tie through computeLine |
+| 4 | `${number}` cast in formatMoney relies on ES2023 Intl typings |
+| 5 | can() — grant with unknown scope string can mask wider valid grant; skip invalid scopes |
+| 5 | can() permission arg unvalidated ("org." matches org.*) |
+| 5 | PRODUCT DECISION for user — member/viewer get org.audit.read at all (logged in PROJECT_STATUS) |
+| 5 | test gaps — bare org.member, org.memberx, **, empty, mixed case |
+| 6 | late emit/audit after run resolves silently dropped — add closed flag that throws |
+| 6 | outbox `?? {}` turns explicit null payload into {} |
+| 6 | error classes don't set .name |
+| 6 | redundant undefined check in writeAudit |
+| 6 | defineQuery, null userId, queue ordering untested |
+| 6 | def.name unused; safeParse throws on async refinements |
+| 7 | beforeEach delete-all scope in dispatcher test |
+| 7 | missing tests for multi-handler, '*' handler, last_error truncation |
+| 7 | TDD RED not observed for initial implementation |
+| 7 | listener error handler can double-reconnect/leak client (guard listener !== c); clean 'end' not reconnected |
+| 7 | shutdown — pool end throw skips process.exit; second SIGINT ignored while handler hangs |
+| 7 | timed-out handler not cancelled (late side effect may overlap retry; idempotency contract covers) |
+| 7 | ORDER BY id vs available_at index — claim may sort all eligible rows; consider ORDER BY available_at, id |
+| 7 | backoff test 0/0 assertion relies on 1s window |
+| 8 | M1 audit IP from spoofable x-forwarded-for (decide trusted-proxy policy at deploy, 0B) |
+| 8 | M2 two orbit_app pools per process |
+| 8 | M5 user_memberships doesn't filter tenant status (suspended tenants) — revisit with billing 0B |
+| 8 | M6 test SQL string interpolation |
+| 8 | M7 freeSlug one query per taken slug |
+| 8 | M8 definer fn owned by DDL-capable orbit_owner; optional NOLOGIN definer role |
+| 8 | `auth` constructed at import — `next build` without BETTER_AUTH_URL throws (CI must set it) |
+| 8 | prod URL check fails open if NODE_ENV unset (next start sets production) |
+| 8 | dev default port hard-coded 3000 |
+| 8 | 0007 CHECK not NOT VALID — fails on existing padded emails (none exist pre-launch) |
+| 8 | invitations email CHECK lacks btrim (Task 9 owner should align) |
+| 8 | owner/worker creds already in shell env still inherited by web process (deploy concern) |
+| 10 | base-currency auto-enable writes tenant_currencies without its own audit/event |
+| 10 | setCurrencyEnabled audits/emits on no-ops |
+| 10 | org.settings.updated `changed` lists submitted keys, not changed ones |
+| 10 | tenant_currencies join relies on RLS alone (no tenant predicate) |
+| 10 | when tax-rate partial unique index lands, map 23505 → tax_rate_name_taken |
+| 10 | test gaps (re-enable base currency, UTC accepted, empty update) |
+| 9 | M2 grant scope ignored in member/team mutations |
+| 9 | M4 owner-role invitation stays valid after inviter loses owner |
+| 9 | M5 ForbiddenError message prefix; expose a code field |
+| 9 | changeMemberRole race test covers change-first only (remove-first untested) |
+| 9 | concurrent accept of two sibling invites by same user can deadlock (40P01 → 500) |
+| 0009 | deterministic tax-create race test can pass via pre-check if B is slower than the 300ms sleep; poll pg_stat_activity for a Lock wait before release |
+| 0009 | restore/rename and team race tests do not force the race (loser may fail at pre-check); reuse gated-tx pattern |
+| 0009 | stale "shortcut: app-level check only" comment at members/service.ts:416 |
+| QA-B | prettier not installed; ESLint covers src only (tests never linted) — Task 14 |
+| QA-B | packages/ui has no component tests (contrast/focus/page-range only) — cover via Task 12 e2e + axe |
+| QA-B | deleteTeam / setTeamMembers lack Member/Viewer Forbidden tests (share org.team.manage with createTeam) |
+| 12 | M-5 audit IP from left-most X-Forwarded-For (same as T8 M1; decide trusted-proxy policy at deploy) |
+| 12 | Ctrl/⌘K hint has no automated test |
+| 12 | e2e checks drawer toggle visible but never opens it; no assertion that UI CSS is generated |
+| 12 | checklist "profile" ticks on any tenant.updated audit row, incl. no-op updates |
+| 12 | axe runs in light theme only (dark contrast unverified in e2e); e2e runs against `next dev`, not `next start` |
+| 12 | invite: unexpected switchOrganization errors after a successful join are logged, user lands in first active org |
+| 13 | invite cap per tenant only; self-serve signup → many tenants × 50/h; consider trial-tenant cap, per-user/global cap, signup rate limit (0B) |
+| 13 | org name appears verbatim in invite subject (phishing text); consider neutral subject |
+| 13 | 403/404 settings views return HTTP 200 under streaming (decision logged); no e2e with a low-privilege custom role |
+| 13 | roleOverrides reset and "Removed member" label untested (no React render harness in web unit tests) |
+| 13 | `data-id` on tax-rate edit button exists only for e2e |
+| 13 | Toaster mounted only in settings layout |
+| 13 | no `getTaxRate`; deep link filters `listTaxRates`, archived rate → Not found |
+| 13 | `@orbit/ui` lacks Checkbox, Switch, toast provider (native checkbox / role=switch button / local toaster used) |
+| QA-13 | undoing a role change shows no confirmation toast |
+| 14 | GitHub workflow never run on GitHub (psql on runner, Node 26 in setup-node, pnpm 12 action, Playwright deps, secure cookies on http://localhost under next start, worker lifetime) |
+| 14 | ci.yml migrate/seed duplicate e2e global-setup (harmless) |
+| 14 | DATABASE_URL_TEST_SUPERUSER documented in README only; not in .env.example; fallback error message not improved |

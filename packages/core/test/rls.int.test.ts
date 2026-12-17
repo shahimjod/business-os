@@ -1,0 +1,122 @@
+import { fileURLToPath } from "node:url";
+import pg from "pg";
+import { sql } from "drizzle-orm";
+import { appDb } from "@orbit/db";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withTenant } from "../src";
+import { setAppDb } from "../src/testing";
+
+process.loadEnvFile(fileURLToPath(new URL("../../../.env", import.meta.url)));
+
+const A = "0190a000-0000-7000-8000-00000000000a";
+const B = "0190a000-0000-7000-8000-00000000000b";
+const U = "rls-user";
+const R = "0190a000-0000-7000-8000-0000000000c1";
+const M = "0190a000-0000-7000-8000-0000000000c2";
+const T = "0190a000-0000-7000-8000-0000000000c3";
+const E = "0190a000-0000-7000-8000-0000000000c4";
+
+// Minimal valid row per tenant table, FK parents (R, M, T, U) come first in insertion order.
+const factories: Record<string, (t: string) => string> = {
+  roles: (t) => `insert into roles (id, tenant_id, name, key) values ('${R}', '${t}', 'r', 'custom')`,
+  memberships: (t) => `insert into memberships (id, tenant_id, user_id) values ('${M}', '${t}', '${U}')`,
+  teams: (t) => `insert into teams (id, tenant_id, name) values ('${T}', '${t}', 't')`,
+  role_permissions: (t) => `insert into role_permissions (id, tenant_id, role_id, permission, scope) values (gen_random_uuid(), '${t}', '${R}', 'x.y.z', 'all')`,
+  membership_roles: (t) => `insert into membership_roles (id, tenant_id, membership_id, role_id) values (gen_random_uuid(), '${t}', '${M}', '${R}')`,
+  team_members: (t) => `insert into team_members (id, tenant_id, team_id, user_id) values (gen_random_uuid(), '${t}', '${T}', '${U}')`,
+  invitations: (t) => `insert into invitations (id, tenant_id, email, role_id, token_hash, invited_by, expires_at) values (gen_random_uuid(), '${t}', 'i@x.com', '${R}', 'h-${t}', '${U}', now())`,
+  audit_log: (t) => `insert into audit_log (id, tenant_id, via, action, entity_type, entity_id) values (gen_random_uuid(), '${t}', 'system', 'a', 'e', '${E}')`,
+  outbox_events: (t) => `insert into outbox_events (id, tenant_id, type, payload) values (gen_random_uuid(), '${t}', 'x', '{}')`,
+  activities: (t) => `insert into activities (id, tenant_id, subject_type, subject_id, kind, body) values (gen_random_uuid(), '${t}', 's', '${E}', 'k', '{}')`,
+  field_definitions: (t) => `insert into field_definitions (id, tenant_id, object_type, key, label, type) values (gen_random_uuid(), '${t}', 'o', 'k', 'l', 'text')`,
+  tenant_currencies: (t) => `insert into tenant_currencies (id, tenant_id, code) values (gen_random_uuid(), '${t}', 'USD')`,
+  tax_rates: (t) => `insert into tax_rates (id, tenant_id, name, rate_bps) values (gen_random_uuid(), '${t}', 'vat', 1000)`,
+};
+
+let owner: pg.Pool;
+let tenantTables: string[] = [];
+const appUrl = () => process.env.DATABASE_URL_TEST_APP!;
+
+const count = (tx: Parameters<Parameters<typeof withTenant>[1]>[0], table: string) =>
+  tx.execute(sql.raw(`select count(*)::int as n from ${table}`)).then((r) => (r.rows[0] as { n: number }).n);
+
+beforeAll(async () => {
+  owner = new pg.Pool({ connectionString: process.env.DATABASE_URL_TEST_OWNER });
+  const { rows } = await owner.query(
+    "select table_name from information_schema.columns where column_name='tenant_id' and table_schema='public' order by 1",
+  );
+  tenantTables = rows.map((r) => r.table_name);
+  const missing = tenantTables.filter((t) => !factories[t]);
+  if (missing.length) throw new Error(`No fixture factory for tenant tables: ${missing.join(", ")}`);
+
+  await owner.query(`insert into tenants (id, name, slug) values ('${A}', 'A', 'rls-a'), ('${B}', 'B', 'rls-b') on conflict do nothing`);
+  await owner.query(`insert into "user" (id, name, email) values ('${U}', 'u', 'rls@x.com') on conflict do nothing`);
+  // FORCE RLS applies to the owner too: insert each row with the tenant context set, in a transaction.
+  const order = ["roles", "memberships", "teams", ...tenantTables.filter((t) => !["roles", "memberships", "teams"].includes(t))];
+  const c = await owner.connect();
+  try {
+    await c.query("begin");
+    await c.query("select set_config('app.tenant_id', $1, true)", [A]);
+    for (const t of order) await c.query(factories[t]!(A));
+    await c.query("commit");
+  } finally {
+    c.release();
+  }
+  setAppDb(appDb(appUrl()));
+});
+
+afterAll(async () => {
+  await owner.end();
+});
+
+describe("RLS tenant isolation", () => {
+  it("discovers tenant tables", () => expect(tenantTables.length).toBeGreaterThanOrEqual(13));
+
+  it("every tenant table has RLS forced", async () => {
+    const { rows } = await owner.query("select relname from pg_class where relrowsecurity and relforcerowsecurity");
+    expect(rows.map((r) => r.relname)).toEqual(expect.arrayContaining(tenantTables));
+  });
+
+  it("only allow-listed RLS-bypassing objects exist (SECURITY DEFINER functions, extra policies)", async () => {
+    const definers = await owner.query(
+      "select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef order by 1",
+    );
+    expect(definers.rows.map((r) => r.proname)).toEqual(["invitation_by_token_hash", "user_memberships"]);
+    for (const r of definers.rows) expect(r.proconfig, r.proname).toContainEqual(expect.stringMatching(/^search_path=/));
+    const policies = await owner.query(
+      "select tablename, policyname, cmd, roles::text[] as roles from pg_policies where schemaname = 'public' and policyname <> 'tenant_isolation' order by 1",
+    );
+    expect(policies.rows).toEqual(
+      ["invitations", "membership_roles", "memberships", "roles"].map((tablename) => ({ tablename, policyname: "identity_lookup", cmd: "SELECT", roles: ["orbit_owner"] })),
+    );
+  });
+
+  it("tenant B cannot read tenant A rows; tenant A can", async () => {
+    for (const t of tenantTables) {
+      expect(await withTenant(B, (tx) => count(tx, t)), `${t} as B`).toBe(0);
+      expect(await withTenant(A, (tx) => count(tx, t)), `${t} as A`).toBe(1);
+    }
+  });
+
+  it("cannot insert row for another tenant", async () => {
+    for (const t of tenantTables) {
+      await expect(
+        withTenant(B, (tx) => tx.execute(sql.raw(factories[t]!(A)))),
+        t,
+      ).rejects.toMatchObject({ cause: { message: expect.stringContaining("new row violates row-level security policy") } });
+    }
+  });
+
+  it("reused pooled connection outside withTenant sees no rows", async () => {
+    const db = appDb(appUrl(), { max: 1 });
+    setAppDb(db);
+    try {
+      expect(await withTenant(A, (tx) => count(tx, "memberships"))).toBe(1);
+      const r = await db.execute(sql`select count(*)::int as n from memberships`);
+      expect((r.rows[0] as { n: number }).n).toBe(0);
+    } finally {
+      setAppDb(undefined);
+      await db.$client.end();
+    }
+  });
+});

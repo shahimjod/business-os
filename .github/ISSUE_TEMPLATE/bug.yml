@@ -1,0 +1,34 @@
+name: Bug
+description: Something is broken
+labels: ["type:bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Branch / commit, commands, URL, role of the signed-in user.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Remove secrets, tokens and personal data first.
+  - type: dropdown
+    id: security
+    attributes:
+      label: Security impact?
+      description: If yes, keep details minimal here and tell the Technical Lead directly.
+      options: ["No", "Possibly", "Yes"]

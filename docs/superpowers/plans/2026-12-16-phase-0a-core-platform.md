@@ -4,6 +4,8 @@
 
 **Goal:** A running multi-tenant app where a person signs up, gets their own organization, invites teammates, manages roles, teams, currencies and tax rates, inside the real app shell and design system, with every write permission-checked, audited, emitting an event, and isolated per tenant by Postgres RLS.
 
+> **As-built notes (2026-12-17):** pg-boss was removed from the worker in Task 7 (outbox uses LISTEN/NOTIFY + 2s poll; pg-boss returns in 0B for scheduled jobs). Vitest uses `vitest.config.ts` projects (`unit`, `int`), not `vitest.workspace`. Root gate script is `pnpm check`. See `TASK_TRACKER.md` rulings.
+
 **Architecture:** pnpm + Turborepo monorepo. `apps/web` (Next.js 16) and `apps/worker` (Node, pg-boss) both call services built on `packages/core`, which runs every mutation through one kernel: validate → permission → tenant transaction → write + audit + outbox. `packages/db` owns the Drizzle schema, migrations and an idempotent RLS script that covers every table with a `tenant_id` column.
 
 **Tech Stack:** Node 26, pnpm, Turborepo, TypeScript (strict), Next.js 16 / React 19, PostgreSQL 17 + pgvector (Docker), Drizzle ORM + drizzle-kit, Better Auth, pg-boss, Zod, Tailwind CSS v4, shadcn/ui (Radix), cmdk, Motion, Vitest, Playwright + @axe-core/playwright, Mailpit, MinIO.
@@ -87,12 +89,12 @@ business-os/
 - Produces: package names `@orbit/db`, `@orbit/core`, `@orbit/ui`, `@orbit/module-org`, `@orbit/web`, `@orbit/worker`. Root scripts: `dev`, `build`, `lint`, `typecheck`, `test` (unit), `test:int` (integration, needs DB), `e2e`, `db:migrate`, `db:seed`, `services:up` (`docker compose up -d --wait`).
 - `.env.example` keys: `DATABASE_URL_OWNER`, `DATABASE_URL_APP`, `DATABASE_URL_WORKER`, `DATABASE_URL_TEST_OWNER`, `DATABASE_URL_TEST_APP`, `DATABASE_URL_TEST_WORKER`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL=http://localhost:3000`, `SMTP_HOST=localhost`, `SMTP_PORT=1025`, `MAILPIT_API=http://localhost:8025`, `S3_ENDPOINT=http://localhost:9000`.
 
-- [ ] **Step 1:** `npm i -g pnpm@latest` (git repo, branch `phase-0a-core-platform` and `.gitignore` already exist — extend `.gitignore`, don't replace it). Verify: `pnpm -v` prints a version.
-- [ ] **Step 2:** Write workspace + turbo + tsconfig + eslint config (boundary rule and `no-explicit-any` per Global Constraints).
-- [ ] **Step 3:** `docker-compose.yml`: `pgvector/pgvector:pg17` on 5432 with `init.sql` mounted to `/docker-entrypoint-initdb.d`, healthcheck `pg_isready`; `axllent/mailpit` (1025/8025); `minio/minio` (9000/9001). `init.sql` creates roles `orbit_owner` (LOGIN), `orbit_app` (LOGIN NOSUPERUSER NOBYPASSRLS) and `orbit_worker` (LOGIN NOSUPERUSER BYPASSRLS — cross-tenant system process, DML only, never table owner), databases `orbit` and `orbit_test` owned by `orbit_owner`, `CREATE EXTENSION vector` in both, grants `orbit_app` and `orbit_worker` CONNECT + USAGE on schema `public` + default privileges SELECT/INSERT/UPDATE/DELETE on tables and USAGE on sequences created by `orbit_owner`. The web app never holds owner or worker credentials at runtime.
-- [ ] **Step 4:** Sanity test `expect(1 + 1).toBe(2)` in `packages/core/src/index.test.ts`.
-- [ ] **Step 5:** Run `pnpm install && pnpm services:up && pnpm typecheck && pnpm lint && pnpm test`. Expected: all pass; `docker compose ps` shows 3 services running, postgres healthy.
-- [ ] **Step 6:** Commit `chore: monorepo scaffold, toolchain, local services`.
+- [x] **Step 1:** `npm i -g pnpm@latest` (git repo, branch `phase-0a-core-platform` and `.gitignore` already exist — extend `.gitignore`, don't replace it). Verify: `pnpm -v` prints a version.
+- [x] **Step 2:** Write workspace + turbo + tsconfig + eslint config (boundary rule and `no-explicit-any` per Global Constraints).
+- [x] **Step 3:** `docker-compose.yml`: `pgvector/pgvector:pg17` on 5432 with `init.sql` mounted to `/docker-entrypoint-initdb.d`, healthcheck `pg_isready`; `axllent/mailpit` (1025/8025); `minio/minio` (9000/9001). `init.sql` creates roles `orbit_owner` (LOGIN), `orbit_app` (LOGIN NOSUPERUSER NOBYPASSRLS) and `orbit_worker` (LOGIN NOSUPERUSER BYPASSRLS — cross-tenant system process, DML only, never table owner), databases `orbit` and `orbit_test` owned by `orbit_owner`, `CREATE EXTENSION vector` in both, grants `orbit_app` and `orbit_worker` CONNECT + USAGE on schema `public` + default privileges SELECT/INSERT/UPDATE/DELETE on tables and USAGE on sequences created by `orbit_owner`. The web app never holds owner or worker credentials at runtime.
+- [x] **Step 4:** Sanity test `expect(1 + 1).toBe(2)` in `packages/core/src/index.test.ts`.
+- [x] **Step 5:** Run `pnpm install && pnpm services:up && pnpm typecheck && pnpm lint && pnpm test`. Expected: all pass; `docker compose ps` shows 3 services running, postgres healthy.
+- [x] **Step 6:** Commit `chore: monorepo scaffold, toolchain, local services`.
 
 ---
 
@@ -121,11 +123,11 @@ business-os/
 - `migrate.ts`: `migrate(opts: { url: string }): Promise<void>` — drizzle migrations, then executes `src/rls.sql`. Create `src/rls.sql` in this task containing only a comment; Task 3 fills it.
 - `seed.ts`: `seedCurrencies(db)` upserts the ISO 4217 list with exponents (must include USD 2, EUR 2, GBP 2, JPY 0, KWD 3, INR 2, AED 2).
 
-- [ ] **Step 1: Failing test** `schema.int.test.ts`: after global setup migrates `orbit_test`, `select table_name from information_schema.columns where column_name='tenant_id'` contains every tenant table above; `currencies` row `JPY` has `exponent = 0`.
-- [ ] **Step 2:** Run `pnpm --filter @orbit/db test:int` → FAIL (tables missing).
-- [ ] **Step 3:** Implement schema, generate migration (`drizzle-kit generate`), `migrate.ts`, `seed.ts`, global setup (drop+recreate `public` schema in `orbit_test` as owner, re-grant, migrate, seed).
-- [ ] **Step 4:** Run test → PASS. Also `pnpm db:migrate && pnpm db:seed` against `orbit` → no errors.
-- [ ] **Step 5:** Commit `feat(db): core schema, migrations, currency seed`.
+- [x] **Step 1: Failing test** `schema.int.test.ts`: after global setup migrates `orbit_test`, `select table_name from information_schema.columns where column_name='tenant_id'` contains every tenant table above; `currencies` row `JPY` has `exponent = 0`.
+- [x] **Step 2:** Run `pnpm --filter @orbit/db test:int` → FAIL (tables missing).
+- [x] **Step 3:** Implement schema, generate migration (`drizzle-kit generate`), `migrate.ts`, `seed.ts`, global setup (drop+recreate `public` schema in `orbit_test` as owner, re-grant, migrate, seed).
+- [x] **Step 4:** Run test → PASS. Also `pnpm db:migrate && pnpm db:seed` against `orbit` → no errors.
+- [x] **Step 5:** Commit `feat(db): core schema, migrations, currency seed`.
 
 ---
 
@@ -139,15 +141,15 @@ business-os/
 - Produces: `withTenant<T>(tenantId: string, fn: (tx: AppTx) => Promise<T>): Promise<T>` — transaction on `appDb`, first statement `select set_config('app.tenant_id', $1, true)`, then `fn`. `type AppTx` = the Drizzle transaction type. `withoutTenant<T>(fn: (tx: AppTx) => Promise<T>)` for global/auth tables only.
 - `rls.sql`: `DO $$ … $$` block that, for every `public` table with a `tenant_id` column, runs `ENABLE ROW LEVEL SECURITY`, `FORCE ROW LEVEL SECURITY`, `DROP POLICY IF EXISTS tenant_isolation`, and `CREATE POLICY tenant_isolation USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (same)`. Idempotent.
 
-- [ ] **Step 1: Failing tests** in `rls.int.test.ts`, generated per table from `information_schema` so future tables are covered automatically:
+- [x] **Step 1: Failing tests** in `rls.int.test.ts`, generated per table from `information_schema` so future tables are covered automatically:
   - `it.each(tenantTables)('%s: tenant B cannot read tenant A rows')` — owner inserts a minimal row for tenant A via a per-table fixture factory map (the test fails loudly if a tenant table has no factory); `withTenant(B, …count(*))` → `0`; `withTenant(A, …)` → `1`.
   - `it.each(tenantTables)('%s: cannot insert row for another tenant')` — inside `withTenant(B)`, insert with `tenant_id = A` rejects with `new row violates row-level security policy`.
   - `'reused pooled connection outside withTenant sees no rows'` — `appDb(url, { max: 1 })`; run `withTenant(A, …)`; then bare `select count(*) from memberships` on the same pool → `0`.
   - `'every tenant table has RLS forced'` — `select relname from pg_class where relrowsecurity and relforcerowsecurity` ⊇ tenantTables.
-- [ ] **Step 2:** Run `pnpm --filter @orbit/core test:int` → FAIL.
-- [ ] **Step 3:** Implement `rls.sql` (wired into `migrate`) and `with-tenant.ts`.
-- [ ] **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(core): forced RLS tenant isolation and withTenant`.
+- [x] **Step 2:** Run `pnpm --filter @orbit/core test:int` → FAIL.
+- [x] **Step 3:** Implement `rls.sql` (wired into `migrate`) and `with-tenant.ts`.
+- [x] **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(core): forced RLS tenant isolation and withTenant`.
 
 ---
 
@@ -168,7 +170,7 @@ business-os/
   - `computeDocument(lines: Array<Parameters<typeof computeLine>[0]>, mode: 'per_line' | 'per_document'): Totals`
   - Default rounding `half_even`. Compound taxes apply to net + preceding non-compound taxes, in array order.
 
-- [ ] **Step 1: Failing tests** (exact values):
+- [x] **Step 1: Failing tests** (exact values):
   - `parseMoney('19.99','USD').amount` → `1999n`; `parseMoney('1500','JPY').amount` → `1500n`; `parseMoney('1.5','JPY')` throws; `parseMoney('2.125','KWD').amount` → `2125n`.
   - `formatMoney({amount: 2125n, currency:'KWD'})` contains `2.125`; `formatMoney({amount:1500n, currency:'JPY'})` contains `1,500` and no `.`.
   - `addMoney(usd, eur)` throws `CurrencyMismatchError`.
@@ -176,10 +178,10 @@ business-os/
   - Inclusive 20%: unit 12.00 USD × 1 → gross `1200n`, net `1000n`, tax `200n`.
   - Compound: 10% then compound 5% on 100.00 USD → taxByRate `1000n` and `550n`, tax `1550n`.
   - Rounding: 3 lines of 0.10 USD at 7.5% — `per_line` tax `3n`; `per_document` tax `2n`.
-- [ ] **Step 2:** Run `pnpm --filter @orbit/core test` → FAIL.
-- [ ] **Step 3:** Implement with `bigint` arithmetic only; helper `roundDiv(num: bigint, den: bigint, mode): bigint`.
-- [ ] **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(core): bigint money and tax computation`.
+- [x] **Step 2:** Run `pnpm --filter @orbit/core test` → FAIL.
+- [x] **Step 3:** Implement with `bigint` arithmetic only; helper `roundDiv(num: bigint, den: bigint, mode): bigint`.
+- [x] **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(core): bigint money and tax computation`.
 
 ---
 
@@ -198,9 +200,9 @@ business-os/
   - `registerPermissions` takes an optional third arg `memberWritable?: readonly string[]` (perms a Member gets at `own` scope; org module passes none).
   - `defaultRoleGrants(roleKey: 'owner'|'admin'|'member'|'viewer', permissions: string[] = allPermissions()): Grant[]` — expands to concrete permission strings at role-creation time (no suffix wildcards). owner and admin: `[{permission:'*', scope:'all'}]` (they differ only by role key, which Task 9's last-owner rule reads); member: every registered `*.read` permission at `all` + every `memberWritable` permission at `own`; viewer: every `*.read` permission at `all`.
 
-- [ ] **Step 1: Failing tests:** `can([{permission:'org.*',scope:'all'}],'org.member.invite')` → `'all'`; `own`+`team` grants → `'team'`; unknown permission → `null`; `scopeFilter` for `own`/`team`/`all` renders the expected SQL (via `new PgDialect().sqlToQuery`); `defaultRoleGrants('viewer')` contains nothing matching `/\.(create|update|invite|remove|manage)$/`; `defaultRoleGrants('member')` contains `org.member.read` and not `org.member.invite`.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(core): permissions, scopes, default roles`.
+- [x] **Step 1: Failing tests:** `can([{permission:'org.*',scope:'all'}],'org.member.invite')` → `'all'`; `own`+`team` grants → `'team'`; unknown permission → `null`; `scopeFilter` for `own`/`team`/`all` renders the expected SQL (via `new PgDialect().sqlToQuery`); `defaultRoleGrants('viewer')` contains nothing matching `/\.(create|update|invite|remove|manage)$/`; `defaultRoleGrants('member')` contains `org.member.read` and not `org.member.invite`.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(core): permissions, scopes, default roles`.
 
 ---
 
@@ -219,9 +221,9 @@ business-os/
   - `defineQuery<I, O>(def: { name: string; permission: string; input: ZodType<I>; run: (args: { tx: AppTx; ctx: RequestContext; input: I; scope: Scope }) => Promise<O> })` — same flow without audit/emit.
   - Low-level helpers for system flows that cannot use `defineMutation` (e.g. creating a tenant before it exists): `writeAudit(tx: AppTx, ctx: RequestContext, e: AuditEntry): Promise<void>` and `emitEvent(tx: AppTx, ctx: RequestContext, type: string, payload: unknown): Promise<void>`; `defineMutation` uses them internally.
 
-- [ ] **Step 1: Failing tests:** a test mutation inserting a `teams` row, auditing and emitting `org.team.created` → afterwards 1 team, 1 `audit_log` row (`via` from ctx, `after.name` set), 1 `outbox_events` row (`type='org.team.created'`); a variant that throws after emitting → 0 teams, 0 audit, 0 outbox; ctx without the grant → `ForbiddenError`, nothing written; bad input → `ValidationError` whose issues include the field path.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(core): mutation kernel with atomic audit and outbox`.
+- [x] **Step 1: Failing tests:** a test mutation inserting a `teams` row, auditing and emitting `org.team.created` → afterwards 1 team, 1 `audit_log` row (`via` from ctx, `after.name` set), 1 `outbox_events` row (`type='org.team.created'`); a variant that throws after emitting → 0 teams, 0 audit, 0 outbox; ctx without the grant → `ForbiddenError`, nothing written; bad input → `ValidationError` whose issues include the field path.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(core): mutation kernel with atomic audit and outbox`.
 
 ---
 
@@ -238,9 +240,9 @@ business-os/
   - `index.ts`: starts pg-boss, schedules a dispatch job every 2s, and `LISTEN outbox` triggers an immediate dispatch.
   - Handlers must be idempotent; the stable event `id` is passed.
 
-- [ ] **Step 1: Failing tests:** two events + succeeding handler → `{processed: 2}`, both `processed_at` set; failing handler → `attempts=1`, `last_error` set, `processed_at` null; two concurrent `dispatchBatch` calls → handler call count equals event count; event with `attempts=10` is not picked.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(worker): outbox dispatcher with retries and skip-locked`.
+- [x] **Step 1: Failing tests:** two events + succeeding handler → `{processed: 2}`, both `processed_at` set; failing handler → `attempts=1`, `last_error` set, `processed_at` null; two concurrent `dispatchBatch` calls → handler call count equals event count; event with `attempts=10` is not picked.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(worker): outbox dispatcher with retries and skip-locked`.
 
 ---
 
@@ -257,9 +259,9 @@ business-os/
   - `createOrganization(input: { userId: string; name: string }): Promise<{ tenantId: string }>` (org service, `via:'system'`, not a `defineMutation`): generates the tenant id app-side, inserts the `tenants` row (global table) via `withoutTenant`, then `withTenant(newId)` for the rest, using `writeAudit`/`emitEvent` (Task 6). Creates tenant (`trial_ends_at = now + 14 days`, `status='trial'`, unique slug from name), the 4 system roles from `defaultRoleGrants`, membership + `owner` role for the user, enables the base currency, audit + event `org.tenant.created`. Called from Better Auth `databaseHooks.user.create.after` with the org name entered at signup.
   - `getRequestContext(): Promise<RequestContext>` — reads session and `active_tenant_id` (falls back to the first active membership and persists it), loads grants from membership roles and team user ids; redirects to `/login` without a session.
 
-- [ ] **Step 1: Failing tests:** `createOrganization` → tenant with `trial_ends_at` within 1 minute of now+14d, 4 system roles, owner membership with role key `owner`, 1 audit row, 1 `org.tenant.created` event; signing up `Ana@X.com` then `ana@x.com` → second fails with a user-exists error and exactly 1 user exists.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(auth): email signup with verification creates organization`.
+- [x] **Step 1: Failing tests:** `createOrganization` → tenant with `trial_ends_at` within 1 minute of now+14d, 4 system roles, owner membership with role key `owner`, 1 audit row, 1 `org.tenant.created` event; signing up `Ana@X.com` then `ana@x.com` → second fails with a user-exists error and exactly 1 user exists.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(auth): email signup with verification creates organization`.
 
 ---
 
@@ -280,9 +282,9 @@ business-os/
   - `createTeam({ name })`, `renameTeam({ teamId, name })`, `deleteTeam({ teamId })`, `setTeamMembers({ teamId, userIds })`.
   - `listMyOrganizations()` (by `ctx.userId`, via `user_memberships`) and `switchOrganization({ tenantId })` — verifies active membership, updates `session.active_tenant_id`.
 
-- [ ] **Step 1: Failing tests:** invite + accept happy path; expired token rejected; reused token rejected; revoked rejected; wrong-email acceptance rejected; inviting an existing member → `already_member`; demoting the sole owner → `last_owner`; removing the sole owner → `last_owner`; with two owners, demotion succeeds; member role (no `org.member.invite`) → `ForbiddenError`; `switchOrganization` to a tenant without membership → `ForbiddenError`; team create/rename/delete each write an audit row.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(org): members, invitations, roles, teams, org switching`.
+- [x] **Step 1: Failing tests:** invite + accept happy path; expired token rejected; reused token rejected; revoked rejected; wrong-email acceptance rejected; inviting an existing member → `already_member`; demoting the sole owner → `last_owner`; removing the sole owner → `last_owner`; with two owners, demotion succeeds; member role (no `org.member.invite`) → `ForbiddenError`; `switchOrganization` to a tenant without membership → `ForbiddenError`; team create/rename/delete each write an audit row.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(org): members, invitations, roles, teams, org switching`.
 
 ---
 
@@ -298,9 +300,9 @@ business-os/
   - `listCurrencies()` (all with `enabled` flag), `setCurrencyEnabled({ code, enabled })` — disabling the base currency → `ConflictError('base_currency')`.
   - `listTaxRates({ includeArchived?: boolean })`, `createTaxRate({ name, rateBps: 0..100000, inclusive, compound, regionTag?, reverseCharge })`, `updateTaxRate({ id, ...partial })`, `archiveTaxRate({ id })`, `restoreTaxRate({ id })`.
 
-- [ ] **Step 1: Failing tests:** invalid time zone → `ValidationError`; unknown currency → `ValidationError`; disabling base currency → `base_currency`; tax rate create/update/archive each audited with before/after; archived excluded unless `includeArchived`.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(org): organization profile, currencies, tax rates`.
+- [x] **Step 1: Failing tests:** invalid time zone → `ValidationError`; unknown currency → `ValidationError`; disabling base currency → `base_currency`; tax rate create/update/archive each audited with before/after; archived excluded unless `includeArchived`.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(org): organization profile, currencies, tax rates`.
 
 ---
 
@@ -314,9 +316,9 @@ business-os/
 - Components: shadcn/Radix adapted to tokens. `DataTable` on TanStack Table with props `{ columns, rows, total, page, pageSize, onPageChange, sort, onSortChange, loading }` (server-side pagination).
 - `check-contrast.ts`: `contrastRatio(fg: string, bg: string): number` (WCAG formula) and `readTokens(theme: 'light'|'dark'): Record<string, string>` parsed from `tokens.css`.
 
-- [ ] **Step 1: Failing test:** for both themes, `text/bg`, `text/surface-1`, `text-muted/bg`, `accent-fg/accent`, `danger/bg` ≥ 4.5; `focus-ring/bg` ≥ 3.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement tokens + components; all motion inside `@media (prefers-reduced-motion: no-preference)`. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(ui): design tokens, themes, core components`.
+- [x] **Step 1: Failing test:** for both themes, `text/bg`, `text/surface-1`, `text-muted/bg`, `accent-fg/accent`, `danger/bg` ≥ 4.5; `focus-ring/bg` ≥ 3.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement tokens + components; all motion inside `@media (prefers-reduced-motion: no-preference)`. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(ui): design tokens, themes, core components`.
 
 ---
 
@@ -334,9 +336,9 @@ business-os/
   - `t(key: keyof typeof en, vars?: Record<string, string | number>): string`.
   - `latestEmailTo(address: string): Promise<{ subject: string; html: string; links: string[] }>` via the Mailpit REST API.
 
-- [ ] **Step 1: Failing E2E** `signup.spec.ts`: sign up with a fresh email + org name → "check your email" screen → open verification link from Mailpit → Home shows the org name and "14 days left" → press `Control+K`, type `tax`, Enter → URL `/settings/tax-rates`; axe scan of Home and Signup has 0 serious/critical violations; at 375×812 the rail is hidden and the drawer toggle is visible.
-- [ ] **Step 2:** Run `pnpm --filter @orbit/web e2e` → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(web): app shell, auth pages, home, command palette`.
+- [x] **Step 1: Failing E2E** `signup.spec.ts`: sign up with a fresh email + org name → "check your email" screen → open verification link from Mailpit → Home shows the org name and "14 days left" → press `Control+K`, type `tax`, Enter → URL `/settings/tax-rates`; axe scan of Home and Signup has 0 serious/critical violations; at 375×812 the rail is hidden and the drawer toggle is visible.
+- [x] **Step 2:** Run `pnpm --filter @orbit/web e2e` → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(web): app shell, auth pages, home, command palette`.
 
 ---
 
@@ -355,11 +357,11 @@ business-os/
   - Currencies: searchable list with enable toggles; base currency locked.
   - Pages the user lacks permission for are hidden from nav and render a 403 view when visited.
 
-- [ ] **Step 1: Failing E2E:**
+- [x] **Step 1: Failing E2E:**
   - `members.spec.ts`: owner invites `b@…` as Member → B signs up via the invite link from Mailpit → B sees the org in the switcher and on Home → B has no "Invite member" button and no such palette command → owner (sole owner) tries to demote self → error toast containing "at least one owner".
   - `isolation.spec.ts`: two separate signups (org A, org B); A creates tax rate "VAT A 20%"; B's tax-rates page does not contain "VAT A"; B opening A's tax rate edit URL by id → not-found view.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(web): settings screens with e2e isolation tests`.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(web): settings screens with e2e isolation tests`.
 
 ---
 
@@ -372,8 +374,8 @@ business-os/
 - CI: Ubuntu, Node 26, pnpm, Postgres service `pgvector/pgvector:pg17` initialized with `docker/postgres/init.sql`, Mailpit service; steps install → lint → typecheck → test → test:int → `playwright install --with-deps chromium` → build → e2e (web via `next start`, worker in background). Upload the Playwright report on failure.
 - README: prerequisites (Node 26, pnpm, Docker Desktop), `pnpm services:up`, copy `.env.example` → `.env`, `pnpm db:migrate && pnpm db:seed`, `pnpm dev`, Mailpit at http://localhost:8025, test commands.
 
-- [ ] **Step 1:** Run `pnpm ci` locally on a clean `orbit_test` → all green.
-- [ ] **Step 2:** Commit `chore: CI workflow and README`.
+- [x] **Step 1:** Run `pnpm ci` locally on a clean `orbit_test` → all green.
+- [x] **Step 2:** Commit `chore: CI workflow and README`.
 
 ---
 

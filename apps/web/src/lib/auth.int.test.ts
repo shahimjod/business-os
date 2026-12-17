@@ -1,0 +1,124 @@
+import { fileURLToPath } from "node:url";
+import { eq } from "drizzle-orm";
+import { account, appDb, memberships, session, user, type Db } from "@orbit/db";
+import { withTenant } from "@orbit/core";
+import { setAppDb } from "@orbit/core/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createAuth } from "./auth";
+import type { Mail } from "./mailer";
+
+process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
+
+let db: Db;
+const sent: Mail[] = [];
+let auth: ReturnType<typeof createAuth>;
+// orgName is read by the signup hooks; Better Auth's inferred body type does not list it.
+const signUp = (body: { name: string; email: string; password: string; orgName?: string }) =>
+  auth.api.signUpEmail({ body: body as { name: string; email: string; password: string } });
+
+beforeAll(() => {
+  db = appDb(process.env.DATABASE_URL_TEST_APP);
+  setAppDb(db);
+  auth = createAuth(db, async (m) => void sent.push(m));
+});
+
+afterAll(async () => {
+  setAppDb(undefined);
+  await db.$client.end();
+});
+
+describe("email signup", () => {
+  it("creates a verified-pending user with argon2id hash and an organization, and emails a verification link", async () => {
+    await signUp({ name: "Bo", email: "  Bo@Example.com ", password: "correct horse battery", orgName: "Bo Co" });
+    const [u] = await db.select().from(user).where(eq(user.email, "bo@example.com"));
+    expect(u).toMatchObject({ emailVerified: false });
+    const [a] = await db.select().from(account).where(eq(account.userId, u!.id));
+    expect(a!.password).toMatch(/^\$argon2id\$/);
+    const tenantIds = (await db.execute<{ tenant_id: string }>(`select tenant_id from user_memberships('${u!.id}')`)).rows;
+    expect(tenantIds).toHaveLength(1);
+    expect(await withTenant(tenantIds[0]!.tenant_id, (tx) => tx.select().from(memberships))).toHaveLength(1);
+    expect(sent.at(-1)).toMatchObject({ to: "bo@example.com" });
+    expect(sent.at(-1)!.text).toContain("/verify-email?token=");
+  });
+
+  it("rejects signup without an organization name before creating a user", async () => {
+    await expect(signUp({ name: "Cy", email: "cy@x.com", password: "correct horse battery" })).rejects.toThrow();
+    expect(await db.select().from(user).where(eq(user.email, "cy@x.com"))).toHaveLength(0);
+  });
+
+  it("treats Ana@X.com and ana@x.com as the same user: second signup creates nothing", async () => {
+    await signUp({ name: "Ana", email: "Ana@X.com", password: "correct horse battery", orgName: "Ana Co" });
+    const before = sent.length;
+    const second = await signUp({ name: "Ana 2", email: "ana@x.com", password: "another password 1", orgName: "Ana Co 2" });
+    // requireEmailVerification: Better Auth answers duplicates with a generic, session-less response (no account enumeration).
+    expect(second.token).toBeNull();
+    expect(await db.select().from(user).where(eq(user.email, "ana@x.com"))).toHaveLength(1);
+    expect(sent.length).toBe(before);
+  });
+
+  it("fails signup with the original error and removes the user when organization creation fails", async () => {
+    const failing = createAuth(db, async (m) => void sent.push(m), async () => {
+      throw new Error("org creation exploded");
+    });
+    await expect(
+      failing.api.signUpEmail({ body: { name: "Di", email: "di@x.com", password: "correct horse battery", orgName: "Di Co" } as { name: string; email: string; password: string } }),
+    ).rejects.toThrow("org creation exploded");
+    expect(await db.select().from(user).where(eq(user.email, "di@x.com"))).toHaveLength(0);
+  });
+});
+
+const tokenFrom = (m: Mail | undefined, re: RegExp) => re.exec(m?.text ?? "")?.[1];
+const PW = "correct horse battery";
+
+describe("email verification on sign-in", () => {
+  it("re-sends a fresh verification link when an unverified user signs in, and that link verifies", async () => {
+    await signUp({ name: "Ed", email: "ed@x.com", password: PW, orgName: "Ed Co" });
+    const before = sent.length;
+    await expect(auth.api.signInEmail({ body: { email: "ed@x.com", password: PW } })).rejects.toMatchObject({
+      body: { code: "EMAIL_NOT_VERIFIED" },
+    });
+    expect(sent.length).toBe(before + 1);
+    const fresh = tokenFrom(sent.at(-1), /verify-email\?token=([^&\s]+)/);
+    expect(fresh).toBeDefined();
+    await auth.api.verifyEmail({ query: { token: fresh! } });
+    const [u] = await db.select().from(user).where(eq(user.email, "ed@x.com"));
+    expect(u!.emailVerified).toBe(true);
+  });
+
+  it("sends nothing on a wrong password", async () => {
+    const before = sent.length;
+    await signUp({ name: "Fi", email: "fi@x.com", password: PW, orgName: "Fi Co" });
+    await expect(auth.api.signInEmail({ body: { email: "fi@x.com", password: "wrong password 12" } })).rejects.toMatchObject({
+      body: { code: "INVALID_EMAIL_OR_PASSWORD" },
+    });
+    expect(sent.length).toBe(before + 1); // the signup mail only
+  });
+});
+
+describe("password reset", () => {
+  it("revokes every existing session of the user", async () => {
+    await signUp({ name: "Gu", email: "gu@x.com", password: PW, orgName: "Gu Co" });
+    const [u] = await db.update(user).set({ emailVerified: true }).where(eq(user.email, "gu@x.com")).returning();
+    await auth.api.signInEmail({ body: { email: "gu@x.com", password: PW } });
+    expect(await db.select().from(session).where(eq(session.userId, u!.id))).toHaveLength(1);
+
+    await auth.api.requestPasswordReset({ body: { email: "gu@x.com", redirectTo: "/reset" } });
+    const token = tokenFrom(sent.at(-1), /reset-password\/([^?\s]+)/);
+    await auth.api.resetPassword({ body: { token: token!, newPassword: "a brand new password" } });
+    expect(await db.select().from(session).where(eq(session.userId, u!.id))).toHaveLength(0);
+  });
+});
+
+describe("createAuth base URL", () => {
+  it("throws in production when BETTER_AUTH_URL is unset", () => {
+    const saved = { url: process.env.BETTER_AUTH_URL, env: process.env.NODE_ENV };
+    delete process.env.BETTER_AUTH_URL;
+    (process.env as Record<string, string>).NODE_ENV = "production";
+    try {
+      expect(() => createAuth(db)).toThrow("BETTER_AUTH_URL must be set in production");
+    } finally {
+      (process.env as Record<string, string>).NODE_ENV = saved.env!;
+      if (saved.url !== undefined) process.env.BETTER_AUTH_URL = saved.url;
+    }
+  });
+});

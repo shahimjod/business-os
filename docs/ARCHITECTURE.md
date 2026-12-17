@@ -1,0 +1,66 @@
+# Architecture (as built)
+
+_Last updated: 2026-12-17 (after Phase 0A Task 14)._
+
+This describes what exists in the code today. The binding design is `docs/specs/2026-12-16-business-os-design.md`; decisions and their reasons are in `docs/DECISIONS.md`. When the code and this file disagree, fix this file in the same commit.
+
+## Layout
+
+| Path | Role |
+|---|---|
+| `apps/web` | Next.js 16 App Router (React 19). Route groups `(auth)` (signup, login, verify, reset, invite) and `(app)` (shell + Home + settings); `src/components/shell` (rail from `nav-registry`, sidebar, org switcher, cmdk palette with `registerCommand`); `src/lib` (auth, request context, `safe-next`, home data, invite accept). Playwright e2e in `e2e/` against dev DB `orbit` + Mailpit. Runs as DB role `orbit_app` only. |
+| `apps/worker` | Node process: outbox dispatcher. Runs as DB role `orbit_worker`. |
+| `packages/db` | Drizzle schema, SQL migrations (`drizzle/`), `rls.sql`, clients `appDb` / `workerDb` / `ownerDb`, currency seed. |
+| `packages/core` | Platform kernel: tenancy (`withTenant`), mutation kernel, RBAC, money and tax. Test-only DB override in `@orbit/core/testing`. |
+| `packages/modules/org` | Organization module: tenant creation, members/invitations/teams/org switching (`src/members`), settings/currencies/tax rates (`src/settings`). Public surface only via `./service` and `./events`. |
+| `packages/ui` | Design system: tokens (`tokens.css`, light/dark, contrast-tested), Tailwind entry `tailwind.css`, core React components. |
+
+Module boundaries: each module's `package.json` `exports` map exposes only `./service` and `./events`, so apps (and other modules) cannot import anything else. ESLint (`eslint.config.mjs`, `no-restricted-imports`, applied to `packages/modules/**` only) additionally stops modules importing apps, other modules' non-entry paths, or relative paths into another module.
+
+## Database and tenancy
+
+- PostgreSQL 17 (+ pgvector), shared schema, `tenant_id uuid` on every tenant-owned table.
+- Row-level security is **enabled and forced** on every table with `tenant_id`, policy `tenant_isolation`: `tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid`. Applied idempotently by `packages/db/src/rls.sql` after migrations. A test fails if any tenant table lacks it.
+- `withTenant(tenantId, fn)` opens a transaction and sets `app.tenant_id` with `set_config(..., true)` (transaction-local, safe with pooling). `withoutTenant(fn)` is for global tables only.
+- Roles:
+  - `orbit_owner`: owns schema, runs migrations. Never used by web or worker at runtime.
+  - `orbit_app`: NOBYPASSRLS, DML only. The web process's only DB credential (`apps/web/src/lib/web-env.ts` allow-list loads only `DATABASE_URL_APP` and app settings from `.env`).
+  - `orbit_worker`: BYPASSRLS, DML only. Used by the worker to read all tenants' outbox.
+- Cross-tenant identity lookups use `SECURITY DEFINER` functions (owned by `orbit_owner`, `search_path` pinned, `EXECUTE` to `orbit_app` only): `user_memberships(p_user_id text)` and `invitation_by_token_hash(p_hash text)` (exact hash match, returns no token material). Narrow `identity_lookup` SELECT policies for `orbit_owner` on memberships/membership_roles/roles/invitations let the function read through forced RLS. A test fails on any other definer function or policy.
+- Append-only/read-only enforced by grants: `audit_log` (no UPDATE/DELETE), `currencies` (no writes from app/worker).
+- Ids: UUIDv7 generated app-side for tenant data; Better Auth tables use text ids (UUIDv7 strings). User references are `text`.
+- Money: `bigint` minor units + `char(3)` currency; tax rates in basis points.
+
+Migrations so far: `0000` base schema · `0001` audit append-only · `0002` tenant indexes · `0003` currencies read-only · `0004` outbox NOTIFY trigger · `0005` outbox `available_at` (backoff) · `0006` `user_memberships` · `0007` trimmed lowercase email CHECK · `0008` `invitation_by_token_hash` + trimmed invitation email CHECK · `0009` unique `tax_rates (tenant_id, lower(name))` where active and `teams (tenant_id, lower(name))`.
+
+## Write path (mutation kernel)
+
+`defineMutation({ input: zod, permission, run })` → validate (Zod → `ValidationError`) → permission check with `can(grants, permission)` (→ `ForbiddenError`, before any transaction) → `withTenant(ctx.tenantId)` transaction → `run({ tx, ctx, input, scope, audit, emit })` (`defineQuery`: `run({ tx, ctx, input, scope })`) → queued audit rows and outbox events written in the same transaction, in order. All-or-nothing. JSON payloads are bigint-safe (bigint → decimal string). `defineQuery` is the read counterpart. Services must not call one mutation inside another (each opens its own transaction); inside one transaction use `writeAudit`/`emitEvent` directly.
+
+## RBAC
+
+Permissions are `module.resource.action`, registered per module. Grants carry a scope `own | team | all`; `can()` returns the widest matching scope; wildcards are trailing `.*` prefixes and `*`. `scopeFilter(ctx, scope, ownerColumn)` turns a scope into a SQL condition. `defaultRoleGrants(roleKey)` expands the four system roles (owner, admin, member, viewer) into concrete permissions at tenant creation.
+
+## Events and worker
+
+Every mutation writes `outbox_events` rows. Trigger `pg_notify('outbox', …)` wakes the worker; a 2 s poll is the fallback. The dispatcher claims one event per short transaction (`FOR UPDATE SKIP LOCKED`, `available_at <= now()`), runs all handlers for the type (30 s timeout each), marks processed, or on failure increments `attempts`, stores `last_error`, and backs off exponentially (max 1 h, 10 attempts). Handlers must be idempotent. pg-boss is not used in 0A (planned for scheduled jobs from 0B).
+
+## Authentication
+
+Better Auth (Drizzle adapter on hand-written tables, no Better Auth migrations), email + password with required verification, Argon2id (`@node-rs/argon2`). Emails normalized `trim().toLowerCase()` in a before-hook, with a DB CHECK backstop. `BETTER_AUTH_URL` is required in production (links are never built from the Host header); `trustedOrigins` is that origin only. Signup carries `orgName`; `databaseHooks.user.create.after` calls `createOrganization` (one transaction: tenant in trial for 14 days, 4 system roles, owner membership, base currency, audit + `org.tenant.created`). If that fails, the user is deleted and the original error is returned. Duplicate signup returns a generic success (no account enumeration). `getRequestContext()` resolves session → active tenant (validated against `user_memberships`) → grants and team members.
+
+Mail: nodemailer over SMTP (Mailpit in dev).
+
+Email verification does not sign the user in: the link lands on `/login?verified=1`. Post-auth redirect targets (`?next=`) pass through `safeNext()` (same-origin path only; control chars, backslashes and protocol-relative results rejected) and must be used verbatim. Invite accept needs only a session (no active tenant) and then switches to the joined org. All responses carry `X-Frame-Options: DENY`, `CSP frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff` (`next.config.ts`).
+
+## Web UI
+
+Shell strings via `t()` (`@orbit/core/i18n`, client-safe subpath). Tailwind v4 compiles `@orbit/ui/tailwind.css` with `@source` over `packages/ui/src`; Geist / Geist Mono via next/font. Theme in localStorage `orbit-theme`, applied by an inline pre-paint script. Palette commands and nav items are filtered by the user's permissions client-side for display only; every action is authorized in the service layer. Home's activity feed shows action, actor and time only (no before/after), and only with `org.audit.read`.
+
+Settings (`(app)/settings/*`): each page calls `guardPage(permission)` server-side (`forbidden()` → `forbidden.tsx`; `experimental.authInterrupts`), each page has an `actions.ts`; `action-result.ts` maps `ValidationError` → field errors, Forbidden/Conflict/NotFound → toast `t("errors.<code>")`, rethrows anything else. Reads go through module queries only (`listMembers` with `roleIds`, `listRoles`, `listTeams`, `listTaxRates`, …). Invite emails are sent by the web action after the service commits, to the stored email, link from `BETTER_AUTH_URL`. Invitations: 50 per tenant per 60 min (advisory lock), re-invite revokes the pending one. Dialogs opened from state restore focus via `use-return-focus`. 403/not-found under streaming return HTTP 200 with noindex (see DECISIONS).
+
+## Testing
+
+Vitest projects: `unit` (`*.test.ts`) and `int` (`*.int.test.ts`, real Postgres `orbit_test`, reset + migrate in global setup, `fileParallelism: false`). Parallel lanes use separate test databases via their worktree `.env`. Playwright e2e (`pnpm e2e`): Chromium, `next dev` on :3000, dev DB `orbit` migrated/seeded in global setup (owner creds stay in the Playwright process), fresh email per run, Mailpit REST helper, axe scans. `E2E_PROD=1` runs against `next start` (never reuses a dev server); signup helpers retry on Better Auth 429 using `x-retry-after`.
+
+CI: `.github/workflows/ci.yml` (ubuntu, Node 26, pnpm from `packageManager`; Postgres pgvector + Mailpit services; `init.sql` via psql; worker in background during e2e; Playwright report uploaded on failure). Local full gate: `pnpm check`.

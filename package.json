@@ -1,0 +1,26 @@
+{
+  "name": "orbit",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "vitest run --project unit --passWithNoTests",
+    "test:int": "vitest run --project int --passWithNoTests",
+    "e2e": "pnpm --filter @orbit/web e2e",
+    "db:migrate": "pnpm --filter @orbit/db db:migrate",
+    "db:seed": "pnpm --filter @orbit/db db:seed",
+    "services:up": "docker compose up -d --wait",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:int && pnpm build && pnpm e2e"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10",
+    "turbo": "^2",
+    "typescript": "^5",
+    "typescript-eslint": "^8",
+    "vitest": "^4"
+  }
+}

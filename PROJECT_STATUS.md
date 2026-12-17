@@ -1,30 +1,31 @@
 # Project Status
 
-_Last updated: 2026-12-16_
+_Last updated: 2026-12-17 (Task 14 done)_
 
 **Current phase:** 0A — Core platform skeleton
 **Branch:** `phase-0a-core-platform`
 **Plan:** `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
-**Execution mode:** subagent-driven (implementer + reviewer per task, final whole-branch review)
+**Execution mode:** hybrid orchestration (see CLAUDE.md): parallel engineer lanes in worktrees, independent reviewers, security review for auth/tenancy.
+**Detailed tracker:** `TASK_TRACKER.md` (lanes, rulings, deferred issues). **Architecture as built:** `docs/ARCHITECTURE.md`.
 
 ## Phase 0A tasks
 
 | # | Task | Status | Commits | Notes |
 |---|---|---|---|---|
-| 1 | Monorepo, toolchain, local services | pending | | |
-| 2 | Core schema and migrations | pending | | |
-| 3 | RLS and tenant transactions | pending | | |
-| 4 | Money and tax | pending | | |
-| 5 | RBAC | pending | | |
-| 6 | Mutation kernel (audit + outbox) | pending | | |
-| 7 | Worker and outbox dispatcher | pending | | |
-| 8 | Authentication and signup | pending | | |
-| 9 | Members, invitations, roles, teams, org switching | pending | | |
-| 10 | Org settings, currencies, tax rates | pending | | |
-| 11 | Design system v1 | pending | | |
-| 12 | App shell, auth pages, home, command palette | pending | | |
-| 13 | Settings screens and e2e isolation | pending | | |
-| 14 | CI and developer docs | pending | | |
+| 1 | Monorepo, toolchain, local services | done | 9b086f5, 11ce209 | MinIO image chainguard/minio (minio/minio gone); vitest.config.ts projects unit/int |
+| 2 | Core schema and migrations | done | aad03a1, bef73ec | Better Auth tables hand-written (text ids); audit_log append-only + currencies read-only via REVOKE; test reset uses superuser only for CREATE EXTENSION vector |
+| 3 | RLS and tenant transactions | done | b3de877, 225687a | forced RLS on all tenant_id tables; per-table isolation tests; test DB override only via `@orbit/core/testing` (NODE_ENV=test guard) |
+| 4 | Money and tax | done | ee88dcc | bigint money, half-even rounding, per-line/per-document tax, inclusive + compound; exponent table tested against seed |
+| 5 | RBAC | done | a83ab38 | permission registry, prefix wildcards, widest-scope merge, scopeFilter, defaultRoleGrants |
+| 6 | Mutation kernel (audit + outbox) | done | a04ba34 | defineMutation/defineQuery; atomic audit + outbox; bigint-safe jsonb serializer |
+| 7 | Worker and outbox dispatcher | done | 5ec797f, 1d199dc | LISTEN/NOTIFY + 2s poll, SKIP LOCKED claim per event, 30s handler timeout, exponential backoff (available_at), clean shutdown; pg-boss deferred to 0B |
+| 8 | Authentication and signup | done | 350e66f, eadc6b6 | Better Auth on hand-written tables, Argon2id, verified email; signup creates org in one tx; user_memberships SECURITY DEFINER; web env allow-list (no owner/worker creds); anti-enumeration on duplicate signup |
+| 9 | Members, invitations, roles, teams, org switching | done | 5cd21a0, 0f828cc | invitations by hashed token (SECURITY DEFINER lookup, migration 0008), last-owner guard, sibling invitations revoked on accept/remove, teams, org switching; security review + re-review clean |
+| 10 | Org settings, currencies, tax rates | done | d057b63 | org profile (tz, fiscal month, base currency), currency enable/disable, tax rates CRUD + archive; all audited |
+| 11 | Design system v1 | done | 8d6f2c4, fc0c09d | tokens (light/dark, contrast-tested), core components, focus ring compile test |
+| 12 | App shell, auth pages, home, command palette | done | 726bc28, f817f8b, 89000ac | shell (rail/drawer, org switcher, theme), cmdk palette, auth pages, Home (trial banner, audit feed gated by org.audit.read, checklist), Playwright e2e + axe; security: no auto sign-in after verify, safeNext hardened, security headers |
+| 13 | Settings screens and e2e isolation | done | b6997ee, 8673793, 077da54 | organization, members (invite, role, remove+reassign, invitations), teams, tax rates (percent↔bps), currencies; server-side guard + 403; invite cap 50/h; isolation e2e |
+| 14 | CI and developer docs | done | e9a4359, 86fa008, e703638, f7c611c | GitHub Actions (Postgres+Mailpit services, e2e on next start), README, root `pnpm check`; prod-mode e2e handles Better Auth 3/10s signup limit by honouring 429 retry-after | | |
 
 ## Blocked
 
@@ -32,8 +33,25 @@ _Last updated: 2026-12-16_
 
 ## Next step
 
-Dispatch Task 1.
+Pre-merge fixes on `fix/phase0a-premerge` → security re-review → merge into `phase-0a-core-platform` → PR into `main` on GitHub (`shahimjod/business-os`) → first green CI run → merge, tag `v0.1.0-phase0a`, create `develop`. Team process: `docs/team/`, `AGENTS.md`.
 
 ## Known risks / follow-ups
 
-- Better Auth / Next.js 16 APIs written without current docs (context7 needs `/mcp` auth); adjust in Task 8 if APIs differ.
+- OPEN PRODUCT QUESTION: Member and Viewer roles currently get `org.audit.read` (see full audit log incl. before/after values). Confirm or restrict to Admin/Owner.
+- OPEN PRODUCT QUESTION: duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm.
+- Better Auth / Next.js 16 APIs verified from installed packages (context7 needs `/mcp` auth for live docs).
+
+## Session notes — 2026-12-17
+
+- Task 14 done: root script `check` (not `ci`: `pnpm ci` is pnpm's built-in clean install), esbuild build script disallowed so frozen installs pass; workflow not yet run on GitHub.
+- Task 13: b6997ee + fix round 8673793; spec review approved (10 Minor), security approved after re-review (I-1 invite abuse fixed). QA green: 077da54 adds 5 settings-flow e2e (role undo, remove+reassign, teams, currencies, dark axe, mobile drawer). Suite: unit 153, int 94, e2e 9.
+- Task 12 done: 726bc28 + security fix rounds f817f8b (no auto sign-in after verify, safeNext, headers, audit-feed gate, invite without membership) and 89000ac (safeNext dot segments); spec review approved, security re-review 2 clean. Suite: unit 118, int 88, e2e 1.
+- QA regression after wave B green (unit 87, int 83 stable, web build ok); 3f8ce45 adds authz + cross-tenant member tests.
+- Migration 0009 unique tax-rate/team names: eaf6ba7 + fix 2a4d92e (create path was unmapped; forced-race test added); review clean. Suite: unit 87, int 79 ×3.
+- Merged `phase-0a/t9` (a50ce8d) and `phase-0a/t11`; migration 0008 applied to dev DB `orbit`; full suite green (unit 87, int 73, typecheck forced uncached, lint).
+- Worktrees `t9`, `t10`, `t11` can be removed (`git worktree remove ../business-os-wt/<lane>`); lane DBs `orbit_test_b1`/`orbit_test_b2` kept for the next wave.
+- `pnpm install` prints `ERR_PNPM_IGNORED_BUILDS` for esbuild — pre-existing, harmless.
+
+### Services required
+
+Docker Desktop, then `pnpm services:up`: postgres (5432; DBs `orbit`, `orbit_test`, `orbit_test_b1`, `orbit_test_b2`), mailpit (1025/8025), minio (9000–9001, unused yet). If the volume is recreated, re-create lane DBs as in `docker/postgres/init.sql`.

@@ -1,0 +1,59 @@
+import type { ZodType } from "zod";
+import { can } from "../rbac/can";
+import type { Scope } from "../rbac/permissions";
+import { withTenant, type AppTx } from "../tenancy/with-tenant";
+import { writeAudit, type AuditEntry } from "./audit";
+import type { RequestContext } from "./context";
+import { ForbiddenError, ValidationError } from "./errors";
+import { emitEvent } from "./outbox";
+
+function prepare<I>(schema: ZodType<I>, permission: string, ctx: RequestContext, raw: unknown): { input: I; scope: Scope } {
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) throw new ValidationError(parsed.error.issues);
+  const scope = can(ctx.grants, permission);
+  if (!scope) throw new ForbiddenError(permission);
+  return { input: parsed.data, scope };
+}
+
+export function defineMutation<I, O>(def: {
+  name: string;
+  permission: string;
+  input: ZodType<I>;
+  run: (args: {
+    tx: AppTx;
+    ctx: RequestContext;
+    input: I;
+    scope: Scope;
+    emit: (type: string, payload: unknown) => void;
+    audit: (e: AuditEntry) => void;
+  }) => Promise<O>;
+}): (ctx: RequestContext, rawInput: unknown) => Promise<O> {
+  return async (ctx, rawInput) => {
+    const { input, scope } = prepare(def.input, def.permission, ctx, rawInput);
+    return withTenant(ctx.tenantId, async (tx) => {
+      const queue: Array<() => Promise<void>> = [];
+      const out = await def.run({
+        tx,
+        ctx,
+        input,
+        scope,
+        emit: (type, payload) => void queue.push(() => emitEvent(tx, ctx, type, payload)),
+        audit: (e) => void queue.push(() => writeAudit(tx, ctx, e)),
+      });
+      for (const w of queue) await w();
+      return out;
+    });
+  };
+}
+
+export function defineQuery<I, O>(def: {
+  name: string;
+  permission: string;
+  input: ZodType<I>;
+  run: (args: { tx: AppTx; ctx: RequestContext; input: I; scope: Scope }) => Promise<O>;
+}): (ctx: RequestContext, rawInput: unknown) => Promise<O> {
+  return async (ctx, rawInput) => {
+    const { input, scope } = prepare(def.input, def.permission, ctx, rawInput);
+    return withTenant(ctx.tenantId, (tx) => def.run({ tx, ctx, input, scope }));
+  };
+}
