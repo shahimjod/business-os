@@ -14,11 +14,13 @@ export function uniqueStamp(): string {
 export async function clickAuth(page: Page, name: string) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const res = page.waitForResponse((r) => r.url().includes("/api/auth/") && r.request().method() === "POST");
+    res.catch(() => {}); // a throwing click must not leave an unhandled rejection
     await page.getByRole("button", { name }).click();
     const r = await res;
     if (r.status() !== 429) return;
     await page.waitForTimeout((Number(r.headers()["x-retry-after"]) || 10) * 1000 + 500);
   }
+  throw new Error(`"${name}" still rate limited (429) after 4 attempts`);
 }
 
 /** Fills and submits the signup form on the current page (expects to be on /signup). */
