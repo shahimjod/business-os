@@ -1,6 +1,6 @@
 # Architecture (as built)
 
-_Last updated: 2026-12-17 (after Phase 0A Task 12)._
+_Last updated: 2026-12-17 (after Phase 0A Task 13)._
 
 This describes what exists in the code today. The binding design is `docs/specs/2026-12-16-business-os-design.md`; decisions and their reasons are in `docs/DECISIONS.md`. When the code and this file disagree, fix this file in the same commit.
 
@@ -56,6 +56,8 @@ Email verification does not sign the user in: the link lands on `/login?verified
 ## Web UI
 
 Shell strings via `t()` (`@orbit/core/i18n`, client-safe subpath). Tailwind v4 compiles `@orbit/ui/tailwind.css` with `@source` over `packages/ui/src`; Geist / Geist Mono via next/font. Theme in localStorage `orbit-theme`, applied by an inline pre-paint script. Palette commands and nav items are filtered by the user's permissions client-side for display only; every action is authorized in the service layer. Home's activity feed shows action, actor and time only (no before/after), and only with `org.audit.read`.
+
+Settings (`(app)/settings/*`): each page calls `guardPage(permission)` server-side (`forbidden()` → `forbidden.tsx`; `experimental.authInterrupts`), each page has an `actions.ts`; `action-result.ts` maps `ValidationError` → field errors, Forbidden/Conflict/NotFound → toast `t("errors.<code>")`, rethrows anything else. Reads go through module queries only (`listMembers` with `roleIds`, `listRoles`, `listTeams`, `listTaxRates`, …). Invite emails are sent by the web action after the service commits, to the stored email, link from `BETTER_AUTH_URL`. Invitations: 50 per tenant per 60 min (advisory lock), re-invite revokes the pending one. Dialogs opened from state restore focus via `use-return-focus`. 403/not-found under streaming return HTTP 200 with noindex (see DECISIONS).
 
 ## Testing
 

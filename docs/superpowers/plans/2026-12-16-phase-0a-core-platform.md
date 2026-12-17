@@ -355,11 +355,11 @@ business-os/
   - Currencies: searchable list with enable toggles; base currency locked.
   - Pages the user lacks permission for are hidden from nav and render a 403 view when visited.
 
-- [ ] **Step 1: Failing E2E:**
+- [x] **Step 1: Failing E2E:**
   - `members.spec.ts`: owner invites `b@…` as Member → B signs up via the invite link from Mailpit → B sees the org in the switcher and on Home → B has no "Invite member" button and no such palette command → owner (sole owner) tries to demote self → error toast containing "at least one owner".
   - `isolation.spec.ts`: two separate signups (org A, org B); A creates tax rate "VAT A 20%"; B's tax-rates page does not contain "VAT A"; B opening A's tax rate edit URL by id → not-found view.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(web): settings screens with e2e isolation tests`.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(web): settings screens with e2e isolation tests`.
 
 ---
 

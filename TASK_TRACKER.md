@@ -23,7 +23,7 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | 10 | Org settings, currencies, tax rates | done | B / lane B2 (`org/src/settings/*`) | engineer | reviewer | d057b63 | 4, 8 |
 | 11 | Design system v1 | done | A / lane A1 (`packages/ui/**`) | engineer | reviewer | 8d6f2c4, fc0c09d (merged) | 1 |
 | 12 | App shell, auth pages, home, command palette | done | C | engineer (opus) | reviewer, security-reviewer (2 re-reviews) | 726bc28, f817f8b, 89000ac | 8, 9, 10, 11 |
-| 13 | Settings screens and e2e isolation | pending | D | engineer | security-reviewer + qa-engineer | | 9, 10, 12 |
+| 13 | Settings screens and e2e isolation | review done — QA running | D | engineer (opus) | reviewer, security-reviewer (1 re-review), qa-engineer | b6997ee, 8673793 | 9, 10, 12 |
 | 14 | CI and developer docs | pending | E | engineer | reviewer | | all |
 | — | Final whole-branch review | pending | E | — | security-reviewer + reviewer (opus) | | 1–14 |
 
@@ -77,7 +77,6 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 
 ## Follow-ups scheduled
 
-- Task 13 must: open the invite dialog on `/settings/members?invite=1` and create-team on `/settings/teams?create=1` (palette commands navigate there); enforce permissions server-side on every settings page and action (403 view) — client hiding is cosmetic (T12 M-3); email the invite link after commit.
 - Invariant: any server `redirect()` of a post-auth target must use `safeNext()` output verbatim, never decoded again.
 
 
@@ -166,3 +165,11 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 | 12 | checklist "profile" ticks on any tenant.updated audit row, incl. no-op updates |
 | 12 | axe runs in light theme only (dark contrast unverified in e2e); e2e runs against `next dev`, not `next start` |
 | 12 | invite: unexpected switchOrganization errors after a successful join are logged, user lands in first active org |
+| 13 | invite cap per tenant only; self-serve signup → many tenants × 50/h; consider trial-tenant cap, per-user/global cap, signup rate limit (0B) |
+| 13 | org name appears verbatim in invite subject (phishing text); consider neutral subject |
+| 13 | 403/404 settings views return HTTP 200 under streaming (decision logged); no e2e with a low-privilege custom role |
+| 13 | roleOverrides reset and "Removed member" label untested (no React render harness in web unit tests) |
+| 13 | `data-id` on tax-rate edit button exists only for e2e |
+| 13 | Toaster mounted only in settings layout |
+| 13 | no `getTaxRate`; deep link filters `listTaxRates`, archived rate → Not found |
+| 13 | `@orbit/ui` lacks Checkbox, Switch, toast provider (native checkbox / role=switch button / local toaster used) |
