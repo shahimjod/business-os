@@ -23,8 +23,8 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | 10 | Org settings, currencies, tax rates | done | B / lane B2 (`org/src/settings/*`) | engineer | reviewer | d057b63 | 4, 8 |
 | 11 | Design system v1 | done | A / lane A1 (`packages/ui/**`) | engineer | reviewer | 8d6f2c4, fc0c09d (merged) | 1 |
 | 12 | App shell, auth pages, home, command palette | done | C | engineer (opus) | reviewer, security-reviewer (2 re-reviews) | 726bc28, f817f8b, 89000ac | 8, 9, 10, 11 |
-| 13 | Settings screens and e2e isolation | review done — QA running | D | engineer (opus) | reviewer, security-reviewer (1 re-review), qa-engineer | b6997ee, 8673793 | 9, 10, 12 |
-| 14 | CI and developer docs | pending | E | engineer | reviewer | | all |
+| 13 | Settings screens and e2e isolation | done | D | engineer (opus) | reviewer, security-reviewer (1 re-review), qa-engineer | b6997ee, 8673793, QA 077da54 | 9, 10, 12 |
+| 14 | CI and developer docs | in progress | E | engineer | reviewer | | all |
 | — | Final whole-branch review | pending | E | — | security-reviewer + reviewer (opus) | | 1–14 |
 
 ## Current work (2026-12-17)
@@ -173,3 +173,5 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 | 13 | Toaster mounted only in settings layout |
 | 13 | no `getTaxRate`; deep link filters `listTaxRates`, archived rate → Not found |
 | 13 | `@orbit/ui` lacks Checkbox, Switch, toast provider (native checkbox / role=switch button / local toaster used) |
+| QA-13 | e2e against next build/start: 3/9 fail after back-to-back signups (likely Better Auth prod rate limit) — Task 14 must solve for CI |
+| QA-13 | undoing a role change shows no confirmation toast |

@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-17 (Task 13 reviewed, QA running)_
+_Last updated: 2026-12-17 (Task 13 done)_
 
 **Current phase:** 0A — Core platform skeleton
 **Branch:** `phase-0a-core-platform`
@@ -24,8 +24,8 @@ _Last updated: 2026-12-17 (Task 13 reviewed, QA running)_
 | 10 | Org settings, currencies, tax rates | done | d057b63 | org profile (tz, fiscal month, base currency), currency enable/disable, tax rates CRUD + archive; all audited |
 | 11 | Design system v1 | done | 8d6f2c4, fc0c09d | tokens (light/dark, contrast-tested), core components, focus ring compile test |
 | 12 | App shell, auth pages, home, command palette | done | 726bc28, f817f8b, 89000ac | shell (rail/drawer, org switcher, theme), cmdk palette, auth pages, Home (trial banner, audit feed gated by org.audit.read, checklist), Playwright e2e + axe; security: no auto sign-in after verify, safeNext hardened, security headers |
-| 13 | Settings screens and e2e isolation | review done, QA running | b6997ee, 8673793 | organization, members (invite, role, remove+reassign, invitations), teams, tax rates (percent↔bps), currencies; server-side guard + 403; invite cap 50/h; isolation e2e |
-| 14 | CI and developer docs | pending | | |
+| 13 | Settings screens and e2e isolation | done | b6997ee, 8673793, 077da54 | organization, members (invite, role, remove+reassign, invitations), teams, tax rates (percent↔bps), currencies; server-side guard + 403; invite cap 50/h; isolation e2e |
+| 14 | CI and developer docs | in progress | | |
 
 ## Blocked
 
@@ -33,7 +33,7 @@ _Last updated: 2026-12-17 (Task 13 reviewed, QA running)_
 
 ## Next step
 
-QA for Task 13 (running) → docs close-out → Task 14 (CI and developer docs) → final whole-branch review.
+Task 14 (CI workflow, README, root `ci` script; e2e against `next start` must handle Better Auth production rate limit) → final whole-branch review.
 
 ## Known risks / follow-ups
 
@@ -43,7 +43,7 @@ QA for Task 13 (running) → docs close-out → Task 14 (CI and developer docs) 
 
 ## Session notes — 2026-12-17
 
-- Task 13: b6997ee + fix round 8673793; spec review approved (10 Minor), security approved after re-review (I-1 invite abuse fixed). Suite: unit 153, int 94, e2e 4.
+- Task 13: b6997ee + fix round 8673793; spec review approved (10 Minor), security approved after re-review (I-1 invite abuse fixed). QA green: 077da54 adds 5 settings-flow e2e (role undo, remove+reassign, teams, currencies, dark axe, mobile drawer). Suite: unit 153, int 94, e2e 9.
 - Task 12 done: 726bc28 + security fix rounds f817f8b (no auto sign-in after verify, safeNext, headers, audit-feed gate, invite without membership) and 89000ac (safeNext dot segments); spec review approved, security re-review 2 clean. Suite: unit 118, int 88, e2e 1.
 - QA regression after wave B green (unit 87, int 83 stable, web build ok); 3f8ce45 adds authz + cross-tenant member tests.
 - Migration 0009 unique tax-rate/team names: eaf6ba7 + fix 2a4d92e (create path was unmapped; forced-race test added); review clean. Suite: unit 87, int 79 ×3.
