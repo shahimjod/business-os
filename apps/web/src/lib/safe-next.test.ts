@@ -22,6 +22,12 @@ describe("safeNext", () => {
     "/\r\\evil.test",
     "/ok\u0000",
     "/ok\u007f",
+    // dot segments must not collapse into a protocol-relative //host
+    "/.//evil.test",
+    "/..//evil.test",
+    "/%2e//evil.test",
+    "/%2E%2E//evil.test",
+    "/a/..//evil.test",
   ])("falls back to / for %j", (v) => expect(safeNext(v)).toBe("/"));
 
   it.each(["/%09/evil.test", "/%2F%2Fevil.test"])("keeps still-encoded %s as a same-origin path", (v) => {

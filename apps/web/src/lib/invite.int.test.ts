@@ -63,4 +63,13 @@ describe("acceptInviteForSession", () => {
     await acceptInviteForSession({ userId: u.id, sessionId }, first.token);
     expect(await acceptInviteForSession({ userId: u.id, sessionId }, first.token)).toEqual({ error: "invalid" }); // single use
   });
+
+  it("still reports success when the join worked but switching the session fails", async () => {
+    const u = await newUser();
+    const { tenantId, token } = await invite(u.email);
+    // A session id that does not exist makes switchOrganization fail after the invitation is consumed.
+    expect(await acceptInviteForSession({ userId: u.id, sessionId: "missing-session" }, token)).toEqual({ tenantId });
+    const r = await db.$client.query("select tenant_id from user_memberships($1)", [u.id]);
+    expect(r.rows.map((x: { tenant_id: string }) => x.tenant_id)).toEqual([tenantId]);
+  });
 });
