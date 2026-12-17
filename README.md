@@ -27,7 +27,7 @@ Verification and invite emails land in Mailpit: http://localhost:8025. The backg
 | `pnpm test:int` | integration against real Postgres (`orbit_test`, **reset on every run**) |
 | `pnpm e2e` | Playwright against `next dev`; starts the server itself, migrates and seeds the dev DB `orbit` |
 | `pnpm build` then `E2E_PROD=1 pnpm e2e` | Playwright against `next start` (what CI runs). PowerShell: `$env:E2E_PROD=1; pnpm e2e` |
-| `pnpm ci` | lint, typecheck, unit, int, build, e2e (dev mode) |
+| `pnpm run ci` (not `pnpm ci`, which is pnpm's built-in clean install and deletes node_modules) | lint, typecheck, unit, int, build, e2e (dev mode) |
 
 First time only: `pnpm --filter @orbit/web exec playwright install chromium`.
 
