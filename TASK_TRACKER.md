@@ -1,6 +1,6 @@
 # Task Tracker
 
-_Last updated: 2026-12-16 (end of day). Updated by the orchestrator after every task, review round, and wave._
+_Last updated: 2026-12-17 (session handoff)_
 
 Legend: **done** · **in progress** · **review** · **pending** · **blocked**.
 Lane = parallel work stream (each parallel lane runs in its own git worktree with its own test database).
@@ -19,20 +19,19 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | 6 | Mutation kernel (audit + outbox) | done | — | engineer | reviewer | a04ba34 | 3, 5 |
 | 7 | Worker and outbox dispatcher | done | — | engineer | reviewer | 5ec797f, 1d199dc | 6 |
 | 8 | Authentication and signup | done | — | engineer (opus) | security-reviewer (opus), reviewer | 350e66f, eadc6b6 | 5, 6 |
-| 9 | Members, invitations, roles, teams, org switching | review done — fix round 1 pending (I1 + M1, M3) | B / lane B1 (`org/src/members/*`) | engineer | security-reviewer | 5cd21a0 (unmerged) | 8 |
+| 9 | Members, invitations, roles, teams, org switching | fix round 1 committed (0f828cc) — security re-review started 2026-12-17 | B / lane B1 (`org/src/members/*`) | engineer | security-reviewer | 5cd21a0, 0f828cc (unmerged) | 8 |
 | 10 | Org settings, currencies, tax rates | done | B / lane B2 (`org/src/settings/*`) | engineer | reviewer | d057b63 | 4, 8 |
-| 11 | Design system v1 | fix round 1 committed — re-review pending | A / lane A1 (`packages/ui/**`) | engineer | reviewer | 8d6f2c4, fc0c09d (unmerged) | 1 |
+| 11 | Design system v1 | re-review clean — awaiting merge after T9 | A / lane A1 (`packages/ui/**`) | engineer | reviewer | 8d6f2c4, fc0c09d (unmerged) | 1 |
 | 12 | App shell, auth pages, home, command palette | pending | C | engineer (opus) | reviewer + qa-engineer | | 8, 9, 10, 11 |
 | 13 | Settings screens and e2e isolation | pending | D | engineer | security-reviewer + qa-engineer | | 9, 10, 12 |
 | 14 | CI and developer docs | pending | E | engineer | reviewer | | all |
 | — | Final whole-branch review | pending | E | — | security-reviewer + reviewer (opus) | | 1–14 |
 
-## Current work (end of day 2026-12-16)
+## Current work (handoff 2026-12-17)
 
-- Task 9: security review done (0C/1I/5M) — fix round 1 pending: I1 revoke other pending invitations on accept/removeMember; M1, M3 folded in.
-- Task 11: fix round 1 committed (fc0c09d), worktree clean; scoped re-review pending.
-- Next: T11 re-review → merge T9, then T11 → migration 0009 (tax-rate + team name unique indexes, 23505 mapping) → QA regression → Task 12.
-- Full resume procedure: PROJECT_STATUS.md → End-of-day checkpoint.
+- Task 9: fix round 1 committed (0f828cc); security re-review result → task-9-rereview-1.md (ledger folder). Clean → merge.
+- Task 11: re-review clean; merge after Task 9.
+- Then: migration 0009 → QA regression → Task 12. Full steps: PROJECT_STATUS.md → Session handoff 2026-12-17.
 
 ## Blocked
 
