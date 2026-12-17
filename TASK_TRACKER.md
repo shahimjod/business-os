@@ -22,7 +22,7 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | 9 | Members, invitations, roles, teams, org switching | done | B / lane B1 (`org/src/members/*`) | engineer | security-reviewer | 5cd21a0, 0f828cc, merge a50ce8d | 8 |
 | 10 | Org settings, currencies, tax rates | done | B / lane B2 (`org/src/settings/*`) | engineer | reviewer | d057b63 | 4, 8 |
 | 11 | Design system v1 | done | A / lane A1 (`packages/ui/**`) | engineer | reviewer | 8d6f2c4, fc0c09d (merged) | 1 |
-| 12 | App shell, auth pages, home, command palette | pending | C | engineer (opus) | reviewer + qa-engineer | | 8, 9, 10, 11 |
+| 12 | App shell, auth pages, home, command palette | in progress | C | engineer (opus) | reviewer + qa-engineer | | 8, 9, 10, 11 |
 | 13 | Settings screens and e2e isolation | pending | D | engineer | security-reviewer + qa-engineer | | 9, 10, 12 |
 | 14 | CI and developer docs | pending | E | engineer | reviewer | | all |
 | — | Final whole-branch review | pending | E | — | security-reviewer + reviewer (opus) | | 1–14 |
@@ -30,7 +30,7 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 ## Current work (2026-12-17)
 
 - Tasks 9 and 11 merged into `phase-0a-core-platform`; full suite green (unit 87, int 73, typecheck, lint).
-- Migration 0009 done (eaf6ba7, fix 2a4d92e; review clean, 3 Minor deferred). Next: QA regression → Task 12.
+- Migration 0009 done (eaf6ba7, fix 2a4d92e; review clean, 3 Minor deferred). QA regression green (qa-wave-b.md; 3f8ce45 adds Member/Viewer + cross-tenant member tests; int 83). Next: Task 12.
 
 ## Blocked
 
@@ -155,3 +155,6 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 | 0009 | deterministic tax-create race test can pass via pre-check if B is slower than the 300ms sleep; poll pg_stat_activity for a Lock wait before release |
 | 0009 | restore/rename and team race tests do not force the race (loser may fail at pre-check); reuse gated-tx pattern |
 | 0009 | stale "shortcut: app-level check only" comment at members/service.ts:416 |
+| QA-B | prettier not installed; ESLint covers src only (tests never linted) — Task 14 |
+| QA-B | packages/ui has no component tests (contrast/focus/page-range only) — cover via Task 12 e2e + axe |
+| QA-B | deleteTeam / setTeamMembers lack Member/Viewer Forbidden tests (share org.team.manage with createTeam) |

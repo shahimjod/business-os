@@ -23,7 +23,7 @@ _Last updated: 2026-12-17 (Tasks 9 and 11 merged)_
 | 9 | Members, invitations, roles, teams, org switching | done | 5cd21a0, 0f828cc | invitations by hashed token (SECURITY DEFINER lookup, migration 0008), last-owner guard, sibling invitations revoked on accept/remove, teams, org switching; security review + re-review clean |
 | 10 | Org settings, currencies, tax rates | done | d057b63 | org profile (tz, fiscal month, base currency), currency enable/disable, tax rates CRUD + archive; all audited |
 | 11 | Design system v1 | done | 8d6f2c4, fc0c09d | tokens (light/dark, contrast-tested), core components, focus ring compile test |
-| 12 | App shell, auth pages, home, command palette | pending | | |
+| 12 | App shell, auth pages, home, command palette | in progress | | |
 | 13 | Settings screens and e2e isolation | pending | | |
 | 14 | CI and developer docs | pending | | |
 
@@ -43,6 +43,7 @@ _Last updated: 2026-12-17 (Tasks 9 and 11 merged)_
 
 ## Session notes — 2026-12-17
 
+- QA regression after wave B green (unit 87, int 83 stable, web build ok); 3f8ce45 adds authz + cross-tenant member tests.
 - Migration 0009 unique tax-rate/team names: eaf6ba7 + fix 2a4d92e (create path was unmapped; forced-race test added); review clean. Suite: unit 87, int 79 ×3.
 - Merged `phase-0a/t9` (a50ce8d) and `phase-0a/t11`; migration 0008 applied to dev DB `orbit`; full suite green (unit 87, int 73, typecheck forced uncached, lint).
 - Worktrees `t9`, `t10`, `t11` can be removed (`git worktree remove ../business-os-wt/<lane>`); lane DBs `orbit_test_b1`/`orbit_test_b2` kept for the next wave.
