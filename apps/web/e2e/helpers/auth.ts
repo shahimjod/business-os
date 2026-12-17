@@ -7,13 +7,27 @@ export function uniqueStamp(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/**
+ * Clicks a button that calls Better Auth. The production build rate-limits sign-up and sign-in (3 per 10s per
+ * client), so on a 429 wait out `x-retry-after` and click again. Production limits stay enforced.
+ */
+export async function clickAuth(page: Page, name: string) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const res = page.waitForResponse((r) => r.url().includes("/api/auth/") && r.request().method() === "POST");
+    await page.getByRole("button", { name }).click();
+    const r = await res;
+    if (r.status() !== 429) return;
+    await page.waitForTimeout((Number(r.headers()["x-retry-after"]) || 10) * 1000 + 500);
+  }
+}
+
 /** Fills and submits the signup form on the current page (expects to be on /signup). */
 export async function fillSignup(page: Page, u: { name: string; email: string; orgName: string }) {
   await page.getByLabel("Your name").fill(u.name);
   await page.getByLabel("Work email").fill(u.email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByLabel("Organization name").fill(u.orgName);
-  await page.getByRole("button", { name: "Create account" }).click();
+  await clickAuth(page, "Create account");
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
 }
 
@@ -27,7 +41,7 @@ export async function verifyAndLogIn(page: Page, email: string) {
   await expect(page.getByText("Email verified")).toBeVisible();
   await page.getByLabel("Work email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
+  await clickAuth(page, "Log in");
 }
 
 /** Fresh account + organization, signed in, on Home. */
