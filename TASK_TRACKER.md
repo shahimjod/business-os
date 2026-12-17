@@ -1,6 +1,6 @@
 # Task Tracker
 
-_Last updated: 2026-12-17 (session handoff)_
+_Last updated: 2026-12-17 (Tasks 9 and 11 merged)_
 
 Legend: **done** · **in progress** · **review** · **pending** · **blocked**.
 Lane = parallel work stream (each parallel lane runs in its own git worktree with its own test database).
@@ -19,19 +19,18 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | 6 | Mutation kernel (audit + outbox) | done | — | engineer | reviewer | a04ba34 | 3, 5 |
 | 7 | Worker and outbox dispatcher | done | — | engineer | reviewer | 5ec797f, 1d199dc | 6 |
 | 8 | Authentication and signup | done | — | engineer (opus) | security-reviewer (opus), reviewer | 350e66f, eadc6b6 | 5, 6 |
-| 9 | Members, invitations, roles, teams, org switching | fix round 1 committed (0f828cc) — security re-review clean — ready to merge | B / lane B1 (`org/src/members/*`) | engineer | security-reviewer | 5cd21a0, 0f828cc (unmerged) | 8 |
+| 9 | Members, invitations, roles, teams, org switching | done | B / lane B1 (`org/src/members/*`) | engineer | security-reviewer | 5cd21a0, 0f828cc, merge a50ce8d | 8 |
 | 10 | Org settings, currencies, tax rates | done | B / lane B2 (`org/src/settings/*`) | engineer | reviewer | d057b63 | 4, 8 |
-| 11 | Design system v1 | re-review clean — awaiting merge after T9 | A / lane A1 (`packages/ui/**`) | engineer | reviewer | 8d6f2c4, fc0c09d (unmerged) | 1 |
+| 11 | Design system v1 | done | A / lane A1 (`packages/ui/**`) | engineer | reviewer | 8d6f2c4, fc0c09d (merged) | 1 |
 | 12 | App shell, auth pages, home, command palette | pending | C | engineer (opus) | reviewer + qa-engineer | | 8, 9, 10, 11 |
 | 13 | Settings screens and e2e isolation | pending | D | engineer | security-reviewer + qa-engineer | | 9, 10, 12 |
 | 14 | CI and developer docs | pending | E | engineer | reviewer | | all |
 | — | Final whole-branch review | pending | E | — | security-reviewer + reviewer (opus) | | 1–14 |
 
-## Current work (handoff 2026-12-17)
+## Current work (2026-12-17)
 
-- Task 9: fix round 1 committed (0f828cc); security re-review clean — merge next.
-- Task 11: re-review clean; merge after Task 9.
-- Then: migration 0009 → QA regression → Task 12. Full steps: PROJECT_STATUS.md → Session handoff 2026-12-17.
+- Tasks 9 and 11 merged into `phase-0a-core-platform`; full suite green (unit 87, int 73, typecheck, lint).
+- Next: migration 0009 (tax-rate + team name unique indexes, 23505 mapping) → QA regression → Task 12.
 
 ## Blocked
 

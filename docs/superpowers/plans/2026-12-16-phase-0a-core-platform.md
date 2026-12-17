@@ -280,9 +280,9 @@ business-os/
   - `createTeam({ name })`, `renameTeam({ teamId, name })`, `deleteTeam({ teamId })`, `setTeamMembers({ teamId, userIds })`.
   - `listMyOrganizations()` (by `ctx.userId`, via `user_memberships`) and `switchOrganization({ tenantId })` — verifies active membership, updates `session.active_tenant_id`.
 
-- [ ] **Step 1: Failing tests:** invite + accept happy path; expired token rejected; reused token rejected; revoked rejected; wrong-email acceptance rejected; inviting an existing member → `already_member`; demoting the sole owner → `last_owner`; removing the sole owner → `last_owner`; with two owners, demotion succeeds; member role (no `org.member.invite`) → `ForbiddenError`; `switchOrganization` to a tenant without membership → `ForbiddenError`; team create/rename/delete each write an audit row.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(org): members, invitations, roles, teams, org switching`.
+- [x] **Step 1: Failing tests:** invite + accept happy path; expired token rejected; reused token rejected; revoked rejected; wrong-email acceptance rejected; inviting an existing member → `already_member`; demoting the sole owner → `last_owner`; removing the sole owner → `last_owner`; with two owners, demotion succeeds; member role (no `org.member.invite`) → `ForbiddenError`; `switchOrganization` to a tenant without membership → `ForbiddenError`; team create/rename/delete each write an audit row.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(org): members, invitations, roles, teams, org switching`.
 
 ---
 
@@ -314,9 +314,9 @@ business-os/
 - Components: shadcn/Radix adapted to tokens. `DataTable` on TanStack Table with props `{ columns, rows, total, page, pageSize, onPageChange, sort, onSortChange, loading }` (server-side pagination).
 - `check-contrast.ts`: `contrastRatio(fg: string, bg: string): number` (WCAG formula) and `readTokens(theme: 'light'|'dark'): Record<string, string>` parsed from `tokens.css`.
 
-- [ ] **Step 1: Failing test:** for both themes, `text/bg`, `text/surface-1`, `text-muted/bg`, `accent-fg/accent`, `danger/bg` ≥ 4.5; `focus-ring/bg` ≥ 3.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement tokens + components; all motion inside `@media (prefers-reduced-motion: no-preference)`. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(ui): design tokens, themes, core components`.
+- [x] **Step 1: Failing test:** for both themes, `text/bg`, `text/surface-1`, `text-muted/bg`, `accent-fg/accent`, `danger/bg` ≥ 4.5; `focus-ring/bg` ≥ 3.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement tokens + components; all motion inside `@media (prefers-reduced-motion: no-preference)`. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(ui): design tokens, themes, core components`.
 
 ---
 
