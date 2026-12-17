@@ -29,11 +29,13 @@ export function createAuth(db: Db, mail: SendMail = sendMail, createOrg: CreateO
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
+      revokeSessionsOnPasswordReset: true, // a reset by the mailbox owner ends any pre-hijack session
       password: { hash: (p) => hash(p), verify: ({ hash: h, password }) => verify(h, password) }, // @node-rs/argon2 defaults to argon2id
       sendResetPassword: ({ user: u, url }) =>
         mail(linkMail(u.email, "Reset your Orbit password", "Use this link to choose a new password.", url)),
     },
     emailVerification: {
+      sendOnSignIn: true, // correct password + unverified: mail a fresh link, so an expired link is never a dead end
       sendVerificationEmail: ({ user: u, url }) =>
         mail(linkMail(u.email, "Verify your Orbit email", "Confirm your email address to finish signing up.", url)),
     },

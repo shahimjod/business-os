@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
-import { account, appDb, memberships, user, type Db } from "@orbit/db";
+import { account, appDb, memberships, session, user, type Db } from "@orbit/db";
 import { withTenant } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -64,6 +64,48 @@ describe("email signup", () => {
       failing.api.signUpEmail({ body: { name: "Di", email: "di@x.com", password: "correct horse battery", orgName: "Di Co" } as { name: string; email: string; password: string } }),
     ).rejects.toThrow("org creation exploded");
     expect(await db.select().from(user).where(eq(user.email, "di@x.com"))).toHaveLength(0);
+  });
+});
+
+const tokenFrom = (m: Mail | undefined, re: RegExp) => re.exec(m?.text ?? "")?.[1];
+const PW = "correct horse battery";
+
+describe("email verification on sign-in", () => {
+  it("re-sends a fresh verification link when an unverified user signs in, and that link verifies", async () => {
+    await signUp({ name: "Ed", email: "ed@x.com", password: PW, orgName: "Ed Co" });
+    const before = sent.length;
+    await expect(auth.api.signInEmail({ body: { email: "ed@x.com", password: PW } })).rejects.toMatchObject({
+      body: { code: "EMAIL_NOT_VERIFIED" },
+    });
+    expect(sent.length).toBe(before + 1);
+    const fresh = tokenFrom(sent.at(-1), /verify-email\?token=([^&\s]+)/);
+    expect(fresh).toBeDefined();
+    await auth.api.verifyEmail({ query: { token: fresh! } });
+    const [u] = await db.select().from(user).where(eq(user.email, "ed@x.com"));
+    expect(u!.emailVerified).toBe(true);
+  });
+
+  it("sends nothing on a wrong password", async () => {
+    const before = sent.length;
+    await signUp({ name: "Fi", email: "fi@x.com", password: PW, orgName: "Fi Co" });
+    await expect(auth.api.signInEmail({ body: { email: "fi@x.com", password: "wrong password 12" } })).rejects.toMatchObject({
+      body: { code: "INVALID_EMAIL_OR_PASSWORD" },
+    });
+    expect(sent.length).toBe(before + 1); // the signup mail only
+  });
+});
+
+describe("password reset", () => {
+  it("revokes every existing session of the user", async () => {
+    await signUp({ name: "Gu", email: "gu@x.com", password: PW, orgName: "Gu Co" });
+    const [u] = await db.update(user).set({ emailVerified: true }).where(eq(user.email, "gu@x.com")).returning();
+    await auth.api.signInEmail({ body: { email: "gu@x.com", password: PW } });
+    expect(await db.select().from(session).where(eq(session.userId, u!.id))).toHaveLength(1);
+
+    await auth.api.requestPasswordReset({ body: { email: "gu@x.com", redirectTo: "/reset" } });
+    const token = tokenFrom(sent.at(-1), /reset-password\/([^?\s]+)/);
+    await auth.api.resetPassword({ body: { token: token!, newPassword: "a brand new password" } });
+    expect(await db.select().from(session).where(eq(session.userId, u!.id))).toHaveLength(0);
   });
 });
 
