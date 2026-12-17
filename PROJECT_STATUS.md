@@ -20,7 +20,7 @@ _Last updated: 2026-12-17 (session handoff)_
 | 6 | Mutation kernel (audit + outbox) | done | a04ba34 | defineMutation/defineQuery; atomic audit + outbox; bigint-safe jsonb serializer |
 | 7 | Worker and outbox dispatcher | done | 5ec797f, 1d199dc | LISTEN/NOTIFY + 2s poll, SKIP LOCKED claim per event, 30s handler timeout, exponential backoff (available_at), clean shutdown; pg-boss deferred to 0B |
 | 8 | Authentication and signup | done | 350e66f, eadc6b6 | Better Auth on hand-written tables, Argon2id, verified email; signup creates org in one tx; user_memberships SECURITY DEFINER; web env allow-list (no owner/worker creds); anti-enumeration on duplicate signup |
-| 9 | Members, invitations, roles, teams, org switching | review | 5cd21a0, 0f828cc (branch phase-0a/t9, unmerged) | fix round 1 committed (I1, M1, M3; int 65/65); security re-review → task-9-rereview-1.md |
+| 9 | Members, invitations, roles, teams, org switching | review | 5cd21a0, 0f828cc (branch phase-0a/t9, unmerged) | fix round 1 committed (I1, M1, M3; int 65/65); security re-review clean (2 Minor) — ready to merge |
 | 10 | Org settings, currencies, tax rates | done | d057b63 | org profile (tz, fiscal month, base currency), currency enable/disable, tax rates CRUD + archive; all audited |
 | 11 | Design system v1 | reviewed | 8d6f2c4, fc0c09d (branch phase-0a/t11, unmerged) | re-review clean (F1–F7 addressed); merge after T9 |
 | 12 | App shell, auth pages, home, command palette | pending | | |
@@ -92,7 +92,7 @@ New session requested by the user (token usage). Docker Desktop and services wer
 
 | Task | Branch / worktree | Commits | State | Exact next step |
 |---|---|---|---|---|
-| 9 Members, invitations, roles, teams, switching | `phase-0a/t9` · `D:/claude projects/business-os-wt/t9` · `orbit_test_b1` | `5cd21a0`, `0f828cc` | fix round 1 committed: I1 sibling/removed-member invitations revoked in the same tx (+audit/event), M1 `org.member.invitation_consumed` event, M3 target membership locked FOR UPDATE + active re-check. typecheck/lint ok, unit 48/48, int 65/65 (org tests re-run 2× green). Note: changeMemberRole-vs-remove race was already serialized by the owner-set lock; its test is a regression guard. | A scoped **security re-review** (opus, read-only) of `5cd21a0..0f828cc` was started before the handoff; read `.superpowers/sdd/2026-12-16-phase-0a-core-platform/task-9-rereview-1.md`. If the file is missing, re-run it with diff `review-5cd21a0..0f828cc.diff` (same folder) and findings I1/M1/M3 from `task-9-review.md`. Clean → merge. |
+| 9 Members, invitations, roles, teams, switching | `phase-0a/t9` · `D:/claude projects/business-os-wt/t9` · `orbit_test_b1` | `5cd21a0`, `0f828cc` | fix round 1 committed: I1 sibling/removed-member invitations revoked in the same tx (+audit/event), M1 `org.member.invitation_consumed` event, M3 target membership locked FOR UPDATE + active re-check. typecheck/lint ok, unit 48/48, int 65/65 (org tests re-run 2× green). Note: changeMemberRole-vs-remove race was already serialized by the owner-set lock; its test is a regression guard. | Security re-review **clean** (task-9-rereview-1.md: I1/M1/M3 addressed, 2 Minor deferred). **Merge into phase-0a-core-platform.** |
 | 11 Design system v1 | `phase-0a/t11` · `D:/claude projects/business-os-wt/t11` | `8d6f2c4`, `fc0c09d` | re-review clean (F1–F7 addressed; `task-11-rereview-1.md`) | merge after T9 |
 | 10 Org settings | merged | `d057b63` | done | `git worktree remove ../business-os-wt/t10` after the wave |
 

@@ -19,7 +19,7 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | 6 | Mutation kernel (audit + outbox) | done | — | engineer | reviewer | a04ba34 | 3, 5 |
 | 7 | Worker and outbox dispatcher | done | — | engineer | reviewer | 5ec797f, 1d199dc | 6 |
 | 8 | Authentication and signup | done | — | engineer (opus) | security-reviewer (opus), reviewer | 350e66f, eadc6b6 | 5, 6 |
-| 9 | Members, invitations, roles, teams, org switching | fix round 1 committed (0f828cc) — security re-review started 2026-12-17 | B / lane B1 (`org/src/members/*`) | engineer | security-reviewer | 5cd21a0, 0f828cc (unmerged) | 8 |
+| 9 | Members, invitations, roles, teams, org switching | fix round 1 committed (0f828cc) — security re-review clean — ready to merge | B / lane B1 (`org/src/members/*`) | engineer | security-reviewer | 5cd21a0, 0f828cc (unmerged) | 8 |
 | 10 | Org settings, currencies, tax rates | done | B / lane B2 (`org/src/settings/*`) | engineer | reviewer | d057b63 | 4, 8 |
 | 11 | Design system v1 | re-review clean — awaiting merge after T9 | A / lane A1 (`packages/ui/**`) | engineer | reviewer | 8d6f2c4, fc0c09d (unmerged) | 1 |
 | 12 | App shell, auth pages, home, command palette | pending | C | engineer (opus) | reviewer + qa-engineer | | 8, 9, 10, 11 |
@@ -29,7 +29,7 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 
 ## Current work (handoff 2026-12-17)
 
-- Task 9: fix round 1 committed (0f828cc); security re-review result → task-9-rereview-1.md (ledger folder). Clean → merge.
+- Task 9: fix round 1 committed (0f828cc); security re-review clean — merge next.
 - Task 11: re-review clean; merge after Task 9.
 - Then: migration 0009 → QA regression → Task 12. Full steps: PROJECT_STATUS.md → Session handoff 2026-12-17.
 
@@ -152,3 +152,5 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 | 9 | M2 grant scope ignored in member/team mutations |
 | 9 | M4 owner-role invitation stays valid after inviter loses owner |
 | 9 | M5 ForbiddenError message prefix; expose a code field |
+| 9 | changeMemberRole race test covers change-first only (remove-first untested) |
+| 9 | concurrent accept of two sibling invites by same user can deadlock (40P01 → 500) |
