@@ -7,6 +7,10 @@ export type OrgMemberInvited = { invitationId: string; email: string; roleId: st
 export const ORG_INVITATION_REVOKED = "org.member.invitation_revoked";
 export type OrgInvitationRevoked = { invitationId: string; email: string };
 
+/** An invitation was used by someone who was already an active member: consumed, nothing else changed. */
+export const ORG_INVITATION_CONSUMED = "org.member.invitation_consumed";
+export type OrgInvitationConsumed = { invitationId: string; userId: string; reason: "already_member" };
+
 export const ORG_MEMBER_JOINED = "org.member.joined";
 export type OrgMemberJoined = { tenantId: string; userId: string; membershipId: string; roleId: string; invitationId: string };
 

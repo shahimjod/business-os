@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { and, eq } from "drizzle-orm";
-import { appDb, auditLog, invitations, memberships, outboxEvents, roles, type Db } from "@orbit/db";
+import { appDb, auditLog, invitations, memberships, membershipRoles, outboxEvents, roles, type Db } from "@orbit/db";
 import { ConflictError, defaultRoleGrants, ForbiddenError, NotFoundError, ValidationError, withTenant, type Grant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -59,6 +59,24 @@ const events = (tenantId: string, type: string) =>
 const audits = (tenantId: string, action: string) =>
   withTenant(tenantId, (tx) => tx.select().from(auditLog).where(eq(auditLog.action, action)));
 const membersOf = async (o: Org) => listMembers(o.ownerCtx, undefined);
+/** Writes a pending invitation directly, bypassing inviteMember's checks (simulates a raced/legacy row). */
+async function rawInvitation(o: Org, email: string, roleId: string): Promise<{ id: string; token: string }> {
+  const token = `raw-${++seq}-${Date.now()}`;
+  const [row] = await withTenant(o.tenantId, (tx) =>
+    tx
+      .insert(invitations)
+      .values({
+        tenantId: o.tenantId,
+        email,
+        roleId,
+        tokenHash: createHash("sha256").update(token).digest("hex"),
+        invitedBy: o.ownerId,
+        expiresAt: new Date(Date.now() + 864e5),
+      })
+      .returning({ id: invitations.id }),
+  );
+  return { id: row!.id, token };
+}
 
 beforeAll(() => {
   owner = new pg.Pool({ connectionString: process.env.DATABASE_URL_TEST_OWNER });
@@ -153,15 +171,47 @@ describe("invitations", () => {
     await expect(inviteMember(o.ownerCtx, { email: ownerEmail, roleId: o.role.member })).rejects.toThrow(/already_member/);
   });
 
-  it("accepting while already a member -> already_member, invitation is consumed", async () => {
+  it("accepting while already a member -> already_member, invitation is consumed with audit and event", async () => {
+    const o = await org();
+    const u = await newUser();
+    const a = await inviteMember(o.ownerCtx, { email: u.email, roleId: o.role.member });
+    await acceptInvitation(ctxOf(u.id, o.tenantId, []), { token: a.token });
+    const b = await rawInvitation(o, u.email, o.role.admin);
+    await expect(acceptInvitation(ctxOf(u.id, o.tenantId, []), { token: b.token })).rejects.toThrow(/already_member/);
+    expect((await invitationRow(o.tenantId, b.id)).acceptedAt).not.toBeNull();
+    expect((await membersOf(o)).find((m) => m.userId === u.id)!.roles).toEqual(["Member"]);
+    expect(await audits(o.tenantId, "invitation.consumed")).toHaveLength(1);
+    const [ev] = await events(o.tenantId, "org.member.invitation_consumed");
+    expect(ev!.payload).toEqual({ invitationId: b.id, userId: u.id, reason: "already_member" });
+  });
+
+  it("accepting revokes sibling invitations, so a removed member cannot rejoin with one", async () => {
     const o = await org();
     const u = await newUser();
     const a = await inviteMember(o.ownerCtx, { email: u.email, roleId: o.role.member });
     const b = await inviteMember(o.ownerCtx, { email: u.email, roleId: o.role.admin });
     await acceptInvitation(ctxOf(u.id, o.tenantId, []), { token: a.token });
-    await expect(acceptInvitation(ctxOf(u.id, o.tenantId, []), { token: b.token })).rejects.toThrow(/already_member/);
-    expect((await invitationRow(o.tenantId, b.invitationId)).acceptedAt).not.toBeNull();
-    expect((await membersOf(o)).find((m) => m.userId === u.id)!.roles).toEqual(["Member"]);
+    expect((await invitationRow(o.tenantId, b.invitationId)).revokedAt).not.toBeNull();
+    expect(await listInvitations(o.ownerCtx, undefined)).toEqual([]);
+    expect(await events(o.tenantId, "org.member.invitation_revoked")).toEqual([
+      expect.objectContaining({ payload: { invitationId: b.invitationId, email: u.email } }),
+    ]);
+    await removeMember(o.ownerCtx, { userId: u.id, reassignToUserId: o.ownerId });
+    await expect(acceptInvitation(ctxOf(u.id, o.tenantId, []), { token: b.token })).rejects.toThrow(/invitation_invalid/);
+    const [m] = await withTenant(o.tenantId, (tx) => tx.select().from(memberships).where(eq(memberships.userId, u.id)));
+    expect(m!.status).toBe("removed");
+  });
+
+  it("removing a member revokes their pending invitations", async () => {
+    const o = await org();
+    const m = await join(o, "member");
+    const email = (await owner.query(`select email from "user" where id = $1`, [m])).rows[0].email as string;
+    const stale = await rawInvitation(o, email, o.role.admin);
+    await removeMember(o.ownerCtx, { userId: m, reassignToUserId: o.ownerId });
+    expect((await invitationRow(o.tenantId, stale.id)).revokedAt).not.toBeNull();
+    expect(await audits(o.tenantId, "invitation.revoked")).toEqual([expect.objectContaining({ entityId: stale.id })]);
+    expect(await events(o.tenantId, "org.member.invitation_revoked")).toHaveLength(1);
+    await expect(acceptInvitation(ctxOf(m, o.tenantId, []), { token: stale.token })).rejects.toThrow(/invitation_invalid/);
   });
 
   it("a removed member who accepts a new invitation is reactivated, not duplicated", async () => {
@@ -245,6 +295,37 @@ describe("roles and removal", () => {
     expect(results.find((r) => r.status === "rejected")).toMatchObject({ reason: { message: expect.stringMatching(/owner_only|last_owner/) } });
     const owners = (await membersOf(o)).filter((m) => m.roles.includes("Owner"));
     expect(owners).toHaveLength(1);
+  });
+
+  it("a role change racing a removal of the same member never leaves roles on the removed membership", async () => {
+    const o = await org();
+    const m = await join(o, "member");
+    // Hold m's role rows: changeMemberRole passes its status check, then waits to rewrite roles; removeMember
+    // starts meanwhile. Without the target lock, the role change lands after removal on a removed membership.
+    const blocker = await owner.connect();
+    let results: PromiseSettledResult<void>[];
+    try {
+      await blocker.query("begin");
+      await blocker.query("select set_config('app.tenant_id', $1, true)", [o.tenantId]);
+      await blocker.query("select mr.id from membership_roles mr join memberships ms on ms.id = mr.membership_id where ms.user_id = $1 for update of mr", [m]);
+      const change = changeMemberRole(o.ownerCtx, { userId: m, roleId: o.role.viewer });
+      await new Promise((r) => setTimeout(r, 300));
+      const remove = removeMember(o.ownerCtx, { userId: m, reassignToUserId: o.ownerId });
+      await new Promise((r) => setTimeout(r, 300));
+      await blocker.query("commit");
+      results = await Promise.allSettled([change, remove]);
+    } finally {
+      blocker.release();
+    }
+    expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
+    const left = await withTenant(o.tenantId, (tx) =>
+      tx
+        .select({ status: memberships.status, roleId: membershipRoles.roleId })
+        .from(memberships)
+        .leftJoin(membershipRoles, eq(membershipRoles.membershipId, memberships.id))
+        .where(eq(memberships.userId, m)),
+    );
+    expect(left).toEqual([{ status: "removed", roleId: null }]);
   });
 
   it("an admin cannot promote to owner or demote/remove an owner -> owner_only", async () => {

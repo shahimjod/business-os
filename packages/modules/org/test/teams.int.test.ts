@@ -5,7 +5,7 @@ import { appDb, auditLog, outboxEvents, roles, teamMembers, teams, type Db } fro
 import { ConflictError, defaultRoleGrants, ForbiddenError, NotFoundError, ValidationError, withTenant, type Grant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { acceptInvitation, createOrganization, createTeam, deleteTeam, inviteMember, listMembers, renameTeam, setTeamMembers } from "../src/service";
+import { acceptInvitation, createOrganization, createTeam, deleteTeam, inviteMember, listMembers, removeMember, renameTeam, setTeamMembers } from "../src/service";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
 
@@ -94,6 +94,35 @@ describe("teams", () => {
     await setTeamMembers(o.ctx, { teamId, userIds: [o.ownerId] });
     expect((await listMembers(o.ctx, undefined)).find((m) => m.userId === u.id)!.teams).toEqual([]);
     expect((await audits(o.tenantId)).map((a) => a.action)).toContain("team.members_set");
+  });
+
+  it("setTeamMembers racing a removal of the same member never leaves the removed user in a team", async () => {
+    const o = await org();
+    const u = await newUser();
+    const { token } = await inviteMember(o.ctx, { email: u.email, roleId: o.memberRole });
+    await acceptInvitation(ctxOf(u.id, o.tenantId, []), { token });
+    const { teamId } = await createTeam(o.ctx, { name: "Race" });
+    await setTeamMembers(o.ctx, { teamId, userIds: [o.ownerId] });
+    // Hold the team's current rows: setTeamMembers passes its active check, then waits to rewrite the team;
+    // removeMember runs meanwhile. Without the membership lock, the removed user is then added back.
+    const blocker = await owner.connect();
+    let results: PromiseSettledResult<void>[];
+    try {
+      await blocker.query("begin");
+      await blocker.query("select set_config('app.tenant_id', $1, true)", [o.tenantId]);
+      await blocker.query("select id from team_members where team_id = $1 for update", [teamId]);
+      const set = setTeamMembers(o.ctx, { teamId, userIds: [o.ownerId, u.id] });
+      await new Promise((r) => setTimeout(r, 300));
+      const remove = removeMember(o.ctx, { userId: u.id, reassignToUserId: o.ownerId });
+      await new Promise((r) => setTimeout(r, 300));
+      await blocker.query("commit");
+      results = await Promise.allSettled([set, remove]);
+    } finally {
+      blocker.release();
+    }
+    expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
+    const rows = await withTenant(o.tenantId, (tx) => tx.select().from(teamMembers).where(eq(teamMembers.userId, u.id)));
+    expect(rows).toEqual([]);
   });
 
   it("teams from another tenant are not found", async () => {

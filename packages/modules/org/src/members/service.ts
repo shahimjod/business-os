@@ -18,6 +18,7 @@ import {
   type RequestContext,
 } from "@orbit/core";
 import {
+  ORG_INVITATION_CONSUMED,
   ORG_INVITATION_REVOKED,
   ORG_MEMBER_INVITED,
   ORG_MEMBER_JOINED,
@@ -28,6 +29,7 @@ import {
   ORG_TEAM_DELETED,
   ORG_TEAM_MEMBERS_SET,
   ORG_TEAM_RENAMED,
+  type OrgInvitationConsumed,
   type OrgInvitationRevoked,
   type OrgMemberInvited,
   type OrgMemberJoined,
@@ -90,14 +92,33 @@ async function tenantRole(tx: AppTx, roleId: string): Promise<{ id: string; key:
  * (ordered, so concurrent callers queue instead of deadlocking) and the list is then re-read in a new
  * statement, which under READ COMMITTED sees whatever a concurrent demotion committed meanwhile.
  */
-async function ownerMembershipIds(tx: AppTx, lock: boolean): Promise<string[]> {
-  const owners = sql`select m.id from memberships m
-    join membership_roles mr on mr.membership_id = m.id
-    join roles r on r.id = mr.role_id
-    where r.key = 'owner' and m.status = 'active'`;
-  if (lock) await tx.execute(sql`${owners} order by m.id for update of m`);
-  const r = await tx.execute<{ id: string }>(owners);
-  return [...new Set(r.rows.map((x) => x.id))];
+async function ownerMembershipIds(tx: AppTx, lock: false | { alsoUserId: string }): Promise<string[]> {
+  const isOwner = sql`m.status = 'active' and exists (
+    select 1 from membership_roles mr join roles r on r.id = mr.role_id
+    where mr.membership_id = m.id and r.key = 'owner')`;
+  // One id-ordered statement locks the owners and the target member, so callers never lock in opposite orders.
+  if (lock) await tx.execute(sql`select m.id from memberships m where (${isOwner}) or m.user_id = ${lock.alsoUserId} order by m.id for update`);
+  const r = await tx.execute<{ id: string }>(sql`select m.id from memberships m where ${isOwner}`);
+  return r.rows.map((x) => x.id);
+}
+
+/**
+ * Revokes pending invitations for `email` (except `exceptId`), so no stale link can (re)admit the person.
+ * Returns the revoked rows; the caller audits and emits one `org.member.invitation_revoked` per row.
+ */
+function revokePendingInvitations(tx: AppTx, email: string, exceptId?: string): Promise<{ id: string; email: string }[]> {
+  return tx
+    .update(invitations)
+    .set({ revokedAt: sql`now()` })
+    .where(
+      and(
+        eq(invitations.email, email),
+        isNull(invitations.acceptedAt),
+        isNull(invitations.revokedAt),
+        exceptId ? ne(invitations.id, exceptId) : undefined,
+      ),
+    )
+    .returning({ id: invitations.id, email: invitations.email });
 }
 
 async function callerIsOwner(tx: AppTx, ctx: RequestContext, ownerIds: string[]): Promise<boolean> {
@@ -195,6 +216,11 @@ export async function acceptInvitation(ctx: RequestContext, raw: unknown): Promi
       )
       .returning({ id: invitations.id });
     if (!claimed.length) throw invalidInvitation();
+    for (const r of await revokePendingInvitations(tx, inv.email, inv.id)) {
+      const ev: OrgInvitationRevoked = { invitationId: r.id, email: r.email };
+      await writeAudit(tx, tctx, { action: "invitation.revoked", entityType: "invitation", entityId: r.id, after: { reason: "sibling_accepted", acceptedInvitationId: inv.id } });
+      await emitEvent(tx, tctx, ORG_INVITATION_REVOKED, ev);
+    }
 
     const [existing] = await tx
       .select({ id: memberships.id, status: memberships.status })
@@ -202,7 +228,9 @@ export async function acceptInvitation(ctx: RequestContext, raw: unknown): Promi
       .where(eq(memberships.userId, userId));
     if (existing?.status === "active") {
       // Commit the consumed invitation, then report the conflict.
-      await writeAudit(tx, tctx, { action: "invitation.consumed", entityType: "invitation", entityId: inv.id, after: { reason: "already_member" } });
+      const ev: OrgInvitationConsumed = { invitationId: inv.id, userId, reason: "already_member" };
+      await writeAudit(tx, tctx, { action: "invitation.consumed", entityType: "invitation", entityId: inv.id, after: ev });
+      await emitEvent(tx, tctx, ORG_INVITATION_CONSUMED, ev);
       return "already_member" as const;
     }
 
@@ -306,11 +334,11 @@ export const changeMemberRole = defineMutation({
   permission: "org.member.update",
   input: changeMemberRoleInput,
   run: async ({ tx, ctx, input, audit, emit }) => {
+    const role = await tenantRole(tx, input.roleId);
+    // Lock first, then read: a concurrent removeMember cannot commit between the status check and the write.
+    const ownerIds = await ownerMembershipIds(tx, { alsoUserId: input.userId });
     const target = await activeMembership(tx, input.userId);
     if (!target) throw new NotFoundError("member_not_found");
-    const role = await tenantRole(tx, input.roleId);
-
-    const ownerIds = await ownerMembershipIds(tx, true);
     const targetIsOwner = ownerIds.includes(target.id);
     if ((targetIsOwner || role.key === "owner") && !(await callerIsOwner(tx, ctx, ownerIds))) throw new ForbiddenError("owner_only");
     if (targetIsOwner && role.key !== "owner" && ownerIds.length <= 1) throw new ConflictError("last_owner");
@@ -344,11 +372,10 @@ export const removeMember = defineMutation({
   input: removeMemberInput,
   run: async ({ tx, ctx, input, audit, emit }) => {
     if (input.reassignToUserId === input.userId) throw invalidField("reassignToUserId", "must differ from the removed member");
+    const ownerIds = await ownerMembershipIds(tx, { alsoUserId: input.userId });
     const target = await activeMembership(tx, input.userId);
     if (!target) throw new NotFoundError("member_not_found");
     if (!(await activeMembership(tx, input.reassignToUserId))) throw invalidField("reassignToUserId", "must be an active member");
-
-    const ownerIds = await ownerMembershipIds(tx, true);
     if (ownerIds.includes(target.id)) {
       if (!(await callerIsOwner(tx, ctx, ownerIds))) throw new ForbiddenError("owner_only");
       if (ownerIds.length <= 1) throw new ConflictError("last_owner");
@@ -358,6 +385,13 @@ export const removeMember = defineMutation({
     // A removed member keeps no roles and no team links (team links widen others' "team" scope).
     await tx.delete(membershipRoles).where(eq(membershipRoles.membershipId, target.id));
     await tx.delete(teamMembers).where(eq(teamMembers.userId, input.userId));
+    // Removal must be durable: no pending invitation may re-admit the removed user.
+    const [removed] = await tx.select({ email: user.email }).from(user).where(eq(user.id, input.userId));
+    for (const r of removed ? await revokePendingInvitations(tx, removed.email) : []) {
+      audit({ action: "invitation.revoked", entityType: "invitation", entityId: r.id, after: { reason: "member_removed" } });
+      const ev: OrgInvitationRevoked = { invitationId: r.id, email: r.email };
+      emit(ORG_INVITATION_REVOKED, ev);
+    }
 
     const event: OrgMemberRemoved = { userId: input.userId, membershipId: target.id, reassignToUserId: input.reassignToUserId };
     audit({ action: "member.removed", entityType: "membership", entityId: target.id, before: { status: "active" }, after: { status: "removed", reassignToUserId: input.reassignToUserId } });
@@ -432,6 +466,8 @@ export const setTeamMembers = defineMutation({
     const team = await tenantTeam(tx, input.teamId);
     const userIds = [...new Set(input.userIds)];
     if (userIds.length) {
+      // Lock the members (id order) before the status check, so a concurrent removeMember waits for this write.
+      await tx.select({ id: memberships.id }).from(memberships).where(inArray(memberships.userId, userIds)).orderBy(asc(memberships.id)).for("update");
       const active = await tx
         .select({ userId: memberships.userId })
         .from(memberships)
