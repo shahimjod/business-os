@@ -28,15 +28,22 @@ Phases 3–11 (AI, Projects, Support, Automation, HR, Inventory, Marketing, Comm
 
 ## Proposed allocation (for approval)
 
-| Workstream | Proposed owner | Why | Shared-file risk |
-|---|---|---|---|
-| Core, db, ui, shell, CI, migrations ordering, integration | @shahimjod | Architecture stays with the Technical Lead | — |
-| Directory (companies, people) → then Phase 1 CRM | one developer, continuous | Directory is the CRM's foundation; one owner avoids a hand-off | High: new tables in `packages/db`, lives in core |
-| 0B-a Billing + entitlements → then Phase 2 Finance prep | one developer | Stripe and money/tax knowledge carries into Finance | Medium: webhook route, entitlement check in kernel |
-| 0B-b Auth extras + 0B-d Files/notifications | one developer | Mostly `apps/web` + worker; few schema changes | High: `lib/auth.ts` (Technical Lead co-review) |
-| 0B-c API keys / webhooks, 0B-e Platform admin, 0B-f | Technical Lead, or next free developer | Security-critical or cross-cutting | High |
+Team: one Technical Lead + three junior developers (Hinan, Ashiq, Razeen), 5–7 h per working day each. Juniors take well-patterned feature work on top of the existing kernel; everything security-critical or schema-defining stays with the Technical Lead.
 
-Names go into this table once skills and capacity are known. Expected completion dates are set per issue once capacity is known — none are estimated here.
+| Workstream | Owner | Junior's part | Technical Lead's part |
+|---|---|---|---|
+| Directory: companies + people (#13) → Phase 1 CRM | **Hinan** | Services (via `defineMutation`), list/detail/form screens, tests, then CRM screens | Schema design + migration, permissions, review |
+| Demo tenant seed (#6) → 0B-f audit-log viewer + custom-field UI (#12, UI parts) | **Ashiq** | Seed script, walkthrough doc; viewer and custom-field screens over existing queries | Any new query/permission, export/delete-tenant and FX parts of #12 |
+| 0B-d notifications (in-app) and files UI (#10) | **Razeen** | Notification list/badge UI, mark-read, email-digest template; upload/download UI | S3 key scoping, signed URLs, worker job design, schema + migration |
+| Core, db, ui, shell, CI; auth extras (#8), API keys/webhooks (#9), platform admin (#11), billing (#7), security (#3, #4), invite-aware signup (#5) | **@shahimjod** | — | All |
+
+### First week (onboarding)
+
+1. Accept the repo invitation; set up locally (`DEVELOPER_ONBOARDING.md`); run `pnpm check` green.
+2. Read `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/team/DEVELOPMENT_STANDARDS.md`.
+3. One small starter issue each (S size, Technical Lead review) — proposed: Hinan #16, Ashiq #6, Razeen #17 — then the first slice of the workstream above once its plan is approved.
+
+Expected completion dates are set per issue after each plan is written — none are estimated here.
 
 ## High-risk integration areas
 
