@@ -41,6 +41,7 @@ export function createAuth(db: Db, mail: SendMail = sendMail, createOrg: CreateO
         mail(linkMail(u.email, "Reset your Orbit password", "Use this link to choose a new password.", url)),
     },
     emailVerification: {
+      autoSignInAfterVerification: true, // the verification link lands the new user on Home, signed in
       sendVerificationEmail: ({ user: u, url }) =>
         mail(linkMail(u.email, "Verify your Orbit email", "Confirm your email address to finish signing up.", url)),
     },

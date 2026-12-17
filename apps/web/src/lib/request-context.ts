@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { memberships, membershipRoles, rolePermissions, session, teamMembers } from "@orbit/db";
@@ -8,8 +9,8 @@ import { auth } from "./auth";
 
 const peers = alias(teamMembers, "peers");
 
-/** Session -> tenant -> grants + team user ids. Redirects to /login without a session. */
-export async function getRequestContext(): Promise<RequestContext> {
+/** Session -> tenant -> grants + team user ids. Redirects to /login without a session. Memoized per request. */
+export const getRequestContext = cache(async (): Promise<RequestContext> => {
   const h = await headers();
   const s = await auth.api.getSession({ headers: h });
   if (!s) redirect("/login");
@@ -53,4 +54,4 @@ export async function getRequestContext(): Promise<RequestContext> {
     ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? undefined,
     userAgent: h.get("user-agent") ?? undefined,
   };
-}
+});

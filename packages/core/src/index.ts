@@ -22,3 +22,4 @@ export { writeAudit, type AuditEntry } from "./kernel/audit";
 export { emitEvent } from "./kernel/outbox";
 export type { RequestContext } from "./kernel/context";
 export { ForbiddenError, NotFoundError, ValidationError, ConflictError } from "./kernel/errors";
+export { t, en, type MessageKey } from "./i18n/t";

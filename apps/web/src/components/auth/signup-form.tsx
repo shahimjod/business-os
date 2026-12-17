@@ -1,0 +1,64 @@
+"use client";
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { t } from "@orbit/core/i18n";
+import { Button, FormField, Input } from "@orbit/ui";
+import { authClient } from "@/lib/auth-client";
+import { safeNext } from "@/lib/safe-next";
+import { FormError } from "./auth-card";
+
+export function SignupForm() {
+  const router = useRouter();
+  const next = safeNext(useSearchParams().get("next"));
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | undefined>();
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setPending(true);
+    setError(null);
+    setPasswordError(undefined);
+    // orgName is an extra body field read by the server's sign-up hook; not in the client's types.
+    const body = {
+      name: String(f.get("name")),
+      email: String(f.get("email")),
+      password: String(f.get("password")),
+      orgName: String(f.get("orgName")),
+      callbackURL: next,
+    };
+    const { error: err } = await authClient.signUp.email(body);
+    setPending(false);
+    if (err?.code?.includes("PASSWORD")) return setPasswordError(t("auth.passwordHint"));
+    if (err) return setError(t("auth.genericError"));
+    // Success and duplicate emails look identical (no account enumeration).
+    router.push("/verify");
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <FormField label={t("auth.name")}>{(p) => <Input {...p} name="name" autoComplete="name" required />}</FormField>
+      <FormField label={t("auth.email")}>
+        {(p) => <Input {...p} name="email" type="email" autoComplete="email" required />}
+      </FormField>
+      <FormField label={t("auth.password")} hint={passwordError ? undefined : t("auth.passwordHint")} error={passwordError}>
+        {(p) => <Input {...p} name="password" type="password" autoComplete="new-password" minLength={8} required />}
+      </FormField>
+      <FormField label={t("auth.orgName")}>
+        {(p) => <Input {...p} name="orgName" autoComplete="organization" required maxLength={120} />}
+      </FormField>
+      <FormError message={error} />
+      <Button type="submit" disabled={pending}>
+        {t("auth.signup.submit")}
+      </Button>
+      <p className="text-sm text-text-muted">
+        {t("auth.signup.haveAccount")}{" "}
+        <Link href={next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`} className="text-accent-text underline">
+          {t("auth.login.link")}
+        </Link>
+      </p>
+    </form>
+  );
+}
