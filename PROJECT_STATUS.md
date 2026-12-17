@@ -42,6 +42,15 @@ Team onboarding: teammates accept repo invites; Technical Lead supplies skills/c
 - OPEN PRODUCT QUESTION: duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm.
 - Better Auth / Next.js 16 APIs verified from installed packages (context7 needs `/mcp` auth for live docs).
 
+## Resume checkpoint — end of 2026-12-17
+
+- `main` = `v0.1.0-phase0a` (PR #14). `develop` = default branch. Board: https://github.com/users/shahimjod/projects/1
+- Open PR #18 (team roster + approved ownership + this checkpoint + `docs/team-reports/2026-12-17.md`) — merge after CI green if not already merged.
+- Team: Hinan (#16), Ashiq (#6), Razeen (#17) — starters approved; GitHub assignees still empty because repo invitations are pending. On resume: `gh api repos/shahimjod/business-os/invitations`; for each accepted, `gh issue edit <n> --add-assignee <login>` and set the board Assignees.
+- Next for the Technical Lead: write plans for Directory (#13), notifications/files (#10), audit viewer + custom-field UI (#12) so juniors can start main work; answer open product questions (TASK_TRACKER.md).
+- Before any deployment: #3 (rate limiting) and #4 (hardening).
+- Local leftovers safe to delete: `D:/claude projects/business-os-wt/` (old worktree folders, not registered).
+
 ## Session notes — 2026-12-17
 
 - Task 14 done: root script `check` (not `ci`: `pnpm ci` is pnpm's built-in clean install), esbuild build script disallowed so frozen installs pass; workflow not yet run on GitHub.
