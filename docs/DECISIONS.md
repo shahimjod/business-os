@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date · decision · why · who.
 
+- 2026-12-17 · Email verification does not auto sign in; the link lands on login ("email verified, log in") · auto sign-in enables account pre-hijacking (attacker pre-registers the victim's email with their own password) · Claude (security review)
+- 2026-12-17 · Theme preference persisted in localStorage (`orbit-theme`) with an inline pre-paint script, not a cookie as the plan said · the shared `ThemeToggle` already uses localStorage; no flash either way; a cookie (for SSR) needs a `ThemeToggle` storage option later · Claude
+- 2026-12-17 · Web responses send `X-Frame-Options: DENY`, `CSP frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `nosniff`; full CSP later (theme script will need a hash/nonce) · invite/reset tokens live in URLs; clickjacking of accept/switch · Claude (security review)
+
 - 2026-12-16 · Spec doc is the single PRD + technical architecture document (no separate copies) · avoid drift between duplicates · Claude
 - 2026-12-16 · Phase 0A built subagent-driven; implementers run sequentially (one writer at a time), reviews per task · shared root files (package.json, schema) make parallel writers conflict · user + Claude
 - 2026-12-16 · Phase 0 split into 0A (core) and 0B (billing, admin, API, 2FA, export, notifications) · plan size · Claude

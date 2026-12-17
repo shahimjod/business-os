@@ -334,9 +334,9 @@ business-os/
   - `t(key: keyof typeof en, vars?: Record<string, string | number>): string`.
   - `latestEmailTo(address: string): Promise<{ subject: string; html: string; links: string[] }>` via the Mailpit REST API.
 
-- [ ] **Step 1: Failing E2E** `signup.spec.ts`: sign up with a fresh email + org name → "check your email" screen → open verification link from Mailpit → Home shows the org name and "14 days left" → press `Control+K`, type `tax`, Enter → URL `/settings/tax-rates`; axe scan of Home and Signup has 0 serious/critical violations; at 375×812 the rail is hidden and the drawer toggle is visible.
-- [ ] **Step 2:** Run `pnpm --filter @orbit/web e2e` → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(web): app shell, auth pages, home, command palette`.
+- [x] **Step 1: Failing E2E** `signup.spec.ts`: sign up with a fresh email + org name → "check your email" screen → open verification link from Mailpit → Home shows the org name and "14 days left" → press `Control+K`, type `tax`, Enter → URL `/settings/tax-rates`; axe scan of Home and Signup has 0 serious/critical violations; at 375×812 the rail is hidden and the drawer toggle is visible.
+- [x] **Step 2:** Run `pnpm --filter @orbit/web e2e` → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(web): app shell, auth pages, home, command palette`.
 
 ---
 

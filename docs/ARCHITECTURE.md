@@ -1,6 +1,6 @@
 # Architecture (as built)
 
-_Last updated: 2026-12-17 (after Phase 0A Tasks 9–11)._
+_Last updated: 2026-12-17 (after Phase 0A Task 12)._
 
 This describes what exists in the code today. The binding design is `docs/specs/2026-12-16-business-os-design.md`; decisions and their reasons are in `docs/DECISIONS.md`. When the code and this file disagree, fix this file in the same commit.
 
@@ -8,7 +8,7 @@ This describes what exists in the code today. The binding design is `docs/specs/
 
 | Path | Role |
 |---|---|
-| `apps/web` | Next.js 16 App Router (React 19). Auth route, request context, later UI. Runs as DB role `orbit_app` only. |
+| `apps/web` | Next.js 16 App Router (React 19). Route groups `(auth)` (signup, login, verify, reset, invite) and `(app)` (shell + Home + settings); `src/components/shell` (rail from `nav-registry`, sidebar, org switcher, cmdk palette with `registerCommand`); `src/lib` (auth, request context, `safe-next`, home data, invite accept). Playwright e2e in `e2e/` against dev DB `orbit` + Mailpit. Runs as DB role `orbit_app` only. |
 | `apps/worker` | Node process: outbox dispatcher. Runs as DB role `orbit_worker`. |
 | `packages/db` | Drizzle schema, SQL migrations (`drizzle/`), `rls.sql`, clients `appDb` / `workerDb` / `ownerDb`, currency seed. |
 | `packages/core` | Platform kernel: tenancy (`withTenant`), mutation kernel, RBAC, money and tax. Test-only DB override in `@orbit/core/testing`. |
@@ -51,6 +51,12 @@ Better Auth (Drizzle adapter on hand-written tables, no Better Auth migrations),
 
 Mail: nodemailer over SMTP (Mailpit in dev).
 
+Email verification does not sign the user in: the link lands on `/login?verified=1`. Post-auth redirect targets (`?next=`) pass through `safeNext()` (same-origin path only; control chars, backslashes and protocol-relative results rejected) and must be used verbatim. Invite accept needs only a session (no active tenant) and then switches to the joined org. All responses carry `X-Frame-Options: DENY`, `CSP frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff` (`next.config.ts`).
+
+## Web UI
+
+Shell strings via `t()` (`@orbit/core/i18n`, client-safe subpath). Tailwind v4 compiles `@orbit/ui/tailwind.css` with `@source` over `packages/ui/src`; Geist / Geist Mono via next/font. Theme in localStorage `orbit-theme`, applied by an inline pre-paint script. Palette commands and nav items are filtered by the user's permissions client-side for display only; every action is authorized in the service layer. Home's activity feed shows action, actor and time only (no before/after), and only with `org.audit.read`.
+
 ## Testing
 
-Vitest projects: `unit` (`*.test.ts`) and `int` (`*.int.test.ts`, real Postgres `orbit_test`, reset + migrate in global setup, `fileParallelism: false`). Parallel lanes use separate test databases via their worktree `.env`. Playwright e2e arrives in Task 12.
+Vitest projects: `unit` (`*.test.ts`) and `int` (`*.int.test.ts`, real Postgres `orbit_test`, reset + migrate in global setup, `fileParallelism: false`). Parallel lanes use separate test databases via their worktree `.env`. Playwright e2e (`pnpm e2e`): Chromium, `next dev` on :3000, dev DB `orbit` migrated/seeded in global setup (owner creds stay in the Playwright process), fresh email per run, Mailpit REST helper, axe scans.

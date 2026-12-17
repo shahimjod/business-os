@@ -22,7 +22,7 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | 9 | Members, invitations, roles, teams, org switching | done | B / lane B1 (`org/src/members/*`) | engineer | security-reviewer | 5cd21a0, 0f828cc, merge a50ce8d | 8 |
 | 10 | Org settings, currencies, tax rates | done | B / lane B2 (`org/src/settings/*`) | engineer | reviewer | d057b63 | 4, 8 |
 | 11 | Design system v1 | done | A / lane A1 (`packages/ui/**`) | engineer | reviewer | 8d6f2c4, fc0c09d (merged) | 1 |
-| 12 | App shell, auth pages, home, command palette | in progress | C | engineer (opus) | reviewer + qa-engineer | | 8, 9, 10, 11 |
+| 12 | App shell, auth pages, home, command palette | done | C | engineer (opus) | reviewer, security-reviewer (2 re-reviews) | 726bc28, f817f8b, 89000ac | 8, 9, 10, 11 |
 | 13 | Settings screens and e2e isolation | pending | D | engineer | security-reviewer + qa-engineer | | 9, 10, 12 |
 | 14 | CI and developer docs | pending | E | engineer | reviewer | | all |
 | — | Final whole-branch review | pending | E | — | security-reviewer + reviewer (opus) | | 1–14 |
@@ -77,7 +77,9 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 
 ## Follow-ups scheduled
 
-- Task 12 must: compile packages/ui tailwind.css (@source), load Geist / Geist Mono, add theme flash-prevention script.
+- Task 13 must: open the invite dialog on `/settings/members?invite=1` and create-team on `/settings/teams?create=1` (palette commands navigate there); enforce permissions server-side on every settings page and action (403 view) — client hiding is cosmetic (T12 M-3); email the invite link after commit.
+- Invariant: any server `redirect()` of a post-auth target must use `safeNext()` output verbatim, never decoded again.
+
 
 ## Deferred issues (minor; triaged in the final branch review)
 
@@ -158,3 +160,9 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 | QA-B | prettier not installed; ESLint covers src only (tests never linted) — Task 14 |
 | QA-B | packages/ui has no component tests (contrast/focus/page-range only) — cover via Task 12 e2e + axe |
 | QA-B | deleteTeam / setTeamMembers lack Member/Viewer Forbidden tests (share org.team.manage with createTeam) |
+| 12 | M-5 audit IP from left-most X-Forwarded-For (same as T8 M1; decide trusted-proxy policy at deploy) |
+| 12 | Ctrl/⌘K hint has no automated test |
+| 12 | e2e checks drawer toggle visible but never opens it; no assertion that UI CSS is generated |
+| 12 | checklist "profile" ticks on any tenant.updated audit row, incl. no-op updates |
+| 12 | axe runs in light theme only (dark contrast unverified in e2e); e2e runs against `next dev`, not `next start` |
+| 12 | invite: unexpected switchOrganization errors after a successful join are logged, user lands in first active org |

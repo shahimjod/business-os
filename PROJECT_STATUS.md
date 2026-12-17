@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-17 (Tasks 9 and 11 merged)_
+_Last updated: 2026-12-17 (Task 12 done)_
 
 **Current phase:** 0A — Core platform skeleton
 **Branch:** `phase-0a-core-platform`
@@ -23,7 +23,7 @@ _Last updated: 2026-12-17 (Tasks 9 and 11 merged)_
 | 9 | Members, invitations, roles, teams, org switching | done | 5cd21a0, 0f828cc | invitations by hashed token (SECURITY DEFINER lookup, migration 0008), last-owner guard, sibling invitations revoked on accept/remove, teams, org switching; security review + re-review clean |
 | 10 | Org settings, currencies, tax rates | done | d057b63 | org profile (tz, fiscal month, base currency), currency enable/disable, tax rates CRUD + archive; all audited |
 | 11 | Design system v1 | done | 8d6f2c4, fc0c09d | tokens (light/dark, contrast-tested), core components, focus ring compile test |
-| 12 | App shell, auth pages, home, command palette | in progress | | |
+| 12 | App shell, auth pages, home, command palette | done | 726bc28, f817f8b, 89000ac | shell (rail/drawer, org switcher, theme), cmdk palette, auth pages, Home (trial banner, audit feed gated by org.audit.read, checklist), Playwright e2e + axe; security: no auto sign-in after verify, safeNext hardened, security headers |
 | 13 | Settings screens and e2e isolation | pending | | |
 | 14 | CI and developer docs | pending | | |
 
@@ -33,7 +33,7 @@ _Last updated: 2026-12-17 (Tasks 9 and 11 merged)_
 
 ## Next step
 
-`tax_rate_name_taken` / `team_name_taken`, race tests) → QA regression → Task 12 (carry: compile `packages/ui` tailwind.css `@source`, load Geist / Geist Mono, theme flash-prevention script).
+Task 13 — settings screens and e2e isolation (members/isolation specs). Carry: `?invite=1` / `?create=1` dialogs, server-side permission checks + 403 view on every settings page/action, invite email after commit.
 
 ## Known risks / follow-ups
 
@@ -43,6 +43,7 @@ _Last updated: 2026-12-17 (Tasks 9 and 11 merged)_
 
 ## Session notes — 2026-12-17
 
+- Task 12 done: 726bc28 + security fix rounds f817f8b (no auto sign-in after verify, safeNext, headers, audit-feed gate, invite without membership) and 89000ac (safeNext dot segments); spec review approved, security re-review 2 clean. Suite: unit 118, int 88, e2e 1.
 - QA regression after wave B green (unit 87, int 83 stable, web build ok); 3f8ce45 adds authz + cross-tenant member tests.
 - Migration 0009 unique tax-rate/team names: eaf6ba7 + fix 2a4d92e (create path was unmapped; forced-race test added); review clean. Suite: unit 87, int 79 ×3.
 - Merged `phase-0a/t9` (a50ce8d) and `phase-0a/t11`; migration 0008 applied to dev DB `orbit`; full suite green (unit 87, int 73, typecheck forced uncached, lint).
