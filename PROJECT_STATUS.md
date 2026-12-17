@@ -33,7 +33,7 @@ _Last updated: 2026-12-17 (Task 14 done)_
 
 ## Next step
 
-Final whole-branch review (security-reviewer + reviewer opus) of `main..phase-0a-core-platform`; then user decision on merging to main and pushing (first real CI run).
+Pre-merge fixes on `fix/phase0a-premerge` → security re-review → merge into `phase-0a-core-platform` → PR into `main` on GitHub (`shahimjod/business-os`) → first green CI run → merge, tag `v0.1.0-phase0a`, create `develop`. Team process: `docs/team/`, `AGENTS.md`.
 
 ## Known risks / follow-ups
 

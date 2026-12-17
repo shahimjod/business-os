@@ -15,7 +15,7 @@ This describes what exists in the code today. The binding design is `docs/specs/
 | `packages/modules/org` | Organization module: tenant creation, members/invitations/teams/org switching (`src/members`), settings/currencies/tax rates (`src/settings`). Public surface only via `./service` and `./events`. |
 | `packages/ui` | Design system: tokens (`tokens.css`, light/dark, contrast-tested), Tailwind entry `tailwind.css`, core React components. |
 
-Module boundaries are enforced by ESLint (`eslint.config.mjs`): apps may import modules only through their `service`/`events` exports; modules never import apps or other modules' internals.
+Module boundaries: each module's `package.json` `exports` map exposes only `./service` and `./events`, so apps (and other modules) cannot import anything else. ESLint (`eslint.config.mjs`, `no-restricted-imports`, applied to `packages/modules/**` only) additionally stops modules importing apps, other modules' non-entry paths, or relative paths into another module.
 
 ## Database and tenancy
 
@@ -35,11 +35,11 @@ Migrations so far: `0000` base schema · `0001` audit append-only · `0002` tena
 
 ## Write path (mutation kernel)
 
-`defineMutation({ input: zod, permission, run })` → validate (Zod → `ValidationError`) → permission check with `can(grants, permission)` (→ `ForbiddenError`, before any transaction) → `withTenant(ctx.tenantId)` transaction → `run(tx, input, { scope, audit, emit })` → queued audit rows and outbox events written in the same transaction, in order. All-or-nothing. JSON payloads are bigint-safe (bigint → decimal string). `defineQuery` is the read counterpart. Services must not call one mutation inside another (each opens its own transaction); inside one transaction use `writeAudit`/`emitEvent` directly.
+`defineMutation({ input: zod, permission, run })` → validate (Zod → `ValidationError`) → permission check with `can(grants, permission)` (→ `ForbiddenError`, before any transaction) → `withTenant(ctx.tenantId)` transaction → `run({ tx, ctx, input, scope, audit, emit })` (`defineQuery`: `run({ tx, ctx, input, scope })`) → queued audit rows and outbox events written in the same transaction, in order. All-or-nothing. JSON payloads are bigint-safe (bigint → decimal string). `defineQuery` is the read counterpart. Services must not call one mutation inside another (each opens its own transaction); inside one transaction use `writeAudit`/`emitEvent` directly.
 
 ## RBAC
 
-Permissions are `module.resource.action`, registered per module. Grants carry a scope `own | team | all`; `can()` returns the widest matching scope; wildcards are trailing `.*` prefixes and `*`. `scopeFilter(scope, ctx, ownerColumn)` turns a scope into a SQL condition. `defaultRoleGrants(roleKey)` expands the four system roles (owner, admin, member, viewer) into concrete permissions at tenant creation.
+Permissions are `module.resource.action`, registered per module. Grants carry a scope `own | team | all`; `can()` returns the widest matching scope; wildcards are trailing `.*` prefixes and `*`. `scopeFilter(ctx, scope, ownerColumn)` turns a scope into a SQL condition. `defaultRoleGrants(roleKey)` expands the four system roles (owner, admin, member, viewer) into concrete permissions at tenant creation.
 
 ## Events and worker
 

@@ -1,6 +1,6 @@
 # Task Tracker
 
-_Last updated: 2026-12-17 (Tasks 9 and 11 merged)_
+_Last updated: 2026-12-17 (final review done; pre-merge fixes in progress; team process set up)_
 
 Legend: **done** · **in progress** · **review** · **pending** · **blocked**.
 Lane = parallel work stream (each parallel lane runs in its own git worktree with its own test database).
@@ -25,12 +25,15 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | 12 | App shell, auth pages, home, command palette | done | C | engineer (opus) | reviewer, security-reviewer (2 re-reviews) | 726bc28, f817f8b, 89000ac | 8, 9, 10, 11 |
 | 13 | Settings screens and e2e isolation | done | D | engineer (opus) | reviewer, security-reviewer (1 re-review), qa-engineer | b6997ee, 8673793, QA 077da54 | 9, 10, 12 |
 | 14 | CI and developer docs | done | E | engineer | reviewer | 7ec8149, e9a4359, 86fa008, e703638, f7c611c | all |
-| — | Final whole-branch review | pending | E | — | security-reviewer + reviewer (opus) | | 1–14 |
+| — | Final whole-branch review | done (changes requested) | E | — | security-reviewer + reviewer (opus) | final-review.md, final-security-review.md | 1–14 |
+| — | Pre-merge fixes (sec I-1, quality I-1, sec M-1 migration 0010, quality M-1/M-2) | in progress | F (`fix/phase0a-premerge`) | engineer (opus) | security-reviewer | | final review |
 
 ## Current work (2026-12-17)
 
-- Tasks 9 and 11 merged into `phase-0a-core-platform`; full suite green (unit 87, int 73, typecheck, lint).
-- Migration 0009 done (eaf6ba7, fix 2a4d92e; review clean, 3 Minor deferred). QA regression green (qa-wave-b.md; 3f8ce45 adds Member/Viewer + cross-tenant member tests; int 83). Next: Task 12.
+- Tasks 1–14 done; `pnpm check` green at f7c611c (unit 153, int 94, e2e 9).
+- Final reviews: quality (0 Critical / 4 Important / 8 Minor) and security (0 / 2 / 6) — both "not ready to merge".
+- Pre-merge fix branch `fix/phase0a-premerge` in progress (see row F).
+- GitHub: private repo `shahimjod/business-os` created; `main` = docs root commit 7f59610 until Phase 0A merges via PR; teammates invited (write). Team process docs in `docs/team/` + `AGENTS.md`.
 
 ## Blocked
 
@@ -40,6 +43,9 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 
 - Member and Viewer roles currently get `org.audit.read` (full audit log incl. before/after values). Confirm, or restrict to Admin/Owner.
 - Duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm (UI will say "check your email").
+- Invitees must create their own organization at signup (they become Owner of an extra trial tenant). Proposed: 0B adds an invite-aware signup that skips org creation. Confirm.
+- Invite cap 50 per tenant per hour. Confirm the number.
+- Module ownership and developer skills/capacity (`docs/team/MODULE_OWNERSHIP.md` is a proposal).
 
 ## Pre-flight rulings (cross-task conflicts found before Task 1)
 
@@ -76,6 +82,11 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 - M4 (btrim in email CHECK) folded into round 1 — closes the spec partial — one migration.
 
 ## Follow-ups scheduled
+
+- **Before any internet-facing deployment (security I-2):** Better Auth rate limit runs only with NODE_ENV=production, keeps counters in process memory, and keys on the left-most X-Forwarded-For (spoofable; absent header = one shared bucket). Configure `advanced.ipAddress` for the real proxy and shared `rateLimit` storage (DB/Redis). Spec §6.4.
+- Spec §8 demo-tenant seed + per-phase walkthrough not done for 0A — ruling: deferred to 0B start (seed script for a demo tenant with members/teams/tax rates) — cost: 0A demo is manual.
+- Deferred from 0A scope (not built, now tracked): org logo upload (needs files/S3, 0B-d), pricing page (needs billing, 0B-a).
+- 0B security hardening from final review: worker role DML on Better Auth tables + worker loads full .env (M-2); production config validation — reject http BETTER_AUTH_URL and the .env.example secret (M-3); HSTS + full CSP (M-4); pin CI actions by SHA (M-5); invite token in URL path hits access logs (M-6).
 
 - Invariant: any server `redirect()` of a post-auth target must use `safeNext()` output verbatim, never decoded again.
 

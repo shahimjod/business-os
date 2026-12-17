@@ -4,6 +4,8 @@
 
 **Goal:** A running multi-tenant app where a person signs up, gets their own organization, invites teammates, manages roles, teams, currencies and tax rates, inside the real app shell and design system, with every write permission-checked, audited, emitting an event, and isolated per tenant by Postgres RLS.
 
+> **As-built notes (2026-12-17):** pg-boss was removed from the worker in Task 7 (outbox uses LISTEN/NOTIFY + 2s poll; pg-boss returns in 0B for scheduled jobs). Vitest uses `vitest.config.ts` projects (`unit`, `int`), not `vitest.workspace`. Root gate script is `pnpm check`. See `TASK_TRACKER.md` rulings.
+
 **Architecture:** pnpm + Turborepo monorepo. `apps/web` (Next.js 16) and `apps/worker` (Node, pg-boss) both call services built on `packages/core`, which runs every mutation through one kernel: validate → permission → tenant transaction → write + audit + outbox. `packages/db` owns the Drizzle schema, migrations and an idempotent RLS script that covers every table with a `tenant_id` column.
 
 **Tech Stack:** Node 26, pnpm, Turborepo, TypeScript (strict), Next.js 16 / React 19, PostgreSQL 17 + pgvector (Docker), Drizzle ORM + drizzle-kit, Better Auth, pg-boss, Zod, Tailwind CSS v4, shadcn/ui (Radix), cmdk, Motion, Vitest, Playwright + @axe-core/playwright, Mailpit, MinIO.
