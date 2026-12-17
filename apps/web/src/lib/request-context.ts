@@ -4,7 +4,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { memberships, membershipRoles, rolePermissions, session, teamMembers } from "@orbit/db";
-import { ForbiddenError, withoutTenant, withTenant, type RequestContext, type Scope } from "@orbit/core";
+import { withoutTenant, withTenant, type RequestContext, type Scope } from "@orbit/core";
 import { auth } from "./auth";
 
 const peers = alias(teamMembers, "peers");
@@ -25,7 +25,7 @@ export const getRequestContext = cache(async (): Promise<RequestContext> => {
   let tenantId = s.session.activeTenantId as string | null | undefined;
   if (!tenantId || !active.includes(tenantId)) {
     tenantId = active[0];
-    if (!tenantId) throw new ForbiddenError("no active organization membership");
+    if (!tenantId) redirect("/no-organization");
     const id = tenantId;
     await withoutTenant((tx) => tx.update(session).set({ activeTenantId: id }).where(eq(session.id, s.session.id)));
   }
