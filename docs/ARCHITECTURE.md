@@ -1,6 +1,6 @@
 # Architecture (as built)
 
-_Last updated: 2026-12-17 (after Phase 0A Task 13)._
+_Last updated: 2026-12-17 (after Phase 0A Task 14)._
 
 This describes what exists in the code today. The binding design is `docs/specs/2026-12-16-business-os-design.md`; decisions and their reasons are in `docs/DECISIONS.md`. When the code and this file disagree, fix this file in the same commit.
 
@@ -61,4 +61,6 @@ Settings (`(app)/settings/*`): each page calls `guardPage(permission)` server-si
 
 ## Testing
 
-Vitest projects: `unit` (`*.test.ts`) and `int` (`*.int.test.ts`, real Postgres `orbit_test`, reset + migrate in global setup, `fileParallelism: false`). Parallel lanes use separate test databases via their worktree `.env`. Playwright e2e (`pnpm e2e`): Chromium, `next dev` on :3000, dev DB `orbit` migrated/seeded in global setup (owner creds stay in the Playwright process), fresh email per run, Mailpit REST helper, axe scans.
+Vitest projects: `unit` (`*.test.ts`) and `int` (`*.int.test.ts`, real Postgres `orbit_test`, reset + migrate in global setup, `fileParallelism: false`). Parallel lanes use separate test databases via their worktree `.env`. Playwright e2e (`pnpm e2e`): Chromium, `next dev` on :3000, dev DB `orbit` migrated/seeded in global setup (owner creds stay in the Playwright process), fresh email per run, Mailpit REST helper, axe scans. `E2E_PROD=1` runs against `next start` (never reuses a dev server); signup helpers retry on Better Auth 429 using `x-retry-after`.
+
+CI: `.github/workflows/ci.yml` (ubuntu, Node 26, pnpm from `packageManager`; Postgres pgvector + Mailpit services; `init.sql` via psql; worker in background during e2e; Playwright report uploaded on failure). Local full gate: `pnpm check`.

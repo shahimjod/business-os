@@ -372,8 +372,8 @@ business-os/
 - CI: Ubuntu, Node 26, pnpm, Postgres service `pgvector/pgvector:pg17` initialized with `docker/postgres/init.sql`, Mailpit service; steps install → lint → typecheck → test → test:int → `playwright install --with-deps chromium` → build → e2e (web via `next start`, worker in background). Upload the Playwright report on failure.
 - README: prerequisites (Node 26, pnpm, Docker Desktop), `pnpm services:up`, copy `.env.example` → `.env`, `pnpm db:migrate && pnpm db:seed`, `pnpm dev`, Mailpit at http://localhost:8025, test commands.
 
-- [ ] **Step 1:** Run `pnpm ci` locally on a clean `orbit_test` → all green.
-- [ ] **Step 2:** Commit `chore: CI workflow and README`.
+- [x] **Step 1:** Run `pnpm ci` locally on a clean `orbit_test` → all green.
+- [x] **Step 2:** Commit `chore: CI workflow and README`.
 
 ---
 

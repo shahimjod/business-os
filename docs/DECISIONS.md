@@ -2,6 +2,9 @@
 
 Newest first. Each entry: date · decision · why · who.
 
+- 2026-12-17 · Root full-gate script is `check` (plan said `ci`) · `pnpm ci` is pnpm's built-in clean install and deletes node_modules · Claude
+- 2026-12-17 · Production-mode e2e keeps Better Auth's default rate limit enforced; test helpers honour 429 `x-retry-after` (max 4 attempts) · no test-only auth override in the app · Claude
+
 - 2026-12-17 · Invitations: max 50 per tenant per rolling 60 min (`INVITE_LIMIT`/`INVITE_WINDOW_MS`, per-tenant advisory lock), re-inviting an email revokes its pending invitation · self-serve signup makes Orbit's mail a phishing/mail-bomb vector (spec: rate limiting on auth/API) · Claude (security review; user may change the number)
 - 2026-12-17 · Settings 403/not-found use Next `forbidden()`/`notFound()` (`experimental.authInterrupts`); HTTP status stays 200 under Cache Components streaming (views carry noindex, guard runs before data fetch). True status codes would need the check in Proxy — revisit if needed · no data leak; Proxy check is an architecture change · Claude
 
