@@ -6,6 +6,9 @@ export type ActionResult<T = undefined> =
   | { ok: true; data: T }
   | { ok: false; fieldErrors?: Record<string, string>; toast?: string };
 
+/** For actions whose client needs only success or failure: drops the success payload. */
+export const done = (r: ActionResult<unknown>): ActionResult => (r.ok ? { ok: true, data: undefined } : r);
+
 type Issue = ValidationError["issues"][number];
 
 const catalog = (key: string, fallback: MessageKey): string => t(key in en ? (key as MessageKey) : fallback);

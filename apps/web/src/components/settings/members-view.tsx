@@ -57,6 +57,12 @@ export function MembersView({ meId, members, roles, invitations, canInvite, canU
   const [inviteOpen, setInviteOpen] = useState(false);
   const [removing, setRemoving] = useState<MemberRowView | null>(null);
   const [roleOverrides, setRoleOverrides] = useState<Record<string, string>>({});
+  // Optimistic overrides last only until the server data refreshes, so they never mask a newer server value.
+  const [seenMembers, setSeenMembers] = useState(members);
+  if (seenMembers !== members) {
+    setSeenMembers(members);
+    setRoleOverrides({});
+  }
   const [page, setPage] = useState(1);
   const focus = useReturnFocus();
   const roleName = (id: string) => roles.find((r) => r.id === id)?.name ?? "";

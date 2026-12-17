@@ -7,6 +7,7 @@ loadWebEnv("../../.env");
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  experimental: { authInterrupts: true }, // forbidden() for the settings 403 view
   // Invite/reset tokens live in URLs (no Referer); nothing may frame the app (clickjacking). A full CSP comes later.
   async headers() {
     return [

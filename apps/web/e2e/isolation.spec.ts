@@ -42,6 +42,9 @@ test("tax rates are isolated between organizations", async ({ page, browser }) =
   await expect(b.getByRole("main")).not.toContainText("VAT A");
   await b.goto(`/settings/tax-rates/${id}`);
   await expect(b.getByRole("heading", { name: "Not found" })).toBeVisible();
+  // notFound() ran (not a plain render): Next marks the response noindex. The status stays 200 because the
+  // Cache Components shell has already streamed (Next 16 docs, loading.md "Status codes").
+  await expect(b.locator('meta[name="robots"][content*="noindex"]')).not.toHaveCount(0);
   await expect(b.getByRole("main")).not.toContainText("VAT A");
   await bContext.close();
 });

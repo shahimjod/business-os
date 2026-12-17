@@ -14,6 +14,7 @@ import {
   listInvitations,
   listMembers,
   listMyOrganizations,
+  listRoles,
   removeMember,
   revokeInvitation,
   switchOrganization,
@@ -109,9 +110,55 @@ describe("invitations", () => {
     expect(await acceptInvitation(ctxOf(u.id, o.tenantId, []), { token })).toEqual({ tenantId: o.tenantId });
     expect((await invitationRow(o.tenantId, invitationId)).acceptedAt).not.toBeNull();
     expect(await listInvitations(o.ownerCtx, undefined)).toEqual([]);
-    expect(await membersOf(o)).toContainEqual({ userId: u.id, name: `Name ${u.id}`, email: u.email, roles: ["Member"], teams: [] });
+    expect(await membersOf(o)).toContainEqual({ userId: u.id, name: `Name ${u.id}`, email: u.email, roles: ["Member"], roleIds: [o.role.member], teams: [] });
     expect(await events(o.tenantId, "org.member.joined")).toHaveLength(1);
     expect(await audits(o.tenantId, "member.joined")).toHaveLength(1);
+  });
+
+  it("returns the stored normalized email", async () => {
+    const o = await org();
+    const u = await newUser();
+    const r = await inviteMember(o.ownerCtx, { email: `  ${u.email.toUpperCase()} `, roleId: o.role.member });
+    expect(r.email).toBe(u.email);
+  });
+
+  it("re-inviting the same email revokes the old pending invitation (audit + event); only the new token works", async () => {
+    const o = await org();
+    const u = await newUser();
+    const first = await inviteMember(o.ownerCtx, { email: u.email, roleId: o.role.member });
+    const second = await inviteMember(o.ownerCtx, { email: u.email.toUpperCase(), roleId: o.role.viewer });
+    expect((await invitationRow(o.tenantId, first.invitationId)).revokedAt).not.toBeNull();
+    expect((await listInvitations(o.ownerCtx, undefined)).map((i) => i.id)).toEqual([second.invitationId]);
+    const [ev] = await events(o.tenantId, "org.member.invitation_revoked");
+    expect(ev!.payload).toMatchObject({ invitationId: first.invitationId, email: u.email });
+    expect((await audits(o.tenantId, "invitation.revoked")).map((a) => a.entityId)).toEqual([first.invitationId]);
+
+    await expect(acceptInvitation(ctxOf(u.id, o.tenantId, []), { token: first.token })).rejects.toThrow(ForbiddenError);
+    await acceptInvitation(ctxOf(u.id, o.tenantId, []), { token: second.token });
+    expect((await membersOf(o)).find((m) => m.userId === u.id)!.roleIds).toEqual([o.role.viewer]);
+  });
+
+  it("caps invitations per tenant per hour -> invite_rate_limited", async () => {
+    const o = await org();
+    const other = await org();
+    // 50 recent rows written directly (fast); the cap counts created_at, so these fill the window.
+    const stamp = `${++seq}-${Date.now()}`;
+    await withTenant(o.tenantId, (tx) =>
+      tx.insert(invitations).values(
+        Array.from({ length: 50 }, (_, i) => ({
+          tenantId: o.tenantId,
+          email: `cap-${i}-${stamp}@x.com`,
+          roleId: o.role.member,
+          tokenHash: `cap-${i}-${stamp}`,
+          invitedBy: o.ownerId,
+          expiresAt: new Date(Date.now() + 864e5),
+        })),
+      ),
+    );
+    const u = await newUser();
+    await expect(inviteMember(o.ownerCtx, { email: u.email, roleId: o.role.member })).rejects.toThrow(new ConflictError("invite_rate_limited"));
+    // Other tenants are unaffected.
+    await expect(inviteMember(other.ownerCtx, { email: u.email, roleId: other.role.member })).resolves.toMatchObject({ email: u.email });
   });
 
   it("rejects an expired token", async () => {
@@ -189,12 +236,13 @@ describe("invitations", () => {
     const o = await org();
     const u = await newUser();
     const a = await inviteMember(o.ownerCtx, { email: u.email, roleId: o.role.member });
-    const b = await inviteMember(o.ownerCtx, { email: u.email, roleId: o.role.admin });
+    // A second live row can only exist via a race or legacy data (inviteMember revokes on re-invite).
+    const b = await rawInvitation(o, u.email, o.role.admin);
     await acceptInvitation(ctxOf(u.id, o.tenantId, []), { token: a.token });
-    expect((await invitationRow(o.tenantId, b.invitationId)).revokedAt).not.toBeNull();
+    expect((await invitationRow(o.tenantId, b.id)).revokedAt).not.toBeNull();
     expect(await listInvitations(o.ownerCtx, undefined)).toEqual([]);
     expect(await events(o.tenantId, "org.member.invitation_revoked")).toEqual([
-      expect.objectContaining({ payload: { invitationId: b.invitationId, email: u.email } }),
+      expect.objectContaining({ payload: { invitationId: b.id, email: u.email } }),
     ]);
     await removeMember(o.ownerCtx, { userId: u.id, reassignToUserId: o.ownerId });
     await expect(acceptInvitation(ctxOf(u.id, o.tenantId, []), { token: b.token })).rejects.toThrow(/invitation_invalid/);
@@ -372,6 +420,21 @@ describe("roles and removal", () => {
     const o = await org();
     await org();
     expect((await membersOf(o)).map((m) => m.userId)).toEqual([o.ownerId]);
+  });
+});
+
+describe("listRoles", () => {
+  it("lists only the current tenant's roles, system roles in rank order", async () => {
+    const a = await org();
+    await org();
+    const rs = await listRoles(a.ownerCtx, undefined);
+    expect(rs.map((r) => r.key)).toEqual(["owner", "admin", "member", "viewer"]);
+    expect(rs.map((r) => r.id).sort()).toEqual(Object.values(a.role).sort());
+  });
+
+  it("requires org.member.read", async () => {
+    const a = await org();
+    await expect(listRoles(ctxOf(a.ownerId, a.tenantId, []), undefined)).rejects.toThrow(ForbiddenError);
   });
 });
 

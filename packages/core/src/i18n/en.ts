@@ -65,7 +65,6 @@ export const en = {
   "settings.teams": "Teams",
   "settings.taxRates": "Tax rates",
   "settings.currencies": "Currencies",
-  "settings.comingSoon": "This page is being built.",
   "settings.forbidden.title": "You do not have access to this page",
   "settings.forbidden.body": "Ask an owner or admin of your organization for access.",
   "settings.notFound.title": "Not found",
@@ -73,14 +72,10 @@ export const en = {
   "settings.notFound.back": "Back to {name}",
 
   "common.save": "Save",
-  "common.cancel": "Cancel",
   "common.undo": "Undo",
   "common.dismiss": "Dismiss",
-  "common.edit": "Edit",
   "common.delete": "Delete",
   "common.notifications": "Notifications",
-  "common.yes": "Yes",
-  "common.no": "No",
 
   "table.previous": "Previous",
   "table.next": "Next",
@@ -97,6 +92,7 @@ export const en = {
   "errors.conflict": "That change conflicts with the current data. Refresh and try again.",
   "errors.last_owner": "An organization must have at least one owner.",
   "errors.already_member": "This person is already a member.",
+  "errors.invite_rate_limited": "Too many invitations sent in the last hour. Try again later.",
   "errors.team_name_taken": "A team with this name already exists.",
   "errors.tax_rate_name_taken": "A tax rate with this name already exists.",
   "errors.base_currency": "The base currency cannot be disabled.",
@@ -149,6 +145,7 @@ export const en = {
   "members.revoked": "Invitation revoked",
 
   "teams.title": "Teams",
+  "teams.removedMember": "Removed member",
   "teams.subtitle": "Group people. Team scope in roles refers to these teams.",
   "teams.create": "Create team",
   "teams.rename": "Rename team",

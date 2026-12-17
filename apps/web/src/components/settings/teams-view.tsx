@@ -29,7 +29,7 @@ export function TeamsView({ teams, members, canManage }: { teams: Team[]; member
   };
   // The palette's "Create team" command navigates to ?create=1.
   const active: Mode | null = mode ?? (canManage && params.get("create") === "1" ? { kind: "create" } : null);
-  const nameOf = (id: string) => members.find((m) => m.userId === id)?.name ?? id;
+  const nameOf = (id: string) => members.find((m) => m.userId === id)?.name ?? t("teams.removedMember");
 
   function close() {
     setModeState(null);

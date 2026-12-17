@@ -1,11 +1,13 @@
+import { forbidden } from "next/navigation";
 import { can } from "@orbit/core";
 import { getRequestContext } from "./request-context";
 
 /**
- * Server-side page guard: the request context plus whether the user holds `permission`.
- * Pages render the 403 view when `allowed` is false; services enforce again on every call.
+ * Server-side page guard: the request context, or Next's 403 interrupt (settings/forbidden.tsx) when the user
+ * lacks `permission`. Services enforce again on every call.
  */
 export async function guardPage(permission: string) {
   const ctx = await getRequestContext();
-  return { ctx, allowed: !!can(ctx.grants, permission), can: (p: string) => !!can(ctx.grants, p) };
+  if (!can(ctx.grants, permission)) forbidden();
+  return { ctx, can: (p: string) => !!can(ctx.grants, p) };
 }

@@ -13,6 +13,8 @@ export const acceptInvitationInput = z.object({ token: z.string().min(1).max(128
 export const revokeInvitationInput = z.object({ invitationId: z.uuid() });
 export const listMembersInput = noInput;
 export const listInvitationsInput = noInput;
+export const listRolesInput = noInput;
+export const listTeamsInput = noInput;
 export const changeMemberRoleInput = z.object({ userId, roleId: z.uuid() });
 export const removeMemberInput = z.object({ userId, reassignToUserId: userId });
 

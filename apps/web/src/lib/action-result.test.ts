@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@orbit/core";
-import { runAction } from "./action-result";
+import { done, runAction } from "./action-result";
 
 const issue = (path: string, code: string, extra: Record<string, unknown> = {}) =>
   ({ code, path: [path], message: "x", input: undefined, ...extra }) as unknown as ValidationError["issues"][number];
@@ -48,5 +48,20 @@ describe("runAction", () => {
     await expect(runAction(async () => {
       throw new Error("boom");
     })).rejects.toThrow("boom");
+  });
+});
+
+describe("done", () => {
+  it("drops success data and passes failures through", () => {
+    expect(done({ ok: true, data: { id: "x" } })).toEqual({ ok: true, data: undefined });
+    const fail = { ok: false as const, toast: "nope" };
+    expect(done(fail)).toBe(fail);
+  });
+
+  it("maps invite_rate_limited to its catalog message", async () => {
+    const r = await runAction(async () => {
+      throw new ConflictError("invite_rate_limited");
+    });
+    expect(!r.ok && r.toast).toMatch(/too many invitations/i);
   });
 });

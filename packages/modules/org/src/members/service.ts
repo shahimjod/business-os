@@ -1,6 +1,6 @@
 // Owned by Task 9 lane. Re-exported from ../service.ts.
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { ZodIssue, ZodType } from "zod";
 import { invitations, memberships, membershipRoles, roles, session, teamMembers, teams, user } from "@orbit/db";
 import {
@@ -48,6 +48,8 @@ import {
   listInvitationsInput,
   listMembersInput,
   listMyOrganizationsInput,
+  listRolesInput,
+  listTeamsInput,
   removeMemberInput,
   renameTeamInput,
   revokeInvitationInput,
@@ -56,6 +58,9 @@ import {
 } from "./schemas";
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** Per-tenant invitation cap: at most INVITE_LIMIT invitations created per rolling INVITE_WINDOW_MS (anti mail-relay). */
+export const INVITE_LIMIT = 50;
+export const INVITE_WINDOW_MS = 60 * 60 * 1000;
 
 const sha256 = (s: string): string => createHash("sha256").update(s).digest("hex");
 const invalidInvitation = (): ForbiddenError => new ForbiddenError("invitation_invalid");
@@ -115,6 +120,7 @@ function revokePendingInvitations(tx: AppTx, email: string, exceptId?: string): 
         eq(invitations.email, email),
         isNull(invitations.acceptedAt),
         isNull(invitations.revokedAt),
+        gt(invitations.expiresAt, sql`now()`),
         exceptId ? ne(invitations.id, exceptId) : undefined,
       ),
     )
@@ -145,6 +151,21 @@ export const inviteMember = defineMutation({
       .where(and(eq(user.email, input.email), eq(memberships.status, "active")));
     if (existing.length) throw new ConflictError("already_member");
 
+    // Serialize this tenant's invites so concurrent calls cannot both pass the cap.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('org.invite:' || ${ctx.tenantId}))`);
+    const [recent] = await tx
+      .select({ n: count() })
+      .from(invitations)
+      .where(gte(invitations.createdAt, new Date(Date.now() - INVITE_WINDOW_MS)));
+    if ((recent?.n ?? 0) >= INVITE_LIMIT) throw new ConflictError("invite_rate_limited");
+
+    // At most one live link per email: a re-invite revokes the previous pending one.
+    for (const r of await revokePendingInvitations(tx, input.email)) {
+      audit({ action: "invitation.revoked", entityType: "invitation", entityId: r.id, after: { reason: "reinvited" } });
+      const ev: OrgInvitationRevoked = { invitationId: r.id, email: r.email };
+      emit(ORG_INVITATION_REVOKED, ev);
+    }
+
     // Only the hash is stored; the raw token goes back to the caller once, for the emailed link.
     const token = randomBytes(32).toString("base64url");
     const [inv] = await tx
@@ -167,7 +188,7 @@ export const inviteMember = defineMutation({
       expiresAt: inv!.expiresAt.toISOString(),
     };
     emit(ORG_MEMBER_INVITED, event);
-    return { invitationId: inv!.id, token };
+    return { invitationId: inv!.id, email: inv!.email, token };
   },
 });
 
@@ -294,7 +315,7 @@ export const listInvitations = defineQuery({
 
 // ---------------------------------------------------------------- members
 
-export type MemberRow = { userId: string; name: string; email: string; roles: string[]; teams: string[] };
+export type MemberRow = { userId: string; name: string; email: string; roles: string[]; roleIds: string[]; teams: string[] };
 
 export const listMembers = defineQuery({
   name: "org.member.list",
@@ -309,7 +330,7 @@ export const listMembers = defineQuery({
       .where(eq(memberships.status, "active"))
       .orderBy(asc(memberships.createdAt), asc(memberships.id));
     const rs = await tx
-      .select({ membershipId: membershipRoles.membershipId, name: roles.name })
+      .select({ membershipId: membershipRoles.membershipId, id: roles.id, name: roles.name })
       .from(membershipRoles)
       .innerJoin(roles, eq(roles.id, membershipRoles.roleId))
       .orderBy(asc(roles.name));
@@ -323,8 +344,23 @@ export const listMembers = defineQuery({
       name: m.name,
       email: m.email,
       roles: rs.filter((r) => r.membershipId === m.id).map((r) => r.name),
+      roleIds: rs.filter((r) => r.membershipId === m.id).map((r) => r.id),
       teams: ts.filter((t) => t.userId === m.userId).map((t) => t.name),
     }));
+  },
+});
+
+export type RoleOption = { id: string; key: string; name: string };
+const ROLE_ORDER = ["owner", "admin", "member", "viewer", "custom"];
+
+/** The tenant's roles, system roles first in rank order. */
+export const listRoles = defineQuery({
+  name: "org.role.list",
+  permission: "org.member.read",
+  input: listRolesInput,
+  run: async ({ tx }): Promise<RoleOption[]> => {
+    const rows = await tx.select({ id: roles.id, key: roles.key, name: roles.name }).from(roles).orderBy(asc(roles.name));
+    return rows.sort((a, b) => ROLE_ORDER.indexOf(a.key) - ROLE_ORDER.indexOf(b.key));
   },
 });
 
@@ -498,6 +534,20 @@ export const setTeamMembers = defineMutation({
     });
     const event: OrgTeamMembersSet = { teamId: team.id, userIds };
     emit(ORG_TEAM_MEMBERS_SET, event);
+  },
+});
+
+export type TeamRow = { id: string; name: string; userIds: string[] };
+
+/** The tenant's teams with member user ids. */
+export const listTeams = defineQuery({
+  name: "org.team.list",
+  permission: "org.member.read",
+  input: listTeamsInput,
+  run: async ({ tx }): Promise<TeamRow[]> => {
+    const ts = await tx.select({ id: teams.id, name: teams.name }).from(teams).orderBy(asc(teams.name));
+    const ms = await tx.select({ teamId: teamMembers.teamId, userId: teamMembers.userId }).from(teamMembers);
+    return ts.map((t) => ({ ...t, userIds: ms.filter((m) => m.teamId === t.id).map((m) => m.userId) }));
   },
 });
 

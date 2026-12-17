@@ -1,7 +1,7 @@
 "use server";
 import { t } from "@orbit/core/i18n";
 import { archiveTaxRate, createTaxRate, restoreTaxRate, updateTaxRate } from "@orbit/module-org/service";
-import { runAction, type ActionResult } from "@/lib/action-result";
+import { done, runAction, type ActionResult } from "@/lib/action-result";
 import { getRequestContext } from "@/lib/request-context";
 import { percentToBps } from "@/lib/tax-percent";
 
@@ -34,12 +34,10 @@ export async function saveTaxRateAction(f: TaxRateInput): Promise<ActionResult<{
 
 export async function archiveTaxRateAction(id: string): Promise<ActionResult> {
   const ctx = await getRequestContext();
-  const r = await runAction(() => archiveTaxRate(ctx, { id }));
-  return r.ok ? { ok: true, data: undefined } : r;
+  return done(await runAction(() => archiveTaxRate(ctx, { id })));
 }
 
 export async function restoreTaxRateAction(id: string): Promise<ActionResult> {
   const ctx = await getRequestContext();
-  const r = await runAction(() => restoreTaxRate(ctx, { id }));
-  return r.ok ? { ok: true, data: undefined } : r;
+  return done(await runAction(() => restoreTaxRate(ctx, { id })));
 }

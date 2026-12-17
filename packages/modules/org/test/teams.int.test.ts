@@ -5,7 +5,7 @@ import { appDb, auditLog, outboxEvents, roles, teamMembers, teams, type Db } fro
 import { ConflictError, defaultRoleGrants, ForbiddenError, NotFoundError, ValidationError, withTenant, type Grant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { acceptInvitation, createOrganization, createTeam, deleteTeam, inviteMember, listMembers, removeMember, renameTeam, setTeamMembers } from "../src/service";
+import { acceptInvitation, createOrganization, createTeam, deleteTeam, inviteMember, listMembers, listTeams, removeMember, renameTeam, setTeamMembers } from "../src/service";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
 
@@ -123,6 +123,16 @@ describe("teams", () => {
     expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
     const rows = await withTenant(o.tenantId, (tx) => tx.select().from(teamMembers).where(eq(teamMembers.userId, u.id)));
     expect(rows).toEqual([]);
+  });
+
+  it("listTeams returns only the current tenant's teams with member ids, and requires org.member.read", async () => {
+    const a = await org();
+    const b = await org();
+    const { teamId } = await createTeam(a.ctx, { name: "Sales" });
+    await setTeamMembers(a.ctx, { teamId, userIds: [a.ownerId] });
+    expect(await listTeams(a.ctx, undefined)).toEqual([{ id: teamId, name: "Sales", userIds: [a.ownerId] }]);
+    expect(await listTeams(b.ctx, undefined)).toEqual([]);
+    await expect(listTeams(ctxOf(a.ownerId, a.tenantId, []), undefined)).rejects.toThrow(ForbiddenError);
   });
 
   it("teams from another tenant are not found", async () => {
