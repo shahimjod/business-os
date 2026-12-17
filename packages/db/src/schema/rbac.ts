@@ -78,5 +78,5 @@ export const invitations = pgTable(
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
   },
-  (t) => [index("invitations_tenant_idx").on(t.tenantId), check("invitations_email_lowercase", sql`${t.email} = lower(${t.email})`)],
+  (t) => [index("invitations_tenant_idx").on(t.tenantId), check("invitations_email_lowercase", sql`${t.email} = lower(btrim(${t.email}))`)],
 );
