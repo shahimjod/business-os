@@ -1,6 +1,6 @@
 # Task Tracker
 
-_Last updated: 2026-12-17 (final review done; pre-merge fixes in progress; team process set up)_
+_Last updated: 2026-12-17 (Phase 0A merged to main; tracking moves to GitHub Issues + board)_
 
 Legend: **done** · **in progress** · **review** · **pending** · **blocked**.
 Lane = parallel work stream (each parallel lane runs in its own git worktree with its own test database).
@@ -26,7 +26,8 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | 13 | Settings screens and e2e isolation | done | D | engineer (opus) | reviewer, security-reviewer (1 re-review), qa-engineer | b6997ee, 8673793, QA 077da54 | 9, 10, 12 |
 | 14 | CI and developer docs | done | E | engineer | reviewer | 7ec8149, e9a4359, 86fa008, e703638, f7c611c | all |
 | — | Final whole-branch review | done (changes requested) | E | — | security-reviewer + reviewer (opus) | final-review.md, final-security-review.md | 1–14 |
-| — | Pre-merge fixes (sec I-1, quality I-1, sec M-1 migration 0010, quality M-1/M-2) | in progress | F (`fix/phase0a-premerge`) | engineer (opus) | security-reviewer | | final review |
+| — | Pre-merge fixes (sec I-1, quality I-1, sec M-1 migration 0010, quality M-1/M-2) | done | F (`fix/phase0a-premerge`) | engineer (opus) | security-reviewer (approved, 3 Minor → #3, #4) | f17166f, c0a5f96, 7abc869, d355266, merge d700a69 | final review |
+| — | Merge to main | done | — | — | Technical Lead (delegated) | PR #14 ee8ce79, tag v0.1.0-phase0a | all |
 
 ## Current work (2026-12-17)
 
@@ -166,7 +167,7 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 | 9 | concurrent accept of two sibling invites by same user can deadlock (40P01 → 500) |
 | 0009 | deterministic tax-create race test can pass via pre-check if B is slower than the 300ms sleep; poll pg_stat_activity for a Lock wait before release |
 | 0009 | restore/rename and team race tests do not force the race (loser may fail at pre-check); reuse gated-tx pattern |
-| 0009 | stale "shortcut: app-level check only" comment at members/service.ts:416 |
+| 0009 | ~~stale "shortcut: app-level check only" comment~~ — fixed in d355266 |
 | QA-B | prettier not installed; ESLint covers src only (tests never linted) — Task 14 |
 | QA-B | packages/ui has no component tests (contrast/focus/page-range only) — cover via Task 12 e2e + axe |
 | QA-B | deleteTeam / setTeamMembers lack Member/Viewer Forbidden tests (share org.team.manage with createTeam) |
