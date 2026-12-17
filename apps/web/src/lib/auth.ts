@@ -7,19 +7,12 @@ import { eq } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { account, appDb, session, user, verification, type Db } from "@orbit/db";
 import { createOrganization, orgNameSchema } from "@orbit/module-org/service";
+import { baseUrl } from "./base-url";
 import { linkMail, sendMail, type SendMail } from "./mailer";
 
 const normalizeEmail = (e: string) => e.trim().toLowerCase();
 
 type CreateOrg = (input: { userId: string; name: string }) => Promise<unknown>;
-
-/** Fixed public origin: links in emails must never be derived from the request's Host header. */
-function baseUrl(): string {
-  const url = process.env.BETTER_AUTH_URL;
-  if (url) return url;
-  if (process.env.NODE_ENV === "production") throw new Error("BETTER_AUTH_URL must be set in production");
-  return "http://localhost:3000";
-}
 
 export function createAuth(db: Db, mail: SendMail = sendMail, createOrg: CreateOrg = createOrganization) {
   const baseURL = baseUrl();
