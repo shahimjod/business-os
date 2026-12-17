@@ -31,7 +31,7 @@ Module boundaries are enforced by ESLint (`eslint.config.mjs`): apps may import 
 - Ids: UUIDv7 generated app-side for tenant data; Better Auth tables use text ids (UUIDv7 strings). User references are `text`.
 - Money: `bigint` minor units + `char(3)` currency; tax rates in basis points.
 
-Migrations so far: `0000` base schema · `0001` audit append-only · `0002` tenant indexes · `0003` currencies read-only · `0004` outbox NOTIFY trigger · `0005` outbox `available_at` (backoff) · `0006` `user_memberships` · `0007` trimmed lowercase email CHECK · `0008` `invitation_by_token_hash` + trimmed invitation email CHECK.
+Migrations so far: `0000` base schema · `0001` audit append-only · `0002` tenant indexes · `0003` currencies read-only · `0004` outbox NOTIFY trigger · `0005` outbox `available_at` (backoff) · `0006` `user_memberships` · `0007` trimmed lowercase email CHECK · `0008` `invitation_by_token_hash` + trimmed invitation email CHECK · `0009` unique `tax_rates (tenant_id, lower(name))` where active and `teams (tenant_id, lower(name))`.
 
 ## Write path (mutation kernel)
 

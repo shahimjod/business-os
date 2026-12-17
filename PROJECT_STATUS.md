@@ -33,7 +33,7 @@ _Last updated: 2026-12-17 (Tasks 9 and 11 merged)_
 
 ## Next step
 
-Migration 0009 (partial unique index `tax_rates (tenant_id, lower(name)) WHERE archived_at IS NULL`, unique `teams (tenant_id, lower(name))`, map 23505 → `tax_rate_name_taken` / `team_name_taken`, race tests) → QA regression → Task 12 (carry: compile `packages/ui` tailwind.css `@source`, load Geist / Geist Mono, theme flash-prevention script).
+`tax_rate_name_taken` / `team_name_taken`, race tests) → QA regression → Task 12 (carry: compile `packages/ui` tailwind.css `@source`, load Geist / Geist Mono, theme flash-prevention script).
 
 ## Known risks / follow-ups
 
@@ -43,6 +43,7 @@ Migration 0009 (partial unique index `tax_rates (tenant_id, lower(name)) WHERE a
 
 ## Session notes — 2026-12-17
 
+- Migration 0009 unique tax-rate/team names: eaf6ba7 + fix 2a4d92e (create path was unmapped; forced-race test added); review clean. Suite: unit 87, int 79 ×3.
 - Merged `phase-0a/t9` (a50ce8d) and `phase-0a/t11`; migration 0008 applied to dev DB `orbit`; full suite green (unit 87, int 73, typecheck forced uncached, lint).
 - Worktrees `t9`, `t10`, `t11` can be removed (`git worktree remove ../business-os-wt/<lane>`); lane DBs `orbit_test_b1`/`orbit_test_b2` kept for the next wave.
 - `pnpm install` prints `ERR_PNPM_IGNORED_BUILDS` for esbuild — pre-existing, harmless.

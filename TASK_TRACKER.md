@@ -30,7 +30,7 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 ## Current work (2026-12-17)
 
 - Tasks 9 and 11 merged into `phase-0a-core-platform`; full suite green (unit 87, int 73, typecheck, lint).
-- Next: migration 0009 (tax-rate + team name unique indexes, 23505 mapping) → QA regression → Task 12.
+- Migration 0009 done (eaf6ba7, fix 2a4d92e; review clean, 3 Minor deferred). Next: QA regression → Task 12.
 
 ## Blocked
 
@@ -77,7 +77,6 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 
 ## Follow-ups scheduled
 
-- Tax-rate name race: partial unique index (tenant_id, lower(name)) WHERE archived_at IS NULL + 23505 mapping — after Task 9 lane merges.
 - Task 12 must: compile packages/ui tailwind.css (@source), load Geist / Geist Mono, add theme flash-prevention script.
 
 ## Deferred issues (minor; triaged in the final branch review)
@@ -153,3 +152,6 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 | 9 | M5 ForbiddenError message prefix; expose a code field |
 | 9 | changeMemberRole race test covers change-first only (remove-first untested) |
 | 9 | concurrent accept of two sibling invites by same user can deadlock (40P01 → 500) |
+| 0009 | deterministic tax-create race test can pass via pre-check if B is slower than the 300ms sleep; poll pg_stat_activity for a Lock wait before release |
+| 0009 | restore/rename and team race tests do not force the race (loser may fail at pre-check); reuse gated-tx pattern |
+| 0009 | stale "shortcut: app-level check only" comment at members/service.ts:416 |
