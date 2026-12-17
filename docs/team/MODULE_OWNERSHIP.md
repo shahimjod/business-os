@@ -1,6 +1,6 @@
 # Module ownership
 
-**Status: proposal — not approved.** Assignments below are recommendations from the roadmap and dependency analysis; they become binding only when the Technical Lead approves them and records skills and capacity in `TEAM_STRUCTURE.md`.
+**Status: approved by the Technical Lead on 2026-12-17.** Changes to ownership need Technical Lead approval and an update here.
 
 ## Rules
 
@@ -26,7 +26,7 @@ Phases 3–11 (AI, Projects, Support, Automation, HR, Inventory, Marketing, Comm
   each needs a design pass (spec §7) before any build; design work can run in parallel.
 ```
 
-## Proposed allocation (for approval)
+## Allocation
 
 Team: one Technical Lead + three junior developers (Hinan, Ashiq, Razeen), 5–7 h per working day each. Juniors take well-patterned feature work on top of the existing kernel; everything security-critical or schema-defining stays with the Technical Lead.
 

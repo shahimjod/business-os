@@ -8,10 +8,10 @@ Four developers. Source of truth for who is on the team and what they own today.
 | GitHub | @shahimjod | @hinancodes | @Ashik123-ash | @razrug |
 | Level | Lead | Junior | Junior | Junior |
 | Role | Architecture, integration, reviews, releases, CEO reporting; owns all security, auth, migrations and shared packages | Module developer | Module developer | Module developer |
-| Assigned module | Core platform, `packages/core`, `packages/db`, `packages/ui`, `apps/web` shell and auth, CI | Proposed: Directory → CRM (see `MODULE_OWNERSHIP.md`) | Proposed: demo seed, then audit-log viewer + custom-field UI | Proposed: notifications (in-app) and files UI |
+| Assigned module | Core platform, `packages/core`, `packages/db`, `packages/ui`, `apps/web` shell and auth, CI | Directory → CRM | Demo seed, then audit-log viewer + custom-field UI | Notifications (in-app) and files UI |
 | Capacity | — | 5–7 h per working day | 5–7 h per working day | 5–7 h per working day |
 | Coding tools | Claude Code | Varies (any; `AGENTS.md` applies) | Varies | Varies |
-| Current tasks | see GitHub Issues assigned to @shahimjod | none yet | none yet | none yet |
+| Current tasks | see GitHub Issues assigned to @shahimjod | #16 (starter) | #6 (starter) | #17 (starter) |
 | Current blockers | — | Repository invitation pending acceptance | Repository invitation pending acceptance | Repository invitation pending acceptance |
 
 ## Working rules for junior developers
