@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { eq } from "drizzle-orm";
-import { appDb, auditLog, outboxEvents, type Db } from "@orbit/db";
+import { appDb, auditLog, outboxEvents, taxRates, type Db } from "@orbit/db";
 import {
   ConflictError,
   defaultRoleGrants,
@@ -188,6 +188,28 @@ describe("tax rate name uniqueness (db index)", () => {
     const bad = r.find((x): x is PromiseRejectedResult => x.status === "rejected")!;
     expect(bad.reason).toBeInstanceOf(ConflictError);
     expect(String(bad.reason.message)).toMatch(/tax_rate_name_taken/);
+  });
+
+  it("deterministic: create whose pre-check misses an uncommitted twin maps 23505 to tax_rate_name_taken", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let inserted!: () => void;
+    const hasInserted = new Promise<void>((r) => (inserted = r));
+    // tx A inserts but stays open, so B's pre-check cannot see the row; B's insert then waits on A's index entry.
+    const a = withTenant(ctx.tenantId, async (tx) => {
+      await tx.insert(taxRates).values({ tenantId: ctx.tenantId, name: "DetVAT", rateBps: 1, regionTag: null });
+      inserted();
+      await gate;
+    });
+    await hasInserted;
+    const b = createTaxRate(ctx, { ...rate, name: "detvat" });
+    const settled = b.then(() => "ok", (e: unknown) => e);
+    await new Promise((r) => setTimeout(r, 300));
+    release();
+    await a;
+    const err = await settled;
+    expect(err).toBeInstanceOf(ConflictError);
+    expect(String((err as Error).message)).toMatch(/tax_rate_name_taken/);
   });
 
   it("same name allowed in another tenant; archived name reusable; restore into taken name conflicts", async () => {

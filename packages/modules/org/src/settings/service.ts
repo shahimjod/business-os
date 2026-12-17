@@ -151,10 +151,12 @@ export const createTaxRate = defineMutation({
   input: createTaxRateInput,
   run: async ({ tx, ctx, input, emit, audit }) => {
     await assertNameFree(tx, input.name);
-    const [row] = await tx
-      .insert(taxRates)
-      .values({ tenantId: ctx.tenantId, ...input, regionTag: input.regionTag ?? null })
-      .returning();
+    const [row] = await nameRace(
+      tx
+        .insert(taxRates)
+        .values({ tenantId: ctx.tenantId, ...input, regionTag: input.regionTag ?? null })
+        .returning(),
+    );
     audit({ action: "tax_rate.created", entityType: "tax_rate", entityId: row!.id, after: row });
     emit(ORG_TAX_RATE_CREATED, { tenantId: ctx.tenantId, taxRateId: row!.id });
     return row!;
