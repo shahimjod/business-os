@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, Menu, Search } from "lucide-react";
 import { t } from "@orbit/core/i18n";
@@ -30,12 +30,17 @@ const themeLabels = {
   theme: t("shell.theme"),
 };
 
+const noSubscribe = () => () => {};
+const isApple = () => /Mac|iPhone|iPad/.test(navigator.platform);
+
 export function AppShell({ orgs, activeTenantId, allowed, panel, children }: AppShellProps) {
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [themeKey, setThemeKey] = useState(0);
   const commands = visibleCommands(useCommands(), allowed);
+  // Server render and hydration use the Ctrl hint; Apple platforms switch to ⌘ right after, without a mismatch.
+  const apple = useSyncExternalStore(noSubscribe, isApple, () => false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -107,7 +112,7 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
             <Button variant="secondary" size="sm" aria-keyshortcuts="Control+K Meta+K" onClick={() => setPaletteOpen(true)}>
               <Search aria-hidden className="size-4" />
               <span className="sr-only sm:not-sr-only">{t("shell.search")}</span>
-              <kbd aria-hidden className="hidden rounded-(--radius-sm) border border-border px-1 text-xs text-text-muted sm:inline">Ctrl K</kbd>
+              <kbd aria-hidden className="hidden rounded-(--radius-sm) border border-border px-1 text-xs text-text-muted sm:inline">{apple ? t("shell.shortcutMac") : t("shell.shortcut")}</kbd>
             </Button>
             <ThemeToggle key={themeKey} labels={themeLabels} />
             <Button variant="ghost" size="icon" aria-label={t("shell.signOut")} onClick={signOut}>

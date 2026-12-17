@@ -9,9 +9,12 @@ import { safeNext } from "@/lib/safe-next";
 import { FormError } from "./auth-card";
 
 export function LoginForm() {
-  const next = safeNext(useSearchParams().get("next"));
+  const params = useSearchParams();
+  const next = safeNext(params.get("next"));
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Better Auth appends ?error= to the verification callback when the link is bad or expired.
+  const [error, setError] = useState<string | null>(params.has("error") ? t("auth.verify.invalid") : null);
+  const verified = params.has("verified") && !params.has("error");
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -36,6 +39,11 @@ export function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      {verified && (
+        <p role="status" className="text-sm text-success">
+          {t("auth.login.verified")}
+        </p>
+      )}
       <FormField label={t("auth.email")}>
         {(p) => <Input {...p} name="email" type="email" autoComplete="email" required />}
       </FormField>

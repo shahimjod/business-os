@@ -13,7 +13,12 @@ test("sign up, verify, land on Home, navigate with the command palette", async (
   const email = `e2e-${stamp}@example.com`;
   const orgName = `Acme ${stamp}`;
 
-  await page.goto("/signup");
+  const res = await page.goto("/signup");
+  const h = res!.headers();
+  expect.soft(h["x-frame-options"]).toBe("DENY");
+  expect.soft(h["content-security-policy"]).toBe("frame-ancestors 'none'");
+  expect.soft(h["referrer-policy"]).toBe("no-referrer");
+  expect.soft(h["x-content-type-options"]).toBe("nosniff");
   await expectNoSeriousA11yViolations(page);
   await page.getByLabel("Your name").fill("Ada Lovelace");
   await page.getByLabel("Work email").fill(email);
@@ -26,6 +31,12 @@ test("sign up, verify, land on Home, navigate with the command palette", async (
   const verify = mail.links.find((l) => l.includes("/verify-email?token="));
   expect(verify).toBeTruthy();
   await page.goto(verify!);
+  // No auto sign-in: the link proves inbox access only, so the password is still required (anti pre-hijack).
+  await expect(page).toHaveURL(/\/login\?/);
+  await expect(page.getByText("Email verified")).toBeVisible();
+  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Password").fill("correct horse battery staple");
+  await page.getByRole("button", { name: "Log in" }).click();
 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("main")).toContainText(orgName);

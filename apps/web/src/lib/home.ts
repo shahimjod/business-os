@@ -1,6 +1,6 @@
 import { desc, eq, inArray } from "drizzle-orm";
 import { auditLog, tenants, user } from "@orbit/db";
-import { withTenant, type RequestContext } from "@orbit/core";
+import { can, withTenant, type RequestContext } from "@orbit/core";
 
 export const CHECKLIST = [
   { key: "profile", action: "tenant.updated", href: "/settings/organization" },
@@ -10,13 +10,14 @@ export const CHECKLIST = [
 
 export type HomeData = {
   org: { name: string; trialEndsAt: Date | null; status: string };
-  activity: { id: string; action: string; actorName: string | null; createdAt: Date }[];
+  /** null when the user lacks org.audit.read. */
+  activity: { id: string; action: string; actorName: string | null; createdAt: Date }[] | null;
   done: Record<(typeof CHECKLIST)[number]["key"], boolean>;
 };
 
 /**
  * Home reads for the active tenant (RLS-scoped). The feed exposes only action, actor and time, never the
- * audit before/after payloads, so it is safe for every member.
+ * audit before/after payloads, and only for users holding org.audit.read.
  */
 export function getHomeData(ctx: RequestContext): Promise<HomeData> {
   return withTenant(ctx.tenantId, async (tx) => {
@@ -24,12 +25,14 @@ export function getHomeData(ctx: RequestContext): Promise<HomeData> {
       .select({ name: tenants.name, trialEndsAt: tenants.trialEndsAt, status: tenants.status })
       .from(tenants)
       .where(eq(tenants.id, ctx.tenantId));
-    const activity = await tx
-      .select({ id: auditLog.id, action: auditLog.action, actorName: user.name, createdAt: auditLog.createdAt })
-      .from(auditLog)
-      .leftJoin(user, eq(user.id, auditLog.actorUserId))
-      .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
-      .limit(20);
+    const activity = !can(ctx.grants, "org.audit.read")
+      ? null
+      : await tx
+          .select({ id: auditLog.id, action: auditLog.action, actorName: user.name, createdAt: auditLog.createdAt })
+          .from(auditLog)
+          .leftJoin(user, eq(user.id, auditLog.actorUserId))
+          .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
+          .limit(20);
     const seen = await tx
       .selectDistinct({ action: auditLog.action })
       .from(auditLog)

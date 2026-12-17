@@ -40,7 +40,8 @@ export default async function HomePage() {
         </section>
       )}
 
-      <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
+      <div className={activity ? "grid gap-6 md:grid-cols-[2fr_1fr]" : "grid gap-6 md:grid-cols-[1fr_1fr]"}>
+        {activity && (
         <section aria-labelledby="activity-heading" className="rounded-(--radius-md) border border-border bg-surface-1">
           <h2 id="activity-heading" className="border-b border-border px-4 py-3 text-sm font-medium">
             {t("home.activity")}
@@ -64,6 +65,7 @@ export default async function HomePage() {
             <EmptyState title={t("home.activity.empty")} description={t("home.activity.emptyBody")} />
           )}
         </section>
+        )}
 
         <section aria-labelledby="checklist-heading" className="self-start rounded-(--radius-md) border border-border bg-surface-1">
           <div className="flex items-baseline justify-between border-b border-border px-4 py-3">

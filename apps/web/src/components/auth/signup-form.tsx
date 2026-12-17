@@ -27,7 +27,8 @@ export function SignupForm() {
       email: String(f.get("email")),
       password: String(f.get("password")),
       orgName: String(f.get("orgName")),
-      callbackURL: next,
+      // The verification link lands on login (no auto sign-in: the password must still be proven).
+      callbackURL: next === "/" ? "/login?verified=1" : `/login?verified=1&next=${encodeURIComponent(next)}`,
     };
     const { error: err } = await authClient.signUp.email(body);
     setPending(false);
