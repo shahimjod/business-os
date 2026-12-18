@@ -46,7 +46,7 @@ Team onboarding: teammates accept repo invites; Technical Lead supplies skills/c
 
 - `main` = `v0.1.0-phase0a` (PR #14). `develop` = default branch. Board: https://github.com/users/shahimjod/projects/1
 - Open PR #18 (team roster + approved ownership + this checkpoint + `docs/team-reports/2026-12-17.md`) — merge after CI green if not already merged.
-- Team: Hinan (#16), Ashiq (#6), Razeen (#17) — starters approved; GitHub assignees still empty because repo invitations are pending. On resume: `gh api repos/shahimjod/business-os/invitations`; for each accepted, `gh issue edit <n> --add-assignee <login>` and set the board Assignees.
+- Team (2026-12-18): Ashiq assigned #6, Razeen assigned #17; personal setup + task guides posted on each issue. Hinan (#16) has not accepted the invitation yet — guide posted; assign with `gh issue edit 16 --add-assignee hinancodes` once accepted.
 - Next for the Technical Lead: write plans for Directory (#13), notifications/files (#10), audit viewer + custom-field UI (#12) so juniors can start main work; answer open product questions (TASK_TRACKER.md).
 - Before any deployment: #3 (rate limiting) and #4 (hardening).
 - Local leftovers safe to delete: `D:/claude projects/business-os-wt/` (old worktree folders, not registered).
