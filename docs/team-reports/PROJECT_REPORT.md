@@ -106,7 +106,7 @@ The application is not on a live server yet. Options:
 | Option | What management sees | Cost | Ready |
 |---|---|---|---|
 | Screen share or recorded walkthrough | The real app with demo data, run on the TL's machine | Free | After #6 (demo data) |
-| Staging server that auto-updates from `develop` | A private web address with the latest merged work, always on | About $5–25 per month (hosting + database); confirm prices before buying | After #3 and #4, about 1–2 days of setup, needs TL approval |
+| Staging server that auto-updates from `develop` (**approved 2026-12-18, free tier**: Oracle VM, DuckDNS, Brevo) | A web address with the latest merged work, always on | Free until launch | After #3 and #4, about 2–3 days; guide `docs/deploy/STAGING_SETUP.md` |
 
 ## 7. Completion estimate
 

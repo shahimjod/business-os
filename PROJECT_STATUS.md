@@ -7,6 +7,7 @@ _Last updated: 2026-12-17 (Phase 0A merged to main, v0.1.0-phase0a)_
 **GitHub:** https://github.com/shahimjod/business-os · board https://github.com/users/shahimjod/projects/1
 **Plan:** `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 **Execution mode:** hybrid orchestration (see CLAUDE.md): parallel engineer lanes in worktrees, independent reviewers, security review for auth/tenancy.
+**Staging (free, auto-deploy from develop):** setup guide `docs/deploy/STAGING_SETUP.md` (in progress)
 **Project report (for management):** `docs/team-reports/PROJECT_REPORT.md`
 **Detailed tracker:** `TASK_TRACKER.md` (lanes, rulings, deferred issues). **Architecture as built:** `docs/ARCHITECTURE.md`.
 
