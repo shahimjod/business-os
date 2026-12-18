@@ -7,6 +7,7 @@ _Last updated: 2026-12-17 (Phase 0A merged to main, v0.1.0-phase0a)_
 **GitHub:** https://github.com/shahimjod/business-os · board https://github.com/users/shahimjod/projects/1
 **Plan:** `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 **Execution mode:** hybrid orchestration (see CLAUDE.md): parallel engineer lanes in worktrees, independent reviewers, security review for auth/tenancy.
+**Project report (for management):** `docs/team-reports/PROJECT_REPORT.md`
 **Detailed tracker:** `TASK_TRACKER.md` (lanes, rulings, deferred issues). **Architecture as built:** `docs/ARCHITECTURE.md`.
 
 ## Phase 0A tasks
@@ -46,7 +47,7 @@ Team onboarding: teammates accept repo invites; Technical Lead supplies skills/c
 
 - `main` = `v0.1.0-phase0a` (PR #14). `develop` = default branch. Board: https://github.com/users/shahimjod/projects/1
 - Open PR #18 (team roster + approved ownership + this checkpoint + `docs/team-reports/2026-12-17.md`) — merge after CI green if not already merged.
-- Team (2026-12-18): Ashiq assigned #6, Razeen assigned #17; personal setup + task guides posted on each issue. Hinan (#16) has not accepted the invitation yet — guide posted; assign with `gh issue edit 16 --add-assignee hinancodes` once accepted.
+- Team (2026-12-18): Ashiq assigned #6, Razeen assigned #17; personal setup + task guides posted on each issue. Hinan accepted the invitation and is assigned #16 (verified 2026-12-18). All four members have repository access.
 - Next for the Technical Lead: write plans for Directory (#13), notifications/files (#10), audit viewer + custom-field UI (#12) so juniors can start main work; answer open product questions (TASK_TRACKER.md).
 - Before any deployment: #3 (rate limiting) and #4 (hardening).
 - Local leftovers safe to delete: `D:/claude projects/business-os-wt/` (old worktree folders, not registered).

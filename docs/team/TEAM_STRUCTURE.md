@@ -12,7 +12,7 @@ Four developers. Source of truth for who is on the team and what they own today.
 | Capacity | — | 5–7 h per working day | 5–7 h per working day | 5–7 h per working day |
 | Coding tools | Claude Code | Varies (any; `AGENTS.md` applies) | Varies | Varies |
 | Current tasks | see GitHub Issues assigned to @shahimjod | #16 (starter) | #6 (starter) | #17 (starter) |
-| Current blockers | — | Repository invitation pending acceptance (as of 2026-12-18) | — | — |
+| Current blockers | — | — | — | — |
 
 ## Working rules for junior developers
 
