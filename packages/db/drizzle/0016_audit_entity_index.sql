@@ -1,0 +1,1 @@
+CREATE INDEX "audit_log_tenant_entity_created_idx" ON "audit_log" USING btree ("tenant_id","entity_type","entity_id","created_at" DESC NULLS LAST,"id" DESC NULLS LAST);

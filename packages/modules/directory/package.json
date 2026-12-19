@@ -6,7 +6,8 @@
   "exports": {
     "./service": "./src/service.ts",
     "./events": "./src/events.ts",
-    "./figures": "./src/figures.ts"
+    "./figures": "./src/figures.ts",
+    "./timeline": "./src/timeline.ts"
   },
   "scripts": {
     "lint": "eslint src",

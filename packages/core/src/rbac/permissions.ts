@@ -37,6 +37,7 @@ registerPermissions("org", [
   "org.currency.manage",
   "org.field.manage",
   "org.audit.read",
+  "org.audit.values", // audit before/after payloads; not .read and not member-writable, so only Owner/Admin (`*`) hold it by default
 ]);
 
 // Directory (companies, people) is core: shared by CRM, Finance, Support, Marketing, Projects.

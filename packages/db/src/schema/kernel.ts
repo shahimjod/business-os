@@ -18,7 +18,10 @@ export const auditLog = pgTable(
     ip: text("ip"),
     userAgent: text("user_agent"),
   },
-  (t) => [index("audit_log_tenant_created_idx").on(t.tenantId, t.createdAt.desc())],
+  (t) => [
+    index("audit_log_tenant_created_idx").on(t.tenantId, t.createdAt.desc()),
+    index("audit_log_tenant_entity_created_idx").on(t.tenantId, t.entityType, t.entityId, t.createdAt.desc(), t.id.desc()),
+  ],
 );
 
 export const outboxEvents = pgTable(
