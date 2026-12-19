@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { t } from "@orbit/core/i18n";
 import { cn, focusRing } from "@orbit/ui";
-import { visibleNav, type NavItem } from "./nav-registry";
+import { currentLink, visibleNav, type NavItem } from "./nav-registry";
 
 const row = "orbit-transition flex h-8 items-center gap-2.5 rounded-(--radius-sm) px-2.5 text-sm text-text-muted hover:bg-surface-2 hover:text-text";
 const activeRow = "bg-surface-2 font-medium text-text shadow-[inset_0_0_0_1px_var(--border)]";
@@ -32,25 +32,25 @@ export function Sidebar({ allowed, onNavigate, className }: { allowed: readonly 
 }
 
 function Item({ item: i, pathname, onNavigate }: { item: NavItem; pathname: string; onNavigate?: () => void }) {
-  const inside = i.activePrefix ? pathname.startsWith(i.activePrefix) : pathname === i.href;
-  const nested = inside && i.children?.length ? i.children : null;
+  const current = currentLink(i, pathname);
+  const nested = current && i.children?.length ? i.children : null;
   return (
     <li>
       <Link
         href={i.href}
         onClick={onNavigate}
-        // With sub-pages shown, the current sub-page carries the active state, not its parent.
-        aria-current={inside && !nested ? "page" : undefined}
-        className={cn(row, inside && (nested ? "font-medium text-text" : activeRow), focusRing)}
+        // The current sub-page carries the active state; the parent only when no sub-page matches.
+        aria-current={current === "parent" ? "page" : undefined}
+        className={cn(row, current === "parent" ? activeRow : current && "font-medium text-text", focusRing)}
       >
         <i.icon aria-hidden className="size-4 shrink-0" />
         <span className="truncate">{t(i.label)}</span>
         {i.count !== undefined && <span className="ml-auto text-xs text-text-muted tabular-nums">{i.count}</span>}
       </Link>
       {nested && (
-        <ul className="mt-0.5 flex flex-col gap-0.5">
+        <ul aria-label={t(i.label)} className="mt-0.5 flex flex-col gap-0.5">
           {nested.map((c) => {
-            const active = pathname === c.href || pathname.startsWith(`${c.href}/`);
+            const active = current === c.href;
             return (
               <li key={c.href}>
                 <Link href={c.href} onClick={onNavigate} aria-current={active ? "page" : undefined} className={cn(row, "pl-9", active && activeRow, focusRing)}>

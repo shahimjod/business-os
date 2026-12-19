@@ -34,7 +34,7 @@ export default async function HomePage() {
         )}
       </div>
 
-      <div className={activity ? "grid items-start gap-4 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]" : "grid items-start gap-4 md:grid-cols-2"}>
+      <div className={activity ? "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]" : "grid items-start gap-4 lg:grid-cols-2"}>
         {activity && (
           <section aria-labelledby="activity-heading" className="rounded-(--radius-md) border border-border bg-surface-1">
             <h2 id="activity-heading" className="flex h-11 items-center px-4 text-sm font-medium">

@@ -46,7 +46,7 @@ test("sidebar: groups, active row, nested settings pages, keyboard navigation", 
 });
 
 test("Home: title, trial line, setup progress; axe in light and dark", async ({ page }) => {
-  await signUpAndLogIn(page, "ShellHome");
+  const user = await signUpAndLogIn(page, "ShellHome");
   await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
   await expect(page.getByText(/^Trial ends .+, 14 days left$/)).toBeVisible();
   const progress = page.getByRole("progressbar", { name: "Setup progress" });
@@ -56,7 +56,7 @@ test("Home: title, trial line, setup progress; axe in light and dark", async ({ 
   await expect(page.getByRole("region", { name: "Set up Orbit" })).toContainText("0 of 3");
   // The owner's own signup is the first activity row, with initials.
   const activity = page.getByRole("region", { name: "Recent activity" });
-  await expect(activity.getByRole("listitem").first()).toContainText("SU");
+  await expect(activity.getByRole("listitem").first()).toContainText(user.name.split(" ").map((w) => w[0]).join("")); // "ShellHome User" gives "SU"
   await expectNoSeriousA11yViolations(page);
 
   await page.evaluate(() => localStorage.setItem("orbit-theme", "dark"));

@@ -50,7 +50,6 @@ export const en = {
   "errors.page.retry": "Try again",
 
   "shell.skip": "Skip to content",
-  "shell.modules": "Modules",
   "shell.openNav": "Open navigation",
   "shell.navTitle": "Navigation",
   "shell.search": "Search",
@@ -214,7 +213,6 @@ export const en = {
   "palette.toggleTheme": "Toggle theme",
 
   "home.title": "Home",
-  "home.trial.daysLeft": { one: "{count} day left", other: "{count} days left" },
   "home.trial.line": { one: "Trial ends {date}, {count} day left", other: "Trial ends {date}, {count} days left" },
   "home.trial.ended": "Your trial has ended.",
   "home.activity": "Recent activity",

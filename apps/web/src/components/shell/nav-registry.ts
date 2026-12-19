@@ -58,3 +58,13 @@ export const visibleNav = (allowed: readonly string[]): NavGroup[] =>
         .map((i) => (i.children ? { ...i, children: i.children.filter((c) => isAllowed(c.permission, allowed)) } : i)),
     }))
     .filter((g) => g.items.length > 0);
+
+/**
+ * Which link of `item` is the current page: a sub-page's href (exact or nested path), "parent" when the user is
+ * inside the item but on no listed sub-page, or null when outside it.
+ */
+export function currentLink(item: NavItem, pathname: string): string | "parent" | null {
+  const inside = item.activePrefix ? pathname.startsWith(item.activePrefix) : pathname === item.href;
+  if (!inside) return null;
+  return item.children?.find((c) => pathname === c.href || pathname.startsWith(`${c.href}/`))?.href ?? "parent";
+}
