@@ -1,0 +1,87 @@
+import { expect, test } from "@playwright/test";
+import { expectNoSeriousA11yViolations } from "./helpers/a11y";
+import { signUpAndLogIn } from "./helpers/auth";
+
+test("sidebar: groups, active row, nested settings pages, keyboard navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signUpAndLogIn(page, "Shell");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav).toBeVisible();
+  expect((await nav.boundingBox())!.width).toBe(232);
+
+  const home = nav.getByRole("link", { name: "Home", exact: true });
+  const settings = nav.getByRole("link", { name: "Settings", exact: true });
+  await expect(home).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("list", { name: "Organization" })).toContainText("Settings");
+  // Sub-pages only appear inside Settings.
+  await expect(nav.getByRole("link", { name: "Members", exact: true })).toHaveCount(0);
+
+  // Keyboard: skip link first, then the sidebar rows in order.
+  await page.goto("/");
+  await expect(home).toBeVisible();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(home).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(settings).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/settings\/organization$/);
+
+  await expect(home).not.toHaveAttribute("aria-current", "page");
+  await expect(settings).not.toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Organization", exact: true })).toHaveAttribute("aria-current", "page");
+  for (const name of ["Members", "Teams", "Currencies", "Tax rates"]) {
+    await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+  }
+  await nav.getByRole("link", { name: "Teams", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/teams$/);
+  await expect(nav.getByRole("link", { name: "Teams", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Organization", exact: true })).not.toHaveAttribute("aria-current", "page");
+  await expectNoSeriousA11yViolations(page);
+
+  // Below 1024px the sidebar moves into the drawer.
+  await page.setViewportSize({ width: 1023, height: 800 });
+  await expect(nav).toBeHidden();
+  await expect(page.getByRole("button", { name: "Open navigation" })).toBeVisible();
+});
+
+test("Home: title, trial line, setup progress; axe in light and dark", async ({ page }) => {
+  await signUpAndLogIn(page, "ShellHome");
+  await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
+  await expect(page.getByText(/^Trial ends .+, 14 days left$/)).toBeVisible();
+  const progress = page.getByRole("progressbar", { name: "Setup progress" });
+  await expect(progress).toHaveAttribute("aria-valuemin", "0");
+  await expect(progress).toHaveAttribute("aria-valuemax", "3");
+  await expect(progress).toHaveAttribute("aria-valuenow", "0");
+  await expect(page.getByRole("region", { name: "Set up Orbit" })).toContainText("0 of 3");
+  // The owner's own signup is the first activity row, with initials.
+  const activity = page.getByRole("region", { name: "Recent activity" });
+  await expect(activity.getByRole("listitem").first()).toContainText("SU");
+  await expectNoSeriousA11yViolations(page);
+
+  await page.evaluate(() => localStorage.setItem("orbit-theme", "dark"));
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+});
+
+test.describe("mobile", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+  test("drawer holds the same sidebar and closes on navigation", async ({ page }) => {
+    await signUpAndLogIn(page, "ShellMobile");
+    await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    const drawer = page.getByRole("dialog", { name: "Navigation" });
+    const nav = drawer.getByRole("navigation", { name: "Main" });
+    await expect(nav.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
+    await expectNoSeriousA11yViolations(page);
+    await nav.getByRole("link", { name: "Settings", exact: true }).click();
+    await expect(page).toHaveURL(/\/settings\/organization$/);
+    await expect(drawer).toBeHidden();
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    await expect(drawer.getByRole("link", { name: "Organization", exact: true })).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+  });
+});

@@ -107,7 +107,7 @@ test.describe("mobile", () => {
   test.use({ viewport: { width: 375, height: 812 } });
   test("drawer opens, navigates to a settings page and closes", async ({ page }) => {
     await signUpAndLogIn(page, "QaMobile");
-    await expect(page.getByRole("navigation", { name: "Settings" })).toBeHidden();
+    await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
     await page.getByRole("button", { name: "Open navigation" }).click();
     const drawer = page.getByRole("dialog");
     await expect(drawer).toBeVisible();
