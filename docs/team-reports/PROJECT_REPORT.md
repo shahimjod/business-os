@@ -1,6 +1,6 @@
 # Orbit Business OS — Project Report
 
-_Covers: 2026-12-16 (project start) to 2026-12-18. Prepared for management. Update at the end of each sprint._
+_Covers: 2026-12-16 (project start) to 2026-12-19. Prepared for management. Update at the end of each sprint._
 
 Everything in the "Done" tables is verified: the code is merged, the tests pass and CI is green. Dates and timelines in the "Estimate" section are estimates with stated assumptions. They are not commitments.
 
@@ -12,8 +12,8 @@ Everything in the "Done" tables is verified: the code is merged, the tests pass 
 | Current phase | Phase 0A **done** and released (`v0.1.0-phase0a`, 2026-12-17). Phase 0B is in planning. |
 | Team | Technical Lead (Shahim) with AI agents, and 3 junior developers (Hinan, Ashiq, Razeen) at 5–7 h/day each, onboarded 2026-12-18 |
 | Repository | Private GitHub repository `shahimjod/business-os`, CI on every pull request |
-| Tests at release | 153 unit, 99 integration (real Postgres), 10 end-to-end browser tests; all green, also against the production build |
-| Live demo server | None yet. Options are in section 6. |
+| Tests | 161 unit, 108 integration (real Postgres), 10 end-to-end browser tests; all green, also against the production build (2026-12-19) |
+| Live demo server | Server files ready and security-reviewed (2026-12-19). Goes live once the free hosting accounts are created (section 6). |
 
 ## 2. Roadmap position
 
@@ -65,22 +65,38 @@ Everything in the "Done" tables is verified: the code is merged, the tests pass 
 | Task | Result |
 |---|---|
 | All 3 developers accepted the repository invitation | Verified |
-| Starter tasks assigned with personal setup and task guides posted on each issue | Hinan #16, Ashiq #6, Razeen #17 |
+| Starter tasks assigned with personal setup and task guides posted on each issue | Hinan #16, Ashiq #6 (later put on hold), Razeen #17 |
+| Decision: free staging server now, paid hosting at launch; setup guide written | Done (PR #22) |
+| Demo-data task (#6) put on hold: a live server replaces it | Decided by the Technical Lead |
 | Repository stays private on the free plan (no paid upgrade for now) | Decided by the Technical Lead |
 | This project report | Done |
+
+### 2026-12-19 — Day 4
+
+| # | Task | Result |
+|---|---|---|
+| #3 | Login rate limiting that works on a real server (stops password guessing) | Done, security-reviewed (PR #27) |
+| #4 | Security hardening before going online (worker access, startup checks, browser security headers, pinned build tools) | Done, security-reviewed (PR #27) |
+| — | Staging server files: app image, HTTPS proxy, database setup, automatic deploy from `develop` | Done, security-reviewed twice; waits for hosting accounts |
+| #13 | Directory (companies and people) plan | Done (PR #24); backend build started |
+| #23 | Hinan's first pull request (#16) | Reviewed; he fixed the code the same day (code approved); PR description still to fill in |
+| — | Task changes: Ashiq has no Docker on his PC, so he moved to #25 (no database needed); #21 moved to Razeen | Done |
+| #26 | Follow-up security items (per-account login limits, invite links) | Logged for later; not blocking |
 
 ## 4. Open work right now
 
 | Issue | Task | Owner | Status |
 |---|---|---|---|
-| #16 | Redirect members away from the no-organization page | Hinan | Assigned (starter) |
-| #6 | Demo organization with sample data + walkthrough | Ashiq | Assigned (starter); plan needs TL approval first |
-| #17 | Permission tests for team delete and team membership | Razeen | Assigned (starter) |
-| #3 | Production-safe login rate limiting | Technical Lead | Needs decision; **required before any live server** |
-| #4 | Security hardening from the Phase 0A review | Technical Lead | **Required before any live server** |
+| #13 | Directory backend (companies, people, permissions) | Technical Lead + AI | In progress |
+| #16 / PR #23 | Redirect members away from the no-organization page | Hinan | Code approved; PR description pending |
+| #17 | Permission tests for team delete and team membership | Razeen | Assigned |
+| #21 | Health-check page for the server | Razeen | Queued after #17 |
+| #25 | Contact data helpers (email, website, phone, countries) | Ashiq | Assigned |
+| — | Staging server accounts (Oracle, DuckDNS, Brevo) | Technical Lead | Postponed by the Technical Lead |
+| #26 | Per-account login limits, token-free invite links | Technical Lead | Later |
 | #5 | Invite-aware sign-up | Technical Lead | Needs decision |
-| #13 | Directory: companies and people | Hinan (after plan) | Plan to be written |
 | #7–#12 | Phase 0B workstreams | TL + team | Designs to be written |
+| #6 | Demo data | — | On hold |
 
 ## 5. Next steps
 
@@ -88,16 +104,16 @@ Everything in the "Done" tables is verified: the code is merged, the tests pass 
 
 | Who | Task |
 |---|---|
-| Technical Lead | Review the starter pull requests and Ashiq's plan on #6; write the Directory (#13) plan |
-| Hinan | Finish #16 and open a pull request |
-| Ashiq | Post the #6 plan, then build it once approved |
-| Razeen | Finish #17 and open a pull request |
+| Technical Lead | Finish, review and merge the Directory backend; create Hinan's three Directory screen tasks; merge PR #23 if approved |
+| Hinan | Close out #16, then start the Directory screens |
+| Ashiq | Continue #25 |
+| Razeen | Finish #17, then #21 |
 
 **Next 1–2 weeks**
 
-- Technical Lead: fix #3 and #4, answer the open product questions, write plans for notifications/files (#10) and the audit viewer + custom fields (#12).
-- Juniors: Directory (Hinan), audit viewer and custom-field screens (Ashiq), notifications and files screens (Razeen), once plans are approved.
-- Set up a staging (demo) server if approved (section 6).
+- Staging server live once accounts exist; the manager then gets a link that updates on every merge.
+- Directory screens (Hinan), more no-database tasks (Ashiq), health check and notifications/files screens (Razeen).
+- Technical Lead: plans for notifications/files (#10) and audit viewer + custom fields (#12); open product questions.
 
 ## 6. Showing progress to management
 
@@ -105,8 +121,8 @@ The application is not on a live server yet. Options:
 
 | Option | What management sees | Cost | Ready |
 |---|---|---|---|
-| Screen share or recorded walkthrough | The real app with demo data, run on the TL's machine | Free | After #6 (demo data) |
-| Staging server that auto-updates from `develop` (**approved 2026-12-18, free tier**: Oracle VM, DuckDNS, Brevo) | A web address with the latest merged work, always on | Free until launch | After #3 and #4, about 2–3 days; guide `docs/deploy/STAGING_SETUP.md` |
+| Screen share | The real app running on the TL's machine | Free | Available now |
+| Staging server that auto-updates from `develop` (**approved 2026-12-18, free tier**: Oracle VM, DuckDNS, Brevo) | A web address with the latest merged work, always on | Free until launch | #3 and #4 done and server files ready (2026-12-19); goes live about 1 hour after the accounts exist (`docs/deploy/STAGING_SETUP.md`) |
 
 ## 7. Completion estimate
 
