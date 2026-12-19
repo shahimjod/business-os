@@ -5,15 +5,20 @@
 set -eu
 umask 077
 D=/opt/orbit
+exec 9>"$D/.deploy.lock"
+flock -n 9 || { echo "another deploy is running" >&2; exit 1; }
 T=$(mktemp -d "$D/.incoming.XXXXXX")
-trap 'rm -rf "$T"' EXIT
+trap 'rm -rf "$T"' EXIT HUP INT TERM PIPE
 
-tar -x -f - -C "$T" --no-same-owner --no-same-permissions
-# Exactly the four expected regular files, nothing else.
-[ "$(ls -A "$T" | LC_ALL=C sort | tr '\n' ' ')" = ".env Caddyfile compose.staging.yml init-roles.sh " ] || { echo "unexpected bundle contents" >&2; exit 1; }
-[ -z "$(find "$T" ! -type f ! -path "$T")" ] || { echo "bundle must contain regular files only" >&2; exit 1; }
-grep -qx "ORBIT_IMAGE='ghcr.io/shahimjod/business-os'" "$T/.env" || { echo "unexpected ORBIT_IMAGE" >&2; exit 1; }
-grep -qE "^ORBIT_TAG='[0-9a-f]{40}'$" "$T/.env" || { echo "ORBIT_TAG must be a commit SHA" >&2; exit 1; }
+# Cap input at 1 MiB; a stream cut at the cap yields a truncated tar, which tar rejects (or the file-list check below does).
+head -c 1048576 | tar -x -f - -C "$T" --no-same-owner --no-same-permissions
+# Exactly the four expected regular files (no symlinks, dirs or extras).
+[ "$(find "$T" -mindepth 1 | wc -l)" -eq 4 ] || { echo "bundle must contain exactly 4 files" >&2; exit 1; }
+for f in .env Caddyfile compose.staging.yml init-roles.sh; do
+  [ -f "$T/$f" ] && [ ! -L "$T/$f" ] || { echo "missing or non-regular $f" >&2; exit 1; }
+done
+[ "$(grep -c '^ORBIT_IMAGE=' "$T/.env")" -eq 1 ] && grep -qx "ORBIT_IMAGE='ghcr.io/shahimjod/business-os'" "$T/.env" || { echo "unexpected ORBIT_IMAGE" >&2; exit 1; }
+[ "$(grep -c '^ORBIT_TAG=' "$T/.env")" -eq 1 ] && grep -qE "^ORBIT_TAG='[0-9a-f]{40}'$" "$T/.env" || { echo "ORBIT_TAG must be a single commit SHA" >&2; exit 1; }
 docker compose -f "$T/compose.staging.yml" --env-file "$T/.env" config -q
 
 chmod 600 "$T/.env"

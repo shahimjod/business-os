@@ -98,6 +98,7 @@ jobs:
           umask 077
           q() {
             case "$2" in *"'"*) echo "value for $1 contains a single quote" >&2; exit 1;; esac
+            case "$2" in *"$(printf '\r')"*) echo "value for $1 contains a CR" >&2; exit 1;; esac
             [ "$(printf %s "$2" | wc -l)" -eq 0 ] || { echo "value for $1 contains a newline" >&2; exit 1; }
             printf "%s='%s'\n" "$1" "$2"
           }

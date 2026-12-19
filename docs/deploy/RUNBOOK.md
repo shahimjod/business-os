@@ -6,7 +6,7 @@ Push to `develop` runs `.github/workflows/deploy-staging.yml`:
 
 1. `check` skips everything when the `STAGING_HOST` secret is empty (harmless until the server exists) or when the ref is not `develop`.
 2. `image` builds `docker/prod/Dockerfile` for `linux/arm64` (QEMU) and pushes `ghcr.io/shahimjod/business-os:<commit SHA>` and `:staging`.
-3. `deploy` writes a `.env` from GitHub secrets, packs it with `compose.staging.yml`, `Caddyfile` and `init-roles.sh` into a tar stream and pipes it over SSH to the forced command `/opt/orbit/deploy.sh`. That script (installed by the admin, never by the workflow) validates the bundle (exact file list, regular files only, image name, 40-hex commit tag, `compose config`), installs it into `/opt/orbit/` with umask 077, then runs `pull`, `run --rm migrate`, `up -d web worker caddy`. The deploy key can run nothing else.
+3. `deploy` writes a `.env` from GitHub secrets, packs it with `compose.staging.yml`, `Caddyfile` and `init-roles.sh` into a tar stream and pipes it over SSH to the forced command `/opt/orbit/deploy.sh`. That script (installed by the admin, never by the workflow) validates the bundle (exact file list, regular files only, image name, 40-hex commit tag, `compose config`), installs it into `/opt/orbit/` with umask 077, then runs `pull`, `run --rm migrate`, `up -d web worker caddy`. The deploy key can only run `deploy.sh`, but the bundle it installs (compose, Caddy, init files) is trusted.
 
 One image runs three roles (`web`, `worker`, `migrate`); the compose file sets the command. Only Caddy publishes ports (80/443). Postgres is reachable only inside the compose network.
 
@@ -85,4 +85,6 @@ Create the folder first: `mkdir -m 700 -p /opt/orbit/backups`. Copy dumps off th
 
 - Every collaborator with write access to the repository can read the repository secrets (a workflow can print them). Staging must never hold real customer data. Rotate all secrets when a collaborator leaves.
 - `deploy.sh` changes are not deployed by the workflow; re-install it manually.
+- Anyone with write access to the repo can trigger a deploy (push to `develop`, or run a workflow on another branch that uses the repo-level SSH secret) and ship compose/Caddy/init files. They are therefore effectively root on the staging VM (the deploy user is in the docker group). `deploy.sh` validates the shape of the bundle, not its intent. Accepted risk on the free private plan, where `develop` has no branch protection anyway. Upgrade path: GitHub Team/Pro, then a `staging` environment limited to the `develop` deployment branch with environment secrets, plus branch protection on `develop`.
+
 The image is large (about 2 GB: dev dependencies are needed for `tsx` and the build). Worker has no health check (no port); Docker restarts it on crash.
