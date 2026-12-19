@@ -8,7 +8,7 @@ _Last updated: 2026-12-19 (pre-staging hardening + deploy files)_
 **Plan:** `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 **Execution mode:** hybrid orchestration (see CLAUDE.md): parallel engineer lanes in worktrees, independent reviewers, security review for auth/tenancy.
 **Staging (free, auto-deploy from develop):** setup guide `docs/deploy/STAGING_SETUP.md` (in progress)
-**Project report (for management):** `docs/team-reports/PROJECT_REPORT.md`
+**Project report (for management):** `docs/team-reports/PROJECT_REPORT.md` · latest daily report `docs/team-reports/2026-12-19.md`
 **Detailed tracker:** `TASK_TRACKER.md` (lanes, rulings, deferred issues). **Architecture as built:** `docs/ARCHITECTURE.md`.
 
 ## Phase 0A tasks
@@ -43,6 +43,15 @@ _2026-12-19:_ pre-staging integration (`chore/pre-staging`: #3 rate limiting, #4
 - OPEN PRODUCT QUESTION: Member and Viewer roles currently get `org.audit.read` (see full audit log incl. before/after values). Confirm or restrict to Admin/Owner.
 - OPEN PRODUCT QUESTION: duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm.
 - Better Auth / Next.js 16 APIs verified from installed packages (context7 needs `/mcp` auth for live docs).
+
+## Resume checkpoint — end of 2026-12-19
+
+- `develop` = b30831d (PR #27: #3 rate limiting, #4 hardening, staging deploy files; migrations 0011, 0012). #3/#4 closed. Follow-ups #26.
+- In progress: Directory D1–D3 engineer lane, branch `feature/directory-core` in an agent worktree under `.claude/worktrees/` (migrations 0013/0014, `@orbit/module-directory`). Next: security review → merge → create H1–H3 issues for Hinan (plan `docs/superpowers/plans/2026-12-19-directory.md`).
+- PR #23 (Hinan, #16): code approved on re-review; waiting for him to fill the PR description, then merge after CI.
+- Ashiq: #25 (no Docker on his PC — no-DB tasks only). Razeen: #17 then #21. #6 on hold.
+- Staging server postponed until the Technical Lead creates Oracle/DuckDNS/Brevo accounts; then GitHub secrets per `docs/deploy/RUNBOOK.md` and first deploy.
+- Old agent worktrees under `.claude/worktrees/` (lanes A/B, merged) can be removed with `git worktree remove`.
 
 ## Resume checkpoint — end of 2026-12-17
 
