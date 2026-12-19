@@ -5,7 +5,7 @@ import { allPermissions, can, defaultRoleGrants, NotFoundError, ValidationError,
 import { setAppDb } from "@orbit/core/testing";
 import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getRecordTimeline } from "../src/timeline";
+import { changedFields, getRecordTimeline } from "../src/timeline";
 import { archiveCompany, createCompany, createPerson, updateCompany } from "../src/service";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
@@ -18,6 +18,7 @@ let other: RequestContext;
 let adminsCompany: string;
 let membersCompany: string;
 let pagedPerson: string;
+let twentyPerson: string;
 
 const USERS = ["tl-owner", "tl-member", "tl-other"];
 const mk = (userId: string, tenantId: string, role: "owner" | "member" | "viewer"): RequestContext => ({
@@ -73,6 +74,8 @@ beforeAll(async () => {
   pagedPerson = (await createPerson(admin, { firstName: "Pat" })).id;
   // 25 updates sharing one timestamp (older than the create): paging must stay stable on the id tie-break.
   for (let i = 0; i < 25; i++) await insertAudit(a.tenantId, pagedPerson, "2026-01-01T00:00:00.123456Z", { firstName: `P${i}` }, { firstName: `P${i + 1}` });
+  twentyPerson = (await createPerson(admin, { firstName: "Tw" })).id;
+  for (let i = 0; i < 19; i++) await insertAudit(a.tenantId, twentyPerson, "2026-01-01T00:00:00Z", { firstName: `T${i}` }, { firstName: `T${i + 1}` });
   await insertAudit(
     a.tenantId,
     pagedPerson,
@@ -93,6 +96,15 @@ describe("org.audit.values", () => {
     expect(allPermissions()).toContain("org.audit.values");
     for (const r of ["member", "viewer"] as const) expect(can(defaultRoleGrants(r), "org.audit.values")).toBeNull();
     for (const r of ["owner", "admin"] as const) expect(can(defaultRoleGrants(r), "org.audit.values")).toBe("all");
+  });
+});
+
+describe("changedFields", () => {
+  it("ignores key order inside nested values", () => {
+    const before = { address: { city: "Oslo", zip: "0150" }, customFields: { geo: { lat: 1, lng: 2 } } };
+    const after = { address: { zip: "0150", city: "Oslo" }, customFields: { geo: { lng: 2, lat: 1 } } };
+    expect(changedFields(before, after)).toEqual([]);
+    expect(changedFields(before, { ...after, address: { zip: "0151", city: "Oslo" } })).toEqual(["address"]);
   });
 });
 
@@ -163,6 +175,19 @@ describe("getRecordTimeline", () => {
     const tied = [...p1.items, ...p2.items].slice(1, 26).map((i) => i.id);
     expect(tied).toEqual([...tied].sort().reverse());
     expect(p2.items.at(-1)!.changedFields).toEqual(["customFields.added", "customFields.gone", "customFields.tier"]);
+  });
+
+  it("exactly 20 entries is one page with no cursor", async () => {
+    const p = await getRecordTimeline(admin, { entityType: "person", entityId: twentyPerson });
+    expect(p.items).toHaveLength(20);
+    expect(p.nextCursor).toBeNull();
+  });
+
+  it("rejects a cursor longer than 256 characters even when it decodes", async () => {
+    const { nextCursor } = await getRecordTimeline(admin, { entityType: "person", entityId: pagedPerson });
+    const [ts, id] = JSON.parse(Buffer.from(nextCursor!, "base64url").toString()) as string[];
+    const cursor = Buffer.from(`["${ts}", "${id}"${" ".repeat(300)}]`).toString("base64url");
+    await expect(getRecordTimeline(admin, { entityType: "person", entityId: pagedPerson, cursor })).rejects.toBeInstanceOf(ValidationError);
   });
 
   it("rejects an invalid cursor and bad input with ValidationError", async () => {

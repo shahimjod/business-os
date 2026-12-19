@@ -21,13 +21,16 @@ const PAGE = 20;
 const HIDDEN = new Set(["id", "tenantId", "updatedAt"]);
 const ENTITIES = { company: companies, person: people } as const;
 
-const timelineInput = z.object({ entityType: z.enum(["company", "person"]), entityId: z.uuid(), cursor: z.string().optional() });
+const timelineInput = z.object({ entityType: z.enum(["company", "person"]), entityId: z.uuid(), cursor: z.string().max(256).optional() });
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
-const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+// Sorted keys: before/after may come from different writers, so nested key order must not count as a change.
+const canonical = (v: unknown): unknown =>
+  Array.isArray(v) ? v.map(canonical) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)).map(([k, x]) => [k, canonical(x)])) : v;
+const differs = (a: unknown, b: unknown) => JSON.stringify(canonical(a)) !== JSON.stringify(canonical(b));
 
-/** Sorted top-level keys whose value differs; customFields is reported per key as customFields.<key>. */
-function changedFields(before: unknown, after: unknown): string[] {
+/** Exported for tests. Sorted top-level keys whose value differs; customFields is reported per key as customFields.<key>. */
+export function changedFields(before: unknown, after: unknown): string[] {
   const b = obj(before);
   const a = obj(after);
   const out: string[] = [];
