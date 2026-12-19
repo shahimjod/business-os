@@ -1,0 +1,82 @@
+import { z } from "zod";
+
+// TODO(#25): use @orbit/core contact helpers (email/domain/phone normalizers) once they land.
+
+/** Optional nullable field: blank strings become null, undefined means "leave unchanged" on update. */
+const opt = <T extends z.ZodType>(s: T) =>
+  z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), s.nullable().optional());
+
+const name = z.string().trim().min(1).max(200);
+const text = (max: number) => z.string().trim().max(max);
+
+export const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
+
+/** "https://www.Acme.com/about?x" -> "acme.com". */
+export const domainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .transform((s) => s.replace(/^[a-z][a-z0-9+.-]*:\/\//, "").replace(/[/?#].*$/, "").replace(/:\d+$/, "").replace(/^www\./, ""))
+  .pipe(z.string().regex(/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/, "invalid domain"));
+
+export const countrySchema = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, "ISO 3166-1 alpha-2 country code");
+
+const addressSchema = z.object({
+  line1: text(200).optional(),
+  line2: text(200).optional(),
+  city: text(100).optional(),
+  region: text(100).optional(),
+  postalCode: text(20).optional(),
+  country: countrySchema.optional(),
+});
+
+// Passed through untouched until custom-field validation lands (#12).
+const customFields = z.record(z.string(), z.unknown());
+
+const companyFields = {
+  name,
+  domain: opt(domainSchema),
+  website: opt(z.url({ protocol: /^https?$/ }).max(2048)),
+  phone: opt(text(50)),
+  industry: opt(text(100)),
+  address: opt(addressSchema),
+  customFields: customFields.optional(),
+};
+
+const personFields = {
+  firstName: name,
+  lastName: opt(text(200)),
+  email: opt(emailSchema),
+  phone: opt(text(50)),
+  jobTitle: opt(text(200)),
+  companyId: opt(z.uuid()),
+  customFields: customFields.optional(),
+};
+
+export const idInput = z.object({ id: z.uuid() });
+export type IdInput = z.input<typeof idInput>;
+
+export const setOwnerInput = z.object({ id: z.uuid(), ownerId: z.string().min(1) });
+export type SetOwnerInput = z.input<typeof setOwnerInput>;
+
+export const createCompanyInput = z.object(companyFields);
+export type CreateCompanyInput = z.input<typeof createCompanyInput>;
+export const updateCompanyInput = z.object({ id: z.uuid(), ...z.object(companyFields).partial().shape });
+export type UpdateCompanyInput = z.input<typeof updateCompanyInput>;
+
+export const createPersonInput = z.object(personFields);
+export type CreatePersonInput = z.input<typeof createPersonInput>;
+export const updatePersonInput = z.object({ id: z.uuid(), ...z.object(personFields).partial().shape });
+export type UpdatePersonInput = z.input<typeof updatePersonInput>;
+
+const listFields = {
+  q: z.string().trim().max(200).optional(),
+  includeArchived: z.boolean().optional(),
+  cursor: z.string().max(1000).optional(),
+  limit: z.number().int().min(1).max(100).default(50),
+};
+
+export const listCompaniesInput = z.object(listFields);
+export type ListCompaniesInput = z.input<typeof listCompaniesInput>;
+export const listPeopleInput = z.object({ ...listFields, companyId: z.uuid().optional() });
+export type ListPeopleInput = z.input<typeof listPeopleInput>;

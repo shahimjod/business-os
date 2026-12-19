@@ -1,0 +1,322 @@
+import { and, count, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
+import { companies, memberships, people } from "@orbit/db";
+import {
+  ConflictError,
+  defineMutation,
+  defineQuery,
+  ForbiddenError,
+  NotFoundError,
+  scopeFilter,
+  ValidationError,
+  type AppTx,
+  type RequestContext,
+  type Scope,
+} from "@orbit/core";
+import { z } from "zod";
+import {
+  DIRECTORY_COMPANY_ARCHIVED,
+  DIRECTORY_COMPANY_CREATED,
+  DIRECTORY_COMPANY_RESTORED,
+  DIRECTORY_COMPANY_UPDATED,
+  DIRECTORY_PERSON_ARCHIVED,
+  DIRECTORY_PERSON_CREATED,
+  DIRECTORY_PERSON_RESTORED,
+  DIRECTORY_PERSON_UPDATED,
+} from "./events";
+import {
+  createCompanyInput,
+  createPersonInput,
+  idInput,
+  listCompaniesInput,
+  listPeopleInput,
+  setOwnerInput,
+  updateCompanyInput,
+  updatePersonInput,
+} from "./schemas";
+
+export * from "./schemas";
+
+export type Company = typeof companies.$inferSelect;
+export type Person = typeof people.$inferSelect;
+
+const invalid = (path: string, message: string) => new ValidationError([{ code: "custom", path: [path], message, input: undefined }]);
+
+const actor = (ctx: RequestContext): string => {
+  if (!ctx.userId) throw new ForbiddenError("directory: a signed-in user is required");
+  return ctx.userId;
+};
+
+/** Row filter for a grant scope; a context without a user matches nothing below scope "all". */
+const visible = (ctx: RequestContext, scope: Scope, ownerColumn: typeof companies.ownerId | typeof people.ownerId): SQL | undefined =>
+  scope === "all" ? undefined : ctx.userId ? scopeFilter({ userId: ctx.userId, teamUserIds: ctx.teamUserIds }, scope, ownerColumn) : sql`false`;
+
+const defined = <T extends object>(o: T): Partial<T> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
+
+const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+
+const encodeCursor = (keys: string[]) => Buffer.from(JSON.stringify(keys)).toString("base64url");
+function decodeCursor(cursor: string, n: number): string[] {
+  try {
+    const parsed = z.array(z.string()).length(n).parse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
+    if (z.uuid().safeParse(parsed[n - 1]).success) return parsed;
+  } catch {
+    // fall through
+  }
+  throw invalid("cursor", "invalid cursor");
+}
+
+async function assertCompanyInTenant(tx: AppTx, companyId: string | null | undefined): Promise<void> {
+  if (!companyId) return;
+  // RLS hides other tenants' companies, so a foreign id is simply not found.
+  const [c] = await tx.select({ id: companies.id }).from(companies).where(eq(companies.id, companyId));
+  if (!c) throw invalid("companyId", "unknown company");
+}
+
+/** archive / restore / set owner / scoped load: identical for companies and people. */
+function lifecycle<T extends typeof companies | typeof people>(
+  table: T,
+  kind: "company" | "person",
+  ev: { updated: string; archived: string; restored: string },
+) {
+  type Row = T["$inferSelect"];
+  const idKey = kind === "company" ? "companyId" : "personId";
+  const perm = (a: string) => `directory.${kind}.${a}`;
+  const load = async (tx: AppTx, ctx: RequestContext, scope: Scope, id: string): Promise<Row> => {
+    const [row] = await tx.select().from(table as typeof companies).where(and(eq(table.id, id), visible(ctx, scope, table.ownerId)));
+    if (!row) throw new NotFoundError(kind); // out of scope looks the same as missing: no existence leak
+    return row as Row;
+  };
+  const write = async (tx: AppTx, id: string, set: Record<string, unknown>): Promise<Row> => {
+    const [row] = await tx
+      .update(table as typeof companies)
+      .set({ ...set, updatedAt: new Date() })
+      .where(eq(table.id, id))
+      .returning();
+    return row as Row;
+  };
+  const setArchived = (archive: boolean) =>
+    defineMutation({
+      name: `directory.${archive ? "archive" : "restore"}.${kind}`,
+      permission: perm("archive"),
+      input: idInput,
+      run: async ({ tx, ctx, input, scope, emit, audit }) => {
+        const before = await load(tx, ctx, scope, input.id);
+        if (archive === !!before.archivedAt) throw new ConflictError(archive ? "archived" : "not_archived");
+        const after = await write(tx, input.id, { archivedAt: archive ? new Date() : null });
+        audit({ action: `${kind}.${archive ? "archived" : "restored"}`, entityType: kind, entityId: input.id, before, after });
+        emit(archive ? ev.archived : ev.restored, { tenantId: ctx.tenantId, [idKey]: input.id });
+        return after;
+      },
+    });
+  const setOwner = defineMutation({
+    name: `directory.setOwner.${kind}`,
+    permission: perm("update"),
+    input: setOwnerInput,
+    run: async ({ tx, ctx, input, scope, emit, audit }) => {
+      if (scope === "own") throw new ForbiddenError(`${perm("update")} with scope team or all (change owner)`);
+      if (scope === "team" && ![ctx.userId, ...ctx.teamUserIds].includes(input.ownerId)) {
+        throw new ForbiddenError(`${perm("update")} with scope all (owner outside your teams)`);
+      }
+      const before = await load(tx, ctx, scope, input.id);
+      if (before.archivedAt) throw new ConflictError("archived");
+      const [m] = await tx
+        .select({ id: memberships.id })
+        .from(memberships)
+        .where(and(eq(memberships.userId, input.ownerId), eq(memberships.status, "active")));
+      if (!m) throw invalid("ownerId", "not an active member of this organization");
+      if (before.ownerId === input.ownerId) return before;
+      const after = await write(tx, input.id, { ownerId: input.ownerId });
+      audit({ action: `${kind}.owner_changed`, entityType: kind, entityId: input.id, before, after });
+      emit(ev.updated, { tenantId: ctx.tenantId, [idKey]: input.id, changed: ["ownerId"] });
+      return after;
+    },
+  });
+  return { load, write, archive: setArchived(true), restore: setArchived(false), setOwner };
+}
+
+const company = lifecycle(companies, "company", {
+  updated: DIRECTORY_COMPANY_UPDATED,
+  archived: DIRECTORY_COMPANY_ARCHIVED,
+  restored: DIRECTORY_COMPANY_RESTORED,
+});
+const person = lifecycle(people, "person", {
+  updated: DIRECTORY_PERSON_UPDATED,
+  archived: DIRECTORY_PERSON_ARCHIVED,
+  restored: DIRECTORY_PERSON_RESTORED,
+});
+
+// ---------- companies ----------
+
+const companySortKey = sql<string>`lower(${companies.name})`;
+
+export const listCompanies = defineQuery({
+  name: "directory.listCompanies",
+  permission: "directory.company.read",
+  input: listCompaniesInput,
+  run: async ({ tx, ctx, input, scope }) => {
+    const after = input.cursor ? decodeCursor(input.cursor, 2) : undefined;
+    const q = input.q ? likePattern(input.q) : undefined;
+    const rows = await tx
+      .select({ row: companies, k: companySortKey })
+      .from(companies)
+      .where(
+        and(
+          visible(ctx, scope, companies.ownerId),
+          input.includeArchived ? undefined : isNull(companies.archivedAt),
+          q ? or(ilike(companies.name, q), ilike(companies.domain, q)) : undefined,
+          after ? sql`(${companySortKey}, ${companies.id}) > (${after[0]}, ${after[1]}::uuid)` : undefined,
+        ),
+      )
+      .orderBy(companySortKey, companies.id)
+      .limit(input.limit + 1);
+    const page = rows.slice(0, input.limit);
+    const last = page.at(-1);
+    return {
+      items: page.map((r) => r.row),
+      nextCursor: rows.length > input.limit && last ? encodeCursor([last.k, last.row.id]) : null,
+    };
+  },
+});
+
+export const getCompany = defineQuery({
+  name: "directory.getCompany",
+  permission: "directory.company.read",
+  input: idInput,
+  run: async ({ tx, ctx, input, scope }) => {
+    const row = await company.load(tx, ctx, scope, input.id);
+    // Counts all active people at the company in this tenant, independent of the caller's person scope.
+    const [c] = await tx
+      .select({ n: count() })
+      .from(people)
+      .where(and(eq(people.companyId, input.id), isNull(people.archivedAt)));
+    return { ...row, peopleCount: c?.n ?? 0 };
+  },
+});
+
+export const createCompany = defineMutation({
+  name: "directory.createCompany",
+  permission: "directory.company.create",
+  input: createCompanyInput,
+  run: async ({ tx, ctx, input, emit, audit }) => {
+    const [row] = await tx
+      .insert(companies)
+      .values({ ...input, tenantId: ctx.tenantId, ownerId: actor(ctx) })
+      .returning();
+    audit({ action: "company.created", entityType: "company", entityId: row!.id, after: row });
+    emit(DIRECTORY_COMPANY_CREATED, { tenantId: ctx.tenantId, companyId: row!.id });
+    return row!;
+  },
+});
+
+export const updateCompany = defineMutation({
+  name: "directory.updateCompany",
+  permission: "directory.company.update",
+  input: updateCompanyInput,
+  run: async ({ tx, ctx, input, scope, emit, audit }) => {
+    const { id, ...rest } = input;
+    const before = await company.load(tx, ctx, scope, id);
+    if (before.archivedAt) throw new ConflictError("archived");
+    const patch = defined(rest);
+    const changed = Object.keys(patch);
+    if (!changed.length) return before;
+    const after = await company.write(tx, id, patch);
+    audit({ action: "company.updated", entityType: "company", entityId: id, before, after });
+    emit(DIRECTORY_COMPANY_UPDATED, { tenantId: ctx.tenantId, companyId: id, changed });
+    return after;
+  },
+});
+
+export const archiveCompany = company.archive;
+export const restoreCompany = company.restore;
+/** Requires directory.company.update with scope all, or team when the new owner is the caller or a teammate. */
+export const setCompanyOwner = company.setOwner;
+
+// ---------- people ----------
+
+// Null last names sort first; coalesce keeps the keyset comparison total (a NULL would make the row comparison unknown).
+// shortcut: the people_tenant_name_idx index (no coalesce) is not used for this order; add a matching index if lists get slow.
+const personSortKeys = [sql<string>`coalesce(lower(${people.lastName}), '')`, sql<string>`lower(${people.firstName})`] as const;
+
+export const listPeople = defineQuery({
+  name: "directory.listPeople",
+  permission: "directory.person.read",
+  input: listPeopleInput,
+  run: async ({ tx, ctx, input, scope }) => {
+    const after = input.cursor ? decodeCursor(input.cursor, 3) : undefined;
+    const q = input.q ? likePattern(input.q) : undefined;
+    const [k1, k2] = personSortKeys;
+    const rows = await tx
+      .select({ row: people, k1, k2 })
+      .from(people)
+      .where(
+        and(
+          visible(ctx, scope, people.ownerId),
+          input.includeArchived ? undefined : isNull(people.archivedAt),
+          input.companyId ? eq(people.companyId, input.companyId) : undefined,
+          q ? or(ilike(sql`${people.firstName} || ' ' || coalesce(${people.lastName}, '')`, q), ilike(people.email, q)) : undefined,
+          after ? sql`(${k1}, ${k2}, ${people.id}) > (${after[0]}, ${after[1]}, ${after[2]}::uuid)` : undefined,
+        ),
+      )
+      .orderBy(k1, k2, people.id)
+      .limit(input.limit + 1);
+    const page = rows.slice(0, input.limit);
+    const last = page.at(-1);
+    return {
+      items: page.map((r) => r.row),
+      nextCursor: rows.length > input.limit && last ? encodeCursor([last.k1, last.k2, last.row.id]) : null,
+    };
+  },
+});
+
+export const getPerson = defineQuery({
+  name: "directory.getPerson",
+  permission: "directory.person.read",
+  input: idInput,
+  run: async ({ tx, ctx, input, scope }) => {
+    const row = await person.load(tx, ctx, scope, input.id);
+    const [c] = row.companyId
+      ? await tx.select({ name: companies.name }).from(companies).where(eq(companies.id, row.companyId))
+      : [];
+    return { ...row, companyName: c?.name ?? null };
+  },
+});
+
+export const createPerson = defineMutation({
+  name: "directory.createPerson",
+  permission: "directory.person.create",
+  input: createPersonInput,
+  run: async ({ tx, ctx, input, emit, audit }) => {
+    await assertCompanyInTenant(tx, input.companyId);
+    const [row] = await tx
+      .insert(people)
+      .values({ ...input, tenantId: ctx.tenantId, ownerId: actor(ctx) })
+      .returning();
+    audit({ action: "person.created", entityType: "person", entityId: row!.id, after: row });
+    emit(DIRECTORY_PERSON_CREATED, { tenantId: ctx.tenantId, personId: row!.id });
+    return row!;
+  },
+});
+
+export const updatePerson = defineMutation({
+  name: "directory.updatePerson",
+  permission: "directory.person.update",
+  input: updatePersonInput,
+  run: async ({ tx, ctx, input, scope, emit, audit }) => {
+    const { id, ...rest } = input;
+    const before = await person.load(tx, ctx, scope, id);
+    if (before.archivedAt) throw new ConflictError("archived");
+    const patch = defined(rest);
+    const changed = Object.keys(patch);
+    if (!changed.length) return before;
+    await assertCompanyInTenant(tx, patch.companyId);
+    const after = await person.write(tx, id, patch);
+    audit({ action: "person.updated", entityType: "person", entityId: id, before, after });
+    emit(DIRECTORY_PERSON_UPDATED, { tenantId: ctx.tenantId, personId: id, changed });
+    return after;
+  },
+});
+
+export const archivePerson = person.archive;
+export const restorePerson = person.restore;
+/** Requires directory.person.update with scope all, or team when the new owner is the caller or a teammate. */
+export const setPersonOwner = person.setOwner;
