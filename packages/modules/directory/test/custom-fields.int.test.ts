@@ -1,7 +1,8 @@
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { appDb, type Db } from "@orbit/db";
-import { defaultRoleGrants, ValidationError, type RequestContext } from "@orbit/core";
+import { eq } from "drizzle-orm";
+import { appDb, companies, type Db } from "@orbit/db";
+import { defaultRoleGrants, ValidationError, withTenant, type RequestContext } from "@orbit/core";
 import { archiveFieldDefinition, createFieldDefinition } from "@orbit/core/custom-fields";
 import { setAppDb } from "@orbit/core/testing";
 import { createOrganization } from "@orbit/module-org/service";
@@ -39,6 +40,8 @@ beforeAll(async () => {
   await field("company", "Tier", "select", { options: { options: [{ label: "Gold" }, { label: "Silver" }] } });
   await field("company", "Contract end", "date", { required: true });
   await field("company", "ARR", "money");
+  await field("company", "Notes A", "long_text");
+  await field("company", "Notes B", "long_text");
   const legacy = await field("company", "Legacy", "text");
   await field("person", "Nickname", "text");
   await field("person", "VIP", "boolean", { required: true });
@@ -98,6 +101,29 @@ describe("custom fields on companies and people", () => {
     // resending the stored value (a full-form round trip) is accepted and keeps it
     const u = await updateCompany(admin, { id: legacy!.id, customFields: { legacy: "old", tier: "gold" } });
     expect(u.customFields).toEqual({ contract_end: "2030-01-01", legacy: "old", tier: "gold" });
+  });
+
+  it("caps the merged object at 16 KiB even when each update is small", async () => {
+    const c = await createCompany(admin, { name: "Grow", customFields: { contract_end: "2030-01-01", notes_a: "a".repeat(9_000) } });
+    expect(await errPaths(updateCompany(admin, { id: c.id, customFields: { notes_b: "b".repeat(9_000) } }))).toEqual(["customFields"]);
+    expect((await getCompany(admin, { id: c.id })).customFields).toEqual({ contract_end: "2030-01-01", notes_a: "a".repeat(9_000) });
+  });
+
+  it("drops stored keys that have no definition when merging", async () => {
+    const c = await createCompany(admin, { name: "Stale", customFields: { contract_end: "2030-01-01" } });
+    await withTenant(admin.tenantId, (tx) =>
+      tx.update(companies).set({ customFields: { contract_end: "2030-01-01", stale: "x".repeat(100) } }).where(eq(companies.id, c.id)),
+    );
+    expect((await updateCompany(admin, { id: c.id, customFields: { tier: "gold" } })).customFields).toEqual({ contract_end: "2030-01-01", tier: "gold" });
+  });
+
+  it("rejects __proto__ / constructor keys without polluting anything", async () => {
+    const raw = JSON.parse('{"contract_end": "2030-01-01", "__proto__": {"polluted": 1}}');
+    expect((await createCompany(admin, { name: "Proto", customFields: raw })).customFields).toEqual({ contract_end: "2030-01-01" });
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(await errPaths(createCompany(admin, { name: "Ctor", customFields: { contract_end: "2030-01-01", constructor: "x" } }))).toEqual([
+      "customFields.constructor",
+    ]);
   });
 
   it("another tenant's definitions never apply", async () => {

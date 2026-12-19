@@ -26,9 +26,11 @@ import {
   DIRECTORY_PERSON_UPDATED,
 } from "./events";
 import {
+  CUSTOM_FIELDS_MAX,
   createCompanyInput,
   createPersonInput,
   idInput,
+  jsonLength,
   listCompaniesInput,
   listPeopleInput,
   setOwnerInput,
@@ -86,7 +88,7 @@ async function assertLinkableCompany(tx: AppTx, ctx: RequestContext, companyId: 
 /**
  * Validates customFields against the tenant's definitions (RLS-scoped) in the caller's transaction.
  * create: the full object (required fields enforced). update: merges the sent keys into `current`, null clears;
- * returns undefined when nothing was sent.
+ * returns undefined when nothing was sent. Stored keys without a definition are dropped; the merged result is size-capped.
  */
 async function resolveCustomFields(
   tx: AppTx,
@@ -101,7 +103,10 @@ async function resolveCustomFields(
     : [];
   const r = buildCustomFieldsSchema(defs, { mode: current ? "update" : "create", currencies, current }).safeParse(sent ?? {});
   if (!r.success) throw new ValidationError(r.error.issues.map((i) => ({ ...i, path: ["customFields", ...i.path] })));
-  return Object.fromEntries(Object.entries({ ...current, ...r.data }).filter(([, v]) => v !== null));
+  const keys = new Set(defs.map((d) => d.key)); // archived included: their stored values are kept
+  const merged = Object.fromEntries(Object.entries({ ...current, ...r.data }).filter(([k, v]) => v !== null && keys.has(k)));
+  if ((jsonLength(merged) ?? Infinity) > CUSTOM_FIELDS_MAX) throw invalid("customFields", `custom fields must be at most ${CUSTOM_FIELDS_MAX} characters of JSON`);
+  return merged;
 }
 
 /** archive / restore / set owner / scoped load: identical for companies and people. */
