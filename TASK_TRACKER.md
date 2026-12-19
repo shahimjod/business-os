@@ -41,7 +41,7 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 - Pre-staging integration `chore/pre-staging`: lane A `fix/security-pre-staging` (#3 rate limiting, #4 hardening; migrations 0011, 0012) and lane B `chore/staging-deploy` (image, compose, Caddy, deploy workflow, CI SHA pinning). Both security-reviewed; fix rounds done. Follow-ups: #26 (per-account limits, token-free invite URLs).
 - Staging server: postponed by the Technical Lead until the Oracle/DuckDNS/Brevo accounts exist (`docs/deploy/STAGING_SETUP.md`).
 - Juniors: Hinan #16 (PR #23, changes requested), Razeen #17 then #21, Ashiq #25 (no Docker on his machine — no-DB tasks only). #6 demo seed on hold.
-- Directory plan merged (`docs/superpowers/plans/2026-12-19-directory.md`); D1–D3 in progress (engineer lane, `feature/directory-core`).
+- Directory plan merged (`docs/superpowers/plans/2026-12-19-directory.md`); D1–D3 done (engineer opus; security review approve, 5 Minor fixed: composite tenant FK, scoped peopleCount/companyName/company links, customFields cap). Next: H1–H3 issues for Hinan.
 - PR #27 merged (b30831d): #3 and #4 closed. PR #23 (Hinan): code approved, PR description pending.
 
 ## Blocked
