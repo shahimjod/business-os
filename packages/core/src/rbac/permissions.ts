@@ -35,6 +35,7 @@ registerPermissions("org", [
   "org.team.manage",
   "org.tax.manage",
   "org.currency.manage",
+  "org.field.manage",
   "org.audit.read",
 ]);
 

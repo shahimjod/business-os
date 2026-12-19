@@ -1,5 +1,5 @@
 import { and, count, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
-import { companies, memberships, people } from "@orbit/db";
+import { companies, memberships, people, tenantCurrencies } from "@orbit/db";
 import {
   can,
   ConflictError,
@@ -13,6 +13,7 @@ import {
   type RequestContext,
   type Scope,
 } from "@orbit/core";
+import { buildCustomFieldsSchema, loadFieldDefinitions } from "@orbit/core/custom-fields";
 import { z } from "zod";
 import {
   DIRECTORY_COMPANY_ARCHIVED,
@@ -25,9 +26,11 @@ import {
   DIRECTORY_PERSON_UPDATED,
 } from "./events";
 import {
+  CUSTOM_FIELDS_MAX,
   createCompanyInput,
   createPersonInput,
   idInput,
+  jsonLength,
   listCompaniesInput,
   listPeopleInput,
   setOwnerInput,
@@ -80,6 +83,30 @@ async function readableCompany(tx: AppTx, ctx: RequestContext, companyId: string
 /** A person may only link to a company the caller can read; the composite FK (0013) is the cross-tenant backstop. */
 async function assertLinkableCompany(tx: AppTx, ctx: RequestContext, companyId: string | null | undefined): Promise<void> {
   if (companyId && !(await readableCompany(tx, ctx, companyId))) throw invalid("companyId", "unknown company");
+}
+
+/**
+ * Validates customFields against the tenant's definitions (RLS-scoped) in the caller's transaction.
+ * create: the full object (required fields enforced). update: merges the sent keys into `current`, null clears;
+ * returns undefined when nothing was sent. Stored keys without a definition are dropped; the merged result is size-capped.
+ */
+async function resolveCustomFields(
+  tx: AppTx,
+  objectType: "company" | "person",
+  sent: Record<string, unknown> | undefined,
+  current?: Record<string, unknown>,
+): Promise<Record<string, unknown> | undefined> {
+  if (current && sent === undefined) return undefined;
+  const defs = await loadFieldDefinitions(tx, objectType);
+  const currencies = defs.some((d) => d.type === "money")
+    ? (await tx.select({ code: tenantCurrencies.code }).from(tenantCurrencies).where(eq(tenantCurrencies.enabled, true))).map((c) => c.code)
+    : [];
+  const r = buildCustomFieldsSchema(defs, { mode: current ? "update" : "create", currencies, current }).safeParse(sent ?? {});
+  if (!r.success) throw new ValidationError(r.error.issues.map((i) => ({ ...i, path: ["customFields", ...i.path] })));
+  const keys = new Set(defs.map((d) => d.key)); // archived included: their stored values are kept
+  const merged = Object.fromEntries(Object.entries({ ...current, ...r.data }).filter(([k, v]) => v !== null && keys.has(k)));
+  if ((jsonLength(merged) ?? Infinity) > CUSTOM_FIELDS_MAX) throw invalid("customFields", `custom fields must be at most ${CUSTOM_FIELDS_MAX} characters of JSON`);
+  return merged;
 }
 
 /** archive / restore / set owner / scoped load: identical for companies and people. */
@@ -210,9 +237,10 @@ export const createCompany = defineMutation({
   permission: "directory.company.create",
   input: createCompanyInput,
   run: async ({ tx, ctx, input, emit, audit }) => {
+    const customFields = await resolveCustomFields(tx, "company", input.customFields);
     const [row] = await tx
       .insert(companies)
-      .values({ ...input, tenantId: ctx.tenantId, ownerId: actor(ctx) })
+      .values({ ...input, customFields, tenantId: ctx.tenantId, ownerId: actor(ctx) })
       .returning();
     audit({ action: "company.created", entityType: "company", entityId: row!.id, after: row });
     emit(DIRECTORY_COMPANY_CREATED, { tenantId: ctx.tenantId, companyId: row!.id });
@@ -231,7 +259,8 @@ export const updateCompany = defineMutation({
     const patch = defined(rest);
     const changed = Object.keys(patch);
     if (!changed.length) return before;
-    const after = await company.write(tx, id, patch);
+    patch.customFields = await resolveCustomFields(tx, "company", patch.customFields, before.customFields as Record<string, unknown>);
+    const after = await company.write(tx, id, defined(patch));
     audit({ action: "company.updated", entityType: "company", entityId: id, before, after });
     emit(DIRECTORY_COMPANY_UPDATED, { tenantId: ctx.tenantId, companyId: id, changed });
     return after;
@@ -297,9 +326,10 @@ export const createPerson = defineMutation({
   input: createPersonInput,
   run: async ({ tx, ctx, input, emit, audit }) => {
     await assertLinkableCompany(tx, ctx, input.companyId);
+    const customFields = await resolveCustomFields(tx, "person", input.customFields);
     const [row] = await tx
       .insert(people)
-      .values({ ...input, tenantId: ctx.tenantId, ownerId: actor(ctx) })
+      .values({ ...input, customFields, tenantId: ctx.tenantId, ownerId: actor(ctx) })
       .returning();
     audit({ action: "person.created", entityType: "person", entityId: row!.id, after: row });
     emit(DIRECTORY_PERSON_CREATED, { tenantId: ctx.tenantId, personId: row!.id });
@@ -319,7 +349,8 @@ export const updatePerson = defineMutation({
     const changed = Object.keys(patch);
     if (!changed.length) return before;
     await assertLinkableCompany(tx, ctx, patch.companyId);
-    const after = await person.write(tx, id, patch);
+    patch.customFields = await resolveCustomFields(tx, "person", patch.customFields, before.customFields as Record<string, unknown>);
+    const after = await person.write(tx, id, defined(patch));
     audit({ action: "person.updated", entityType: "person", entityId: id, before, after });
     emit(DIRECTORY_PERSON_UPDATED, { tenantId: ctx.tenantId, personId: id, changed });
     return after;
