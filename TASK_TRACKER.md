@@ -36,7 +36,17 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 - Pre-merge fix branch `fix/phase0a-premerge` in progress (see row F).
 - GitHub: private repo `shahimjod/business-os` created; `main` = docs root commit 7f59610 until Phase 0A merges via PR; teammates invited (write). Team process docs in `docs/team/` + `AGENTS.md`.
 
-## Current work (2026-12-19)
+## Current work (2026-12-20)
+
+- UI direction "unslop" approved (DECISIONS 2026-12-20): labeled 232px sidebar replaces the rail; Home first, then Directory screens. Spec revised on `docs/directory-design-v2`; mockup `docs/design/orbit-ui-mockup-v2.html`. Home + shell engineer lane running (`feature/web-shell-home`). Backend: #39 figures/counts, #40 activity timeline (security review). Hinan told to hold #31 until the spec PR merges.
+- Custom fields F1+F2 done on `feature/custom-fields-core` (unit 177, int 160); security review running.
+
+- Directory: backend merged (#29, migrations 0013/0014); web dependency (#30); design spec + mockup `docs/design/directory-screens.md` (#34, adds `DataTable` `footer`). Screens #31 → #32 → #33 assigned to Hinan.
+- Custom fields (#12 part 1): plan `docs/superpowers/plans/2026-12-20-custom-fields.md`. F1+F2 backend in progress (engineer opus, worktree, branch `feature/custom-fields-core`, migration 0015 — the only migration lane this wave). F3 settings UI #36 (Razeen, after #17 and PR #35). F4 Directory custom fields #37 (Hinan, after #33 and F2).
+- Juniors: Hinan #16 done (PR #23 merged), now #31. Razeen PR #35 (#21) changes requested (build fails on `runtime` export, tests/timeout missing); #17 still open. Ashiq #25 in progress.
+- Remaining in #12: audit-log viewer (waits on the Member/Viewer access question below), tenant export/delete, FX job.
+
+## Earlier (2026-12-19)
 
 - Pre-staging integration `chore/pre-staging`: lane A `fix/security-pre-staging` (#3 rate limiting, #4 hardening; migrations 0011, 0012) and lane B `chore/staging-deploy` (image, compose, Caddy, deploy workflow, CI SHA pinning). Both security-reviewed; fix rounds done. Follow-ups: #26 (per-account limits, token-free invite URLs).
 - Staging server: postponed by the Technical Lead until the Oracle/DuckDNS/Brevo accounts exist (`docs/deploy/STAGING_SETUP.md`).

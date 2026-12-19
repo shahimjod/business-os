@@ -44,6 +44,13 @@ _2026-12-19:_ pre-staging integration (`chore/pre-staging`: #3 rate limiting, #4
 - OPEN PRODUCT QUESTION: duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm.
 - Better Auth / Next.js 16 APIs verified from installed packages (context7 needs `/mcp` auth for live docs).
 
+## Resume checkpoint — 2026-12-20
+
+- `develop` includes Directory backend (#29), design spec (#34), Hinan #16 (#23).
+- Running: custom-fields F1+F2 engineer lane (`feature/custom-fields-core`, test DB `orbit_test_cf`). When it reports: security review → fix loop → PR → full suite → docs → tell Razeen (#36) and later Hinan (#37) they can start.
+- Waiting on juniors: Hinan #31; Razeen PR #35 fixes + #17; Ashiq #25.
+- Staging server still postponed (accounts). Open product questions in `TASK_TRACKER.md`.
+
 ## Resume checkpoint — end of 2026-12-19
 
 - `develop` = b30831d (PR #27: #3 rate limiting, #4 hardening, staging deploy files; migrations 0011, 0012). #3/#4 closed. Follow-ups #26.

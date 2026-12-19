@@ -1,7 +1,7 @@
 # Directory screens: design spec (H1–H3)
 
 Issues: #31 (companies list), #32 (company page), #33 (people). Backend: `@orbit/module-directory` (merged in #29).
-Visual mockup: open [`directory-mockup.html`](directory-mockup.html) in a browser (it has a light/dark switch).
+Visual mockup: [`orbit-ui-mockup-v2.html`](orbit-ui-mockup-v2.html) (Home + company page; follows the OS light/dark setting). The list layout is in §2 below and the older [`directory-mockup.html`](directory-mockup.html) (list frames only; its sidebar, tabs and record page are outdated). **Revised 2026-12-20** to the approved "unslop" direction (labeled sidebar, record page grid and activity timeline); where the mockup and this text differ, this text wins.
 
 This spec applies the existing "calm density" design system (`docs/specs/2026-12-16-business-os-design.md` §6.8, `packages/ui/src/tokens.css`). It adds no new colors, fonts or components. Build every screen from `@orbit/ui` and the settings pages' patterns. Use tokens only: no raw hex, no new font sizes.
 
@@ -14,8 +14,8 @@ This spec applies the existing "calm density" design system (`docs/specs/2026-12
 | `/directory/people` | People list | #33 |
 | `/directory/people/[id]` | Person page | #33 |
 
-- Rail: one item **Directory** (`Building2` icon) between Home and Settings, `activePrefix: "/directory"`, permission `directory.company.read`.
-- From #33 on, both list pages show `Tabs` under the page header: **Companies | People**. Each tab is a link (`<Link>`), so the URL changes and Back works.
+- Sidebar (app shell, built by the Technical Lead before #31): one labeled 232px sidebar, no icon rail. **Home** as a top-level item (no label), then the groups **Directory** with **Companies** (`directory.company.read`) and **People** (`directory.person.read`) (each with its count from #39, hidden until that ships); **Organization** with **Settings**. Section labels sit 24px above and 8px below their items; rows are 32px; the active row is `bg-surface-2` plus a 1px inset hairline, not a color block. A group is hidden when none of its items is allowed. Hinan does not edit the shell.
+- No Companies/People tabs: the sidebar already switches between them.
 - Search text lives in the URL (`?q=acme`, `?archived=1`). A shared or reloaded link shows the same list.
 
 ## 2. List page (companies; people is the same layout)
@@ -24,7 +24,6 @@ This spec applies the existing "calm density" design system (`docs/specs/2026-12
 ┌ PageHeader ─────────────────────────────────────────────── [+ New company] ┐
 │ Companies                                                                   │
 │ Organizations you sell to, buy from or work with.                           │
-├ Tabs: Companies | People  (from #33) ──────────────────────────────────────┤
 │ [Search companies…           ]   [ ] Show archived                          │
 ├ DataTable ─────────────────────────────────────────────────────────────────┤
 │ Name                      Domain         Industry        Created        ⋯   │
@@ -42,7 +41,7 @@ This spec applies the existing "calm density" design system (`docs/specs/2026-12
 **Table.** `DataTable` with:
 - `caption="Companies"` (screen readers only).
 - No sorting: the backend orders by name. Pass `sort={null}` and a no-op `onSortChange`, and set `enableSorting: false` on columns.
-- Cursor paging: pass `page={1}`, `pageSize={Math.max(rows.length, 1)}`, `total={rows.length}`, and a `footer` (new prop added for this): left `Showing {n} companies`, right a secondary **Load more** button only when `nextCursor` is not null. While loading the next page the button shows "Loading…" and is disabled.
+- Cursor paging: pass `page={1}`, `pageSize={Math.max(rows.length, 1)}`, `total={rows.length}`, and a `footer` (new prop added for this): left `<span aria-live="polite">Showing {n} companies</span>`, right a secondary **Load more** button only when `nextCursor` is not null. Pass `footer={null}` when there are no rows (the empty state is enough). While loading the next page the button shows "Loading…" and is disabled. **Do not** set the table's `loading` prop while loading more: it replaces the rows already on screen with skeletons.
 
 | Column | Content | Style |
 |---|---|---|
@@ -53,6 +52,8 @@ This spec applies the existing "calm density" design system (`docs/specs/2026-12
 | (actions) | `DropdownMenu` icon button `MoreHorizontal`, `aria-label="Actions for {name}"` | right-aligned, 32px hit area |
 
 People list columns: **Name** (first + last), **Email**, **Job title**, **Company** (link to the company page; "—" if none), **Created**.
+
+**Row states:** hover = `bg-surface-2`; keyboard focus inside a row (`:focus-within`) = the same fill plus the focus ring on the focused control; *selected* (reserved for bulk select later, `aria-selected`) = `bg-surface-2` plus a 1px inset hairline (`shadow-[inset_0_0_0_1px_var(--border)]`), the same look as the active sidebar row. Never a solid accent block.
 
 Do not make the whole row clickable. The name link is the target, so keyboard and screen-reader users get one clear link per row and the menu stays a separate control.
 
@@ -68,7 +69,7 @@ Do not make the whole row clickable. The name link is the target, so keyboard an
 | Search has no match | No companies match "{q}" | Check the spelling, or search by website domain. | secondary **Clear search** |
 | Only archived exist, toggle off | No active companies | Turn on "Show archived" to see archived ones. | none |
 
-**Loading.** Add `loading.tsx` next to each `page.tsx` that renders the header plus `DataTable loading` (skeleton rows), so the layout does not jump.
+**Loading.** Add `loading.tsx` next to each `page.tsx` that renders the header plus `DataTable loading` with `pageSize={5}`, `total={0}` and `footer={null}` (five skeleton rows), so the layout does not jump.
 
 ## 3. New record dialog
 
@@ -92,28 +93,34 @@ People dialog: First name (required), Last name, Email (`type="email"`), Phone, 
 ## 4. Record page (company; person is the same layout)
 
 ```
-← Companies
+Companies / Acme Ltd
 ┌───────────────────────────────────────────────────────────────────────────┐
-│ (AC)  Acme Ltd   Archived                          [Edit]  [⋯]             │
-│       acme.com ↗                                                           │
+│ (AC)  Acme Ltd   Archived                        [Archive]  [Edit]         │
+│       acme.com                                                             │
 ├─────────────────────────────────────────────┬─────────────────────────────┤
-│ Details                                     │ People · 3                   │
-│ Domain     acme.com                         │ Jane Doe   jane@acme.com     │
-│ Website    https://acme.com ↗               │ Sam Lee    sam@acme.com      │
-│ Phone      +44 20 7946 0000                 │ …                            │
-│ Industry   Manufacturing                    │                              │
-│ Address    1 High St, London, GB            │                              │
-│ Created    12 Dec 2026                      │                              │
+│ Details                                     │ Activity                     │
+│ Domain      acme.com                        │ ● Sam Lee edited Phone       │
+│ Website     https://acme.com                │   12 Dec 2026, 14:05         │
+│ Phone       +44 20 7946 0000                │ ○ Jane Doe created Acme Ltd  │
+│ Industry    Manufacturing                   │   12 Dec 2026, 09:12         │
+│ Address     1 High St, London, GB           │                              │
+│ Created     12 Dec 2026                     │                              │
+├─────────────────────────────────────────────┤                              │
+│ People  [3]                                 │                              │
+│ Jane Doe                    jane@acme.com   │                              │
+│ Sam Lee                     sam@acme.com    │                              │
 └─────────────────────────────────────────────┴─────────────────────────────┘
 ```
 
-- **Back link** above the header: `← Companies`, a link to the list.
-- **Header:** `Avatar` 40px with initials, name as `h1` (`text-xl font-semibold`), "Archived" `Badge` when archived, domain below as an external link (`target="_blank" rel="noopener noreferrer"`, visible `ExternalLink` icon, `aria-label` ends with "(opens in a new tab)"). Right side: **Edit** (secondary) and a `⋯` menu with Archive/Restore.
-- **Body:** two columns at ≥1024px (main flexible, side 320px); one column below, side card under the main card.
-- **Details card:** a `<dl>` with label (`text-text-muted`, 120px column) and value. Empty values show "—". Address is one line: line 1, line 2, city, region, postal code, country.
-- **Edit:** clicking **Edit** turns the Details card into the same form as the dialog (plus the address fields), with **Cancel** and **Save changes** at the bottom of the card. Do not open a second dialog. Save sends only changed fields. On success: toast "Saved", back to read view, focus returns to **Edit**.
-- **People card (company page):** title "People" with the count from `peopleCount` (hide the count when it is `null`). Rows: name (link to the person page from #33) and email. Empty: "No people linked to this company yet."
-- **Person page:** header shows the full name, and below it "{job title} · {company name}" (the company is a link; skip parts that are null). Details: Email (`mailto:` link), Phone (`tel:` link), Company, Job title, Created.
+- **Breadcrumb** above the header: `Companies / Acme Ltd` (`<nav aria-label="Breadcrumb">`, "Companies" is a link, the current page has `aria-current="page"`). No arrow characters in link text.
+- **Header:** `Avatar` 40px with initials, name as `h1` (`text-xl font-semibold`), "Archived" `Badge` when archived, domain below as an external link (`target="_blank" rel="noopener noreferrer"`, `ExternalLink` icon `aria-hidden`, `aria-label` ends with "(opens in a new tab)"). Right side: exactly **one primary** button, **Edit**, and **Archive** (or **Restore**) as a secondary button. Archive applies at once with the Undo toast (§2). No `⋯` menu on the record page.
+- **Body:** two columns at ≥1024px (left flexible, right 320px); one column below, Activity under the left column.
+- **Details (left):** a label/value grid, `<dl>` with a **104px** label column (`text-text-muted`), each row separated by a hairline (`border-b border-border`, none on the last row), row height 36px, numbers and dates `tabular-nums`. Empty values show "—". Address is one line: line 1, line 2, city, region, postal code, country.
+- **Edit:** clicking **Edit** turns the Details grid into the same form as the dialog (plus the address fields), with **Cancel** and **Save changes** at the bottom. Do not open a second dialog. Save sends only changed fields. On success: toast "Saved", back to read view, focus returns to **Edit**.
+- **People (company page, left, under Details):** heading "People" with the count from `peopleCount` in a `Badge` (hide it when `null`). Rows: name (link to the person page from #33) and email, 44px rows. Empty: "No people linked to this company yet."
+- **Activity (right):** a timeline of changes to this record, newest first, from the audit log (backend in its own PR, #40). Each entry: a dot, one sentence ("Sam Lee edited Phone"), time below in `text-text-muted tabular-nums`. The **newest** entry's dot is filled `--accent`; older dots are outlined (`border-border-strong`, transparent fill). Names are plain text, not bold. Who sees what: anyone who can open the record sees who changed which fields and when; old and new values show only to Admins and Owners. Empty: "No activity yet." Until the backend exists, leave the column out (do not fake it).
+- **No tabs** on record pages (there are no Notes yet).
+- **Person page:** header shows the full name; below it on its own line the job title, and on the next line the company as a link (skip lines that are null). No middle-dot strings. Details: Email (`mailto:` link), Phone (`tel:` link), Company, Job title, Created. Right column: Activity.
 - **Not found:** call `notFound()` (as `settings/tax-rates/[id]` does). The server returns NotFound for records the user may not see, so the user never learns a hidden record exists.
 
 ## 5. Company picker (people dialog and person edit)
@@ -142,6 +149,9 @@ The server enforces everything. The UI only hides controls the user cannot use, 
 - **Text:** all visible strings through `t()` with keys under `directory.*` in `packages/core/src/i18n/en.ts`.
 - **Accessibility test:** every new page gets the axe check (`expectNoSeriousA11yViolations` in `apps/web/e2e/helpers`).
 
+- **Dark mode buttons:** primary buttons always use `--accent` fill with `--accent-fg` text in both themes. `--accent-text` is for text and icons only, never a fill.
+- **Not used:** monospace meta labels, middle-dot meta strings ("a · b"), arrow characters in link text.
+
 ## 8. Not in this round
 
-Bulk select and bulk archive, column sorting and column settings, owner column and owner change UI, custom fields UI (#12), import/export, activity timeline on record pages. Each needs its own issue when the time comes.
+Bulk select and bulk archive, column sorting and column settings, owner column and owner change UI, custom fields UI (#36, #37), import/export. (The activity column ships with #40 and stays hidden until then.) Each needs its own issue when the time comes.
