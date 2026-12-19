@@ -47,7 +47,7 @@ const rejects = async (p: Promise<unknown>, cls: new (...a: never[]) => Error, p
 
 beforeAll(async () => {
   owner = new pg.Pool({ connectionString: process.env.DATABASE_URL_TEST_OWNER });
-  await owner.query(`insert into tenants (id, name, slug) values ('${A}', 'A', 'cf-a'), ('${B}', 'B', 'cf-b'), ('${L}', 'L', 'cf-l') on conflict do nothing`);
+  await owner.query(`insert into tenants (id, name, slug) values ('${A}', 'A', 'cf-core-a'), ('${B}', 'B', 'cf-core-b'), ('${L}', 'L', 'cf-core-l') on conflict do nothing`);
   setAppDb(appDb(process.env.DATABASE_URL_TEST_APP!));
 });
 afterAll(async () => {
