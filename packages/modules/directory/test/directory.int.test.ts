@@ -3,6 +3,7 @@ import pg from "pg";
 import { and, eq } from "drizzle-orm";
 import { appDb, auditLog, outboxEvents, type Db } from "@orbit/db";
 import { defaultRoleGrants, ForbiddenError, NotFoundError, ValidationError, ConflictError, withTenant, type RequestContext } from "@orbit/core";
+import { createFieldDefinition } from "@orbit/core/custom-fields";
 import { setAppDb } from "@orbit/core/testing";
 import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -72,6 +73,9 @@ beforeAll(async () => {
   m2 = mk("dir-m2", a.tenantId, "member");
   viewer = mk("dir-viewer", a.tenantId, "viewer");
   other = mk("dir-other", b.tenantId, "owner");
+  // Custom fields used by the tests below must be defined (unknown keys are rejected).
+  await createFieldDefinition(admin, { objectType: "company", label: "Tier", type: "text" });
+  await createFieldDefinition(admin, { objectType: "company", label: "Notes", type: "long_text" });
 });
 
 afterAll(async () => {

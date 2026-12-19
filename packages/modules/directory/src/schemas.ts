@@ -30,7 +30,7 @@ const addressSchema = z.object({
   country: countrySchema.optional(),
 });
 
-// Passed through untouched until custom-field validation lands (#12).
+// Size cap only; values are validated against the tenant's field definitions in the service (resolveCustomFields).
 const CUSTOM_FIELDS_MAX = 16_384;
 /** null for values JSON cannot encode (bigint, cycles): those fail validation instead of throwing. */
 const jsonLength = (v: unknown): number | null => {
