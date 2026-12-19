@@ -37,7 +37,7 @@ beforeAll(async () => {
   owner = new pg.Pool({ connectionString: process.env.DATABASE_URL_TEST_OWNER });
   app = new pg.Pool({ connectionString: process.env.DATABASE_URL_TEST_APP });
   worker = new pg.Pool({ connectionString: process.env.DATABASE_URL_TEST_WORKER });
-  await owner.query(`insert into tenants (id, name, slug) values ('${A}', 'A', 'dir-a'), ('${B}', 'B', 'dir-b') on conflict do nothing`);
+  await owner.query(`insert into tenants (id, name, slug) values ('${A}', 'A', 'dirdb-test-a'), ('${B}', 'B', 'dirdb-test-b') on conflict do nothing`);
   await owner.query(`insert into "user" (id, name, email) values ('${U}', 'u', 'dir-db@x.com') on conflict do nothing`);
   await asTenant(app, A, async (c) => {
     await c.query(`insert into companies (id, tenant_id, owner_id, name, domain) values ($1, $2, $3, 'Acme', 'acme.com')`, [CO, A, U]);
