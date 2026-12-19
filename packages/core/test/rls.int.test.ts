@@ -31,6 +31,8 @@ const factories: Record<string, (t: string) => string> = {
   field_definitions: (t) => `insert into field_definitions (id, tenant_id, object_type, key, label, type) values (gen_random_uuid(), '${t}', 'o', 'k', 'l', 'text')`,
   tenant_currencies: (t) => `insert into tenant_currencies (id, tenant_id, code) values (gen_random_uuid(), '${t}', 'USD')`,
   tax_rates: (t) => `insert into tax_rates (id, tenant_id, name, rate_bps) values (gen_random_uuid(), '${t}', 'vat', 1000)`,
+  companies: (t) => `insert into companies (id, tenant_id, owner_id, name) values (gen_random_uuid(), '${t}', '${U}', 'c')`,
+  people: (t) => `insert into people (id, tenant_id, owner_id, first_name) values (gen_random_uuid(), '${t}', '${U}', 'p')`,
 };
 
 let owner: pg.Pool;
