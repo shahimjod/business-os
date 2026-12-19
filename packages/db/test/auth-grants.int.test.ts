@@ -1,11 +1,14 @@
 import { fileURLToPath } from "node:url";
+import { getTableName } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { authSchema } from "../src/schema";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../.env", import.meta.url)));
 
 // The worker only dispatches the outbox; Better Auth tables (credentials, sessions, tokens) are web-only.
-const AUTH_TABLES = ["user", "account", "session", "verification", "rate_limit"];
+// Derived from the adapter schema, so a new Better Auth table that is not revoked fails here.
+const AUTH_TABLES = Object.values(authSchema).map(getTableName);
 
 describe("Better Auth table grants", () => {
   let app: pg.Pool;

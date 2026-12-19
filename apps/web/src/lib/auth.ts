@@ -5,7 +5,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { eq } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
-import { account, appDb, rateLimit, session, user, verification, type Db } from "@orbit/db";
+import { appDb, authSchema, user, type Db } from "@orbit/db";
 import { createOrganization, orgNameSchema } from "@orbit/module-org/service";
 import { baseUrl } from "./base-url";
 import { linkMail, sendMail, type SendMail } from "./mailer";
@@ -27,7 +27,7 @@ export function createAuth(
     baseURL,
     trustedOrigins: [new URL(baseURL).origin],
     // Map onto the hand-written tables in @orbit/db; Better Auth never generates or migrates them.
-    database: drizzleAdapter(db, { provider: "pg", schema: { user, session, account, verification, rateLimit }, transaction: true }),
+    database: drizzleAdapter(db, { provider: "pg", schema: authSchema, transaction: true }),
     // Counters live in Postgres so every web process shares them (no Redis).
     rateLimit: { enabled: opts.rateLimit, storage: "database" },
     advanced: {

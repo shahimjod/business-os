@@ -13,12 +13,14 @@ let a: ReturnType<typeof createAuth>;
 let b: ReturnType<typeof createAuth>;
 const noMail = async () => {};
 
-beforeAll(() => {
+beforeAll(async () => {
   dbA = appDb(process.env.DATABASE_URL_TEST_APP);
   dbB = appDb(process.env.DATABASE_URL_TEST_APP);
   // Better Auth enables rate limiting only in production by default; force it on here.
   a = createAuth(dbA, noMail, undefined, { rateLimit: true });
   b = createAuth(dbB, noMail, undefined, { rateLimit: true });
+  // Re-runs inside the 10 s window must not start with an already-full bucket.
+  await dbA.delete(rateLimit).where(like(rateLimit.key, "203.0.113.%"));
 });
 
 afterAll(async () => {

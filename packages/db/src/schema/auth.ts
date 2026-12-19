@@ -61,3 +61,9 @@ export const rateLimit = pgTable("rate_limit", {
   count: integer("count").notNull(),
   lastRequest: bigint("last_request", { mode: "number" }).notNull(), // epoch ms
 });
+
+/**
+ * Every Better Auth table, as passed to the drizzle adapter. Each one must be revoked from orbit_worker
+ * (default privileges grant it DML otherwise); test/auth-grants.int.test.ts enforces this from this object.
+ */
+export const authSchema = { user, session, account, verification, rateLimit };
