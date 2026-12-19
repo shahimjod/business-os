@@ -1,6 +1,6 @@
 {
-  "id": "69d662fb-1141-437b-8dcd-ad04f5194cd2",
-  "prevId": "eaaf8104-ca42-4dcf-a4e1-192eea55f92c",
+  "id": "8c0a1737-c790-4f52-bf5b-ae1ab4e0887a",
+  "prevId": "1d840156-9b3b-490d-8e8f-674507c6ea21",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2012,7 +2012,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "companies_tenant_id_id_uq": {
+          "name": "companies_tenant_id_id_uq",
+          "columns": [
+            "tenant_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2222,14 +2231,16 @@
           "onUpdate": "no action",
           "onDelete": "no action"
         },
-        "people_company_id_companies_id_fk": {
-          "name": "people_company_id_companies_id_fk",
+        "people_tenant_company_fk": {
+          "name": "people_tenant_company_fk",
           "tableFrom": "people",
           "columnsFrom": [
+            "tenant_id",
             "company_id"
           ],
           "tableTo": "companies",
           "columnsTo": [
+            "tenant_id",
             "id"
           ],
           "onUpdate": "no action",

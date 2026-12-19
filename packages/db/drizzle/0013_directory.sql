@@ -11,7 +11,8 @@ CREATE TABLE "companies" (
 	"website" text,
 	"phone" text,
 	"industry" text,
-	"address" jsonb
+	"address" jsonb,
+	CONSTRAINT "companies_tenant_id_id_uq" UNIQUE("tenant_id","id")
 );
 --> statement-breakpoint
 CREATE TABLE "people" (
@@ -34,7 +35,10 @@ ALTER TABLE "companies" ADD CONSTRAINT "companies_tenant_id_tenants_id_fk" FOREI
 ALTER TABLE "companies" ADD CONSTRAINT "companies_owner_id_user_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "people" ADD CONSTRAINT "people_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "people" ADD CONSTRAINT "people_owner_id_user_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "people" ADD CONSTRAINT "people_company_id_companies_id_fk" FOREIGN KEY ("company_id") REFERENCES "public"."companies"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+-- Hand-edited: SET NULL (company_id) (PG15+) keeps tenant_id; drizzle only emits plain SET NULL.
+-- Pattern for every future cross-table reference between tenant tables: UNIQUE (tenant_id, id) on the target and a
+-- composite FK (tenant_id, x_id) REFERENCES target (tenant_id, id), so the database itself rejects cross-tenant links.
+ALTER TABLE "people" ADD CONSTRAINT "people_tenant_company_fk" FOREIGN KEY ("tenant_id","company_id") REFERENCES "public"."companies"("tenant_id","id") ON DELETE SET NULL ("company_id") ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "companies_tenant_name_idx" ON "companies" USING btree ("tenant_id",lower("name"));--> statement-breakpoint
 CREATE INDEX "companies_tenant_domain_idx" ON "companies" USING btree ("tenant_id","domain");--> statement-breakpoint
 CREATE INDEX "companies_tenant_owner_idx" ON "companies" USING btree ("tenant_id","owner_id");--> statement-breakpoint

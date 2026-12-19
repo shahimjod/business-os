@@ -93,6 +93,29 @@ describe("directory tables", () => {
       ]),
     );
   });
+
+  it("composite FK rejects a person linked to another tenant's company, even for orbit_owner", async () => {
+    // FK checks bypass RLS, so only the (tenant_id, company_id) FK stops this.
+    for (const pool of [app, owner]) {
+      await expect(
+        asTenant(pool, B, (c) =>
+          c.query(`insert into people (id, tenant_id, owner_id, first_name, company_id) values (gen_random_uuid(), $1, $2, 'x', $3)`, [B, U, CO]),
+        ),
+      ).rejects.toThrow(/people_tenant_company_fk/);
+    }
+  });
+
+  it("deleting a company nulls only people.company_id, keeping tenant_id", async () => {
+    const tmp = "0190d000-0000-7000-8000-0000000000c3";
+    const pid = await asTenant(owner, A, async (c) => {
+      await c.query(`insert into companies (id, tenant_id, owner_id, name) values ($1, $2, $3, 'Tmp')`, [tmp, A, U]);
+      const { rows } = await c.query(`insert into people (id, tenant_id, owner_id, first_name, company_id) values (gen_random_uuid(), $1, $2, 'T', $3) returning id`, [A, U, tmp]);
+      await c.query("delete from companies where id = $1", [tmp]);
+      return rows[0].id as string;
+    });
+    const row = await asTenant(owner, A, async (c) => (await c.query("select tenant_id, company_id from people where id = $1", [pid])).rows[0]);
+    expect(row).toEqual({ tenant_id: A, company_id: null });
+  });
 });
 
 describe("directory grants", () => {
