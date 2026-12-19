@@ -154,4 +154,4 @@ The server enforces everything. The UI only hides controls the user cannot use, 
 
 ## 8. Not in this round
 
-Bulk select and bulk archive, column sorting and column settings, owner column and owner change UI, custom fields UI (#37), import/export. (The activity column ships with #40 and stays hidden until then.) Each needs its own issue when the time comes.
+Bulk select and bulk archive, column sorting and column settings, owner column and owner change UI, custom fields UI (#36, #37), import/export. (The activity column ships with #40 and stays hidden until then.) Each needs its own issue when the time comes.
