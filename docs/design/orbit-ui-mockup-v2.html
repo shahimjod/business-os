@@ -8,8 +8,8 @@
 <style>
 /* Reference mockup only. Colors are copied from packages/ui/src/tokens.css. The app uses Lucide icons, not Tabler. */
 body{margin:0;padding:24px;background:#e7e5e4}
-.o{--bg:#fafaf9;--s1:#fff;--s2:#f5f5f4;--b:#e7e5e4;--t:#1c1917;--m:#57534e;--a:#4f46e5;--at:#4f46e5;--ok:#15803d;font-family:Geist,system-ui,sans-serif;font-size:13px;line-height:1.45;color:var(--t);max-width:1100px;margin:0 auto}
-@media(prefers-color-scheme:dark){body{background:#0c0a09}.o{--bg:#1c1917;--s1:#292524;--s2:#35302d;--b:#44403c;--t:#fafaf9;--m:#a8a29e;--at:#a5b4fc;--ok:#4ade80}}
+.o{--bg:#fafaf9;--s1:#fff;--s2:#f5f5f4;--b:#e7e5e4;--t:#1c1917;--m:#57534e;--a:#4f46e5;--at:#4f46e5;--af:#fff;--bs:#8a8480;--ok:#15803d;font-family:Geist,system-ui,sans-serif;font-size:13px;line-height:1.45;color:var(--t);max-width:1100px;margin:0 auto}
+@media(prefers-color-scheme:dark){body{background:#0c0a09}.o{--bg:#1c1917;--s1:#292524;--s2:#35302d;--b:#44403c;--t:#fafaf9;--m:#a8a29e;--at:#a5b4fc;--ok:#4ade80;--bs:#8a837d}}
 .o .m{color:var(--m)}.o .n{font-variant-numeric:tabular-nums}.o .nv{display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border-radius:6px;color:var(--m)}.o .nv.on{background:var(--s2);color:var(--t);font-weight:500;box-shadow:inset 0 0 0 1px var(--b)}.o .nv i{font-size:16px;width:16px}.o .ct{margin-left:auto;font-size:12px}
 .o .row{display:flex;align-items:center;gap:12px;height:44px;padding:0 16px;border-top:1px solid var(--b)}.o .av{width:24px;height:24px;border-radius:6px;background:var(--s2);display:grid;place-items:center;font-size:11px;font-weight:500;color:var(--m);flex:none}.o a{color:var(--at);text-decoration:none}
 .o .kbd{border:1px solid var(--b);border-radius:4px;padding:0 5px;font-size:11px}
@@ -33,7 +33,7 @@ body{margin:0;padding:24px;background:#e7e5e4}
 <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--b);border-radius:8px;background:var(--s1)">
 <div style="padding:14px 16px"><div class="m">Companies</div><div class="n" style="font-size:20px;font-weight:500">128</div><div class="m n" style="font-size:12px">+6 vs last week</div></div>
 <div style="padding:14px 16px;border-left:1px solid var(--b)"><div class="m">People</div><div class="n" style="font-size:20px;font-weight:500">412</div><div class="m n" style="font-size:12px">+19 vs last week</div></div>
-<div style="padding:14px 16px;border-left:1px solid var(--b)"><div class="m">Members</div><div class="n" style="font-size:20px;font-weight:500">7</div><div class="m" style="font-size:12px">2 invitations pending</div></div>
+<div style="padding:14px 16px;border-left:1px solid var(--b)"><div class="m">Members</div><div class="n" style="font-size:20px;font-weight:500">7</div><div class="m" style="font-size:12px">+1 vs last week</div></div>
 </div>
 <div style="display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;align-items:start">
 <section style="border:1px solid var(--b);border-radius:8px;background:var(--s1)"><div style="display:flex;height:44px;align-items:center;padding:0 16px;font-weight:500">Recent activity<a href="#" style="margin-left:auto;font-weight:400">View all</a></div>
@@ -49,20 +49,19 @@ body{margin:0;padding:24px;background:#e7e5e4}
 
 <div class="o" style="margin-top:24px;background:var(--bg);border:1px solid var(--b);border-radius:12px;padding:24px 28px">
 <div class="m" style="font-size:12px;margin-bottom:8px"><a href="#">Companies</a> / Acme Ltd</div>
-<div style="display:flex;align-items:center;gap:14px;margin-bottom:20px"><span class="av" style="width:40px;height:40px;font-size:14px;border-radius:8px">AC</span><div><h1 style="font-size:20px;font-weight:500;margin:0">Acme Ltd</h1><div class="m">Manufacturing, acme.com</div></div><span style="margin-left:auto;display:flex;gap:8px"><button>Archive</button><button style="background:var(--a);color:#fff;border-color:var(--a)">Edit company</button></span></div>
+<div style="display:flex;align-items:center;gap:14px;margin-bottom:20px"><span class="av" style="width:40px;height:40px;font-size:14px;border-radius:8px">AC</span><div><h1 style="font-size:20px;font-weight:500;margin:0">Acme Ltd</h1><div class="m">Manufacturing, acme.com</div></div><span style="margin-left:auto;display:flex;gap:8px"><button>Archive</button><button style="background:var(--a);color:var(--af);border-color:var(--a)">Edit</button></span></div>
 <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px;align-items:start">
 <section style="border:1px solid var(--b);border-radius:8px;background:var(--s1);padding:4px 0">
-<div style="display:grid;grid-template-columns:104px 1fr;align-items:center"><span class="m" style="padding:10px 16px">Owner</span><span style="display:flex;gap:8px;align-items:center"><span class="av" style="width:20px;height:20px;font-size:10px">SK</span>Sara Khan</span>
-<span class="m" style="padding:10px 16px;border-top:1px solid var(--b)">Domain</span><span style="border-top:1px solid var(--b);padding:10px 0"><a href="#">acme.com</a></span>
+<div style="display:grid;grid-template-columns:104px 1fr;align-items:center"><span class="m" style="padding:10px 16px">Domain</span><span style="padding:10px 0"><a href="#">acme.com</a></span>
 <span class="m" style="padding:10px 16px;border-top:1px solid var(--b)">Phone</span><span class="n" style="border-top:1px solid var(--b);padding:10px 0">020 7946 0000</span>
 <span class="m" style="padding:10px 16px;border-top:1px solid var(--b)">Created</span><span class="n" style="border-top:1px solid var(--b);padding:10px 0">12 Dec 2026</span></div>
 <div style="display:flex;padding:14px 16px 6px;border-top:1px solid var(--b);font-weight:500">People<span class="m n" style="margin-left:auto;font-weight:400">3</span></div>
-<div style="padding:6px 16px">Jane Doe <span class="m">, Finance director</span></div><div style="padding:6px 16px 12px">Ali Raza <span class="m">, Head of purchasing</span></div></section>
+<div style="padding:6px 16px"><a href="#">Jane Doe</a> <span class="m" style="float:right">jane@acme.com</span></div><div style="padding:6px 16px 12px"><a href="#">Ali Raza</a> <span class="m" style="float:right">ali@acme.com</span></div></section>
 <section style="border:1px solid var(--b);border-radius:8px;background:var(--s1);padding:16px 20px"><div style="font-weight:500;margin-bottom:14px">Activity</div>
 <ol style="list-style:none;margin:0;padding:0 0 0 20px;border-left:1px solid var(--b);display:flex;flex-direction:column;gap:18px">
-<li style="position:relative"><span style="position:absolute;left:-25px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--a)"></span>Sara Khan became owner<div class="m n" style="font-size:12px">Today, 10:42</div></li>
-<li style="position:relative"><span style="position:absolute;left:-25px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--s1);box-shadow:inset 0 0 0 1px var(--m)"></span>John Daniel linked Jane Doe<div class="m" style="font-size:12px">Yesterday, 16:05</div></li>
-<li style="position:relative"><span style="position:absolute;left:-25px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--s1);box-shadow:inset 0 0 0 1px var(--m)"></span>Sara Khan created this company<div class="m n" style="font-size:12px">12 Dec 2026, 11:20</div></li>
+<li style="position:relative"><span style="position:absolute;left:-25px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--a)"></span>Sara Khan edited Phone<div class="m n" style="font-size:12px">Today, 10:42</div></li>
+<li style="position:relative"><span style="position:absolute;left:-25px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--s1);box-shadow:inset 0 0 0 1px var(--bs)"></span>John Daniel linked Jane Doe<div class="m" style="font-size:12px">Yesterday, 16:05</div></li>
+<li style="position:relative"><span style="position:absolute;left:-25px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--s1);box-shadow:inset 0 0 0 1px var(--bs)"></span>Sara Khan created this company<div class="m n" style="font-size:12px">12 Dec 2026, 11:20</div></li>
 </ol></section></div></div>
 </body>
 </html>

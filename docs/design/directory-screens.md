@@ -1,7 +1,7 @@
 # Directory screens: design spec (H1–H3)
 
 Issues: #31 (companies list), #32 (company page), #33 (people). Backend: `@orbit/module-directory` (merged in #29).
-Visual mockup: open [`directory-mockup.html`](directory-mockup.html) in a browser (light/dark switch). **Revised 2026-12-20** to the approved "unslop" direction (labeled sidebar, record page grid and activity timeline); where the mockup and this text differ, this text wins.
+Visual mockup: [`orbit-ui-mockup-v2.html`](orbit-ui-mockup-v2.html) (Home + company page; follows the OS light/dark setting). The list layout is in §2 below and the older [`directory-mockup.html`](directory-mockup.html) (list frames only; its sidebar, tabs and record page are outdated). **Revised 2026-12-20** to the approved "unslop" direction (labeled sidebar, record page grid and activity timeline); where the mockup and this text differ, this text wins.
 
 This spec applies the existing "calm density" design system (`docs/specs/2026-12-16-business-os-design.md` §6.8, `packages/ui/src/tokens.css`). It adds no new colors, fonts or components. Build every screen from `@orbit/ui` and the settings pages' patterns. Use tokens only: no raw hex, no new font sizes.
 
@@ -14,7 +14,7 @@ This spec applies the existing "calm density" design system (`docs/specs/2026-12
 | `/directory/people` | People list | #33 |
 | `/directory/people/[id]` | Person page | #33 |
 
-- Sidebar (app shell, built by the Technical Lead before #31): one labeled 232px sidebar, no icon rail. Groups: **Home**; **Directory** with **Companies** and **People** (each with its count from #39, hidden until that ships); **Organization** with **Settings**. Section labels sit 24px above and 8px below their items; rows are 32px; the active row is `bg-surface-2` plus a 1px inset hairline, not a color block. The Directory group needs `directory.company.read`. Hinan does not edit the shell.
+- Sidebar (app shell, built by the Technical Lead before #31): one labeled 232px sidebar, no icon rail. **Home** as a top-level item (no label), then the groups **Directory** with **Companies** (`directory.company.read`) and **People** (`directory.person.read`) (each with its count from #39, hidden until that ships); **Organization** with **Settings**. Section labels sit 24px above and 8px below their items; rows are 32px; the active row is `bg-surface-2` plus a 1px inset hairline, not a color block. A group is hidden when none of its items is allowed. Hinan does not edit the shell.
 - No Companies/People tabs: the sidebar already switches between them.
 - Search text lives in the URL (`?q=acme`, `?archived=1`). A shared or reloaded link shows the same list.
 
@@ -118,7 +118,7 @@ Companies / Acme Ltd
 - **Details (left):** a label/value grid, `<dl>` with a **104px** label column (`text-text-muted`), each row separated by a hairline (`border-b border-border`, none on the last row), row height 36px, numbers and dates `tabular-nums`. Empty values show "—". Address is one line: line 1, line 2, city, region, postal code, country.
 - **Edit:** clicking **Edit** turns the Details grid into the same form as the dialog (plus the address fields), with **Cancel** and **Save changes** at the bottom. Do not open a second dialog. Save sends only changed fields. On success: toast "Saved", back to read view, focus returns to **Edit**.
 - **People (company page, left, under Details):** heading "People" with the count from `peopleCount` in a `Badge` (hide it when `null`). Rows: name (link to the person page from #33) and email, 44px rows. Empty: "No people linked to this company yet."
-- **Activity (right):** a timeline of changes to this record, newest first, from the audit log (backend in its own PR, see "Activity timeline" issue). Each entry: a dot, one sentence ("Sam Lee edited Phone"), time below in `text-text-muted tabular-nums`. The **newest** entry's dot is filled `--accent`; older dots are outlined (`border-border-strong`, transparent fill). Names are plain text, not bold. Who sees what: anyone who can open the record sees who changed which fields and when; old and new values show only to Admins and Owners. Empty: "No activity yet." Until the backend exists, leave the column out (do not fake it).
+- **Activity (right):** a timeline of changes to this record, newest first, from the audit log (backend in its own PR, #40). Each entry: a dot, one sentence ("Sam Lee edited Phone"), time below in `text-text-muted tabular-nums`. The **newest** entry's dot is filled `--accent`; older dots are outlined (`border-border-strong`, transparent fill). Names are plain text, not bold. Who sees what: anyone who can open the record sees who changed which fields and when; old and new values show only to Admins and Owners. Empty: "No activity yet." Until the backend exists, leave the column out (do not fake it).
 - **No tabs** on record pages (there are no Notes yet).
 - **Person page:** header shows the full name; below it on its own line the job title, and on the next line the company as a link (skip lines that are null). No middle-dot strings. Details: Email (`mailto:` link), Phone (`tel:` link), Company, Job title, Created. Right column: Activity.
 - **Not found:** call `notFound()` (as `settings/tax-rates/[id]` does). The server returns NotFound for records the user may not see, so the user never learns a hidden record exists.
@@ -154,4 +154,4 @@ The server enforces everything. The UI only hides controls the user cannot use, 
 
 ## 8. Not in this round
 
-Bulk select and bulk archive, column sorting and column settings, owner column and owner change UI, custom fields UI (#12), import/export, activity timeline on record pages. Each needs its own issue when the time comes.
+Bulk select and bulk archive, column sorting and column settings, owner column and owner change UI, custom fields UI (#37), import/export. (The activity column ships with #40 and stays hidden until then.) Each needs its own issue when the time comes.
