@@ -215,6 +215,9 @@ importers:
       '@orbit/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@orbit/module-directory':
+        specifier: workspace:*
+        version: link:../../packages/modules/directory
       '@orbit/module-org':
         specifier: workspace:*
         version: link:../../packages/modules/org
