@@ -51,6 +51,8 @@ Tests (int, real Postgres): CRUD happy path, audit + outbox rows written, Member
 
 ## H1–H3 — Screens (Hinan, after D merges)
 
+Design spec: `docs/design/directory-screens.md` (mockup `docs/design/directory-mockup.html`). It wins over this section where they differ.
+
 Each is one issue and one PR into `develop`; exact files and tests are listed in the issue. All strings via `t()`, keyboard and axe clean, design system components only (`@orbit/ui`), server actions follow `apps/web/src/app/(app)/settings/tax-rates/actions.ts`.
 
 - **H1 Companies list** — `apps/web/src/app/(app)/directory/companies/page.tsx` + `actions.ts`: table (name, domain, owner, created), search box, "Show archived" toggle, "Load more" pagination, "New company" dialog. e2e: create, search, archive/restore. (The Technical Lead adds the navigation entry in the shared shell.)

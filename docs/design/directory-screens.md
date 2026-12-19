@@ -1,0 +1,147 @@
+# Directory screens: design spec (H1–H3)
+
+Issues: #31 (companies list), #32 (company page), #33 (people). Backend: `@orbit/module-directory` (merged in #29).
+Visual mockup: open [`directory-mockup.html`](directory-mockup.html) in a browser (it has a light/dark switch).
+
+This spec applies the existing "calm density" design system (`docs/specs/2026-12-16-business-os-design.md` §6.8, `packages/ui/src/tokens.css`). It adds no new colors, fonts or components. Build every screen from `@orbit/ui` and the settings pages' patterns. Use tokens only: no raw hex, no new font sizes.
+
+## 1. Navigation and routes
+
+| Route | Screen | Issue |
+|---|---|---|
+| `/directory/companies` | Companies list | #31 |
+| `/directory/companies/[id]` | Company page | #32 |
+| `/directory/people` | People list | #33 |
+| `/directory/people/[id]` | Person page | #33 |
+
+- Rail: one item **Directory** (`Building2` icon) between Home and Settings, `activePrefix: "/directory"`, permission `directory.company.read`.
+- From #33 on, both list pages show `Tabs` under the page header: **Companies | People**. Each tab is a link (`<Link>`), so the URL changes and Back works.
+- Search text lives in the URL (`?q=acme`, `?archived=1`). A shared or reloaded link shows the same list.
+
+## 2. List page (companies; people is the same layout)
+
+```
+┌ PageHeader ─────────────────────────────────────────────── [+ New company] ┐
+│ Companies                                                                   │
+│ Organizations you sell to, buy from or work with.                           │
+├ Tabs: Companies | People  (from #33) ──────────────────────────────────────┤
+│ [Search companies…           ]   [ ] Show archived                          │
+├ DataTable ─────────────────────────────────────────────────────────────────┤
+│ Name                      Domain         Industry        Created        ⋯   │
+│ (AC) Acme Ltd             acme.com       Manufacturing   12 Dec 2026    ⋯   │
+│ (NW) Northwind  Archived  northwind.io   Logistics       3 Dec 2026     ⋯   │
+├ footer ────────────────────────────────────────────────────────────────────┤
+│ Showing 50 companies                                       [Load more]      │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Header.** `PageHeader` (`apps/web/src/components/settings/page-states.tsx`) with title, one-line subtitle, and the primary button **New company** on the right. Hide the button when the user lacks `directory.company.create`.
+
+**Toolbar.** One row: a search `Input` (left, max width 320px, leading `Search` icon, visible placeholder plus `aria-label="Search companies"`) and a `CheckField` **Show archived**. Search runs 300 ms after the user stops typing and updates `?q=`. Do not add a search button.
+
+**Table.** `DataTable` with:
+- `caption="Companies"` (screen readers only).
+- No sorting: the backend orders by name. Pass `sort={null}` and a no-op `onSortChange`, and set `enableSorting: false` on columns.
+- Cursor paging: pass `page={1}`, `pageSize={Math.max(rows.length, 1)}`, `total={rows.length}`, and a `footer` (new prop added for this): left `Showing {n} companies`, right a secondary **Load more** button only when `nextCursor` is not null. While loading the next page the button shows "Loading…" and is disabled.
+
+| Column | Content | Style |
+|---|---|---|
+| Name | `Avatar` with initials (24px) + name as a `<Link>` to the record page; `Badge` "Archived" after the name when archived | `font-medium`; the link is the row's only focus stop besides the menu |
+| Domain | domain or "—" | `text-text-muted` |
+| Industry | industry or "—" | `text-text-muted` |
+| Created | date, "12 Dec 2026" | `text-text-muted`, `tabular-nums` |
+| (actions) | `DropdownMenu` icon button `MoreHorizontal`, `aria-label="Actions for {name}"` | right-aligned, 32px hit area |
+
+People list columns: **Name** (first + last), **Email**, **Job title**, **Company** (link to the company page; "—" if none), **Created**.
+
+Do not make the whole row clickable. The name link is the target, so keyboard and screen-reader users get one clear link per row and the menu stays a separate control.
+
+**Row menu.** Items: **Open**, **Archive** (or **Restore** on archived rows). Show Archive/Restore only when the user can change this record (see §6).
+
+**Archive = instant + Undo.** Archive applies at once. Then show a toast `Archived "Acme Ltd"` with an **Undo** `ToastAction` that calls `restore…`. No "Are you sure?" dialog: archiving is reversible. The row disappears unless "Show archived" is on.
+
+**Empty states** (`EmptyState` through the table's `empty` prop):
+
+| Case | Title | Description | Action |
+|---|---|---|---|
+| No records at all | No companies yet | Add the organizations you sell to, buy from or work with. | **New company** (if allowed) |
+| Search has no match | No companies match "{q}" | Check the spelling, or search by website domain. | secondary **Clear search** |
+| Only archived exist, toggle off | No active companies | Turn on "Show archived" to see archived ones. | none |
+
+**Loading.** Add `loading.tsx` next to each `page.tsx` that renders the header plus `DataTable loading` (skeleton rows), so the layout does not jump.
+
+## 3. New record dialog
+
+`Dialog`, title **New company**, width 480px. Fields in this order, each in a `FormField` (visible label, hint below, error below wired with `aria-describedby`):
+
+| Field | Control | Hint |
+|---|---|---|
+| Name (required) | `Input`, autofocus | — |
+| Domain | `Input` | e.g. acme.com — https:// and www. are removed for you |
+| Website | `Input type="url"` | Must start with http:// or https:// |
+| Phone | `Input type="tel"` | — |
+| Industry | `Input` | — |
+
+People dialog: First name (required), Last name, Email (`type="email"`), Phone, Job title, Company (picker, §5).
+
+- Footer buttons: **Cancel** (secondary), **Create company** (primary). While saving, the primary shows "Creating…" and both are disabled.
+- Errors: field errors from `ActionResult.fieldErrors` under each field; a non-field error goes in `FormError` at the top of the dialog. After a failed submit, move focus to the first invalid field.
+- Success: close the dialog, return focus to the **New company** button (`useReturnFocus`), toast `Created "Acme Ltd"`, the list refreshes.
+- Never use a placeholder as the only label.
+
+## 4. Record page (company; person is the same layout)
+
+```
+← Companies
+┌───────────────────────────────────────────────────────────────────────────┐
+│ (AC)  Acme Ltd   Archived                          [Edit]  [⋯]             │
+│       acme.com ↗                                                           │
+├─────────────────────────────────────────────┬─────────────────────────────┤
+│ Details                                     │ People · 3                   │
+│ Domain     acme.com                         │ Jane Doe   jane@acme.com     │
+│ Website    https://acme.com ↗               │ Sam Lee    sam@acme.com      │
+│ Phone      +44 20 7946 0000                 │ …                            │
+│ Industry   Manufacturing                    │                              │
+│ Address    1 High St, London, GB            │                              │
+│ Created    12 Dec 2026                      │                              │
+└─────────────────────────────────────────────┴─────────────────────────────┘
+```
+
+- **Back link** above the header: `← Companies`, a link to the list.
+- **Header:** `Avatar` 40px with initials, name as `h1` (`text-xl font-semibold`), "Archived" `Badge` when archived, domain below as an external link (`target="_blank" rel="noopener noreferrer"`, visible `ExternalLink` icon, `aria-label` ends with "(opens in a new tab)"). Right side: **Edit** (secondary) and a `⋯` menu with Archive/Restore.
+- **Body:** two columns at ≥1024px (main flexible, side 320px); one column below, side card under the main card.
+- **Details card:** a `<dl>` with label (`text-text-muted`, 120px column) and value. Empty values show "—". Address is one line: line 1, line 2, city, region, postal code, country.
+- **Edit:** clicking **Edit** turns the Details card into the same form as the dialog (plus the address fields), with **Cancel** and **Save changes** at the bottom of the card. Do not open a second dialog. Save sends only changed fields. On success: toast "Saved", back to read view, focus returns to **Edit**.
+- **People card (company page):** title "People" with the count from `peopleCount` (hide the count when it is `null`). Rows: name (link to the person page from #33) and email. Empty: "No people linked to this company yet."
+- **Person page:** header shows the full name, and below it "{job title} · {company name}" (the company is a link; skip parts that are null). Details: Email (`mailto:` link), Phone (`tel:` link), Company, Job title, Created.
+- **Not found:** call `notFound()` (as `settings/tax-rates/[id]` does). The server returns NotFound for records the user may not see, so the user never learns a hidden record exists.
+
+## 5. Company picker (people dialog and person edit)
+
+Use the existing `Combobox`. Load options once when the dialog opens: `listCompanies(ctx, { limit: 100 })` mapped to `{ value: id, label: name }`. The `Combobox` filters as you type. Label "Company", `emptyText="No companies found"`, and a way to clear the choice.
+
+`shortcut:` only the first 100 companies (by name) are offered; when a tenant has more, switch to server-side search (needs an async Combobox).
+
+## 6. Who sees Edit and Archive
+
+The server enforces everything. The UI only hides controls the user cannot use, so nobody gets an error for a normal click.
+
+- Read the user's grant scope for `directory.company.update` (and `archive`) from the request context.
+- `all`: show for every record. `team`: show when `ownerId` is the user or a teammate. `own`: show only when `ownerId` is the user. No grant: never show.
+- Put this in one helper in `apps/web/src/lib/` (e.g. `canChangeRecord(ctx, permission, ownerId)`), used by lists and record pages, with a unit test.
+- If the server still answers NotFound on save (for example ownership changed meanwhile), show the toast "You can no longer edit this record" and refresh.
+
+## 7. Rules for all screens
+
+- **Tokens only:** colors from `tokens.css` via Tailwind classes (`text-text-muted`, `bg-surface-1`, `border-border`). Dark mode then works without extra code. Check both themes before the PR.
+- **Text size:** 14px base; nothing under 12px. Dates and counts use `tabular-nums`.
+- **Focus:** every interactive element shows the focus ring (`focusRing` from `@orbit/ui`). Dialogs trap focus and return it to their trigger.
+- **Icons:** `lucide-react` only, `aria-hidden` when next to text; icon-only buttons need an `aria-label`.
+- **Motion:** use the existing `orbit-transition` (120–200 ms). Nothing else animates.
+- **Small screens:** wrap the table in `overflow-x-auto`; the toolbar wraps onto two lines; record pages go to one column.
+- **Text:** all visible strings through `t()` with keys under `directory.*` in `packages/core/src/i18n/en.ts`.
+- **Accessibility test:** every new page gets the axe check (`expectNoSeriousA11yViolations` in `apps/web/e2e/helpers`).
+
+## 8. Not in this round
+
+Bulk select and bulk archive, column sorting and column settings, owner column and owner change UI, custom fields UI (#12), import/export, activity timeline on record pages. Each needs its own issue when the time comes.
