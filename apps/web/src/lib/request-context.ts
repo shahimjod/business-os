@@ -9,8 +9,6 @@ import { auth } from "./auth";
 
 const peers = alias(teamMembers, "peers");
 
-/** Session -> tenant -> grants + team user ids. Redirects to /login without a session. Memoized per request. */
-
 /** Tenant ids where the user has an active membership (SECURITY DEFINER lookup, no tenant context needed). */
 export async function getActiveTenantIds(userId: string): Promise<string[]> {
   const r = await withoutTenant((tx) =>
@@ -18,6 +16,8 @@ export async function getActiveTenantIds(userId: string): Promise<string[]> {
   );
   return r.rows.map((m) => m.tenant_id);
 }
+
+/** Session -> tenant -> grants + team user ids. Redirects to /login without a session. Memoized per request. */
 export const getRequestContext = cache(async (): Promise<RequestContext> => {
   const h = await headers();
   const s = await auth.api.getSession({ headers: h });
