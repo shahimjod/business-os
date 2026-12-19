@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull } from "drizzle-orm";
+import { asc, count, eq, sql } from "drizzle-orm";
 import { fieldDefinitions } from "@orbit/db";
 import { z } from "zod";
 import type { RequestContext } from "../kernel/context";
@@ -18,6 +18,7 @@ export type CustomFieldChangedEvent = {
 
 const MANAGE = "org.field.manage";
 const MAX_ACTIVE = 100;
+const MAX_TOTAL = 500; // active + archived: every record write loads them all
 const MAX_OPTIONS = 100;
 
 const invalid = (path: (string | number)[], message: string) => new ValidationError([{ code: "custom", path, message, input: undefined }]);
@@ -115,14 +116,30 @@ async function write(tx: AppTx, id: string, set: Partial<typeof fieldDefinitions
   return row as FieldDefinition;
 }
 
-// shortcut: count-then-insert can let two concurrent creates pass the limit by one; add a lock if that ever matters.
-async function assertBelowLimit(tx: AppTx, type: FieldObjectType): Promise<void> {
+/**
+ * Serializes create/restore per tenant + object type (transaction-scoped advisory lock), then checks the limits.
+ * `creating` also checks the total cap (a restore does not change the total).
+ */
+async function lockAndCheckLimits(tx: AppTx, ctx: RequestContext, type: FieldObjectType, creating: boolean): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ctx.tenantId}::text || ':' || ${type}))`);
   const [c] = await tx
-    .select({ n: count() })
+    .select({ total: count(), active: count(sql`case when ${fieldDefinitions.archivedAt} is null then 1 end`) })
     .from(fieldDefinitions)
-    .where(and(eq(fieldDefinitions.objectType, type), isNull(fieldDefinitions.archivedAt)));
-  if ((c?.n ?? 0) >= MAX_ACTIVE) throw new ConflictError(`at most ${MAX_ACTIVE} active fields per object type`);
+    .where(eq(fieldDefinitions.objectType, type));
+  if ((c?.active ?? 0) >= MAX_ACTIVE) throw new ConflictError(`at most ${MAX_ACTIVE} active fields per object type`);
+  if (creating && (c?.total ?? 0) >= MAX_TOTAL) throw new ConflictError(`at most ${MAX_TOTAL} fields (archived included) per object type`);
 }
+
+// Backstop: the lock above serializes key generation; the unique (tenant, object type, key) constraint rejects anything else.
+const keyRace = async <T>(p: Promise<T>): Promise<T> => {
+  try {
+    return await p;
+  } catch (e) {
+    const c = (e as { cause?: { code?: string; constraint?: string } }).cause;
+    if (c?.code === "23505" && c.constraint === "field_definitions_tenant_id_object_type_key_unique") throw new ConflictError("field_key_taken");
+    throw e;
+  }
+};
 
 const changed = (ctx: RequestContext, def: FieldDefinition, action: CustomFieldChangedEvent["action"]): CustomFieldChangedEvent => ({
   tenantId: ctx.tenantId,
@@ -159,10 +176,10 @@ export const createFieldDefinition = defineMutation({
   input: createInput,
   run: async ({ tx, ctx, input, emit, audit }) => {
     const options = normalizeOptions(input.type, input.options, []);
-    await assertBelowLimit(tx, input.objectType);
+    await lockAndCheckLimits(tx, ctx, input.objectType, true);
     const existing = await loadFieldDefinitions(tx, input.objectType);
-    // shortcut: a concurrent create of the same label hits the unique (tenant, object type, key) constraint as a 500; retry is the fix if it shows up.
-    const [row] = await tx
+    const [row] = await keyRace(
+      tx
       .insert(fieldDefinitions)
       .values({
         tenantId: ctx.tenantId,
@@ -175,7 +192,8 @@ export const createFieldDefinition = defineMutation({
         options,
         position: existing.reduce((m, d) => Math.max(m, d.position + 1), 0),
       })
-      .returning();
+      .returning(),
+    );
     const def = row as FieldDefinition;
     audit({ action: "field.created", entityType: "field_definition", entityId: def.id, after: def });
     emit(CUSTOM_FIELD_CHANGED, changed(ctx, def, "created"));
@@ -209,7 +227,7 @@ const setArchived = (archive: boolean) =>
     run: async ({ tx, ctx, input, emit, audit }) => {
       const before = await load(tx, input.id);
       if (archive === !!before.archivedAt) throw new ConflictError(archive ? "archived" : "not_archived");
-      if (!archive) await assertBelowLimit(tx, before.objectType);
+      if (!archive) await lockAndCheckLimits(tx, ctx, before.objectType, false);
       const after = await write(tx, input.id, { archivedAt: archive ? new Date() : null });
       const action = archive ? "archived" : "restored";
       audit({ action: `field.${action}`, entityType: "field_definition", entityId: input.id, before, after });

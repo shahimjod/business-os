@@ -182,4 +182,30 @@ describe("field definitions", () => {
     await rejects(restoreFieldDefinition(limitAdmin, { id: last.id }), ConflictError);
     expect(again.key).toBe("replacement");
   });
+
+  it("serializes concurrent creates: the limit holds and same-label keys get suffixes", async () => {
+    // L/company is at 100 active (99 seeded + Replacement); archive one to leave exactly one slot.
+    const [first] = await listFieldDefinitions(limitAdmin, { objectType: "company" });
+    await archiveFieldDefinition(limitAdmin, { id: first!.id });
+    const results = await Promise.allSettled(
+      [1, 2, 3].map(() => createFieldDefinition(limitAdmin, { objectType: "company", label: "Race", type: "text" })),
+    );
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((r) => r.status === "rejected").every((r) => (r as PromiseRejectedResult).reason instanceof ConflictError)).toBe(true);
+    const same = await Promise.all([1, 2, 3].map(() => createFieldDefinition(admin, { objectType: "person", label: "Same label", type: "text" })));
+    expect(same.map((d) => d.key).sort()).toEqual(["same_label", "same_label_2", "same_label_3"]);
+  });
+
+  it("allows at most 500 definitions per object type, archived included", async () => {
+    const now = new Date();
+    await withTenant(L, (tx) =>
+      tx.insert(fieldDefinitions).values(
+        Array.from({ length: 499 }, (_, i) => ({ tenantId: L, objectType: "person", key: `a${i}`, label: `A${i}`, type: "text" as const, archivedAt: now })),
+      ),
+    );
+    // person already has "Other type" (active): 500 total now
+    await rejects(createFieldDefinition(limitAdmin, { objectType: "person", label: "One more", type: "text" }), ConflictError);
+    const [archived] = (await listFieldDefinitions(limitAdmin, { objectType: "person", includeArchived: true })).filter((d) => d.archivedAt);
+    expect((await restoreFieldDefinition(limitAdmin, { id: archived!.id })).archivedAt).toBeNull(); // restore does not change the total
+  });
 });

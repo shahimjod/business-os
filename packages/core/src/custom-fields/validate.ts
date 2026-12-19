@@ -75,7 +75,7 @@ export function buildCustomFieldsSchema(
         continue;
       }
       if (def.archivedAt) {
-        if (!isDeepStrictEqual(raw, opts.current?.[key])) ctx.addIssue({ code: "custom", path: [key], message: "field is archived" });
+        if (!isDeepStrictEqual(raw, opts.current && Object.hasOwn(opts.current, key) ? opts.current[key] : undefined)) ctx.addIssue({ code: "custom", path: [key], message: "field is archived" });
         continue;
       }
       const r = schemas.get(key)!.safeParse(raw);
@@ -84,7 +84,9 @@ export function buildCustomFieldsSchema(
     }
     for (const d of defs) {
       if (!d.required || d.archivedAt) continue;
-      const missing = opts.mode === "create" ? out[d.key] == null : d.key in out && out[d.key] === null;
+      // Own properties only: a key like "constructor" must not resolve through Object.prototype.
+      const has = Object.hasOwn(out, d.key);
+      const missing = opts.mode === "create" ? !has || out[d.key] === null : has && out[d.key] === null;
       if (missing && !ctx.issues.some((i) => i.path?.[0] === d.key)) ctx.addIssue({ code: "custom", path: [d.key], message: "required" });
     }
     return out;

@@ -171,6 +171,25 @@ describe("buildCustomFieldsSchema", () => {
     expect(errPaths({}, "create", { defs: [def("r", "text", { required: true, archivedAt: new Date() })] })).toEqual([]);
   });
 
+  it("url: only http(s)", () => {
+    for (const u of ["javascript:alert(1)", "JAVASCRIPT:alert(1)", "data:text/html,x", "ftp://a.com"]) expect(errPaths({ u }), u).toEqual(["u"]);
+  });
+
+  it("__proto__ and constructor keys cannot pollute or bypass required", () => {
+    // zod drops an own "__proto__" key from records: nothing is stored and no prototype changes
+    const p = parse(JSON.parse('{"__proto__": {"polluted": 1}, "t": "x"}'));
+    expect(p.success && p.data).toEqual({ t: "x" });
+    expect(p.success && Object.getPrototypeOf(p.data)).toBe(Object.prototype);
+    expect(errPaths({ constructor: "x" })).toEqual(["constructor"]);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    // a field whose key is "constructor" must still be enforced as required
+    const defs = [def("constructor", "text", { required: true })];
+    expect(errPaths({}, "create", { defs })).toEqual(["constructor"]);
+    expect(errPaths({ constructor: null }, "update", { defs })).toEqual(["constructor"]);
+    const r = parse({ constructor: "ok" }, "create", { defs });
+    expect(r.success && Object.hasOwn(r.data, "constructor") && r.data.constructor).toBe("ok");
+  });
+
   it("archived fields: a new value is rejected, resending the stored value keeps it", () => {
     expect(errPaths({ old: "x" })).toEqual(["old"]);
     expect(errPaths({ old: "y" }, "update", { current: { old: "x" } })).toEqual(["old"]);
