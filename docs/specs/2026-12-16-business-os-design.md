@@ -139,7 +139,7 @@ Direction "calm density" (details and rationale in companion doc §3):
 - Tokens (CSS variables) for color, spacing (4px grid), radius (6/8px), typography, shadows, motion; light + dark themes from the same tokens.
 - Neutral warm grays; single accent (indigo family, final value tuned during Phase 0 with contrast checks); semantic success/warning/danger/info.
 - Geist Sans (UI) + Geist Mono (numbers, IDs, tabular figures). Base UI text 14px.
-- App shell: left module rail, contextual sidebar, main canvas, optional right panel (record detail / AI assistant). Responsive: rail collapses to drawer on mobile.
+- App shell: one labeled sidebar (232px) with modules as groups (Home / Directory / Organization …, collapsible as modules grow), main canvas, optional right panel (record detail / AI assistant). Responsive: the sidebar collapses to a drawer on mobile. (Changed 2026-12-20 from rail + contextual sidebar; see DECISIONS.md.)
 - Core components: button, input, select, combobox, date picker, dialog, sheet, popover, dropdown, tabs, toast (with undo), data table (virtualized, inline edit, column config), kanban board (drag-drop, keyboard accessible), record page layout, timeline, empty states, skeletons, command palette (⌘K / Ctrl+K), charts.
 - Motion: 120–200ms ease-out; spring for panels and drag; `prefers-reduced-motion` honored.
 - Marketing site (public homepage, pricing, signup) shares tokens but is a separate route group in `apps/web`. Built in Phase 0 only to the extent signup needs (pricing page + auth pages); fuller marketing site later.
