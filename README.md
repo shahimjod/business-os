@@ -48,3 +48,9 @@ The web process loads only an allow-list of env keys (`apps/web/src/lib/web-env.
 - Integration tests use `DATABASE_URL_TEST_*` (database `orbit_test`); e2e uses the dev database `orbit`.
 - `vector` is not a trusted extension, so test setup creates it as a superuser. It defaults to `postgres`/`postgres` on the test DB host (the docker-compose credentials). Against any other Postgres set `DATABASE_URL_TEST_SUPERUSER=postgres://user:pass@host:5432/orbit_test` in `.env`.
 - Parallel worktree lanes: give each its own `.env` with a distinct test database (for example `orbit_test_<lane>`; create it like `orbit_test` in `init.sql`). Never share one test DB between lanes: the int suite drops the schema.
+
+## Deployment (staging)
+
+Free staging server, auto-deployed from `develop`: account setup in `docs/deploy/STAGING_SETUP.md`, operations in `docs/deploy/RUNBOOK.md`. Production config is checked at `next start` (https `BETTER_AUTH_URL`, strong `BETTER_AUTH_SECRET`).
+
+**Proxy requirement:** the web app reads the client IP (login rate limiting) only from the header named by `TRUSTED_IP_HEADER` (default `x-real-ip`). The reverse proxy must overwrite that header with the TCP peer address (Caddy: `header_up X-Real-IP {remote_host}`), and the app port must never be reachable except through the proxy. Without the header every client shares one rate-limit bucket.

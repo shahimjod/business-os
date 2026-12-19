@@ -43,7 +43,7 @@ Permissions are `module.resource.action`, registered per module. Grants carry a 
 
 ## Events and worker
 
-Every mutation writes `outbox_events` rows. Trigger `pg_notify('outbox', …)` wakes the worker; a 2 s poll is the fallback. The dispatcher claims one event per short transaction (`FOR UPDATE SKIP LOCKED`, `available_at <= now()`), runs all handlers for the type (30 s timeout each), marks processed, or on failure increments `attempts`, stores `last_error`, and backs off exponentially (max 1 h, 10 attempts). Handlers must be idempotent. pg-boss is not used in 0A (planned for scheduled jobs from 0B).
+Every mutation writes `outbox_events` rows. Trigger `pg_notify('outbox', …)` wakes the worker; a 2 s poll is the fallback. The dispatcher claims one event per short transaction (`FOR UPDATE SKIP LOCKED`, `available_at <= now()`), runs all handlers for the type (30 s timeout each), marks processed, or on failure increments `attempts`, stores `last_error`, and backs off exponentially (max 1 h, 10 attempts). Handlers must be idempotent. pg-boss is not used in 0A (planned for scheduled jobs from 0B). The worker loads an allow-listed env (`apps/worker/src/env.ts`: `DATABASE_URL_WORKER` only; a `.env` file is optional) and has no grants on the Better Auth tables (migration 0012; `authSchema` in `@orbit/db` lists them and a test checks every one is revoked — each new auth-table migration must `REVOKE ALL … FROM orbit_worker`).
 
 ## Authentication
 
@@ -51,7 +51,9 @@ Better Auth (Drizzle adapter on hand-written tables, no Better Auth migrations),
 
 Mail: nodemailer over SMTP (Mailpit in dev).
 
-Email verification does not sign the user in: the link lands on `/login?verified=1`. Post-auth redirect targets (`?next=`) pass through `safeNext()` (same-origin path only; control chars, backslashes and protocol-relative results rejected) and must be used verbatim. Invite accept needs only a session (no active tenant) and then switches to the joined org. All responses carry `X-Frame-Options: DENY`, `CSP frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff` (`next.config.ts`).
+Email verification does not sign the user in: the link lands on `/login?verified=1`. Post-auth redirect targets (`?next=`) pass through `safeNext()` (same-origin path only; control chars, backslashes and protocol-relative results rejected) and must be used verbatim. Invite accept needs only a session (no active tenant) and then switches to the joined org. All responses carry `X-Frame-Options: DENY`, a full CSP (`default-src 'self'`; `script-src`/`style-src` allow `'unsafe-inline'` as an interim until a nonce-based CSP; `'unsafe-eval'` only in dev; `frame-ancestors 'none'`), `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, and in production HSTS (`next.config.ts`).
+
+Rate limiting: Better Auth's limiter with `storage: "database"` (table `rate_limit`, migration 0011), so the count is shared by all web processes; production only. Client IP comes only from `TRUSTED_IP_HEADER` (default `x-real-ip`), which the reverse proxy overwrites; X-Forwarded-For is never read. Limits are per IP and path (Better Auth defaults). Startup check: `assertProductionConfig` (`web-env.ts`) runs at `next start` (phase `PHASE_PRODUCTION_SERVER`) and refuses a non-https `BETTER_AUTH_URL` or a weak/example secret; escape hatch only `E2E_PROD=1` with a loopback URL.
 
 ## Web UI
 
@@ -64,3 +66,7 @@ Settings (`(app)/settings/*`): each page calls `guardPage(permission)` server-si
 Vitest projects: `unit` (`*.test.ts`) and `int` (`*.int.test.ts`, real Postgres `orbit_test`, reset + migrate in global setup, `fileParallelism: false`). Parallel lanes use separate test databases via their worktree `.env`. Playwright e2e (`pnpm e2e`): Chromium, `next dev` on :3000, dev DB `orbit` migrated/seeded in global setup (owner creds stay in the Playwright process), fresh email per run, Mailpit REST helper, axe scans. `E2E_PROD=1` runs against `next start` (never reuses a dev server); signup helpers retry on Better Auth 429 using `x-retry-after`.
 
 CI: `.github/workflows/ci.yml` (ubuntu, Node 26, pnpm from `packageManager`; Postgres pgvector + Mailpit services; `init.sql` via psql; worker in background during e2e; Playwright report uploaded on failure). Local full gate: `pnpm check`.
+
+## Deployment
+
+One Docker image (`docker/prod/Dockerfile`, app files root-owned, runs as `node`) used in three roles: `migrate` (one-shot, `orbit_owner`), `web` (`next start`, `orbit_app`), `worker` (`orbit_worker`). Staging (`docker/prod/compose.staging.yml`): Postgres + pgvector (roles created by `init-roles.sh`, not published), Caddy (automatic HTTPS, sets `X-Real-IP`, no access log so URL tokens are not logged). GitHub Actions (`deploy-staging.yml`) builds linux/arm64, pushes to GHCR and, on `develop` only, pipes a bundle (`.env` from secrets + compose/Caddy/init files) over SSH to a forced-command `deploy.sh` that validates, migrates and restarts. All endpoints and credentials are env, so moving to paid hosting or managed Postgres is a config change. Known limits (free private plan: any repo writer can deploy) in `docs/deploy/RUNBOOK.md`.
