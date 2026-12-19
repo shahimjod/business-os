@@ -1,0 +1,91 @@
+# Staging stack. Run from /opt/orbit with the secrets file next to it: docker compose -f compose.staging.yml --env-file .env ...
+# Single private compose network (web/worker need outbound SMTP, caddy needs ACME). Only caddy publishes ports. Each app role gets only its own database URL.
+name: orbit
+x-app: &app
+  image: ${ORBIT_IMAGE:-ghcr.io/shahimjod/business-os}:${ORBIT_TAG:-staging}
+  restart: unless-stopped
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      ORBIT_OWNER_PASSWORD: ${ORBIT_OWNER_PASSWORD:?}
+      ORBIT_APP_PASSWORD: ${ORBIT_APP_PASSWORD:?}
+      ORBIT_WORKER_PASSWORD: ${ORBIT_WORKER_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-roles.sh:/docker-entrypoint-initdb.d/init-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["pnpm", "--filter", "@orbit/db", "exec", "tsx", "src/migrate-cli.ts"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL_OWNER: ${DATABASE_URL_OWNER:?}
+    depends_on:
+      postgres: { condition: service_healthy }
+  web:
+    <<: *app
+    command: ["pnpm", "--filter", "@orbit/web", "exec", "next", "start"]
+    environment:
+      NODE_ENV: production
+      TRUSTED_IP_HEADER: ${TRUSTED_IP_HEADER:-x-real-ip}
+      DATABASE_URL_APP: ${DATABASE_URL_APP:?}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?}
+      SMTP_HOST: ${SMTP_HOST:?}
+      SMTP_PORT: ${SMTP_PORT:?}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+  worker:
+    <<: *app
+    # No port to probe; restart policy covers crashes.
+    command: ["pnpm", "--filter", "@orbit/worker", "exec", "tsx", "src/index.ts"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL_WORKER: ${DATABASE_URL_WORKER:?}
+      SMTP_HOST: ${SMTP_HOST:?}
+      SMTP_PORT: ${SMTP_PORT:?}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "caddy", "version"]
+      interval: 30s
+      timeout: 5s
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

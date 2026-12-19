@@ -1,0 +1,9 @@
+{$SITE_DOMAIN} {
+	# Automatic HTTPS (Let's Encrypt; internal CA for localhost).
+	# The app trusts ONLY X-Real-IP for the client IP. header_up SETS (overwrites) it, so a client-supplied value never reaches the app.
+	reverse_proxy web:3000 {
+		header_up X-Real-IP {remote_host}
+	}
+	# No access log on purpose: invite, reset and verify tokens travel in URLs and must not land in logs.
+	# Caddy logs no requests unless a `log` directive exists. If one is added later, redact request>uri.
+}
