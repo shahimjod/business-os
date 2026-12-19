@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-17 (Phase 0A merged to main, v0.1.0-phase0a)_
+_Last updated: 2026-12-19 (pre-staging hardening + deploy files)_
 
 **Current phase:** 0A done (merged via PR #14, tag `v0.1.0-phase0a`); 0B planning
 **Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
@@ -36,7 +36,7 @@ _Last updated: 2026-12-17 (Phase 0A merged to main, v0.1.0-phase0a)_
 
 ## Next step
 
-Team onboarding: teammates accept repo invites; Technical Lead supplies skills/capacity and approves `docs/team/MODULE_OWNERSHIP.md`; then plans for Directory (#13) and 0B workstreams (#7–12) and first assignments. Open product questions in `TASK_TRACKER.md`.
+_2026-12-19:_ pre-staging integration (`chore/pre-staging`: #3 rate limiting, #4 hardening, staging deploy files) → PR into `develop`. Staging server waits for the Technical Lead to create the Oracle/DuckDNS/Brevo accounts (`docs/deploy/STAGING_SETUP.md`), then GitHub secrets per `docs/deploy/RUNBOOK.md` and the first deploy. Then Directory D1–D3 (`docs/superpowers/plans/2026-12-19-directory.md`). Juniors: Hinan #16 (PR #23), Razeen #17 → #21, Ashiq #25.
 
 ## Known risks / follow-ups
 

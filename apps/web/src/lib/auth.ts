@@ -5,7 +5,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { eq } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
-import { account, appDb, session, user, verification, type Db } from "@orbit/db";
+import { appDb, authSchema, user, type Db } from "@orbit/db";
 import { createOrganization, orgNameSchema } from "@orbit/module-org/service";
 import { baseUrl } from "./base-url";
 import { linkMail, sendMail, type SendMail } from "./mailer";
@@ -14,15 +14,28 @@ const normalizeEmail = (e: string) => e.trim().toLowerCase();
 
 type CreateOrg = (input: { userId: string; name: string }) => Promise<unknown>;
 
-export function createAuth(db: Db, mail: SendMail = sendMail, createOrg: CreateOrg = createOrganization) {
+/** `rateLimit` overrides Better Auth's default (on only when NODE_ENV=production); tests force it on. */
+export function createAuth(
+  db: Db,
+  mail: SendMail = sendMail,
+  createOrg: CreateOrg = createOrganization,
+  opts: { rateLimit?: boolean } = {},
+) {
   const baseURL = baseUrl();
   return betterAuth({
     secret: process.env.BETTER_AUTH_SECRET,
     baseURL,
     trustedOrigins: [new URL(baseURL).origin],
     // Map onto the hand-written tables in @orbit/db; Better Auth never generates or migrates them.
-    database: drizzleAdapter(db, { provider: "pg", schema: { user, session, account, verification }, transaction: true }),
-    advanced: { database: { generateId: () => uuidv7() } },
+    database: drizzleAdapter(db, { provider: "pg", schema: authSchema, transaction: true }),
+    // Counters live in Postgres so every web process shares them (no Redis).
+    rateLimit: { enabled: opts.rateLimit, storage: "database" },
+    advanced: {
+      database: { generateId: () => uuidv7() },
+      // Client IP comes ONLY from this header, which the reverse proxy (Caddy) always overwrites with the TCP peer.
+      // X-Forwarded-For is never read. The app port must never be reachable except through that proxy.
+      ipAddress: { ipAddressHeaders: [process.env.TRUSTED_IP_HEADER || "x-real-ip"] },
+    },
     session: {
       additionalFields: { activeTenantId: { type: "string", required: false, input: false } },
     },

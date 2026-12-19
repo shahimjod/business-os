@@ -5,9 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Staging deployment: production Docker image, Compose stack with Caddy HTTPS, Postgres role init, GitHub Actions deploy from `develop` to a free Oracle VM via a forced-command `deploy.sh`; `docs/deploy/STAGING_SETUP.md`, `docs/deploy/RUNBOOK.md`.
 - Team process: `AGENTS.md`, `docs/team/*`, PR/issue templates, CODEOWNERS; GitHub repo, labels, milestones, issues, Projects board.
 
 ### Security
+- Login rate limiting shared across processes (Postgres `rate_limit`, migration 0011), keyed only on the proxy-set `X-Real-IP` (#3).
+- Worker role has no access to Better Auth tables (migration 0012) and loads only an allow-listed env (#4).
+- Production startup refuses non-https `BETTER_AUTH_URL` and weak or example secrets; full CSP and HSTS headers; CI and deploy actions pinned by commit SHA; Docker base images pinned by digest (#4).
 - Unverified sign-in re-sends the verification email; password reset revokes all sessions (closes email-squatting / pre-hijack).
 - Migration 0010: app and worker roles can no longer DELETE tenants.
 
