@@ -1,14 +1,13 @@
-import { sql, type SQL } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { companies, people } from "@orbit/db";
-import { can, defineQuery, scopeFilter, type RequestContext, type Scope } from "@orbit/core";
+import { can, defineQuery, type RequestContext } from "@orbit/core";
 import { z } from "zod";
+import { visible } from "./service";
 
 export type Figure = { now: number; weekAgo: number };
 
-const visible = (ctx: RequestContext, scope: Scope, ownerColumn: typeof companies.ownerId | typeof people.ownerId): SQL | undefined =>
-  scope === "all" ? undefined : ctx.userId ? scopeFilter({ userId: ctx.userId, teamUserIds: ctx.teamUserIds }, scope, ownerColumn) : sql`false`;
-
 // Database clock on purpose: the app clock may drift from the stored timestamps.
+// weekAgo uses the current owner_id, so under own/team scope a record reassigned this week is counted by its current owner.
 const weekAgoCount = (t: typeof companies | typeof people) =>
   sql<number>`count(*) filter (where ${t.createdAt} <= now() - interval '7 days' and (${t.archivedAt} is null or ${t.archivedAt} > now() - interval '7 days'))::int`;
 

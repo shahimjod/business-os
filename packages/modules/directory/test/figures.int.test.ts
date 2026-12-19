@@ -90,6 +90,12 @@ describe("getDirectoryFigures", () => {
     expect(f).toEqual({ companies: { now: 1, weekAgo: 0 }, people: { now: 1, weekAgo: 0 } });
   });
 
+  it("scope team counts the caller's and teammates' records", async () => {
+    const grants = [{ permission: "directory.company.read", scope: "team" as const }, { permission: "directory.person.read", scope: "team" as const }];
+    // teammate = fig-owner: Today, Old, Archived 3d ago (weekAgo) + member's own company; both people.
+    expect(await getDirectoryFigures({ ...member, grants, teamUserIds: ["fig-owner"] })).toEqual({ companies: { now: 3, weekAgo: 2 }, people: { now: 2, weekAgo: 0 } });
+  });
+
   it("returns null per figure without the read permission", async () => {
     expect(await getDirectoryFigures(nobody)).toEqual({ companies: null, people: null });
     const f = await getDirectoryFigures({ ...admin, grants: [{ permission: "directory.person.read", scope: "all" }] });
