@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Directory backend (#13): `companies` and `people` tables with forced RLS and composite tenant FK (migrations 0013, 0014 backfills Member/Viewer grants for existing organizations), `@orbit/module-directory` service (list/search/cursor pagination, get, create, update, archive/restore, change owner) with Own/Team/All scopes, audit and events. Screens follow (Hinan).
 - Staging deployment: production Docker image, Compose stack with Caddy HTTPS, Postgres role init, GitHub Actions deploy from `develop` to a free Oracle VM via a forced-command `deploy.sh`; `docs/deploy/STAGING_SETUP.md`, `docs/deploy/RUNBOOK.md`.
 - Team process: `AGENTS.md`, `docs/team/*`, PR/issue templates, CODEOWNERS; GitHub repo, labels, milestones, issues, Projects board.
 

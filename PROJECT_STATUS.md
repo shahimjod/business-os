@@ -47,7 +47,7 @@ _2026-12-19:_ pre-staging integration (`chore/pre-staging`: #3 rate limiting, #4
 ## Resume checkpoint — end of 2026-12-19
 
 - `develop` = b30831d (PR #27: #3 rate limiting, #4 hardening, staging deploy files; migrations 0011, 0012). #3/#4 closed. Follow-ups #26.
-- In progress: Directory D1–D3 engineer lane, branch `feature/directory-core` in an agent worktree under `.claude/worktrees/` (migrations 0013/0014, `@orbit/module-directory`). Next: security review → merge → create H1–H3 issues for Hinan (plan `docs/superpowers/plans/2026-12-19-directory.md`).
+- Directory D1–D3 done (migrations 0013/0014, `@orbit/module-directory`), security-reviewed; merged via PR. Next: H1–H3 issues for Hinan (plan `docs/superpowers/plans/2026-12-19-directory.md`).
 - PR #23 (Hinan, #16): code approved on re-review; waiting for him to fill the PR description, then merge after CI.
 - Ashiq: #25 (no Docker on his PC — no-DB tasks only). Razeen: #17 then #21. #6 on hold.
 - Staging server postponed until the Technical Lead creates Oracle/DuckDNS/Brevo accounts; then GitHub secrets per `docs/deploy/RUNBOOK.md` and first deploy.
