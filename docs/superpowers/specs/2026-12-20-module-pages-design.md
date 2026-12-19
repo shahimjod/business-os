@@ -1,6 +1,6 @@
 # Module pages: Zoho-style structure, Orbit look (design)
 
-Status: draft for Technical Lead approval (2026-12-20).
+Status: **approved** by the Technical Lead (2026-12-20).
 Builds on: `docs/design/directory-screens.md` (Directory spec, H1–H3), `docs/research/2026-12-20-competitor-reviews.md` (§4, §7.3), `docs/research/2026-12-20-engineering-best-practices.md` (gaps G-list).
 
 ## 1. Intent

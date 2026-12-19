@@ -1,7 +1,7 @@
 # Directory screens: design spec (H1–H3)
 
 Issues: #31 (companies list), #32 (company page), #33 (people). Backend: `@orbit/module-directory` (merged in #29).
-> **2026-12-20:** §2 is extended and §4 is replaced by [`docs/superpowers/specs/2026-12-20-module-pages-design.md`](../superpowers/specs/2026-12-20-module-pages-design.md) (Zoho-style list and record pages, pending Technical Lead approval). Mockup: [`orbit-ui-mockup-v3.html`](orbit-ui-mockup-v3.html).
+> **2026-12-20:** §2 is extended and §4 is replaced by [`docs/superpowers/specs/2026-12-20-module-pages-design.md`](../superpowers/specs/2026-12-20-module-pages-design.md) (Zoho-style list and record pages, approved 2026-12-20). Mockup: [`orbit-ui-mockup-v3.html`](orbit-ui-mockup-v3.html).
 Visual mockup: [`orbit-ui-mockup-v2.html`](orbit-ui-mockup-v2.html) (Home + company page; follows the OS light/dark setting). The list layout is in §2 below and the older [`directory-mockup.html`](directory-mockup.html) (list frames only; its sidebar, tabs and record page are outdated). **Revised 2026-12-20** to the approved "unslop" direction (labeled sidebar, record page grid and activity timeline); where the mockup and this text differ, this text wins.
 
 This spec applies the existing "calm density" design system (`docs/specs/2026-12-16-business-os-design.md` §6.8, `packages/ui/src/tokens.css`). It adds no new colors, fonts or components. Build every screen from `@orbit/ui` and the settings pages' patterns. Use tokens only: no raw hex, no new font sizes.
