@@ -4,8 +4,11 @@
 set -eu
 : "${ORBIT_OWNER_PASSWORD:?}" "${ORBIT_APP_PASSWORD:?}" "${ORBIT_WORKER_PASSWORD:?}"
 
-psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
-  -v owner_pw="$ORBIT_OWNER_PASSWORD" -v app_pw="$ORBIT_APP_PASSWORD" -v worker_pw="$ORBIT_WORKER_PASSWORD" <<'SQL'
+# Passwords are read inside psql from the environment (backtick \set), so they never appear in process argv.
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<'SQL'
+\set owner_pw `printf %s "$ORBIT_OWNER_PASSWORD"`
+\set app_pw `printf %s "$ORBIT_APP_PASSWORD"`
+\set worker_pw `printf %s "$ORBIT_WORKER_PASSWORD"`
 CREATE ROLE orbit_owner LOGIN PASSWORD :'owner_pw';
 CREATE ROLE orbit_app LOGIN PASSWORD :'app_pw' NOSUPERUSER NOBYPASSRLS;
 -- cross-tenant system process: DML only, never table owner

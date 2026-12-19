@@ -4,9 +4,9 @@
 
 Push to `develop` runs `.github/workflows/deploy-staging.yml`:
 
-1. `check` skips everything when the `STAGING_HOST` secret is empty (harmless until the server exists).
+1. `check` skips everything when the `STAGING_HOST` secret is empty (harmless until the server exists) or when the ref is not `develop`.
 2. `image` builds `docker/prod/Dockerfile` for `linux/arm64` (QEMU) and pushes `ghcr.io/shahimjod/business-os:<commit SHA>` and `:staging`.
-3. `deploy` writes a `.env` from GitHub secrets (mode 600), copies it with `compose.staging.yml`, `Caddyfile` and `init-roles.sh` to `/opt/orbit/` over SSH, then runs `pull`, `run --rm migrate`, `up -d web worker caddy`.
+3. `deploy` writes a `.env` from GitHub secrets, packs it with `compose.staging.yml`, `Caddyfile` and `init-roles.sh` into a tar stream and pipes it over SSH to the forced command `/opt/orbit/deploy.sh`. That script (installed by the admin, never by the workflow) validates the bundle (exact file list, regular files only, image name, 40-hex commit tag, `compose config`), installs it into `/opt/orbit/` with umask 077, then runs `pull`, `run --rm migrate`, `up -d web worker caddy`. The deploy key can run nothing else.
 
 One image runs three roles (`web`, `worker`, `migrate`); the compose file sets the command. Only Caddy publishes ports (80/443). Postgres is reachable only inside the compose network.
 
@@ -40,9 +40,14 @@ sudo apt-get install -y iptables-persistent && sudo netfilter-persistent save
 # (also keep the VCN security list ingress rules for 80 and 443 from STAGING_SETUP.md)
 
 sudo mkdir -p /opt/orbit && sudo chown "$USER": /opt/orbit
+# Install the fixed deploy script (from a checkout of this repo; re-copy it by hand when it changes)
+install -m 755 docker/prod/deploy.sh /opt/orbit/deploy.sh
+# Restrict the deploy key: one line in ~/.ssh/authorized_keys (public key of STAGING_SSH_KEY)
+#   restrict,command="/opt/orbit/deploy.sh" ssh-ed25519 AAAA... orbit-staging
 
-# Pull access to the private image: classic PAT with only read:packages
-echo "<read-only PAT>" | docker login ghcr.io -u shahimjod --password-stdin
+# Pull access to the private image: PAT with only read:packages. A classic token reads ALL the user's packages;
+# prefer a fine-grained token if GHCR supports it, otherwise accept this.
+read -rs PAT && printf '%s' "$PAT" | docker login ghcr.io -u shahimjod --password-stdin; unset PAT
 ```
 
 Then add the secrets and run the workflow (Actions -> Deploy staging -> Run workflow). The first run builds the image (slow under QEMU, later runs use the cache).
@@ -63,10 +68,10 @@ The next push to `develop` redeploys the newest SHA. Migrations are not reverted
 
 ```sh
 # /etc/cron.d/orbit-backup  (daily 03:00, keep 14 days)
-0 3 * * * ubuntu cd /opt/orbit && docker compose -f compose.staging.yml --env-file .env exec -T postgres pg_dump -U postgres -Fc orbit > /opt/orbit/backups/orbit-$(date +\%F).dump && find /opt/orbit/backups -name '*.dump' -mtime +14 -delete
+0 3 * * * ubuntu umask 077 && cd /opt/orbit && docker compose -f compose.staging.yml --env-file .env exec -T postgres pg_dump -U postgres -Fc orbit > /opt/orbit/backups/orbit-$(date +\%F).dump && find /opt/orbit/backups -name '*.dump' -mtime +14 -delete
 ```
 
-Create the folder first: `mkdir -p /opt/orbit/backups`. Copy dumps off the VM too (the free VM can be reclaimed). Restore: `pg_restore -U postgres -d orbit --clean --if-exists < file.dump` through `docker compose exec -T postgres`.
+Create the folder first: `mkdir -m 700 -p /opt/orbit/backups`. Copy dumps off the VM too (the free VM can be reclaimed); off-site copies must be encrypted first (`age` or `gpg`), as dumps hold all user data. Restore: `pg_restore -U postgres -d orbit --clean --if-exists < file.dump` through `docker compose exec -T postgres`.
 
 ## Move to paid hosting
 
@@ -78,4 +83,6 @@ Create the folder first: `mkdir -p /opt/orbit/backups`. Copy dumps off the VM to
 
 ## Known limits
 
+- Every collaborator with write access to the repository can read the repository secrets (a workflow can print them). Staging must never hold real customer data. Rotate all secrets when a collaborator leaves.
+- `deploy.sh` changes are not deployed by the workflow; re-install it manually.
 The image is large (about 2 GB: dev dependencies are needed for `tsx` and the build). Worker has no health check (no port); Docker restarts it on crash.

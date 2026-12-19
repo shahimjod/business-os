@@ -26,7 +26,8 @@ jobs:
         env:
           STAGING_HOST: ${{ secrets.STAGING_HOST }}
         run: |
-          if [ -n "$STAGING_HOST" ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"; else echo "enabled=false" >> "$GITHUB_OUTPUT"; echo "STAGING_HOST not set: skipping deploy"; fi
+          # Only the develop branch may deploy (blocks workflow_dispatch from other branches).
+          if [ -n "$STAGING_HOST" ] && [ "$GITHUB_REF" = "refs/heads/develop" ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"; else echo "enabled=false" >> "$GITHUB_OUTPUT"; echo "STAGING_HOST not set or ref is not develop: skipping deploy"; fi
 
   image:
     needs: check
@@ -95,7 +96,11 @@ jobs:
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
         run: |
           umask 077
-          q() { printf "%s='%s'\n" "$1" "$2"; }
+          q() {
+            case "$2" in *"'"*) echo "value for $1 contains a single quote" >&2; exit 1;; esac
+            [ "$(printf %s "$2" | wc -l)" -eq 0 ] || { echo "value for $1 contains a newline" >&2; exit 1; }
+            printf "%s='%s'\n" "$1" "$2"
+          }
           {
             q ORBIT_IMAGE "$IMAGE"
             q ORBIT_TAG "$GITHUB_SHA"
@@ -117,23 +122,18 @@ jobs:
             q SMTP_USER "$SMTP_USER"
             q SMTP_PASSWORD "$SMTP_PASSWORD"
             q MAIL_FROM "$MAIL_FROM"
-          } > "$RUNNER_TEMP/orbit.env"
+          } > "$RUNNER_TEMP/.env"
 
-      - name: Copy files and deploy
+      # The deploy key is restricted on the server to /opt/orbit/deploy.sh (authorized_keys `restrict,command=`).
+      # The workflow can only stream this bundle to it; it cannot run other commands.
+      - name: Send bundle to server
         env:
           HOST: ${{ secrets.STAGING_HOST }}
           USER_NAME: ${{ secrets.STAGING_USER }}
         run: |
           set -eu
-          SSH="ssh -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
           umask 077
-          scp -i "$HOME/.ssh/id_deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            docker/prod/compose.staging.yml docker/prod/Caddyfile docker/prod/init-roles.sh "$RUNNER_TEMP/orbit.env" \
-            "$USER_NAME@$HOST:/opt/orbit/"
-          $SSH "$USER_NAME@$HOST" 'set -eu; cd /opt/orbit; mv orbit.env .env; chmod 600 .env
-            DC="docker compose -f compose.staging.yml --env-file .env"
-            $DC pull web worker migrate caddy postgres
-            $DC run --rm migrate
-            $DC up -d web worker caddy
-            docker image prune -f >/dev/null'
-          rm -f "$RUNNER_TEMP/orbit.env" "$HOME/.ssh/id_deploy"
+          cp docker/prod/compose.staging.yml docker/prod/Caddyfile docker/prod/init-roles.sh "$RUNNER_TEMP/"
+          tar -c -f - -C "$RUNNER_TEMP" .env compose.staging.yml Caddyfile init-roles.sh \
+            | ssh -T -i "$HOME/.ssh/id_deploy" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$USER_NAME@$HOST"
+          rm -f "$RUNNER_TEMP/.env" "$HOME/.ssh/id_deploy"
