@@ -2,7 +2,9 @@ import Link from "next/link";
 import { CheckCircle2, Circle } from "lucide-react";
 import { en, t, type MessageKey } from "@orbit/core/i18n";
 import { Avatar, AvatarFallback, EmptyState, focusRing } from "@orbit/ui";
-import { CHECKLIST, getHomeData, initials } from "@/lib/home";
+import { getDirectoryFigures } from "@orbit/module-directory/figures";
+import { getMemberFigures } from "@orbit/module-org/member-figures";
+import { CHECKLIST, formatDelta, getHomeData, initials } from "@/lib/home";
 import { getRequestContext } from "@/lib/request-context";
 import { trialDaysLeft } from "@/lib/trial";
 
@@ -16,11 +18,26 @@ const activityKey = (action: string): MessageKey | null => {
 
 export default async function HomePage() {
   const ctx = await getRequestContext();
-  const { org, activity, done } = await getHomeData(ctx);
+  const [{ org, activity, done }, dir, members] = await Promise.all([
+    getHomeData(ctx),
+    getDirectoryFigures(ctx),
+    getMemberFigures(ctx),
+  ]);
+  const numFmt = new Intl.NumberFormat("en-GB");
+  const figures = [
+    { key: "companies", f: dir?.companies ?? null },
+    { key: "people", f: dir?.people ?? null },
+    { key: "members", f: members },
+  ] as const;
+  const shown = figures.filter((x) => x.f !== null);
   const now = new Date();
-  const daysLeft = org.status === "trial" ? trialDaysLeft(org.trialEndsAt, now) : null;
+  const daysLeft =
+    org.status === "trial" ? trialDaysLeft(org.trialEndsAt, now) : null;
   const dateFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
-  const timeFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+  const timeFmt = new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
   const doneCount = CHECKLIST.filter((c) => done[c.key]).length;
 
   return (
@@ -29,15 +46,62 @@ export default async function HomePage() {
         <h1 className="text-xl font-semibold">{t("home.title")}</h1>
         {daysLeft !== null && (
           <p className="text-sm text-text-muted">
-            {daysLeft > 0 ? t("home.trial.line", { date: dateFmt.format(org.trialEndsAt!), count: daysLeft }) : t("home.trial.ended")}
+            {daysLeft > 0
+              ? t("home.trial.line", {
+                  date: dateFmt.format(org.trialEndsAt!),
+                  count: daysLeft,
+                })
+              : t("home.trial.ended")}
           </p>
         )}
       </div>
 
-      <div className={activity ? "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]" : "grid items-start gap-4 lg:grid-cols-2"}>
+      {shown.length > 0 && (
+        <div
+          role="group"
+          aria-label={t("home.figures")}
+          className="overflow-hidden rounded-lg border border-border bg-surface-1"
+        >
+          <dl className="grid sm:grid-flow-col sm:auto-cols-fr">
+            {shown.map(({ key, f }, i) => {
+              const delta = formatDelta(f!.now, f!.weekAgo);
+              return (
+                <div
+                  key={key}
+                  className={`px-4 py-3.5 text-sm ${i > 0 ? "border-t border-border sm:border-t-0 sm:border-l" : ""}`}
+                >
+                  <dt className="text-text-muted">
+                    {t(`home.figures.${key}`)}
+                  </dt>
+                  <dd className="mt-1 text-xl font-medium tabular-nums">
+                    {numFmt.format(f!.now)}
+                  </dd>
+                  <dd className="mt-0.5 text-xs text-text-muted tabular-nums">
+                    {t(delta.key, { n: numFmt.format(delta.n ?? 0) })}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </div>
+      )}
+
+      <div
+        className={
+          activity
+            ? "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]"
+            : "grid items-start gap-4 lg:grid-cols-2"
+        }
+      >
         {activity && (
-          <section aria-labelledby="activity-heading" className="rounded-(--radius-md) border border-border bg-surface-1">
-            <h2 id="activity-heading" className="flex h-11 items-center px-4 text-sm font-medium">
+          <section
+            aria-labelledby="activity-heading"
+            className="rounded-(--radius-md) border border-border bg-surface-1"
+          >
+            <h2
+              id="activity-heading"
+              className="flex h-11 items-center px-4 text-sm font-medium"
+            >
               {t("home.activity")}
             </h2>
             {activity.length ? (
@@ -46,12 +110,27 @@ export default async function HomePage() {
                   const actor = a.actorName ?? t("activity.someone");
                   const key = activityKey(a.action);
                   return (
-                    <li key={a.id} className="flex h-11 items-center gap-3 border-t border-border px-4 text-sm">
-                      <Avatar aria-hidden className="size-6 rounded-(--radius-sm)">
-                        <AvatarFallback className="text-xs">{initials(actor)}</AvatarFallback>
+                    <li
+                      key={a.id}
+                      className="flex h-11 items-center gap-3 border-t border-border px-4 text-sm"
+                    >
+                      <Avatar
+                        aria-hidden
+                        className="size-6 rounded-(--radius-sm)"
+                      >
+                        <AvatarFallback className="text-xs">
+                          {initials(actor)}
+                        </AvatarFallback>
                       </Avatar>
-                      <span className="min-w-0 truncate">{key ? t(key, { actor }) : t("activity.unknown", { actor, action: a.action })}</span>
-                      <time dateTime={a.createdAt.toISOString()} className="ml-auto shrink-0 text-xs text-text-muted tabular-nums">
+                      <span className="min-w-0 truncate">
+                        {key
+                          ? t(key, { actor })
+                          : t("activity.unknown", { actor, action: a.action })}
+                      </span>
+                      <time
+                        dateTime={a.createdAt.toISOString()}
+                        className="ml-auto shrink-0 text-xs text-text-muted tabular-nums"
+                      >
                         {timeFmt.format(a.createdAt)}
                       </time>
                     </li>
@@ -60,19 +139,30 @@ export default async function HomePage() {
               </ol>
             ) : (
               <div className="border-t border-border">
-                <EmptyState title={t("home.activity.empty")} description={t("home.activity.emptyBody")} />
+                <EmptyState
+                  title={t("home.activity.empty")}
+                  description={t("home.activity.emptyBody")}
+                />
               </div>
             )}
           </section>
         )}
 
-        <section aria-labelledby="checklist-heading" className="rounded-(--radius-md) border border-border bg-surface-1">
+        <section
+          aria-labelledby="checklist-heading"
+          className="rounded-(--radius-md) border border-border bg-surface-1"
+        >
           <div className="px-4 py-3">
             <div className="flex items-baseline">
               <h2 id="checklist-heading" className="text-sm font-medium">
                 {t("home.checklist")}
               </h2>
-              <span className="ml-auto text-sm text-text-muted tabular-nums">{t("home.checklist.progress", { done: doneCount, total: CHECKLIST.length })}</span>
+              <span className="ml-auto text-sm text-text-muted tabular-nums">
+                {t("home.checklist.progress", {
+                  done: doneCount,
+                  total: CHECKLIST.length,
+                })}
+              </span>
             </div>
             <div
               role="progressbar"
@@ -82,7 +172,10 @@ export default async function HomePage() {
               aria-valuenow={doneCount}
               className="mt-2.5 h-1 overflow-hidden rounded-full bg-surface-2"
             >
-              <div className="h-full rounded-full bg-accent" style={{ width: `${(doneCount / CHECKLIST.length) * 100}%` }} />
+              <div
+                className="h-full rounded-full bg-accent"
+                style={{ width: `${(doneCount / CHECKLIST.length) * 100}%` }}
+              />
             </div>
           </div>
           <ul>
@@ -93,15 +186,28 @@ export default async function HomePage() {
                 <li key={c.key} className="border-t border-border text-sm">
                   {isDone ? (
                     <span className="flex h-10 items-center gap-3 px-4 text-text-muted">
-                      <CheckCircle2 aria-hidden className="size-4 shrink-0 text-success" />
+                      <CheckCircle2
+                        aria-hidden
+                        className="size-4 shrink-0 text-success"
+                      />
                       {label}
-                      <span className="sr-only">({t("home.checklist.done")})</span>
+                      <span className="sr-only">
+                        ({t("home.checklist.done")})
+                      </span>
                     </span>
                   ) : (
-                    <Link href={c.href} className={`orbit-transition flex h-10 items-center gap-3 px-4 hover:bg-surface-2 ${focusRing}`}>
-                      <Circle aria-hidden className="size-4 shrink-0 text-text-muted" />
+                    <Link
+                      href={c.href}
+                      className={`orbit-transition flex h-10 items-center gap-3 px-4 hover:bg-surface-2 ${focusRing}`}
+                    >
+                      <Circle
+                        aria-hidden
+                        className="size-4 shrink-0 text-text-muted"
+                      />
                       {label}
-                      <span className="sr-only">({t("home.checklist.todo")})</span>
+                      <span className="sr-only">
+                        ({t("home.checklist.todo")})
+                      </span>
                     </Link>
                   )}
                 </li>

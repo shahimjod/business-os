@@ -1,6 +1,7 @@
 import { desc, eq, inArray } from "drizzle-orm";
 import { auditLog, tenants, user } from "@orbit/db";
 import { can, withTenant, type RequestContext } from "@orbit/core";
+import type { MessageKey } from "@orbit/core/i18n";
 
 export const CHECKLIST = [
   { key: "profile", action: "tenant.updated", href: "/settings/organization" },
@@ -14,6 +15,14 @@ export function initials(name: string): string {
   if (!words.length) return "?";
   const first = (w: string) => [...w][0]!.toUpperCase();
   return words.length === 1 ? first(words[0]!) : first(words[0]!) + first(words.at(-1)!);
+}
+
+/** Week-over-week delta line for a figure; `n` is the absolute change. */
+export function formatDelta(now: number, weekAgo: number): { key: MessageKey; n?: number } {
+  const d = now - weekAgo;
+  if (d > 0) return { key: "home.figures.up", n: d };
+  if (d < 0) return { key: "home.figures.down", n: -d };
+  return { key: "home.figures.same" };
 }
 
 export type HomeData = {
