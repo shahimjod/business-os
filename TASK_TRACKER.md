@@ -38,7 +38,7 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 
 ## Current work (2026-12-20)
 
-- UI direction "unslop" approved (DECISIONS 2026-12-20): labeled 232px sidebar replaces the rail; Home first, then Directory screens. Spec merged (PR #42); mockup `docs/design/orbit-ui-mockup-v2.html`. Home + shell merged (PR #45, e2e green in CI). Custom fields backend merged (PR #44). Backend: #39 figures/counts, #40 activity timeline (security review). Hinan resumed #31 (adds a Directory group to `navRegistry`). Ashiq: PR #41 changes requested, then #43. Razeen: PR #35 changes requested, then #17, then #36.
+- UI direction "unslop" approved (DECISIONS 2026-12-20): labeled 232px sidebar replaces the rail; Home first, then Directory screens. Spec merged (PR #42); mockup `docs/design/orbit-ui-mockup-v2.html`. Home + shell merged (PR #45, e2e green in CI). Custom fields backend merged (PR #44). Backend (plan `docs/superpowers/plans/2026-12-20-home-figures-and-timeline.md`): #39 figures/counts done (task + security review approve), PR open; #40 activity timeline next (new permission `org.audit.values`, migration 0016, security review). Hinan resumed #31 (adds a Directory group to `navRegistry`). Ashiq: PR #41 changes requested, then #43. Razeen: PR #35 changes requested, then #17, then #36.
 - Custom fields F1+F2 done (security review approve after 1 Important + 4 Minor fixed, re-review approve); merged via PR. #36 (Razeen) and #43 (Ashiq) unblocked on the backend side.
 
 - Directory: backend merged (#29, migrations 0013/0014); web dependency (#30); design spec + mockup `docs/design/directory-screens.md` (#34, adds `DataTable` `footer`). Screens #31 → #32 → #33 assigned to Hinan.
