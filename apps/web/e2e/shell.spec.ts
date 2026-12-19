@@ -51,10 +51,10 @@ test("Home: title, trial line, setup progress; axe in light and dark", async ({ 
   await expect(page.getByText(/^Trial ends .+, 14 days left$/)).toBeVisible();
   const figures = page.getByRole("group", { name: "Key figures" });
   for (const [label, n] of [["Companies", "0"], ["People", "0"], ["Members", "1"]]) {
-    await expect(figures.getByRole("term").filter({ hasText: label })).toBeVisible();
-    await expect(figures.locator("dd", { hasText: new RegExp(`^${n}`) }).first()).toBeVisible();
+    const cell = figures.locator("dl > div").filter({ has: page.getByRole("term").filter({ hasText: label }) });
+    await expect(cell.locator("dd").first()).toHaveText(n);
+    if (label === "Companies") await expect(cell).toContainText("Same as last week");
   }
-  await expect(figures.getByText("Same as last week").first()).toBeVisible();
   const progress = page.getByRole("progressbar", { name: "Setup progress" });
   await expect(progress).toHaveAttribute("aria-valuemin", "0");
   await expect(progress).toHaveAttribute("aria-valuemax", "3");
