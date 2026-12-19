@@ -92,6 +92,20 @@
       "when": 1797656250087,
       "tag": "0012_worker_no_auth_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797661225200,
+      "tag": "0013_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797661254605,
+      "tag": "0014_directory_grants",
+      "breakpoints": true
     }
   ]
 }

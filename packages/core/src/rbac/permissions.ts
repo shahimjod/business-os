@@ -37,3 +37,11 @@ registerPermissions("org", [
   "org.currency.manage",
   "org.audit.read",
 ]);
+
+// Directory (companies, people) is core: shared by CRM, Finance, Support, Marketing, Projects.
+// Existing tenants got these grants via migration 0014_directory_grants.
+registerPermissions(
+  "directory",
+  ["directory.company.read", "directory.person.read"],
+  ["company", "person"].flatMap((r) => ["create", "update", "archive"].map((a) => `directory.${r}.${a}`)),
+);
