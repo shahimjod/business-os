@@ -286,3 +286,49 @@ describe("isolation and listing", () => {
     expect(seen).toHaveLength(5);
   });
 });
+
+describe("security review fixes", () => {
+  const g = (...perms: Array<[string, "own" | "team" | "all"]>) => perms.map(([permission, scope]) => ({ permission, scope }));
+
+  it("peopleCount respects person read permission and scope", async () => {
+    const c = await createCompany(m1, { name: "Scoped count" });
+    await createPerson(m1, { firstName: "Mine", companyId: c.id });
+    await createPerson(admin, { firstName: "Not mine", companyId: c.id });
+    const companyOnly = { ...m1, grants: g(["directory.company.read", "all"]) };
+    expect((await getCompany(companyOnly, { id: c.id })).peopleCount).toBeNull();
+    const ownPeople = { ...m1, grants: g(["directory.company.read", "all"], ["directory.person.read", "own"]) };
+    expect((await getCompany(ownPeople, { id: c.id })).peopleCount).toBe(1);
+    expect((await getCompany(admin, { id: c.id })).peopleCount).toBe(2);
+  });
+
+  it("companyName is null without company read permission or when the company is out of scope", async () => {
+    const c = await createCompany(admin, { name: "Named Co" });
+    const p = await createPerson(admin, { firstName: "Named", companyId: c.id });
+    const personOnly = { ...m1, grants: g(["directory.person.read", "all"]) };
+    expect((await getPerson(personOnly, { id: p.id })).companyName).toBeNull();
+    const ownCompanies = { ...m1, grants: g(["directory.person.read", "all"], ["directory.company.read", "own"]) };
+    expect((await getPerson(ownCompanies, { id: p.id })).companyName).toBeNull();
+    expect((await getPerson(admin, { id: p.id })).companyName).toBe("Named Co");
+  });
+
+  it("linking a person requires the company to be in the caller's company read scope", async () => {
+    const ownRole = { ...m2, grants: g(["directory.*", "own"]) };
+    const foreignToCaller = await createCompany(m1, { name: "Not linkable" });
+    await expect(createPerson(ownRole, { firstName: "X", companyId: foreignToCaller.id })).rejects.toBeInstanceOf(ValidationError);
+    const p = await createPerson(ownRole, { firstName: "Y" });
+    await expect(updatePerson(ownRole, { id: p.id, companyId: foreignToCaller.id })).rejects.toBeInstanceOf(ValidationError);
+    const mine = await createCompany(ownRole, { name: "Linkable" });
+    expect((await updatePerson(ownRole, { id: p.id, companyId: mine.id })).companyId).toBe(mine.id);
+  });
+
+  it("customFields is limited to 16 KiB of JSON", async () => {
+    const big = { notes: "x".repeat(16_384) };
+    await expect(createCompany(m1, { name: "Big", customFields: big })).rejects.toThrow(/16384/);
+    await expect(createPerson(m1, { firstName: "Big", customFields: big })).rejects.toBeInstanceOf(ValidationError);
+    expect((await createCompany(m1, { name: "Small", customFields: { notes: "x".repeat(100) } })).customFields).toEqual({ notes: "x".repeat(100) });
+  });
+});
+
+it("customFields that JSON cannot encode fail validation instead of throwing", async () => {
+  await expect(createCompany(m1, { name: "Bigint", customFields: { n: 1n } })).rejects.toBeInstanceOf(ValidationError);
+});

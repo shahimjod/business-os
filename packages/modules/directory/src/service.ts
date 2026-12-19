@@ -1,6 +1,7 @@
 import { and, count, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
 import { companies, memberships, people } from "@orbit/db";
 import {
+  can,
   ConflictError,
   defineMutation,
   defineQuery,
@@ -65,11 +66,20 @@ function decodeCursor(cursor: string, n: number): string[] {
   throw invalid("cursor", "invalid cursor");
 }
 
-async function assertCompanyInTenant(tx: AppTx, companyId: string | null | undefined): Promise<void> {
-  if (!companyId) return;
-  // RLS hides other tenants' companies, so a foreign id is simply not found.
-  const [c] = await tx.select({ id: companies.id }).from(companies).where(eq(companies.id, companyId));
-  if (!c) throw invalid("companyId", "unknown company");
+/** Name of a company the caller may read (RLS + company read scope), else null. */
+async function readableCompany(tx: AppTx, ctx: RequestContext, companyId: string): Promise<{ name: string } | null> {
+  const scope = can(ctx.grants, "directory.company.read");
+  if (!scope) return null;
+  const [c] = await tx
+    .select({ name: companies.name })
+    .from(companies)
+    .where(and(eq(companies.id, companyId), visible(ctx, scope, companies.ownerId)));
+  return c ?? null;
+}
+
+/** A person may only link to a company the caller can read; the composite FK (0013) is the cross-tenant backstop. */
+async function assertLinkableCompany(tx: AppTx, ctx: RequestContext, companyId: string | null | undefined): Promise<void> {
+  if (companyId && !(await readableCompany(tx, ctx, companyId))) throw invalid("companyId", "unknown company");
 }
 
 /** archive / restore / set owner / scoped load: identical for companies and people. */
@@ -184,11 +194,13 @@ export const getCompany = defineQuery({
   input: idInput,
   run: async ({ tx, ctx, input, scope }) => {
     const row = await company.load(tx, ctx, scope, input.id);
-    // Counts all active people at the company in this tenant, independent of the caller's person scope.
+    // Active people the caller may read; null without directory.person.read.
+    const personScope = can(ctx.grants, "directory.person.read");
+    if (!personScope) return { ...row, peopleCount: null };
     const [c] = await tx
       .select({ n: count() })
       .from(people)
-      .where(and(eq(people.companyId, input.id), isNull(people.archivedAt)));
+      .where(and(eq(people.companyId, input.id), isNull(people.archivedAt), visible(ctx, personScope, people.ownerId)));
     return { ...row, peopleCount: c?.n ?? 0 };
   },
 });
@@ -274,9 +286,7 @@ export const getPerson = defineQuery({
   input: idInput,
   run: async ({ tx, ctx, input, scope }) => {
     const row = await person.load(tx, ctx, scope, input.id);
-    const [c] = row.companyId
-      ? await tx.select({ name: companies.name }).from(companies).where(eq(companies.id, row.companyId))
-      : [];
+    const c = row.companyId ? await readableCompany(tx, ctx, row.companyId) : null;
     return { ...row, companyName: c?.name ?? null };
   },
 });
@@ -286,7 +296,7 @@ export const createPerson = defineMutation({
   permission: "directory.person.create",
   input: createPersonInput,
   run: async ({ tx, ctx, input, emit, audit }) => {
-    await assertCompanyInTenant(tx, input.companyId);
+    await assertLinkableCompany(tx, ctx, input.companyId);
     const [row] = await tx
       .insert(people)
       .values({ ...input, tenantId: ctx.tenantId, ownerId: actor(ctx) })
@@ -308,7 +318,7 @@ export const updatePerson = defineMutation({
     const patch = defined(rest);
     const changed = Object.keys(patch);
     if (!changed.length) return before;
-    await assertCompanyInTenant(tx, patch.companyId);
+    await assertLinkableCompany(tx, ctx, patch.companyId);
     const after = await person.write(tx, id, patch);
     audit({ action: "person.updated", entityType: "person", entityId: id, before, after });
     emit(DIRECTORY_PERSON_UPDATED, { tenantId: ctx.tenantId, personId: id, changed });

@@ -31,7 +31,18 @@ const addressSchema = z.object({
 });
 
 // Passed through untouched until custom-field validation lands (#12).
-const customFields = z.record(z.string(), z.unknown());
+const CUSTOM_FIELDS_MAX = 16_384;
+/** null for values JSON cannot encode (bigint, cycles): those fail validation instead of throwing. */
+const jsonLength = (v: unknown): number | null => {
+  try {
+    return JSON.stringify(v).length;
+  } catch {
+    return null;
+  }
+};
+const customFields = z
+  .record(z.string(), z.unknown())
+  .refine((v) => (jsonLength(v) ?? Infinity) <= CUSTOM_FIELDS_MAX, `custom fields must be at most ${CUSTOM_FIELDS_MAX} characters of JSON`);
 
 const companyFields = {
   name,
