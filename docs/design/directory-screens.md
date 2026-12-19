@@ -42,7 +42,7 @@ This spec applies the existing "calm density" design system (`docs/specs/2026-12
 **Table.** `DataTable` with:
 - `caption="Companies"` (screen readers only).
 - No sorting: the backend orders by name. Pass `sort={null}` and a no-op `onSortChange`, and set `enableSorting: false` on columns.
-- Cursor paging: pass `page={1}`, `pageSize={Math.max(rows.length, 1)}`, `total={rows.length}`, and a `footer` (new prop added for this): left `Showing {n} companies`, right a secondary **Load more** button only when `nextCursor` is not null. While loading the next page the button shows "Loading…" and is disabled.
+- Cursor paging: pass `page={1}`, `pageSize={Math.max(rows.length, 1)}`, `total={rows.length}`, and a `footer` (new prop added for this): left `<span aria-live="polite">Showing {n} companies</span>`, right a secondary **Load more** button only when `nextCursor` is not null. Pass `footer={null}` when there are no rows (the empty state is enough). While loading the next page the button shows "Loading…" and is disabled. **Do not** set the table's `loading` prop while loading more: it replaces the rows already on screen with skeletons.
 
 | Column | Content | Style |
 |---|---|---|
@@ -68,7 +68,7 @@ Do not make the whole row clickable. The name link is the target, so keyboard an
 | Search has no match | No companies match "{q}" | Check the spelling, or search by website domain. | secondary **Clear search** |
 | Only archived exist, toggle off | No active companies | Turn on "Show archived" to see archived ones. | none |
 
-**Loading.** Add `loading.tsx` next to each `page.tsx` that renders the header plus `DataTable loading` (skeleton rows), so the layout does not jump.
+**Loading.** Add `loading.tsx` next to each `page.tsx` that renders the header plus `DataTable loading` with `pageSize={5}`, `total={0}` and `footer={null}` (five skeleton rows), so the layout does not jump.
 
 ## 3. New record dialog
 
