@@ -11,7 +11,14 @@ test("sign up, verify, land on Home, navigate with the command palette", async (
   const res = await page.goto("/signup");
   const h = res!.headers();
   expect.soft(h["x-frame-options"]).toBe("DENY");
-  expect.soft(h["content-security-policy"]).toBe("frame-ancestors 'none'");
+  const csp = h["content-security-policy"]?.split("; ") ?? [];
+  for (const d of ["default-src 'self'", "frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'", "form-action 'self'"]) {
+    expect.soft(csp).toContain(d);
+  }
+  if (process.env.E2E_PROD === "1") {
+    expect.soft(csp).toContain("script-src 'self' 'unsafe-inline'"); // no 'unsafe-eval' in the production build
+    expect.soft(h["strict-transport-security"]).toBe("max-age=31536000; includeSubDomains");
+  }
   expect.soft(h["referrer-policy"]).toBe("no-referrer");
   expect.soft(h["x-content-type-options"]).toBe("nosniff");
   await expectNoSeriousA11yViolations(page);
