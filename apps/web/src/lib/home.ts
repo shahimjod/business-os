@@ -8,6 +8,14 @@ export const CHECKLIST = [
   { key: "taxRate", action: "tax_rate.created", href: "/settings/tax-rates" },
 ] as const;
 
+/** Avatar initials: first letters of the first and last words ("Ada Lovelace" gives "AL"). */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "?";
+  const first = (w: string) => [...w][0]!.toUpperCase();
+  return words.length === 1 ? first(words[0]!) : first(words[0]!) + first(words.at(-1)!);
+}
+
 export type HomeData = {
   org: { name: string; trialEndsAt: Date | null; status: string };
   /** null when the user lacks org.audit.read. */

@@ -54,6 +54,7 @@ export async function signUpAndLogIn(page: Page, prefix: string): Promise<{ emai
   await fillSignup(page, u);
   await verifyAndLogIn(page, u.email);
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("main")).toContainText(u.orgName);
+  await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Organization: ${u.orgName}` })).toBeVisible();
   return u;
 }

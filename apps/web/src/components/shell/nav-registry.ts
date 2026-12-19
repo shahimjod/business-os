@@ -1,30 +1,70 @@
 import { Home, Settings, type LucideIcon } from "lucide-react";
 import type { MessageKey } from "@orbit/core/i18n";
 
-export type NavItem = { id: string; label: MessageKey; href: string; icon: LucideIcon; permission?: string; activePrefix?: string };
 export type SubNavItem = { label: MessageKey; href: string; permission?: string };
-
-/** Module rail slots. Filtered by permission now; by plan entitlement from Phase 0B. */
-export const navRegistry: NavItem[] = [
-  { id: "home", label: "nav.home", href: "/", icon: Home },
-  { id: "settings", label: "nav.settings", href: "/settings/organization", icon: Settings, permission: "org.settings.read", activePrefix: "/settings" },
-];
+export type NavItem = {
+  id: string;
+  label: MessageKey;
+  href: string;
+  icon: LucideIcon;
+  permission?: string;
+  /** Active for every path under this prefix (default: exact `href`). */
+  activePrefix?: string;
+  /** Optional muted count shown right-aligned. */
+  count?: number;
+  /** Sub-pages shown nested under the item while the user is inside `activePrefix`. */
+  children?: SubNavItem[];
+};
+export type NavGroup = { id: string; label?: MessageKey; items: NavItem[] };
 
 export const settingsNav: SubNavItem[] = [
   { label: "settings.organization", href: "/settings/organization", permission: "org.settings.read" },
   { label: "settings.members", href: "/settings/members", permission: "org.member.read" },
   { label: "settings.teams", href: "/settings/teams", permission: "org.member.read" },
-  { label: "settings.taxRates", href: "/settings/tax-rates", permission: "org.settings.read" },
   { label: "settings.currencies", href: "/settings/currencies", permission: "org.settings.read" },
+  { label: "settings.taxRates", href: "/settings/tax-rates", permission: "org.settings.read" },
+];
+
+/** Sidebar groups. Filtered by permission now; by plan entitlement from Phase 0B. */
+export const navRegistry: NavGroup[] = [
+  { id: "home", items: [{ id: "home", label: "nav.home", href: "/", icon: Home }] },
+  {
+    id: "organization",
+    label: "nav.organization",
+    items: [
+      { id: "settings", label: "nav.settings", href: "/settings/organization", icon: Settings, permission: "org.settings.read", activePrefix: "/settings", children: settingsNav },
+    ],
+  },
 ];
 
 /** Every permission the shell (nav + built-in commands) checks; the server resolves these against the grants. */
 export const SHELL_PERMISSIONS = [
   ...new Set([
-    ...[...navRegistry, ...settingsNav].flatMap((i) => (i.permission ? [i.permission] : [])),
+    ...navRegistry.flatMap((g) => g.items).flatMap((i) => [i, ...(i.children ?? [])]).flatMap((i) => (i.permission ? [i.permission] : [])),
     "org.member.invite",
     "org.team.manage",
   ]),
 ];
 
 export const isAllowed = (permission: string | undefined, allowed: readonly string[]) => !permission || allowed.includes(permission);
+
+/** The groups, items and sub-items the user may see; empty groups are dropped. */
+export const visibleNav = (allowed: readonly string[]): NavGroup[] =>
+  navRegistry
+    .map((g) => ({
+      ...g,
+      items: g.items
+        .filter((i) => isAllowed(i.permission, allowed))
+        .map((i) => (i.children ? { ...i, children: i.children.filter((c) => isAllowed(c.permission, allowed)) } : i)),
+    }))
+    .filter((g) => g.items.length > 0);
+
+/**
+ * Which link of `item` is the current page: a sub-page's href (exact or nested path), "parent" when the user is
+ * inside the item but on no listed sub-page, or null when outside it.
+ */
+export function currentLink(item: NavItem, pathname: string): string | "parent" | null {
+  const inside = item.activePrefix ? pathname.startsWith(item.activePrefix) : pathname === item.href;
+  if (!inside) return null;
+  return item.children?.find((c) => pathname === c.href || pathname.startsWith(`${c.href}/`))?.href ?? "parent";
+}

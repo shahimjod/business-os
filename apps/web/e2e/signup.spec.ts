@@ -28,8 +28,10 @@ test("sign up, verify, land on Home, navigate with the command palette", async (
   await verifyAndLogIn(page, email);
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("main")).toContainText(orgName);
-  await expect(page.getByText("14 days left")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Organization: ${orgName}` })).toBeVisible();
+  await expect(page.getByText(/^Trial ends .+, 14 days left$/)).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Setup progress" })).toHaveAttribute("aria-valuemax", "3");
   await expectNoSeriousA11yViolations(page);
 
   await openPalette(page, "tax");
@@ -37,6 +39,6 @@ test("sign up, verify, land on Home, navigate with the command palette", async (
   await expect(page).toHaveURL(/\/settings\/tax-rates$/);
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await expect(page.getByRole("navigation", { name: "Modules" })).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Open navigation" })).toBeVisible();
 });
