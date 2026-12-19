@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Record activity timeline backend (#40): `getRecordTimeline` for companies and people (newest first, 20 per page, cursor paging); changed field names for every reader, old/new values only with new permission `org.audit.values` (Owner/Admin); migration 0016 adds the `audit_log` entity index.
 - Home figures backend (#39): `getDirectoryFigures` (companies, people) and `getMemberFigures` (active members), each with the count 7 days ago; scope-aware, `null` without the read permission.
 - App shell: one labeled sidebar replaces the icon rail; Home redesigned (title with trial line, "Set up Orbit" checklist with progress bar, compact activity rows with initials) (PR #45).
 - Custom fields backend (#12 part 1): field definitions for companies and people (migration 0015) with 12 simple types, required, select options, ordering, archive/restore; values validated on every Directory write.
