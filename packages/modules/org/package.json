@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./service": "./src/service.ts",
-    "./events": "./src/events.ts"
+    "./events": "./src/events.ts",
+    "./member-figures": "./src/members/figures.ts"
   },
   "scripts": {
     "lint": "eslint src",
