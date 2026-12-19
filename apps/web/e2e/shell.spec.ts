@@ -49,6 +49,12 @@ test("Home: title, trial line, setup progress; axe in light and dark", async ({ 
   const user = await signUpAndLogIn(page, "ShellHome");
   await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
   await expect(page.getByText(/^Trial ends .+, 14 days left$/)).toBeVisible();
+  const figures = page.getByRole("group", { name: "Key figures" });
+  for (const [label, n] of [["Companies", "0"], ["People", "0"], ["Members", "1"]]) {
+    await expect(figures.getByRole("term").filter({ hasText: label })).toBeVisible();
+    await expect(figures.locator("dd", { hasText: new RegExp(`^${n}`) }).first()).toBeVisible();
+  }
+  await expect(figures.getByText("Same as last week").first()).toBeVisible();
   const progress = page.getByRole("progressbar", { name: "Setup progress" });
   await expect(progress).toHaveAttribute("aria-valuemin", "0");
   await expect(progress).toHaveAttribute("aria-valuemax", "3");

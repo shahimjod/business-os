@@ -2,7 +2,9 @@ import Link from "next/link";
 import { CheckCircle2, Circle } from "lucide-react";
 import { en, t, type MessageKey } from "@orbit/core/i18n";
 import { Avatar, AvatarFallback, EmptyState, focusRing } from "@orbit/ui";
-import { CHECKLIST, getHomeData, initials } from "@/lib/home";
+import { getDirectoryFigures } from "@orbit/module-directory/figures";
+import { getMemberFigures } from "@orbit/module-org/member-figures";
+import { CHECKLIST, formatDelta, getHomeData, initials } from "@/lib/home";
 import { getRequestContext } from "@/lib/request-context";
 import { trialDaysLeft } from "@/lib/trial";
 
@@ -16,7 +18,14 @@ const activityKey = (action: string): MessageKey | null => {
 
 export default async function HomePage() {
   const ctx = await getRequestContext();
-  const { org, activity, done } = await getHomeData(ctx);
+  const [{ org, activity, done }, dir, members] = await Promise.all([getHomeData(ctx), getDirectoryFigures(ctx), getMemberFigures(ctx)]);
+  const numFmt = new Intl.NumberFormat("en-GB");
+  const figures = [
+    { key: "companies", f: dir?.companies ?? null },
+    { key: "people", f: dir?.people ?? null },
+    { key: "members", f: members },
+  ] as const;
+  const shown = figures.filter((x) => x.f !== null);
   const now = new Date();
   const daysLeft = org.status === "trial" ? trialDaysLeft(org.trialEndsAt, now) : null;
   const dateFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
@@ -33,6 +42,25 @@ export default async function HomePage() {
           </p>
         )}
       </div>
+
+      {shown.length > 0 && (
+        <dl
+          role="group"
+          aria-label={t("home.figures")}
+          className="grid overflow-hidden rounded-lg border border-border bg-surface-1 sm:grid-flow-col sm:auto-cols-fr"
+        >
+          {shown.map(({ key, f }, i) => {
+            const delta = formatDelta(f!.now, f!.weekAgo);
+            return (
+              <div key={key} className={`px-4 py-3.5 text-sm ${i > 0 ? "border-t border-border sm:border-t-0 sm:border-l" : ""}`}>
+                <dt className="text-text-muted">{t(`home.figures.${key}`)}</dt>
+                <dd className="mt-1 text-xl font-medium tabular-nums">{numFmt.format(f!.now)}</dd>
+                <dd className="mt-0.5 text-xs text-text-muted tabular-nums">{t(delta.key, { n: numFmt.format(delta.n ?? 0) })}</dd>
+              </div>
+            );
+          })}
+        </dl>
+      )}
 
       <div className={activity ? "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]" : "grid items-start gap-4 lg:grid-cols-2"}>
         {activity && (
