@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Home figures backend (#39): `getDirectoryFigures` (companies, people) and `getMemberFigures` (active members), each with the count 7 days ago; scope-aware, `null` without the read permission.
 - App shell: one labeled sidebar replaces the icon rail; Home redesigned (title with trial line, "Set up Orbit" checklist with progress bar, compact activity rows with initials) (PR #45).
 - Custom fields backend (#12 part 1): field definitions for companies and people (migration 0015) with 12 simple types, required, select options, ordering, archive/restore; values validated on every Directory write.
 - Directory backend (#13): `companies` and `people` tables with forced RLS and composite tenant FK (migrations 0013, 0014 backfills Member/Viewer grants for existing organizations), `@orbit/module-directory` service (list/search/cursor pagination, get, create, update, archive/restore, change owner) with Own/Team/All scopes, audit and events. Screens follow (Hinan).
