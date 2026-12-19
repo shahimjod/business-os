@@ -16,6 +16,10 @@ export const fieldDefinitions = pgTable(
     }).notNull(),
     options: jsonb("options"),
     required: boolean("required").notNull().default(false),
+    helpText: text("help_text"),
+    position: integer("position").notNull().default(0),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique().on(t.tenantId, t.objectType, t.key)],
 );
