@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Module page layouts: `ModuleListPage` (filter panel, view row, selection bar, max 100 selected, stale selections pruned) and `ModuleRecordPage` (summary line, sections rail, activity column); Home becomes a card grid (module pages plan, Group A).
 - Home figures strip: Companies, People and Members with the change vs last week; hidden per permission (PR #50).
 - Record activity timeline backend (#40): `getRecordTimeline` for companies and people (newest first, 20 per page, cursor paging); changed field names for every reader, old/new values only with new permission `org.audit.values` (Owner/Admin); migration 0016 adds the `audit_log` entity index.
 - Home figures backend (#39): `getDirectoryFigures` (companies, people) and `getMemberFigures` (active members), each with the count 7 days ago; scope-aware, `null` without the read permission.
