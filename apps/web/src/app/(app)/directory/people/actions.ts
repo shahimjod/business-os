@@ -45,6 +45,7 @@ export async function bulkSetPersonOwnerAction(ids: string[], ownerId: string): 
 /** Companies for the picker; empty when the caller cannot read companies. */
 export async function searchCompaniesAction(q: string): Promise<{ id: string; name: string }[]> {
   const ctx = await getRequestContext();
+  // shortcut: first 100 companies, local filter; switch to Combobox server search
   const r = await runAction(() => listCompanies(ctx, { q: q || undefined, limit: 100 }));
   return r.ok ? r.data.items.map((c) => ({ id: c.id, name: c.name })) : [];
 }

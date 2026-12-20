@@ -13,18 +13,19 @@ export const instant = false;
 
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, can } = await guardPage("directory.person.read");
-  const view = parseView(personViewQuery, await searchParams);
-  const [page, members, company] = await Promise.all([
+  const parsed = parseView(personViewQuery, await searchParams);
+  // An unknown or invisible company is ignored: no filter, no chip.
+  const company = parsed.company ? await getCompany(ctx, { id: parsed.company }).catch(() => null) : null;
+  const view = company ? parsed : { ...parsed, company: undefined };
+  const [page, members] = await Promise.all([
     loadPeoplePage(ctx, view),
     loadMemberOptions(ctx).catch(() => []), // no org.member.read: page renders with an empty owner list
-    view.company ? getCompany(ctx, { id: view.company }).catch(() => null) : null, // NotFound: ignore the param
   ]);
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">{t("directory.people")}</h1>
       <DirectoryTabs active="people" />
       <PeopleView
-        key={JSON.stringify(view)}
         view={view}
         defaults={personViewQuery.parse({})}
         items={page.items}

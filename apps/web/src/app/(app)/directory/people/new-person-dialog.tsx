@@ -34,6 +34,7 @@ export function NewPersonDialog(props: {
   useEffect(() => {
     if (!props.open) return;
     let live = true;
+    // shortcut: first 100 companies, local filter; switch to Combobox server search
     void searchCompaniesAction("").then((rows) => {
       if (!live) return;
       setCompanies((cur) => [...rows, ...cur.filter((c) => !rows.some((r) => r.id === c.id))]);
