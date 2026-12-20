@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { eq, inArray } from "drizzle-orm";
 import { appDb, auditLog, outboxEvents, type Db } from "@orbit/db";
-import { defaultRoleGrants, ValidationError, withTenant, type RequestContext } from "@orbit/core";
+import { defaultRoleGrants, ForbiddenError, ValidationError, withTenant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -152,8 +152,8 @@ describe("bulk set owner", () => {
     const outside = await createCompany(admin, { name: "Bulk own outside" });
     const archived = await createCompany(m1, { name: "Bulk own archived" });
     await archiveCompany(m1, { id: archived.id });
-    // new owner outside the caller's team: nothing changes
-    expect(await bulkSetCompanyOwner(team, { ids: [teammates.id], ownerId: "bk-owner" })).toEqual({ changed: [], skipped: 1 });
+    // new owner outside the caller's team: Forbidden like single setOwner (depends on caller and owner only, not the ids)
+    await expect(bulkSetCompanyOwner(team, { ids: [teammates.id], ownerId: "bk-owner" })).rejects.toBeInstanceOf(ForbiddenError);
     expect((await getCompany(admin, { id: teammates.id })).ownerId).toBe("bk-m1");
     // teammate as new owner: only the visible active row changes; already-owned rows count as skipped
     expect(await bulkSetCompanyOwner(team, { ids: [teammates.id, outside.id, archived.id], ownerId: "bk-m2" })).toEqual({
@@ -167,9 +167,10 @@ describe("bulk set owner", () => {
     expect(await eventsFor(admin.tenantId, "directory.company.updated", "companyId", [teammates.id])).toHaveLength(1);
   });
 
-  it("own scope changes nothing; a non-member owner is a ValidationError", async () => {
+  it("own scope is Forbidden; a non-member or over-long owner is a ValidationError", async () => {
     const c = await createCompany(m1, { name: "Bulk own scope" });
-    expect(await bulkSetCompanyOwner(m1, { ids: [c.id], ownerId: "bk-m1" })).toEqual({ changed: [], skipped: 1 });
+    await expect(bulkSetCompanyOwner(m1, { ids: [c.id], ownerId: "bk-m1" })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(bulkSetCompanyOwner(admin, { ids: [c.id], ownerId: "x".repeat(65) })).rejects.toBeInstanceOf(ValidationError);
     await expect(bulkSetCompanyOwner(admin, { ids: [c.id], ownerId: "bk-other" })).rejects.toBeInstanceOf(ValidationError);
     expect(await bulkSetCompanyOwner(admin, { ids: [c.id, MISSING], ownerId: "bk-m2" })).toEqual({ changed: [c.id], skipped: 1 });
   });

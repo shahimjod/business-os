@@ -296,8 +296,10 @@ function lifecycle<T extends typeof companies | typeof people>(
     permission: perm("update"),
     input: bulkSetOwnerInput,
     run: async ({ tx, ctx, input, scope, ...fx }): Promise<BulkResult> => {
+      // Depends on caller and new owner only, never on the ids: throwing reveals nothing about the records.
+      const violation = ownerRuleViolation(ctx, scope, input.ownerId);
+      if (violation) throw new ForbiddenError(violation);
       const ids = [...new Set(input.ids)];
-      if (ownerRuleViolation(ctx, scope, input.ownerId)) return { changed: [], skipped: ids.length }; // setOwner's rule, per row: none may change
       await assertActiveMember(tx, input.ownerId);
       const changed: string[] = [];
       for (const before of await lockVisible(tx, ctx, scope, ids)) {
