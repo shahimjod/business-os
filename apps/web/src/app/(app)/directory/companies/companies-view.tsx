@@ -55,10 +55,24 @@ export function CompaniesView(props: {
   const cols = useColumns("companies", OPTIONAL, OPTIONAL);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const viewRef = useRef(view);
+  const typed = useRef(view.q ?? "");
   useEffect(() => {
     viewRef.current = view;
   });
   const [q, setQ] = useState(view.q ?? "");
+  const [seenQ, setSeenQ] = useState(view.q);
+  if (seenQ !== view.q) {
+    // Back/forward changed ?q=; skip our own debounced echo of what is already typed.
+    setSeenQ(view.q);
+    if ((view.q ?? "") !== q.trim()) setQ(view.q ?? "");
+  }
+  useEffect(() => {
+    // A URL change that is not our own echo cancels a pending debounce.
+    if ((view.q ?? "") !== typed.current.trim()) {
+      clearTimeout(timer.current);
+      typed.current = view.q ?? "";
+    }
+  }, [view.q]);
   const [seen, setSeen] = useState(props.rows);
   if (seen !== props.rows) {
     // New server page (filter, sort or refresh): drop the appended rows.
@@ -178,6 +192,7 @@ export function CompaniesView(props: {
       onChange={(e) => {
         const v = e.target.value;
         setQ(v);
+        typed.current = v;
         clearTimeout(timer.current);
         timer.current = setTimeout(() => go({ ...viewRef.current, q: v.trim() || undefined }), 300);
       }}
