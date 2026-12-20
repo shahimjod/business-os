@@ -1,8 +1,8 @@
 "use client";
 import { t } from "@orbit/core/i18n";
 import { Combobox } from "@orbit/ui";
+import type { MemberOption } from "./members";
 
-export type MemberOption = { id: string; name: string };
 
 export function OwnerSelect(props: {
   options: readonly MemberOption[];
