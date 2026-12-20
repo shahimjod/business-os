@@ -323,6 +323,8 @@ export const en = {
   "directory.person.company": "Company",
   "directory.person.noCompany": "No company",
   "directory.person.noCompanyBody": "This person is not linked to a company.",
+  "directory.person.companySearch": "Search companies",
+  "directory.person.companyEmpty": "No companies found",
   "directory.person.openCompany": "Open company",
   "directory.person.companyPlaceholder": "No company",
   "directory.person.restored": "Person restored",

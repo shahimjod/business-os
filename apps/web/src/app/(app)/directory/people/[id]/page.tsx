@@ -4,7 +4,7 @@ import { NotFoundError } from "@orbit/core";
 import { t } from "@orbit/core/i18n";
 import { getCompany, getPerson } from "@orbit/module-directory/service";
 import { getRecordTimeline } from "@orbit/module-directory/timeline";
-import { Avatar, AvatarFallback, Badge, EmptyState } from "@orbit/ui";
+import { Avatar, AvatarFallback, Badge, EmptyState, focusRing } from "@orbit/ui";
 import { ModuleRecordPage } from "@/components/module/record-page";
 import { initials } from "@/lib/home";
 import { loadMemberOptions, memberNameMap } from "@/lib/directory";
@@ -80,9 +80,13 @@ export default async function PersonPage({ params }: PageProps<"/directory/peopl
               <div className="border-t border-border">
                 {companyHref ? (
                   <div className="flex flex-col gap-1 p-4 text-sm">
-                    <Link href={companyHref} className="font-medium text-accent-text underline">
-                      {company?.name ?? person.companyName ?? t("directory.person.openCompany")}
-                    </Link>
+                    {company ? (
+                      <Link href={companyHref} className={`font-medium text-accent-text underline ${focusRing}`}>
+                        {company.name}
+                      </Link>
+                    ) : (
+                      <span className="font-medium">{person.companyName ?? t("directory.person.noCompany")}</span>
+                    )}
                     {company?.domain && <span className="text-text-muted">{company.domain}</span>}
                   </div>
                 ) : (

@@ -1,9 +1,9 @@
 "use client";
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
-import { Button, Combobox, FormField, Input } from "@orbit/ui";
+import { Button, Combobox, FormField, Input, focusRing } from "@orbit/ui";
 import { OwnerSelect, type MemberOption } from "@/components/directory/owner-select";
 import { useToast } from "@/components/toaster";
 import { archivePersonAction, restorePersonAction, savePersonAction, searchCompaniesAction } from "./actions";
@@ -75,7 +75,7 @@ export function PersonDetails({ person, ownerName, owners, canEdit }: { person: 
             <Row label={t("directory.field.jobTitle")}>{person.jobTitle || dash}</Row>
             <Row label={t("directory.field.company")}>
               {person.companyId ? (
-                <Link href={`/directory/companies/${person.companyId}`} className="text-accent-text underline">
+                <Link href={`/directory/companies/${person.companyId}`} className={`text-accent-text underline ${focusRing}`}>
                   {person.companyName ?? t("directory.person.openCompany")}
                 </Link>
               ) : (
@@ -106,17 +106,15 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
   const [companies, setCompanies] = useState<{ value: string; label: string }[]>(
     person.companyId ? [{ value: person.companyId, label: person.companyName ?? person.companyId }] : [],
   );
-  const [loaded, setLoaded] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
 
-  if (!loaded) {
-    setLoaded(true);
+  useEffect(() => {
     void searchCompaniesAction("").then((r) => {
       if (!r.ok) return;
       setCompanies((cur) => [...cur, ...r.data.filter((c) => !cur.some((x) => x.value === c.id)).map((c) => ({ value: c.id, label: c.name }))]);
     });
-  }
+  }, []);
 
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
 
@@ -136,6 +134,7 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
         return;
       }
       setErrors(res.fieldErrors ?? {});
+      router.refresh(); // an owner failure follows a saved update: show the saved state
       if (res.toast) toast({ title: res.toast, tone: "danger" });
     });
   }
@@ -166,6 +165,8 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
             value={companyId}
             onValueChange={setCompanyId}
             placeholder={t("directory.person.companyPlaceholder")}
+            searchPlaceholder={t("directory.person.companySearch")}
+            emptyText={t("directory.person.companyEmpty")}
           />
         )}
       </FormField>
