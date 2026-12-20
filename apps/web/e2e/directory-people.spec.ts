@@ -24,7 +24,7 @@ test("people: create linked to a company, search, validation, company filter, bu
   await page.getByRole("button", { name: "New company" }).click();
   const cd = page.getByRole("dialog", { name: "New company" });
   await cd.getByLabel("Name").fill(company);
-  await cd.getByRole("button", { name: /^Create/ }).click();
+  await cd.getByRole("button", { name: "Save" }).click();
   await expect(cd).toBeHidden();
 
   await page.goto("/directory/people");

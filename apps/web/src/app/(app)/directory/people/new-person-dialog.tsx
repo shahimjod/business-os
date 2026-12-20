@@ -58,6 +58,7 @@ export function NewPersonDialog(props: {
     }
     toast({ title: t("directory.people.created") });
     setF(EMPTY);
+    setCompanyId(props.presetCompany?.id ?? null);
     setErrors({});
     props.onOpenChange(false);
     props.onCreated();
