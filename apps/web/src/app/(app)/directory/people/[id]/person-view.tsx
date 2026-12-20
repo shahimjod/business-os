@@ -101,7 +101,9 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
     jobTitle: person.jobTitle ?? "",
   });
   const [companyId, setCompanyId] = useState(person.companyId);
-  const [ownerId, setOwnerId] = useState<string | null>(person.ownerId);
+  // null = untouched: follows the server value, so a refresh after a teammate's owner change is not reverted on Save.
+  const [ownerChoice, setOwnerChoice] = useState<string | null>(null);
+  const ownerId = ownerChoice ?? person.ownerId;
   // The picker lists the first 20 companies plus the current one; shortcut: no server search while typing, upgrade when Combobox exposes onSearch.
   const [companies, setCompanies] = useState<{ value: string; label: string }[]>(
     person.companyId ? [{ value: person.companyId, label: person.companyName ?? person.companyId }] : [],
@@ -125,7 +127,7 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
         id: person.id,
         ...v,
         companyId,
-        ...(ownerId && ownerId !== person.ownerId ? { ownerId } : {}),
+        ...(ownerChoice && ownerChoice !== person.ownerId ? { ownerId } : {}),
       });
       if (res.ok) {
         toast({ title: t("directory.person.saved") });
@@ -134,7 +136,7 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
         return;
       }
       setErrors(res.fieldErrors ?? {});
-      router.refresh(); // an owner failure follows a saved update: show the saved state
+      router.refresh(); // any failed save may follow a partly saved update (e.g. owner step): show the saved state
       if (res.toast) toast({ title: res.toast, tone: "danger" });
     });
   }
@@ -171,7 +173,7 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
         )}
       </FormField>
       {owners.length > 0 && (
-        <OwnerSelect options={owners} value={ownerId} onChange={setOwnerId} label={t("directory.field.owner")} />
+        <OwnerSelect options={owners} value={ownerId} onChange={setOwnerChoice} label={t("directory.field.owner")} />
       )}
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button type="button" variant="ghost" onClick={onDone}>
