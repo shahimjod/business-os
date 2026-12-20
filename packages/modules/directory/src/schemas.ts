@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { companyViewQuery, personViewQuery } from "./view-schema";
 
 // TODO(#25): use @orbit/core contact helpers (email/domain/phone normalizers) once they land.
 
@@ -80,14 +81,12 @@ export type CreatePersonInput = z.input<typeof createPersonInput>;
 export const updatePersonInput = z.object({ id: z.uuid(), ...z.object(personFields).partial().shape });
 export type UpdatePersonInput = z.input<typeof updatePersonInput>;
 
-const listFields = {
-  q: z.string().trim().max(200).optional(),
-  includeArchived: z.boolean().optional(),
+const page = {
   cursor: z.string().max(1000).optional(),
   limit: z.number().int().min(1).max(100).default(50),
 };
 
-export const listCompaniesInput = z.object(listFields);
+export const listCompaniesInput = companyViewQuery.omit({ columns: true }).extend(page);
 export type ListCompaniesInput = z.input<typeof listCompaniesInput>;
-export const listPeopleInput = z.object({ ...listFields, companyId: z.uuid().optional() });
+export const listPeopleInput = personViewQuery.omit({ columns: true }).extend(page);
 export type ListPeopleInput = z.input<typeof listPeopleInput>;

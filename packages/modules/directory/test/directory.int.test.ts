@@ -23,6 +23,7 @@ import {
   updateCompany,
   updatePerson,
 } from "../src/service";
+import { getRecordTimeline } from "../src/timeline";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
 
@@ -121,6 +122,9 @@ describe("companies", () => {
       companyId: c.id,
       changed: ["name", "industry"],
     });
+    const [renamed] = (await getRecordTimeline(m1, { entityType: "company", entityId: c.id })).items;
+    expect(renamed!.changedFields).toContain("name");
+    expect(renamed!.changedFields).not.toContain("nameKey");
   });
 
   it("archive and restore, with conflicts; archived hidden from list unless asked", async () => {
@@ -129,7 +133,7 @@ describe("companies", () => {
     await expect(archiveCompany(m1, { id: c.id })).rejects.toBeInstanceOf(ConflictError);
     await expect(updateCompany(m1, { id: c.id, name: "no" })).rejects.toBeInstanceOf(ConflictError);
     expect((await listCompanies(m1, { q: "Arch Co" })).items).toHaveLength(0);
-    expect((await listCompanies(m1, { q: "Arch Co", includeArchived: true })).items).toHaveLength(1);
+    expect((await listCompanies(m1, { q: "Arch Co", archived: true })).items).toHaveLength(1);
     const r = await restoreCompany(m1, { id: c.id });
     expect(r.archivedAt).toBeNull();
     await expect(restoreCompany(m1, { id: c.id })).rejects.toBeInstanceOf(ConflictError);
@@ -232,7 +236,7 @@ describe("people", () => {
     const c = await createCompany(m1, { name: "Roster" });
     await createPerson(m1, { firstName: "Zed", lastName: "Roster", email: "zed@roster.io", companyId: c.id });
     await createPerson(m1, { firstName: "Amy", lastName: "Roster", companyId: c.id });
-    expect((await listPeople(m1, { companyId: c.id })).items.map((p) => p.firstName)).toEqual(["Amy", "Zed"]);
+    expect((await listPeople(m1, { company: c.id })).items.map((p) => p.firstName)).toEqual(["Amy", "Zed"]);
     expect((await listPeople(m1, { q: "zed@roster" })).items.map((p) => p.firstName)).toEqual(["Zed"]);
     expect((await listPeople(m1, { q: "amy roster" })).items.map((p) => p.firstName)).toEqual(["Amy"]);
   });

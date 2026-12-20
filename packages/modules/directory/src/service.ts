@@ -1,4 +1,4 @@
-import { and, count, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { companies, memberships, people, tenantCurrencies } from "@orbit/db";
 import {
   can,
@@ -39,6 +39,7 @@ import {
 } from "./schemas";
 
 export * from "./schemas";
+export * from "./view-schema";
 
 export type Company = typeof companies.$inferSelect;
 export type Person = typeof people.$inferSelect;
@@ -58,15 +59,86 @@ const defined = <T extends object>(o: T): Partial<T> => Object.fromEntries(Objec
 
 const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
 
-const encodeCursor = (keys: string[]) => Buffer.from(JSON.stringify(keys)).toString("base64url");
-function decodeCursor(cursor: string, n: number): string[] {
+type Sort = "name" | "created";
+type Dir = "asc" | "desc";
+const cursorShape = z.tuple([z.enum(["name", "created"]), z.enum(["asc", "desc"]), z.string(), z.uuid()]);
+const encodeCursor = (sort: Sort, dir: Dir, key: string, id: string) => Buffer.from(JSON.stringify([sort, dir, key, id])).toString("base64url");
+/** [keyValue, id]; a cursor from another sort or direction is invalid, never reinterpreted. */
+function decodeCursor(cursor: string, sort: Sort, dir: Dir): [string, string] {
   try {
-    const parsed = z.array(z.string()).length(n).parse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
-    if (z.uuid().safeParse(parsed[n - 1]).success) return parsed;
+    const r = cursorShape.safeParse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
+    if (r.success && r.data[0] === sort && r.data[1] === dir && (sort === "name" || z.iso.datetime().safeParse(r.data[2]).success)) {
+      return [r.data[2], r.data[3]];
+    }
   } catch {
     // fall through
   }
   throw invalid("cursor", "invalid cursor");
+}
+
+const CREATED_SINCE = {
+  "7d": sql`now() - interval '7 days'`,
+  "30d": sql`now() - interval '30 days'`,
+  year: sql`date_trunc('year', now())`,
+};
+
+type ListInput = {
+  owner: "any" | "me" | "team";
+  created: "any" | "7d" | "30d" | "year";
+  archived: boolean;
+  sort: Sort;
+  dir: Dir;
+  cursor?: string | undefined;
+  limit: number;
+};
+
+/**
+ * One keyset page over (name_key | created_at, id), matching the (tenant_id, key, id) indexes.
+ * Filters only narrow `visible(...)`: the owner filter is ANDed with the read scope, never an alternative to it.
+ * `canChange`: the caller holds directory.<kind>.update and its scope covers the row's owner.
+ */
+async function listPage<T extends typeof companies | typeof people>(
+  tx: AppTx,
+  ctx: RequestContext,
+  scope: Scope,
+  table: T,
+  kind: "company" | "person",
+  input: ListInput,
+  extra: Array<SQL | undefined>,
+) {
+  const t = table as typeof companies; // same shared columns; see lifecycle()
+  const after = input.cursor ? decodeCursor(input.cursor, input.sort, input.dir) : undefined;
+  const byName = input.sort === "name";
+  const key = byName ? t.nameKey : t.createdAt;
+  // Full microsecond precision (as timeline.ts): a millisecond Date would skip rows within the same millisecond.
+  const keyText = byName ? sql<string>`${t.nameKey}` : sql<string>`to_char(${t.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+  const order = input.dir === "asc" ? asc : desc;
+  const rows = await tx
+    .select({ row: t, k: keyText })
+    .from(t)
+    .where(
+      and(
+        visible(ctx, scope, t.ownerId),
+        input.owner === "any" ? undefined : visible(ctx, input.owner === "me" ? "own" : "team", t.ownerId),
+        input.archived ? undefined : isNull(t.archivedAt),
+        input.created === "any" ? undefined : gte(t.createdAt, CREATED_SINCE[input.created]),
+        ...extra,
+        after
+          ? sql`(${key}, ${t.id}) ${sql.raw(input.dir === "asc" ? ">" : "<")} (${byName ? sql`${after[0]}` : sql`${after[0]}::timestamptz`}, ${after[1]}::uuid)`
+          : undefined,
+      ),
+    )
+    .orderBy(order(key), order(t.id))
+    .limit(input.limit + 1);
+  const updateScope = can(ctx.grants, `directory.${kind}.update`);
+  const mayChange = (ownerId: string) =>
+    !!updateScope && (updateScope === "all" || ownerId === ctx.userId || (updateScope === "team" && ctx.teamUserIds.includes(ownerId)));
+  const page = rows.slice(0, input.limit);
+  const last = page.at(-1);
+  return {
+    items: page.map((r) => ({ ...(r.row as T["$inferSelect"]), canChange: mayChange(r.row.ownerId) })),
+    nextCursor: rows.length > input.limit && last ? encodeCursor(input.sort, input.dir, last.k, last.row.id) : null,
+  };
 }
 
 /** Name of a company the caller may read (RLS + company read scope), else null. */
@@ -184,36 +256,36 @@ const person = lifecycle(people, "person", {
 
 // ---------- companies ----------
 
-const companySortKey = sql<string>`lower(${companies.name})`;
-
 export const listCompanies = defineQuery({
   name: "directory.listCompanies",
   permission: "directory.company.read",
   input: listCompaniesInput,
   run: async ({ tx, ctx, input, scope }) => {
-    const after = input.cursor ? decodeCursor(input.cursor, 2) : undefined;
     const q = input.q ? likePattern(input.q) : undefined;
-    const rows = await tx
-      .select({ row: companies, k: companySortKey })
-      .from(companies)
-      .where(
-        and(
-          visible(ctx, scope, companies.ownerId),
-          input.includeArchived ? undefined : isNull(companies.archivedAt),
-          q ? or(ilike(companies.name, q), ilike(companies.domain, q)) : undefined,
-          after ? sql`(${companySortKey}, ${companies.id}) > (${after[0]}, ${after[1]}::uuid)` : undefined,
-        ),
-      )
-      .orderBy(companySortKey, companies.id)
-      .limit(input.limit + 1);
-    const page = rows.slice(0, input.limit);
-    const last = page.at(-1);
-    return {
-      items: page.map((r) => r.row),
-      nextCursor: rows.length > input.limit && last ? encodeCursor([last.k, last.row.id]) : null,
-    };
+    return listPage(tx, ctx, scope, companies, "company", input, [
+      q ? or(ilike(companies.name, q), ilike(companies.domain, q)) : undefined,
+      input.industry ? eq(companies.industry, input.industry) : undefined,
+    ]);
   },
 });
+
+const industriesQuery = defineQuery({
+  name: "directory.listIndustries",
+  permission: "directory.company.read",
+  input: z.object({}),
+  run: async ({ tx, ctx, scope }) =>
+    (
+      await tx
+        .selectDistinct({ v: companies.industry })
+        .from(companies)
+        .where(and(visible(ctx, scope, companies.ownerId), isNotNull(companies.industry)))
+        .orderBy(companies.industry)
+        .limit(200)
+    ).map((r) => r.v as string),
+});
+
+/** Distinct industries of the companies the caller may read, sorted, at most 200 (the list's industry filter). */
+export const listIndustries = (ctx: RequestContext): Promise<string[]> => industriesQuery(ctx, {});
 
 export const getCompany = defineQuery({
   name: "directory.getCompany",
@@ -274,38 +346,16 @@ export const setCompanyOwner = company.setOwner;
 
 // ---------- people ----------
 
-// Null last names sort first; coalesce keeps the keyset comparison total (a NULL would make the row comparison unknown).
-// shortcut: the people_tenant_name_idx index (no coalesce) is not used for this order; add a matching index if lists get slow.
-const personSortKeys = [sql<string>`coalesce(lower(${people.lastName}), '')`, sql<string>`lower(${people.firstName})`] as const;
-
 export const listPeople = defineQuery({
   name: "directory.listPeople",
   permission: "directory.person.read",
   input: listPeopleInput,
   run: async ({ tx, ctx, input, scope }) => {
-    const after = input.cursor ? decodeCursor(input.cursor, 3) : undefined;
     const q = input.q ? likePattern(input.q) : undefined;
-    const [k1, k2] = personSortKeys;
-    const rows = await tx
-      .select({ row: people, k1, k2 })
-      .from(people)
-      .where(
-        and(
-          visible(ctx, scope, people.ownerId),
-          input.includeArchived ? undefined : isNull(people.archivedAt),
-          input.companyId ? eq(people.companyId, input.companyId) : undefined,
-          q ? or(ilike(sql`${people.firstName} || ' ' || coalesce(${people.lastName}, '')`, q), ilike(people.email, q)) : undefined,
-          after ? sql`(${k1}, ${k2}, ${people.id}) > (${after[0]}, ${after[1]}, ${after[2]}::uuid)` : undefined,
-        ),
-      )
-      .orderBy(k1, k2, people.id)
-      .limit(input.limit + 1);
-    const page = rows.slice(0, input.limit);
-    const last = page.at(-1);
-    return {
-      items: page.map((r) => r.row),
-      nextCursor: rows.length > input.limit && last ? encodeCursor([last.k1, last.k2, last.row.id]) : null,
-    };
+    return listPage(tx, ctx, scope, people, "person", input, [
+      input.company ? eq(people.companyId, input.company) : undefined,
+      q ? or(ilike(sql`${people.firstName} || ' ' || coalesce(${people.lastName}, '')`, q), ilike(people.email, q)) : undefined,
+    ]);
   },
 });
 
