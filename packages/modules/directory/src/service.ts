@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { companies, memberships, people, tenantCurrencies } from "@orbit/db";
 import {
   can,
@@ -10,6 +10,7 @@ import {
   scopeFilter,
   ValidationError,
   type AppTx,
+  type AuditEntry,
   type RequestContext,
   type Scope,
 } from "@orbit/core";
@@ -26,6 +27,8 @@ import {
   DIRECTORY_PERSON_UPDATED,
 } from "./events";
 import {
+  bulkIdsInput,
+  bulkSetOwnerInput,
   CUSTOM_FIELDS_MAX,
   createCompanyInput,
   createPersonInput,
@@ -185,7 +188,11 @@ async function resolveCustomFields(
   return merged;
 }
 
-/** archive / restore / set owner / scoped load: identical for companies and people. */
+type Effects = { emit: (type: string, payload: unknown) => void; audit: (e: AuditEntry) => void };
+/** Bulk actions are partial-success. `skipped` never says why, so ids the caller cannot see are not revealed. */
+export type BulkResult = { changed: string[]; skipped: number };
+
+/** archive / restore / set owner / scoped load, single and bulk: identical for companies and people. */
 function lifecycle<T extends typeof companies | typeof people>(
   table: T,
   kind: "company" | "person",
@@ -199,6 +206,14 @@ function lifecycle<T extends typeof companies | typeof people>(
     if (!row) throw new NotFoundError(kind); // out of scope looks the same as missing: no existence leak
     return row as Row;
   };
+  /** Rows among ids the scope may touch, locked; id order keeps lock order stable between concurrent batches. */
+  const lockVisible = async (tx: AppTx, ctx: RequestContext, scope: Scope, ids: string[]): Promise<Row[]> =>
+    (await tx
+      .select()
+      .from(table as typeof companies)
+      .where(and(inArray(table.id, ids), visible(ctx, scope, table.ownerId)))
+      .orderBy(table.id)
+      .for("update")) as Row[];
   const write = async (tx: AppTx, id: string, set: Record<string, unknown>): Promise<Row> => {
     const [row] = await tx
       .update(table as typeof companies)
@@ -207,44 +222,102 @@ function lifecycle<T extends typeof companies | typeof people>(
       .returning();
     return row as Row;
   };
+
+  const applyArchive = async (tx: AppTx, ctx: RequestContext, fx: Effects, before: Row, archive: boolean): Promise<Row> => {
+    const after = await write(tx, before.id, { archivedAt: archive ? new Date() : null });
+    fx.audit({ action: `${kind}.${archive ? "archived" : "restored"}`, entityType: kind, entityId: before.id, before, after });
+    fx.emit(archive ? ev.archived : ev.restored, { tenantId: ctx.tenantId, [idKey]: before.id });
+    return after;
+  };
   const setArchived = (archive: boolean) =>
     defineMutation({
       name: `directory.${archive ? "archive" : "restore"}.${kind}`,
       permission: perm("archive"),
       input: idInput,
-      run: async ({ tx, ctx, input, scope, emit, audit }) => {
+      run: async ({ tx, ctx, input, scope, ...fx }) => {
         const before = await load(tx, ctx, scope, input.id);
         if (archive === !!before.archivedAt) throw new ConflictError(archive ? "archived" : "not_archived");
-        const after = await write(tx, input.id, { archivedAt: archive ? new Date() : null });
-        audit({ action: `${kind}.${archive ? "archived" : "restored"}`, entityType: kind, entityId: input.id, before, after });
-        emit(archive ? ev.archived : ev.restored, { tenantId: ctx.tenantId, [idKey]: input.id });
-        return after;
+        return applyArchive(tx, ctx, fx, before, archive);
       },
     });
+  const bulkSetArchived = (archive: boolean) =>
+    defineMutation({
+      name: `directory.bulk${archive ? "Archive" : "Restore"}.${kind}`,
+      permission: perm("archive"),
+      input: bulkIdsInput,
+      run: async ({ tx, ctx, input, scope, ...fx }): Promise<BulkResult> => {
+        const ids = [...new Set(input.ids)];
+        const changed: string[] = [];
+        for (const before of await lockVisible(tx, ctx, scope, ids)) {
+          if (archive === !!before.archivedAt) continue; // already in the target state
+          await applyArchive(tx, ctx, fx, before, archive);
+          changed.push(before.id);
+        }
+        return { changed, skipped: ids.length - changed.length };
+      },
+    });
+
+  /** Why this update scope may not hand records to ownerId, or null when it may. */
+  const ownerRuleViolation = (ctx: RequestContext, scope: Scope, ownerId: string): string | null =>
+    scope === "own"
+      ? `${perm("update")} with scope team or all (change owner)`
+      : scope === "team" && ![ctx.userId, ...ctx.teamUserIds].includes(ownerId)
+        ? `${perm("update")} with scope all (owner outside your teams)`
+        : null;
+  const assertActiveMember = async (tx: AppTx, ownerId: string) => {
+    const [m] = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .where(and(eq(memberships.userId, ownerId), eq(memberships.status, "active")));
+    if (!m) throw invalid("ownerId", "not an active member of this organization");
+  };
+  const applyOwner = async (tx: AppTx, ctx: RequestContext, fx: Effects, before: Row, ownerId: string): Promise<Row> => {
+    const after = await write(tx, before.id, { ownerId });
+    fx.audit({ action: `${kind}.owner_changed`, entityType: kind, entityId: before.id, before, after });
+    fx.emit(ev.updated, { tenantId: ctx.tenantId, [idKey]: before.id, changed: ["ownerId"] });
+    return after;
+  };
   const setOwner = defineMutation({
     name: `directory.setOwner.${kind}`,
     permission: perm("update"),
     input: setOwnerInput,
-    run: async ({ tx, ctx, input, scope, emit, audit }) => {
-      if (scope === "own") throw new ForbiddenError(`${perm("update")} with scope team or all (change owner)`);
-      if (scope === "team" && ![ctx.userId, ...ctx.teamUserIds].includes(input.ownerId)) {
-        throw new ForbiddenError(`${perm("update")} with scope all (owner outside your teams)`);
-      }
+    run: async ({ tx, ctx, input, scope, ...fx }) => {
+      const violation = ownerRuleViolation(ctx, scope, input.ownerId);
+      if (violation) throw new ForbiddenError(violation);
       const before = await load(tx, ctx, scope, input.id);
       if (before.archivedAt) throw new ConflictError("archived");
-      const [m] = await tx
-        .select({ id: memberships.id })
-        .from(memberships)
-        .where(and(eq(memberships.userId, input.ownerId), eq(memberships.status, "active")));
-      if (!m) throw invalid("ownerId", "not an active member of this organization");
+      await assertActiveMember(tx, input.ownerId);
       if (before.ownerId === input.ownerId) return before;
-      const after = await write(tx, input.id, { ownerId: input.ownerId });
-      audit({ action: `${kind}.owner_changed`, entityType: kind, entityId: input.id, before, after });
-      emit(ev.updated, { tenantId: ctx.tenantId, [idKey]: input.id, changed: ["ownerId"] });
-      return after;
+      return applyOwner(tx, ctx, fx, before, input.ownerId);
     },
   });
-  return { load, write, archive: setArchived(true), restore: setArchived(false), setOwner };
+  const bulkSetOwner = defineMutation({
+    name: `directory.bulkSetOwner.${kind}`,
+    permission: perm("update"),
+    input: bulkSetOwnerInput,
+    run: async ({ tx, ctx, input, scope, ...fx }): Promise<BulkResult> => {
+      const ids = [...new Set(input.ids)];
+      if (ownerRuleViolation(ctx, scope, input.ownerId)) return { changed: [], skipped: ids.length }; // setOwner's rule, per row: none may change
+      await assertActiveMember(tx, input.ownerId);
+      const changed: string[] = [];
+      for (const before of await lockVisible(tx, ctx, scope, ids)) {
+        if (before.archivedAt || before.ownerId === input.ownerId) continue;
+        await applyOwner(tx, ctx, fx, before, input.ownerId);
+        changed.push(before.id);
+      }
+      return { changed, skipped: ids.length - changed.length };
+    },
+  });
+  return {
+    load,
+    write,
+    archive: setArchived(true),
+    restore: setArchived(false),
+    setOwner,
+    bulkArchive: bulkSetArchived(true),
+    bulkRestore: bulkSetArchived(false),
+    bulkSetOwner,
+  };
 }
 
 const company = lifecycle(companies, "company", {
@@ -347,6 +420,10 @@ export const archiveCompany = company.archive;
 export const restoreCompany = company.restore;
 /** Requires directory.company.update with scope all, or team when the new owner is the caller or a teammate. */
 export const setCompanyOwner = company.setOwner;
+/** Bulk (max 100 ids, one transaction): the single-record rules per row; rows that cannot change are counted in `skipped`. */
+export const bulkArchiveCompanies = company.bulkArchive;
+export const bulkRestoreCompanies = company.bulkRestore;
+export const bulkSetCompanyOwner = company.bulkSetOwner;
 
 // ---------- people ----------
 
@@ -415,3 +492,6 @@ export const archivePerson = person.archive;
 export const restorePerson = person.restore;
 /** Requires directory.person.update with scope all, or team when the new owner is the caller or a teammate. */
 export const setPersonOwner = person.setOwner;
+export const bulkArchivePeople = person.bulkArchive;
+export const bulkRestorePeople = person.bulkRestore;
+export const bulkSetPersonOwner = person.bulkSetOwner;

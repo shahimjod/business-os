@@ -90,3 +90,9 @@ export const listCompaniesInput = companyViewQuery.omit({ columns: true }).exten
 export type ListCompaniesInput = z.input<typeof listCompaniesInput>;
 export const listPeopleInput = personViewQuery.omit({ columns: true }).extend(page);
 export type ListPeopleInput = z.input<typeof listPeopleInput>;
+
+/** Bulk actions: at most 100 ids per call (one page of selection). */
+export const bulkIdsInput = z.object({ ids: z.array(z.uuid()).min(1).max(100) });
+export type BulkIdsInput = z.input<typeof bulkIdsInput>;
+export const bulkSetOwnerInput = bulkIdsInput.extend({ ownerId: z.string().min(1) });
+export type BulkSetOwnerInput = z.input<typeof bulkSetOwnerInput>;
