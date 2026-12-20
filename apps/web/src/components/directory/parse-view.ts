@@ -15,8 +15,8 @@ export function parseView<S extends ViewSchema<unknown>>(
   for (const [k, v] of Object.entries(searchParams)) {
     const first = Array.isArray(v) ? v[0] : v;
     if (first === undefined) continue;
-    // Booleans and column lists arrive as strings; the schema's own coercion is not assumed.
-    raw[k] = first === "true" ? true : first === "false" ? false : k === "columns" ? first.split(",").filter(Boolean) : first;
+    // Only `archived` is boolean and `columns` a list; every other key stays a string ("true" is a valid search).
+    raw[k] = k === "archived" && (first === "true" || first === "false") ? first === "true" : k === "columns" ? first.split(",").filter(Boolean) : first;
   }
   const r = schema.safeParse(raw);
   if (r.success) return r.data as Infer<S>;

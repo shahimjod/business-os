@@ -8,7 +8,7 @@ const schema: ViewSchema<V> = {
     const issues: { path: PropertyKey[] }[] = [];
     if (i.sort !== undefined && i.sort !== "name" && i.sort !== "created") issues.push({ path: ["sort"] });
     if (issues.length) return { success: false, error: { issues } };
-    return { success: true, data: { q: i.q as string | undefined, sort: (i.sort as V["sort"]) ?? "name", archived: i.archived === "true" } };
+    return { success: true, data: { q: i.q as string | undefined, sort: (i.sort as V["sort"]) ?? "name", archived: i.archived === true } };
   },
   parse(input) {
     const r = this.safeParse(input);
@@ -20,6 +20,11 @@ const schema: ViewSchema<V> = {
 describe("parseView", () => {
   it("drops only the invalid key", () => {
     expect(parseView(schema, { sort: "bogus", q: "acme" })).toEqual({ q: "acme", sort: "name", archived: false });
+  });
+  it("coerces only archived to boolean", () => {
+    expect(parseView(schema, { q: "true" }).q).toBe("true");
+    expect(parseView(schema, { q: "false" }).q).toBe("false");
+    expect(parseView(schema, { archived: "true" }).archived).toBe(true);
   });
   it("takes the first value of an array param", () => {
     expect(parseView(schema, { q: ["a", "b"] }).q).toBe("a");

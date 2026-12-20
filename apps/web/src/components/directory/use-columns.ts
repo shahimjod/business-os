@@ -17,20 +17,28 @@ export function useColumns(module: "companies" | "people", optional: readonly st
   const key = `orbit.columns.${module}`;
   const [visible, setVisible] = useState<Set<string>>(() => new Set(defaults));
   useEffect(() => {
+    let raw: string | null = null;
+    try {
+      raw = window.localStorage.getItem(key);
+    } catch {
+      // storage blocked: defaults
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only readable after mount
-    setVisible(readColumns(window.localStorage.getItem(key), optional, defaults));
+    setVisible(readColumns(raw, optional, defaults));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- optional/defaults are static per module
   }, [key]);
   const toggle = useCallback(
     (col: string) => {
-      setVisible((prev) => {
-        const next = new Set(prev);
-        if (!next.delete(col)) next.add(col);
+      const next = new Set(visible);
+      if (!next.delete(col)) next.add(col);
+      setVisible(next);
+      try {
         window.localStorage.setItem(key, JSON.stringify([...next]));
-        return next;
-      });
+      } catch {
+        // storage blocked: choice lasts for this page view only
+      }
     },
-    [key],
+    [key, visible],
   );
   return { visible, toggle };
 }
