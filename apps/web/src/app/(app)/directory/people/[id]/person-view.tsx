@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
 import { Button, Combobox, FormField, Input, focusRing } from "@orbit/ui";
-import { OwnerSelect, type MemberOption } from "@/components/directory/owner-select";
+import type { MemberOption } from "@/components/directory/members";
+import { OwnerSelect } from "@/components/directory/owner-select";
 import { useToast } from "@/components/toaster";
 import { archivePersonAction, restorePersonAction, savePersonAction, searchCompaniesAction } from "./actions";
 

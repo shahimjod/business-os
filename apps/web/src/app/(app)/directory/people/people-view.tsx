@@ -88,6 +88,12 @@ export function PeopleView(props: {
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [newOwner, setNewOwner] = useState<string | null>(null);
   const [q, setQ] = useState(view.q ?? "");
+  // Back/forward changes ?q= without remounting: follow the URL.
+  const [seenQ, setSeenQ] = useState(view.q);
+  if (seenQ !== view.q) {
+    setSeenQ(view.q);
+    setQ(view.q ?? "");
+  }
   // Extra pages belong to the server page they were loaded after; a refreshed page drops them.
   const [more, setMore] = useState<{ base: Item[]; items: Item[]; cursor: string | null; names: Record<string, string> } | null>(null);
   const extra = more && more.base === props.items ? more : null;
