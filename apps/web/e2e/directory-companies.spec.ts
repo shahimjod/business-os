@@ -47,7 +47,7 @@ test("companies list: create, search, archive/undo, archived filter, sort, valid
   await expect(table.getByRole("link", { name: "Zeta Ltd" })).toBeVisible();
   await search.fill("nothing-matches-this");
   await expect(page.getByText("No companies match")).toBeVisible();
-  await page.getByRole("button", { name: "Clear filters" }).first().click();
+  await page.getByRole("table", { name: "Companies" }).getByRole("button", { name: "Clear filters" }).click();
   await expect(table.getByRole("link")).toHaveCount(3);
 
   // Archive two rows, Undo brings them back.
