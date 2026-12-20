@@ -15,3 +15,10 @@ describe("diffCompany", () => {
     expect(diffCompany(base, { ...base, city: "" })).toEqual({ address: null });
   });
 });
+
+describe("diffCompany identity", () => {
+  it("gives {} for identical forms and exactly the name when only it changes", () => {
+    expect(diffCompany(base, base)).toEqual({});
+    expect(diffCompany(base, { ...base, name: "Acme 2" })).toEqual({ name: "Acme 2" });
+  });
+});

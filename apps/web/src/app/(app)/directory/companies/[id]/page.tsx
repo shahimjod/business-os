@@ -99,7 +99,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                       <ul aria-label={t("directory.company.peopleList")} className="divide-y divide-border">
                         {peopleShown.map((p) => (
                           <li key={p.id} className="flex flex-wrap items-baseline gap-x-4 px-4 py-2 text-sm">
-                            <Link href={`/directory/people/${p.id}`} className="font-medium hover:underline">
+                            <Link href={`/directory/people/${p.id}`} className={`rounded-(--radius-sm) font-medium hover:underline ${focusRing}`}>
                               {[p.firstName, p.lastName].filter(Boolean).join(" ")}
                             </Link>
                             {p.email && <span className="text-text-muted">{p.email}</span>}

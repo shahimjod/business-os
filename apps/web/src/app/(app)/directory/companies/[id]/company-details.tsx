@@ -68,7 +68,12 @@ export function CompanyDetails({ id, initial, ownerId, ownerName, ownerOptions, 
     <div className="flex h-11 items-center justify-between px-4">
       <h2 className="text-sm font-medium">{t("directory.company.details")}</h2>
       {canEdit && !editing && (
-        <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+        <Button variant="secondary" size="sm" onClick={() => {
+            setForm(initial);
+            setOwner(ownerId);
+            setErrors({});
+            setEditing(true);
+          }}>
           <Pencil aria-hidden className="size-4" />
           {t("directory.company.edit")}
         </Button>
