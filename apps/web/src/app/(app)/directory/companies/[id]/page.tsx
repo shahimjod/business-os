@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { can as scopeOf, NotFoundError, ValidationError } from "@orbit/core";
+import { can as scopeOf, ForbiddenError, NotFoundError, ValidationError } from "@orbit/core";
 import { t } from "@orbit/core/i18n";
 import { getCompany, listPeople } from "@orbit/module-directory/service";
 import { getRecordTimeline } from "@orbit/module-directory/timeline";
-import { Avatar, AvatarFallback, Badge } from "@orbit/ui";
+import { Avatar, AvatarFallback, Badge, focusRing } from "@orbit/ui";
 import { ModuleRecordPage } from "@/components/module/record-page";
 import { loadMemberOptions, memberNameMap } from "@/lib/directory";
 import { guardPage } from "@/lib/settings-guard";
@@ -39,7 +39,10 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const archived = !!company.archivedAt;
   const updateScope = scopeOf(ctx.grants, "directory.company.update");
   const peopleShown = company.peopleCount === null ? [] : (await listPeople(ctx, { company: id, limit: 5 })).items;
-  const timeline = await getRecordTimeline(ctx, { entityType: "company", entityId: id }).catch(() => ({ items: [] }));
+  const timeline = await getRecordTimeline(ctx, { entityType: "company", entityId: id }).catch((e: unknown) => {
+    if (e instanceof ForbiddenError || e instanceof NotFoundError) return { items: [] };
+    throw e;
+  });
 
   return (
     <ModuleRecordPage
@@ -81,10 +84,10 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                     <div className="flex h-11 items-center justify-between px-4">
                       <h2 className="text-sm font-medium">{t("directory.company.people")}</h2>
                       <div className="flex items-center gap-2">
-                        {can("directory.person.create") && <AddPerson companyId={id} companyName={company.name} />}
+                        {can("directory.person.create") && !archived && <AddPerson companyId={id} companyName={company.name} />}
                         <Link
                           href={`/directory/people?company=${id}`}
-                          className="orbit-transition rounded-(--radius-sm) px-1 text-sm text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                          className={`orbit-transition rounded-(--radius-sm) px-1 text-sm text-accent-text hover:underline ${focusRing}`}
                         >
                           {t("module.viewAll")}
                         </Link>
