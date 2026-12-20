@@ -196,7 +196,7 @@ describe("sort and cursor", () => {
     expect((await listCompanies(solo, { q: "Rej", cursor: cursorOf(["name", "asc", "rej 0", "ffffffff-ffff-7fff-bfff-ffffffffffff"]) })).items.map((c) => c.name)).toEqual(["Rej 1", "Rej 2"]);
   });
 
-  it("sort=name keyset seeks the name_key index", async () => {
+  it("sort=name keyset seeks the name_key index", async (testCtx) => {
     const t = await createOrganization({ userId: "ls-solo", name: "List seek" });
     const ctx = mk("ls-solo", t.tenantId, "owner");
     await tenantQuery(
@@ -224,7 +224,7 @@ describe("sort and cursor", () => {
       await c.query("select set_config('app.tenant_id', $1, true)", [t.tenantId]);
       const plan = (await c.query(`explain ${select.query}`, select.params)).rows.map((r: Record<string, string>) => r["QUERY PLAN"]).join("\n");
       await c.query("rollback");
-      if (/Seq Scan on companies/.test(plan)) return; // tiny-table plan: nothing to assert
+      if (/Seq Scan on companies/.test(plan)) testCtx.skip(`planner chose a Seq Scan (tiny table or stale stats), no index to assert:\n${plan}`);
       expect(plan).toMatch(/Index (Only )?Scan( Backward)? using companies_tenant_name_key_idx/);
     } finally {
       c.release();
@@ -249,6 +249,12 @@ describe("canChange and industries", () => {
       [false, false],
       [true, true],
     ]);
+  });
+
+  it("canChange is false for archived rows, even for an admin", async () => {
+    const c = await createCompany(admin, { name: "Can archived" });
+    await tenantQuery(admin.tenantId, "update companies set archived_at = now() where id = $1", [c.id]);
+    expect((await listCompanies(admin, { q: "Can archived", archived: true })).items.map((r) => r.canChange)).toEqual([false]);
   });
 
   it("listIndustries returns distinct sorted values", async () => {

@@ -95,7 +95,7 @@ type ListInput = {
 /**
  * One keyset page over (name_key | created_at, id), matching the (tenant_id, key, id) indexes.
  * Filters only narrow `visible(...)`: the owner filter is ANDed with the read scope, never an alternative to it.
- * `canChange`: the caller holds directory.<kind>.update and its scope covers the row's owner.
+ * `canChange`: the row is active, the caller holds directory.<kind>.update and its scope covers the row's owner.
  */
 async function listPage<T extends typeof companies | typeof people>(
   tx: AppTx,
@@ -136,7 +136,11 @@ async function listPage<T extends typeof companies | typeof people>(
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
   return {
-    items: page.map((r) => ({ ...(r.row as T["$inferSelect"]), canChange: mayChange(r.row.ownerId) })),
+    items: page.map((r) => ({
+      ...(r.row as T["$inferSelect"]),
+      /** May update this row's fields: active, and the update scope covers its owner. Owner change and archive check their own permissions. */
+      canChange: !r.row.archivedAt && mayChange(r.row.ownerId),
+    })),
     nextCursor: rows.length > input.limit && last ? encodeCursor(input.sort, input.dir, last.k, last.row.id) : null,
   };
 }
