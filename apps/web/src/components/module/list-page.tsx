@@ -35,6 +35,10 @@ export function ModuleListPage(props: {
         {props.primaryAction}
       </header>
 
+      <span aria-live="polite" className="sr-only">
+        {selecting ? t("module.selected", { count: selection.count }) : ""}
+      </span>
+
       <div className="flex flex-wrap items-center gap-2">
         {selecting ? (
           <div
@@ -42,7 +46,7 @@ export function ModuleListPage(props: {
             aria-label={t("module.selected", { count: selection.count })}
             className="flex min-h-8 flex-wrap items-center gap-3"
           >
-            <span aria-live="polite" className="text-sm font-medium tabular-nums">
+            <span className="text-sm font-medium tabular-nums">
               {t("module.selected", { count: selection.count })}
             </span>
             {selection.actions}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SELECT_MAX, isDisabled, toggleAllIn, toggleIn } from "./use-selection";
+import { SELECT_MAX, isDisabled, pruneTo, toggleAllIn, toggleIn } from "./use-selection";
 
 const ids = Array.from({ length: 150 }, (_, i) => `id${i}`);
 
@@ -24,5 +24,17 @@ describe("selection helpers", () => {
   it("toggleAll again when all loaded selected clears", () => {
     const few = ids.slice(0, 10);
     expect(toggleAllIn(toggleAllIn(new Set(), few), few).size).toBe(0);
+  });
+
+  it("pruneTo drops ids that are no longer loaded", () => {
+    const five = ids.slice(0, 5);
+    expect(pruneTo(new Set(five), five.slice(0, 2)).size).toBe(2);
+  });
+
+  it("isDisabled uses the pruned count", () => {
+    const full = toggleAllIn(new Set(), ids);
+    const pruned = pruneTo(full, ids.slice(50));
+    expect(pruned.size).toBe(50);
+    expect(isDisabled(pruned, ids[120]!)).toBe(false);
   });
 });

@@ -1,11 +1,18 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 export const SELECT_MAX = 100;
 
 export const isDisabled = (selected: ReadonlySet<string>, id: string) =>
   selected.size >= SELECT_MAX && !selected.has(id);
+
+/** Drops ids no longer loaded; returns the same set when nothing is dropped. */
+export function pruneTo(selected: ReadonlySet<string>, ids: string[]): ReadonlySet<string> {
+  const loaded = new Set(ids);
+  const kept = [...selected].filter((id) => loaded.has(id));
+  return kept.length === selected.size ? selected : new Set(kept);
+}
 
 export function toggleIn(selected: ReadonlySet<string>, id: string): ReadonlySet<string> {
   if (selected.has(id)) {
@@ -24,11 +31,12 @@ export function toggleAllIn(selected: ReadonlySet<string>, ids: string[]): Reado
 }
 
 export function useSelection(ids: string[]) {
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [stored, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const selected = useMemo(() => pruneTo(stored, ids), [stored, ids]);
   return {
     selected,
-    toggle: useCallback((id: string) => setSelected((s) => toggleIn(s, id)), []),
-    toggleAll: () => setSelected((s) => toggleAllIn(s, ids)),
+    toggle: useCallback((id: string) => setSelected((s) => toggleIn(pruneTo(s, ids), id)), [ids]),
+    toggleAll: () => setSelected((s) => toggleAllIn(pruneTo(s, ids), ids)),
     clear: useCallback(() => setSelected(new Set()), []),
     isDisabled: (id: string) => isDisabled(selected, id),
   };
