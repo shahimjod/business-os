@@ -28,6 +28,8 @@ export const companies = pgTable(
   {
     ...shared(),
     name: text("name").notNull(),
+    // Stored (not an expression index): lower() is not leakproof, so under forced RLS only a plain column serves keyset seeks.
+    nameKey: text("name_key").generatedAlwaysAs(sql`lower(name)`),
     domain: text("domain"),
     website: text("website"),
     phone: text("phone"),
@@ -35,7 +37,8 @@ export const companies = pgTable(
     address: jsonb("address").$type<PostalAddress>(),
   },
   (t) => [
-    index("companies_tenant_name_idx").on(t.tenantId, sql`lower(${t.name})`),
+    index("companies_tenant_name_key_idx").on(t.tenantId, t.nameKey, t.id),
+    index("companies_tenant_created_idx").on(t.tenantId, t.createdAt, t.id),
     index("companies_tenant_domain_idx").on(t.tenantId, t.domain),
     index("companies_tenant_owner_idx").on(t.tenantId, t.ownerId),
     // Target of tenant-scoped composite FKs: a reference can never point into another tenant.
@@ -49,6 +52,7 @@ export const people = pgTable(
     ...shared(),
     firstName: text("first_name").notNull(),
     lastName: text("last_name"),
+    nameKey: text("name_key").generatedAlwaysAs(sql`lower(coalesce(last_name, '') || ' ' || first_name)`),
     email: text("email"),
     phone: text("phone"),
     jobTitle: text("job_title"),
@@ -57,7 +61,8 @@ export const people = pgTable(
   (t) => [
     index("people_tenant_email_idx").on(t.tenantId, sql`lower(${t.email})`),
     index("people_tenant_company_idx").on(t.tenantId, t.companyId),
-    index("people_tenant_name_idx").on(t.tenantId, sql`lower(${t.lastName})`, sql`lower(${t.firstName})`),
+    index("people_tenant_name_key_idx").on(t.tenantId, t.nameKey, t.id),
+    index("people_tenant_created_idx").on(t.tenantId, t.createdAt, t.id),
     index("people_tenant_owner_idx").on(t.tenantId, t.ownerId),
     // Migration 0013 hand-edits this to ON DELETE SET NULL (company_id): drizzle cannot express the PG15+ column list,
     // and plain SET NULL would also null tenant_id.

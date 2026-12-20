@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { and, eq } from "drizzle-orm";
-import { appDb, auditLog, outboxEvents, type Db } from "@orbit/db";
+import { appDb, auditLog, companies, people, outboxEvents, type Db } from "@orbit/db";
 import { defaultRoleGrants, ForbiddenError, NotFoundError, ValidationError, ConflictError, withTenant, type RequestContext } from "@orbit/core";
 import { createFieldDefinition } from "@orbit/core/custom-fields";
 import { setAppDb } from "@orbit/core/testing";
@@ -335,4 +335,15 @@ describe("security review fixes", () => {
 
 it("customFields that JSON cannot encode fail validation instead of throwing", async () => {
   await expect(createCompany(m1, { name: "Bigint", customFields: { n: 1n } })).rejects.toBeInstanceOf(ValidationError);
+});
+
+it("name_key is generated for companies and people", async () => {
+  const c = await createCompany(m1, { name: "ÄCME Ltd" });
+  const p = await createPerson(m1, { firstName: "Zed" });
+  const [co, po] = await withTenant(m1.tenantId, async (tx) => [
+    await tx.select({ k: companies.nameKey }).from(companies).where(eq(companies.id, c.id)),
+    await tx.select({ k: people.nameKey }).from(people).where(eq(people.id, p.id)),
+  ]);
+  expect(co[0]?.k).toBe("äcme ltd");
+  expect(po[0]?.k).toBe(" zed");
 });
