@@ -59,16 +59,16 @@
   ```
 - Section anchors: `id={section.id}`; the rail links are `href="#<id>"`.
 
-- [ ] **Step 1: Write the failing tests** in `record-page.test.tsx`:
+- [x] **Step 1: Write the failing tests** in `record-page.test.tsx`:
   - `renders a rail link per section with its count`: the rail has `<nav aria-label="Sections">` with the links "Overview" and "People 3", and `href="#people"`.
   - `hides the count when null`: the link text is exactly "People".
   - `omits the activity column when activity is undefined`: no `aria-labelledby` region named "Activity".
   - `breadcrumb marks the current page`: the title has `aria-current="page"`.
-- [ ] **Step 2: Run** `pnpm --filter @orbit/web test record-page`. Expected: FAIL (module not found).
-- [ ] **Step 3: Implement `ModuleRecordPage`.** Grid classes: `lg:grid-cols-[176px_minmax(0,1fr)] xl:grid-cols-[176px_minmax(0,1fr)_320px]`. Activity is `lg:col-start-2 xl:col-start-3 xl:row-start-1`. Below `lg` the rail is a wrapping row of links under the header.
-- [ ] **Step 4: Home grid.** In `page.tsx`, wrap the existing figures strip (full width), checklist card and activity card in `grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]`. The figures strip spans both columns. Behaviour and data stay unchanged.
-- [ ] **Step 5: Run** `pnpm --filter @orbit/web test` and `pnpm --filter @orbit/web typecheck`. Expected: PASS.
-- [ ] **Step 6: Commit** `feat(web): ModuleRecordPage layout and Home card grid`.
+- [x] **Step 2: Run** `pnpm --filter @orbit/web test record-page`. Expected: FAIL (module not found).
+- [x] **Step 3: Implement `ModuleRecordPage`.** Grid classes: `lg:grid-cols-[176px_minmax(0,1fr)] xl:grid-cols-[176px_minmax(0,1fr)_320px]`. Activity is `lg:col-start-2 xl:col-start-3 xl:row-start-1`. Below `lg` the rail is a wrapping row of links under the header.
+- [x] **Step 4: Home grid.** In `page.tsx`, wrap the existing figures strip (full width), checklist card and activity card in `grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]`. The figures strip spans both columns. Behaviour and data stay unchanged.
+- [x] **Step 5: Run** `pnpm --filter @orbit/web test` and `pnpm --filter @orbit/web typecheck`. Expected: PASS.
+- [x] **Step 6: Commit** `feat(web): ModuleRecordPage layout and Home card grid`.
 
 ### Task 2: `ModuleListPage` layout with selection
 
@@ -100,7 +100,7 @@
   }): JSX.Element
   ```
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `use-selection.test.ts`:
     - `toggleAll selects at most 100`: with 150 ids, `toggleAll()` leaves `selected.size === 100` and `isDisabled(ids[120]) === true`.
     - `clear empties`.
@@ -109,10 +109,10 @@
     - `shows the selection bar instead of the view row when count > 0`: the text "2 selected" is visible and the views menu is not.
     - `hides the filter panel when filters is undefined`.
     - `small-screen Filters button shows the active count`: `activeFilterCount={2}` renders a badge with "2".
-- [ ] **Step 2: Run** `pnpm --filter @orbit/web test list-page use-selection`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Filter panel: `aside aria-label={t("module.filters")}` with class `hidden lg:block w-60`. Below `lg`: a **Filters** button that opens the `Sheet` from `@orbit/ui` with the same `filters` node. The selection bar has `role="region" aria-label` and an `aria-live="polite"` count. Show `module.selectLimit` ("You can select up to 100 at a time") when the limit is reached.
-- [ ] **Step 4: Run tests and typecheck.** Expected: PASS.
-- [ ] **Step 5: Open the PR** for Group A (Tasks 1–2) after review. Commit message for Task 2: `feat(web): ModuleListPage layout and selection`.
+- [x] **Step 2: Run** `pnpm --filter @orbit/web test list-page use-selection`. Expected: FAIL.
+- [x] **Step 3: Implement.** Filter panel: `aside aria-label={t("module.filters")}` with class `hidden lg:block w-60`. Below `lg`: a **Filters** button that opens the `Sheet` from `@orbit/ui` with the same `filters` node. The selection bar has `role="region" aria-label` and an `aria-live="polite"` count. Show `module.selectLimit` ("You can select up to 100 at a time") when the limit is reached.
+- [x] **Step 4: Run tests and typecheck.** Expected: PASS.
+- [x] **Step 5: Open the PR** for Group A (Tasks 1–2) after review. Commit message for Task 2: `feat(web): ModuleListPage layout and selection`.
 
 ---
 

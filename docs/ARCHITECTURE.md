@@ -8,7 +8,7 @@ This describes what exists in the code today. The binding design is `docs/specs/
 
 | Path | Role |
 |---|---|
-| `apps/web` | Next.js 16 App Router (React 19). Route groups `(auth)` (signup, login, verify, reset, invite) and `(app)` (shell + Home + settings); `src/components/shell` (one labeled 232px sidebar from `nav-registry` groups with `visibleNav` permission filtering and optional counts, drawer below 1024px, org switcher, cmdk palette with `registerCommand`); `src/lib` (auth, request context, `safe-next`, home data, invite accept). Playwright e2e in `e2e/` against dev DB `orbit` + Mailpit. Runs as DB role `orbit_app` only. |
+| `apps/web` | Next.js 16 App Router (React 19). Route groups `(auth)` (signup, login, verify, reset, invite) and `(app)` (shell + Home + settings); `src/components/shell` (one labeled 232px sidebar from `nav-registry` groups with `visibleNav` permission filtering and optional counts, drawer below 1024px, org switcher, cmdk palette with `registerCommand`); `src/components/module` (`ModuleListPage`, `ModuleRecordPage`, `useSelection`: the shared list and record layouts every module reuses); `src/lib` (auth, request context, `safe-next`, home data, invite accept). Playwright e2e in `e2e/` against dev DB `orbit` + Mailpit. Runs as DB role `orbit_app` only. |
 | `apps/worker` | Node process: outbox dispatcher. Runs as DB role `orbit_worker`. |
 | `packages/db` | Drizzle schema, SQL migrations (`drizzle/`), `rls.sql`, clients `appDb` / `workerDb` / `ownerDb`, currency seed. |
 | `packages/core` | Platform kernel: tenancy (`withTenant`), mutation kernel, RBAC, money and tax. Test-only DB override in `@orbit/core/testing`. |
