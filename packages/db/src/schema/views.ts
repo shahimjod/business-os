@@ -8,7 +8,7 @@ export const savedViews = pgTable(
   {
     id: id(),
     tenantId: tenantId(),
-    ownerId: text("owner_id").notNull().references(() => user.id),
+    ownerId: text("owner_id").notNull().references(() => user.id, { onDelete: "cascade" }),
     module: text("module").notNull(),
     name: text("name").notNull(),
     query: jsonb("query").$type<Record<string, unknown>>().notNull(),
@@ -22,5 +22,6 @@ export const savedViews = pgTable(
     check("saved_views_module_chk", sql`${t.module} in ('directory.company','directory.person')`),
     check("saved_views_name_chk", sql`length(${t.name}) between 1 and 80`),
     check("saved_views_query_size_chk", sql`pg_column_size(${t.query}) <= 4096`),
+    check("saved_views_query_object_chk", sql`jsonb_typeof(${t.query}) = 'object'`),
   ],
 );

@@ -1,5 +1,5 @@
 {
-  "id": "1a9e6d98-dbe8-4cc7-9166-ea0e50800da0",
+  "id": "3e6fa208-5b88-4624-b6eb-381b216f437c",
   "prevId": "f0402c61-e50a-4884-9f58-55abf7cc18f7",
   "version": "7",
   "dialect": "postgresql",
@@ -2546,7 +2546,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -2565,6 +2565,10 @@
         "saved_views_query_size_chk": {
           "name": "saved_views_query_size_chk",
           "value": "pg_column_size(\"saved_views\".\"query\") <= 4096"
+        },
+        "saved_views_query_object_chk": {
+          "name": "saved_views_query_object_chk",
+          "value": "jsonb_typeof(\"saved_views\".\"query\") = 'object'"
         }
       },
       "isRLSEnabled": false

@@ -73,3 +73,13 @@ describe("saved_views owner", () => {
     ).rejects.toThrow(/saved_views_owner_id_user_id_fk/);
   });
 });
+
+describe("saved_views write isolation", () => {
+  it("other tenant cannot update or delete; tenant_id cannot move; query must be an object", async () => {
+    expect(await asTenant(app, B, async (c) => (await c.query(`update saved_views set name = 'hacked'`)).rowCount)).toBe(0);
+    expect(await asTenant(app, B, async (c) => (await c.query(`delete from saved_views`)).rowCount)).toBe(0);
+    expect(await asTenant(app, A, async (c) => (await c.query(`select 1 from saved_views where name = 'Mine'`)).rowCount)).toBe(1);
+    await expect(asTenant(app, A, (c) => c.query(`update saved_views set tenant_id = $1`, [B]))).rejects.toThrow(/row-level security/);
+    await expect(asTenant(app, A, (c) => insert(c, A, "arr", "directory.company", "[]"))).rejects.toThrow(/saved_views_query_object_chk/);
+  });
+});
