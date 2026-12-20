@@ -41,7 +41,7 @@ export default async function HomePage() {
   const doneCount = CHECKLIST.filter((c) => done[c.key]).length;
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+    <div className="mx-auto flex max-w-6xl flex-col gap-5">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="text-xl font-semibold">{t("home.title")}</h1>
         {daysLeft !== null && (
@@ -56,101 +56,40 @@ export default async function HomePage() {
         )}
       </div>
 
-      {shown.length > 0 && (
-        <div
-          role="group"
-          aria-label={t("home.figures")}
-          className="overflow-hidden rounded-lg border border-border bg-surface-1"
-        >
-          <dl className="grid sm:grid-flow-col sm:auto-cols-fr">
-            {shown.map(({ key, f }, i) => {
-              const delta = formatDelta(f!.now, f!.weekAgo);
-              return (
-                <div
-                  key={key}
-                  className={`px-4 py-3.5 text-sm ${i > 0 ? "border-t border-border sm:border-t-0 sm:border-l" : ""}`}
-                >
-                  <dt className="text-text-muted">
-                    {t(`home.figures.${key}`)}
-                  </dt>
-                  <dd className="mt-1 text-xl font-medium tabular-nums">
-                    {numFmt.format(f!.now)}
-                  </dd>
-                  <dd className="mt-0.5 text-xs text-text-muted tabular-nums">
-                    {t(delta.key, { n: numFmt.format(delta.n ?? 0) })}
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        </div>
-      )}
-
-      <div
-        className={
-          activity
-            ? "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]"
-            : "grid items-start gap-4 lg:grid-cols-2"
-        }
-      >
-        {activity && (
-          <section
-            aria-labelledby="activity-heading"
-            className="rounded-(--radius-md) border border-border bg-surface-1"
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        {shown.length > 0 && (
+          <div
+            role="group"
+            aria-label={t("home.figures")}
+            className="overflow-hidden rounded-lg border border-border bg-surface-1 lg:col-span-2"
           >
-            <h2
-              id="activity-heading"
-              className="flex h-11 items-center px-4 text-sm font-medium"
-            >
-              {t("home.activity")}
-            </h2>
-            {activity.length ? (
-              <ol>
-                {activity.map((a) => {
-                  const actor = a.actorName ?? t("activity.someone");
-                  const key = activityKey(a.action);
-                  return (
-                    <li
-                      key={a.id}
-                      className="flex h-11 items-center gap-3 border-t border-border px-4 text-sm"
-                    >
-                      <Avatar
-                        aria-hidden
-                        className="size-6 rounded-(--radius-sm)"
-                      >
-                        <AvatarFallback className="text-xs">
-                          {initials(actor)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="min-w-0 truncate">
-                        {key
-                          ? t(key, { actor })
-                          : t("activity.unknown", { actor, action: a.action })}
-                      </span>
-                      <time
-                        dateTime={a.createdAt.toISOString()}
-                        className="ml-auto shrink-0 text-xs text-text-muted tabular-nums"
-                      >
-                        {timeFmt.format(a.createdAt)}
-                      </time>
-                    </li>
-                  );
-                })}
-              </ol>
-            ) : (
-              <div className="border-t border-border">
-                <EmptyState
-                  title={t("home.activity.empty")}
-                  description={t("home.activity.emptyBody")}
-                />
-              </div>
-            )}
-          </section>
+            <dl className="grid sm:grid-flow-col sm:auto-cols-fr">
+              {shown.map(({ key, f }, i) => {
+                const delta = formatDelta(f!.now, f!.weekAgo);
+                return (
+                  <div
+                    key={key}
+                    className={`px-4 py-3.5 text-sm ${i > 0 ? "border-t border-border sm:border-t-0 sm:border-l" : ""}`}
+                  >
+                    <dt className="text-text-muted">
+                      {t(`home.figures.${key}`)}
+                    </dt>
+                    <dd className="mt-1 text-xl font-medium tabular-nums">
+                      {numFmt.format(f!.now)}
+                    </dd>
+                    <dd className="mt-0.5 text-xs text-text-muted tabular-nums">
+                      {t(delta.key, { n: numFmt.format(delta.n ?? 0) })}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </div>
         )}
 
         <section
           aria-labelledby="checklist-heading"
-          className="rounded-(--radius-md) border border-border bg-surface-1"
+          className={`rounded-(--radius-md) border border-border bg-surface-1 ${activity ? "" : "lg:col-span-2"}`}
         >
           <div className="px-4 py-3">
             <div className="flex items-baseline">
@@ -215,6 +154,61 @@ export default async function HomePage() {
             })}
           </ul>
         </section>
+
+        {activity && (
+          <section
+            aria-labelledby="activity-heading"
+            className="rounded-(--radius-md) border border-border bg-surface-1"
+          >
+            <h2
+              id="activity-heading"
+              className="flex h-11 items-center px-4 text-sm font-medium"
+            >
+              {t("home.activity")}
+            </h2>
+            {activity.length ? (
+              <ol>
+                {activity.map((a) => {
+                  const actor = a.actorName ?? t("activity.someone");
+                  const key = activityKey(a.action);
+                  return (
+                    <li
+                      key={a.id}
+                      className="flex h-11 items-center gap-3 border-t border-border px-4 text-sm"
+                    >
+                      <Avatar
+                        aria-hidden
+                        className="size-6 rounded-(--radius-sm)"
+                      >
+                        <AvatarFallback className="text-xs">
+                          {initials(actor)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="min-w-0 truncate">
+                        {key
+                          ? t(key, { actor })
+                          : t("activity.unknown", { actor, action: a.action })}
+                      </span>
+                      <time
+                        dateTime={a.createdAt.toISOString()}
+                        className="ml-auto shrink-0 text-xs text-text-muted tabular-nums"
+                      >
+                        {timeFmt.format(a.createdAt)}
+                      </time>
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : (
+              <div className="border-t border-border">
+                <EmptyState
+                  title={t("home.activity.empty")}
+                  description={t("home.activity.emptyBody")}
+                />
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );
