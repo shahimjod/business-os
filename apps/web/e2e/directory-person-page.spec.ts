@@ -21,13 +21,13 @@ test("person record page: summary, edit, company link, archive and restore", asy
   await personDialog.getByLabel("Job title").fill("Engineer");
   await personDialog.getByRole("combobox", { name: /^Company/ }).click();
   await page.getByRole("option", { name: "Acme Robotics" }).click();
-  await personDialog.getByRole("button", { name: "Save" }).click();
+  await personDialog.getByRole("button", { name: "Create person" }).click();
   await expect(personDialog).toBeHidden();
-  await page.getByRole("link", { name: "Ada Lovelace" }).first().click();
+  await page.getByRole("link", { name: "Lovelace, Ada" }).first().click();
 
   // Summary shows job title and company.
   await expect(page.getByRole("heading", { name: "Ada Lovelace", level: 1 })).toBeVisible();
-  const header = page.locator("header");
+  const header = page.locator("header").filter({ has: page.getByRole("heading", { name: "Ada Lovelace", level: 1 }) });
   await expect(header).toContainText("Engineer");
   await expect(header).toContainText("Acme Robotics");
   await expectNoSeriousA11yViolations(page);

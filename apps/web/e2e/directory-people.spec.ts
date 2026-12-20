@@ -49,8 +49,8 @@ test("people: create linked to a company, search, validation, company filter, bu
 
   // company filter chip
   await page.goto("/directory/people");
-  await page.getByRole("link", { name: company }).click();
-  const companyId = page.url().split("/").pop()!;
+  const href = await page.getByRole("row", { name: new RegExp(`Ada${stamp}`) }).getByRole("link", { name: company }).getAttribute("href");
+  const companyId = href!.split("/").pop()!;
   await page.goto(`/directory/people?company=${companyId}`);
   await expect(page.getByText(`Company: ${company}`)).toBeVisible();
   await expect(page.getByRole("row", { name: new RegExp(`Bob${stamp}`) })).toHaveCount(0);
@@ -61,7 +61,7 @@ test("people: create linked to a company, search, validation, company filter, bu
   await page.getByRole("checkbox", { name: new RegExp(`Select .*Ada${stamp}`) }).check();
   await page.getByRole("checkbox", { name: new RegExp(`Select .*Bob${stamp}`) }).check();
   await page.getByRole("button", { name: "Archive" }).click();
-  await expect(page.getByText("2 archived")).toBeVisible();
+  await expect(page.getByText("2 archived", { exact: true })).toBeVisible();
   await expect(page.getByRole("row", { name: new RegExp(`Ada${stamp}`) })).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("row", { name: new RegExp(`Ada${stamp}`) })).toBeVisible();

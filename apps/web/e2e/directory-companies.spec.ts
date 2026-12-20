@@ -54,7 +54,7 @@ test("companies list: create, search, archive/undo, archived filter, sort, valid
   await table.getByRole("checkbox", { name: "Select Alpha Ltd" }).check();
   await table.getByRole("checkbox", { name: "Select Mid Ltd" }).check();
   await page.getByRole("button", { name: "Archive" }).click();
-  await expect(page.getByText("2 archived")).toBeVisible();
+  await expect(page.getByText("2 archived", { exact: true })).toBeVisible();
   await expect(table.getByRole("link")).toHaveCount(1);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(table.getByRole("link")).toHaveCount(3);
