@@ -259,6 +259,12 @@ export const en = {
   "module.activity": "Activity",
   "module.viewAll": "View all",
   "module.add": "Add",
+  "module.filters": "Filters",
+  "module.clearFilters": "Clear filters",
+  "module.columns": "Columns",
+  "module.selected": { one: "{count} selected", other: "{count} selected" },
+  "module.selectLimit": "You can select up to 100 at a time",
+  "module.clearSelection": "Clear selection",
 } as const satisfies Record<string, string | { one: string; other: string }>;
 
 export type MessageKey = keyof typeof en;
