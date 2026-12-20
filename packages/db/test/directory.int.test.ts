@@ -88,8 +88,8 @@ describe("directory tables", () => {
     const { rows } = await owner.query("select indexname from pg_indexes where tablename in ('companies','people') order by 1");
     expect(rows.map((r) => r.indexname)).toEqual(
       expect.arrayContaining([
-        "companies_tenant_name_idx", "companies_tenant_domain_idx", "companies_tenant_owner_idx",
-        "people_tenant_email_idx", "people_tenant_company_idx", "people_tenant_name_idx", "people_tenant_owner_idx",
+        "companies_tenant_name_key_idx", "companies_tenant_created_idx", "companies_tenant_domain_idx", "companies_tenant_owner_idx",
+        "people_tenant_email_idx", "people_tenant_company_idx", "people_tenant_name_key_idx", "people_tenant_created_idx", "people_tenant_owner_idx",
       ]),
     );
   });
@@ -132,7 +132,7 @@ describe("directory grants", () => {
     for (const t of ["companies", "people"]) {
       await expect(worker.query(`delete from ${t} where false`), t).rejects.toThrow(/permission denied/);
       await expect(worker.query(`update ${t} set owner_id = owner_id where false`), t).rejects.toThrow(/permission denied/);
-      await expect(worker.query(`insert into ${t} select * from ${t} where false`), t).rejects.toThrow(/permission denied/);
+      await expect(worker.query(`insert into ${t} (id, tenant_id, owner_id, ${t === "companies" ? "name" : "first_name"}) select id, tenant_id, owner_id, ${t === "companies" ? "name" : "first_name"} from ${t} where false`), t).rejects.toThrow(/permission denied/);
     }
   });
 });

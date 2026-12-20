@@ -18,7 +18,7 @@ export type TimelineItem = {
 export type Timeline = { items: TimelineItem[]; nextCursor: string | null };
 
 const PAGE = 20;
-const HIDDEN = new Set(["id", "tenantId", "updatedAt"]);
+const HIDDEN = new Set(["id", "tenantId", "updatedAt", "nameKey"]);
 const ENTITIES = { company: companies, person: people } as const;
 
 const timelineInput = z.object({ entityType: z.enum(["company", "person"]), entityId: z.uuid(), cursor: z.string().max(256).optional() });
