@@ -65,3 +65,11 @@ describe("saved_views", () => {
     await expect(asTenant(worker, A, (c) => insert(c, A, "w"))).rejects.toThrow(/permission denied/);
   });
 });
+
+describe("saved_views owner", () => {
+  it("rejects an unknown owner_id", async () => {
+    await expect(
+      asTenant(app, A, (c) => c.query(`insert into saved_views (id, tenant_id, owner_id, module, name, query) values (gen_random_uuid(), $1, 'no-such-user', 'directory.company', 'ghost', '{}')`, [A])),
+    ).rejects.toThrow(/saved_views_owner_id_user_id_fk/);
+  });
+});

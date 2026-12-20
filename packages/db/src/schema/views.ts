@@ -1,13 +1,14 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, index, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { createdAt, id, tenantId } from "./_helpers";
+import { user } from "./auth";
 
 export const savedViews = pgTable(
   "saved_views",
   {
     id: id(),
     tenantId: tenantId(),
-    ownerId: text("owner_id").notNull(),
+    ownerId: text("owner_id").notNull().references(() => user.id),
     module: text("module").notNull(),
     name: text("name").notNull(),
     query: jsonb("query").$type<Record<string, unknown>>().notNull(),

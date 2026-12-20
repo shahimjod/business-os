@@ -1,5 +1,5 @@
 {
-  "id": "1edac388-08a6-441e-8f73-787e1784c7a7",
+  "id": "1a9e6d98-dbe8-4cc7-9166-ea0e50800da0",
   "prevId": "f0402c61-e50a-4884-9f58-55abf7cc18f7",
   "version": "7",
   "dialect": "postgresql",
@@ -2534,6 +2534,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "saved_views_owner_id_user_id_fk": {
+          "name": "saved_views_owner_id_user_id_fk",
+          "tableFrom": "saved_views",
+          "tableTo": "user",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },

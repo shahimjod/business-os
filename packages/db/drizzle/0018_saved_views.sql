@@ -14,6 +14,7 @@ CREATE TABLE "saved_views" (
 );
 --> statement-breakpoint
 ALTER TABLE "saved_views" ADD CONSTRAINT "saved_views_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "saved_views" ADD CONSTRAINT "saved_views_owner_id_user_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "saved_views_tenant_module_owner_idx" ON "saved_views" USING btree ("tenant_id","module","owner_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "saved_views_owner_name_uq" ON "saved_views" USING btree ("tenant_id","owner_id","module",lower("name"));--> statement-breakpoint
 REVOKE INSERT, UPDATE, DELETE ON "saved_views" FROM orbit_worker;
