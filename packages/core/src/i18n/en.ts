@@ -320,6 +320,9 @@ export const en = {
   "directory.companies.empty": "No companies yet",
   "directory.companies.emptyBody": "Add your first company to start building your directory.",
   "directory.companies.noMatches": "No companies match",
+  "directory.companies.restoredCount": { one: "{count} restored", other: "{count} restored" },
+  "directory.companies.withSkipped": "{summary}, {skipped}",
+  "directory.companies.noOwner": "—",
   "directory.companies.created": "Company created",
   "directory.tabs": "Directory",
 } as const satisfies Record<string, string | { one: string; other: string }>;

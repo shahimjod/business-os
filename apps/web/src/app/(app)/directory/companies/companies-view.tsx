@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
@@ -16,7 +16,6 @@ import { ModuleListPage } from "@/components/module/list-page";
 import { useSelection } from "@/components/module/use-selection";
 import { tableLabels } from "@/components/settings/table-labels";
 import { useToast } from "@/components/toaster";
-import { memberNameMap } from "@/lib/directory";
 import {
   bulkArchiveCompaniesAction, bulkRestoreCompaniesAction, bulkSetCompanyOwnerAction, createCompanyAction, loadMoreCompaniesAction,
 } from "./actions";
@@ -25,7 +24,7 @@ import type { CompanyRow, ListView } from "./rows";
 const OPTIONAL = ["domain", "industry", "owner", "created"] as const;
 const DEFAULT_VIEW = { owner: "any", created: "any", archived: false, sort: "name", dir: "asc" };
 type Column = DataTableProps<CompanyRow>["columns"][number];
-const fmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
+const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
 export function CompaniesView(props: {
   title: string;
@@ -34,6 +33,8 @@ export function CompaniesView(props: {
   nextCursor: string | null;
   industries: string[];
   members: MemberOption[];
+  /** Owner id to name, built on the server. */
+  names: Record<string, string>;
   me: string | null;
   ownerOptions: readonly ("any" | "me" | "team")[];
   canCreate: boolean;
@@ -52,13 +53,27 @@ export function CompaniesView(props: {
   const rows = useMemo(() => [...props.rows, ...extra], [props.rows, extra]);
   const sel = useSelection(useMemo(() => rows.map((r) => r.id), [rows]));
   const cols = useColumns("companies", OPTIONAL, OPTIONAL);
-  const names = useMemo(() => memberNameMap(props.members), [props.members]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view;
+  });
+  const [q, setQ] = useState(view.q ?? "");
+  const [seen, setSeen] = useState(props.rows);
+  if (seen !== props.rows) {
+    // New server page (filter, sort or refresh): drop the appended rows.
+    setSeen(props.rows);
+    setExtra([]);
+    setCursor(props.nextCursor);
+  }
 
   const go = (next: ListView) => router.replace(`${pathname}?${toSearchParams(next, DEFAULT_VIEW)}`.replace(/\?$/, ""));
   const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.industry ? 1 : 0) + (view.archived ? 1 : 0);
   const hasQuery = activeFilters > 0 || !!view.q;
-  const clear = () => go({ ...view, q: undefined, owner: "any", created: "any", industry: undefined, archived: false });
+  const clear = () => {
+    setQ("");
+    go({ ...view, q: undefined, owner: "any", created: "any", industry: undefined, archived: false });
+  };
 
   const picked = rows.filter((r) => sel.selected.has(r.id));
   const restoring = picked.length > 0 && picked.every((r) => r.archived);
@@ -73,10 +88,14 @@ export function CompaniesView(props: {
     });
   }
 
-  function report(r: { changed: string[]; skipped: number }, key: "archived" | "owner", undo?: () => Promise<void>) {
-    const title =
-      (key === "archived" ? t("directory.archivedCount", { count: r.changed.length }) : t("directory.changedOwnerCount", { count: r.changed.length })) +
-      (r.skipped > 0 ? `, ${t("directory.skippedCount", { count: r.skipped })}` : "");
+  function report(r: { changed: string[]; skipped: number }, key: "archived" | "restored" | "owner", undo?: () => Promise<void>) {
+    const summary =
+      key === "archived"
+        ? t("directory.archivedCount", { count: r.changed.length })
+        : key === "restored"
+          ? t("directory.companies.restoredCount", { count: r.changed.length })
+          : t("directory.changedOwnerCount", { count: r.changed.length });
+    const title = r.skipped > 0 ? t("directory.companies.withSkipped", { summary, skipped: t("directory.skippedCount", { count: r.skipped }) }) : summary;
     toast({ title, ...(undo && r.changed.length ? { action: { label: t("directory.undo"), onClick: () => void undo() } } : {}) });
   }
 
@@ -86,7 +105,7 @@ export function CompaniesView(props: {
     if (!r.ok) return toast({ title: r.toast ?? t("errors.forbidden"), tone: "danger" });
     sel.clear();
     const inverse = kind === "archive" ? bulkRestoreCompaniesAction : bulkArchiveCompaniesAction;
-    report(r.data, "archived", async () => {
+    report(r.data, kind === "archive" ? "archived" : "restored", async () => {
       const u = await inverse(r.data.changed);
       if (!u.ok) return toast({ title: u.toast ?? t("errors.conflict"), tone: "danger" });
       router.refresh();
@@ -134,7 +153,7 @@ export function CompaniesView(props: {
     ...(cols.visible.has("domain") ? [{ id: "domain", enableSorting: false, header: t("directory.field.domain"), cell: ({ row }) => row.original.domain ?? "" } satisfies Column] : []),
     ...(cols.visible.has("industry") ? [{ id: "industry", enableSorting: false, header: t("directory.field.industry"), cell: ({ row }) => row.original.industry ?? "" } satisfies Column] : []),
     ...(cols.visible.has("owner")
-      ? [{ id: "owner", enableSorting: false, header: t("directory.field.owner"), cell: ({ row }) => names.get(row.original.ownerId) ?? "—" } satisfies Column]
+      ? [{ id: "owner", enableSorting: false, header: t("directory.field.owner"), cell: ({ row }) => props.names[row.original.ownerId] ?? t("directory.companies.noOwner") } satisfies Column]
       : []),
     ...(cols.visible.has("created")
       ? [{
@@ -154,12 +173,13 @@ export function CompaniesView(props: {
       type="search"
       aria-label={t("directory.searchPlaceholder")}
       placeholder={t("directory.searchPlaceholder")}
-      defaultValue={view.q ?? ""}
+      value={q}
       className="w-64"
       onChange={(e) => {
-        const q = e.target.value;
+        const v = e.target.value;
+        setQ(v);
         clearTimeout(timer.current);
-        timer.current = setTimeout(() => go({ ...view, q: q.trim() || undefined }), 300);
+        timer.current = setTimeout(() => go({ ...viewRef.current, q: v.trim() || undefined }), 300);
       }}
     />
   );

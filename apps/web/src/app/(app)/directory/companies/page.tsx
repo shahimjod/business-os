@@ -3,7 +3,7 @@ import { t } from "@orbit/core/i18n";
 import { companyViewQuery, listCompanies, listIndustries } from "@orbit/module-directory/service";
 import { DirectoryTabs } from "@/components/directory/directory-tabs";
 import { parseView } from "@/components/directory/parse-view";
-import { loadMemberOptions } from "@/lib/directory";
+import { loadMemberOptions, memberNameMap } from "@/lib/directory";
 import { guardPage } from "@/lib/settings-guard";
 import { CompaniesView } from "./companies-view";
 import { toRow } from "./rows";
@@ -25,13 +25,13 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
     <div className="mx-auto flex max-w-7xl flex-col gap-4">
       <DirectoryTabs active="companies" />
       <CompaniesView
-        key={`${JSON.stringify(view)}|${page.items.map((r) => r.id).join()}`}
         title={t("directory.companies")}
         view={view}
         rows={page.items.map(toRow)}
         nextCursor={page.nextCursor}
         industries={industries}
         members={members}
+        names={Object.fromEntries(memberNameMap(members))}
         me={ctx.userId ?? null}
         ownerOptions={can(ctx.grants, "directory.company.read") === "own" ? ["any", "me"] : ["any", "me", "team"]}
         canCreate={!!allowed("directory.company.create")}
