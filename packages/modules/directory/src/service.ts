@@ -1,4 +1,4 @@
-import { and, count, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { companies, memberships, people, tenantCurrencies } from "@orbit/db";
 import {
   can,
@@ -10,6 +10,7 @@ import {
   scopeFilter,
   ValidationError,
   type AppTx,
+  type AuditEntry,
   type RequestContext,
   type Scope,
 } from "@orbit/core";
@@ -26,6 +27,8 @@ import {
   DIRECTORY_PERSON_UPDATED,
 } from "./events";
 import {
+  bulkIdsInput,
+  bulkSetOwnerInput,
   CUSTOM_FIELDS_MAX,
   createCompanyInput,
   createPersonInput,
@@ -39,6 +42,7 @@ import {
 } from "./schemas";
 
 export * from "./schemas";
+export * from "./view-schema";
 
 export type Company = typeof companies.$inferSelect;
 export type Person = typeof people.$inferSelect;
@@ -58,15 +62,90 @@ const defined = <T extends object>(o: T): Partial<T> => Object.fromEntries(Objec
 
 const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
 
-const encodeCursor = (keys: string[]) => Buffer.from(JSON.stringify(keys)).toString("base64url");
-function decodeCursor(cursor: string, n: number): string[] {
+type Sort = "name" | "created";
+type Dir = "asc" | "desc";
+const cursorShape = z.tuple([z.enum(["name", "created"]), z.enum(["asc", "desc"]), z.string(), z.uuid()]);
+const encodeCursor = (sort: Sort, dir: Dir, key: string, id: string) => Buffer.from(JSON.stringify([sort, dir, key, id])).toString("base64url");
+/** [keyValue, id]; a cursor from another sort or direction is invalid, never reinterpreted. */
+function decodeCursor(cursor: string, sort: Sort, dir: Dir): [string, string] {
   try {
-    const parsed = z.array(z.string()).length(n).parse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
-    if (z.uuid().safeParse(parsed[n - 1]).success) return parsed;
+    const r = cursorShape.safeParse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
+    if (r.success && r.data[0] === sort && r.data[1] === dir && (sort === "name" || z.iso.datetime().safeParse(r.data[2]).success)) {
+      return [r.data[2], r.data[3]];
+    }
   } catch {
     // fall through
   }
   throw invalid("cursor", "invalid cursor");
+}
+
+const CREATED_SINCE = {
+  "7d": sql`now() - interval '7 days'`,
+  "30d": sql`now() - interval '30 days'`,
+  year: sql`date_trunc('year', now())`,
+};
+
+type ListInput = {
+  owner: "any" | "me" | "team";
+  created: "any" | "7d" | "30d" | "year";
+  archived: boolean;
+  sort: Sort;
+  dir: Dir;
+  cursor?: string | undefined;
+  limit: number;
+};
+
+/**
+ * One keyset page over (name_key | created_at, id), matching the (tenant_id, key, id) indexes.
+ * Filters only narrow `visible(...)`: the owner filter is ANDed with the read scope, never an alternative to it.
+ * `canChange`: the row is active, the caller holds directory.<kind>.update and its scope covers the row's owner.
+ */
+async function listPage<T extends typeof companies | typeof people>(
+  tx: AppTx,
+  ctx: RequestContext,
+  scope: Scope,
+  table: T,
+  kind: "company" | "person",
+  input: ListInput,
+  extra: Array<SQL | undefined>,
+) {
+  const t = table as typeof companies; // same shared columns; see lifecycle()
+  const after = input.cursor ? decodeCursor(input.cursor, input.sort, input.dir) : undefined;
+  const byName = input.sort === "name";
+  const key = byName ? t.nameKey : t.createdAt;
+  // Full microsecond precision (as timeline.ts): a millisecond Date would skip rows within the same millisecond.
+  const keyText = byName ? sql<string>`${t.nameKey}` : sql<string>`to_char(${t.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+  const order = input.dir === "asc" ? asc : desc;
+  const rows = await tx
+    .select({ row: t, k: keyText })
+    .from(t)
+    .where(
+      and(
+        visible(ctx, scope, t.ownerId),
+        input.owner === "any" ? undefined : visible(ctx, input.owner === "me" ? "own" : "team", t.ownerId),
+        input.archived ? undefined : isNull(t.archivedAt),
+        input.created === "any" ? undefined : gte(t.createdAt, CREATED_SINCE[input.created]),
+        ...extra,
+        after
+          ? sql`(${key}, ${t.id}) ${sql.raw(input.dir === "asc" ? ">" : "<")} (${byName ? sql`${after[0]}` : sql`${after[0]}::timestamptz`}, ${after[1]}::uuid)`
+          : undefined,
+      ),
+    )
+    .orderBy(order(key), order(t.id))
+    .limit(input.limit + 1);
+  const updateScope = can(ctx.grants, `directory.${kind}.update`);
+  const mayChange = (ownerId: string) =>
+    !!updateScope && (updateScope === "all" || ownerId === ctx.userId || (updateScope === "team" && ctx.teamUserIds.includes(ownerId)));
+  const page = rows.slice(0, input.limit);
+  const last = page.at(-1);
+  return {
+    items: page.map((r) => ({
+      ...(r.row as T["$inferSelect"]),
+      /** May update this row's fields: active, and the update scope covers its owner. Owner change and archive check their own permissions. */
+      canChange: !r.row.archivedAt && mayChange(r.row.ownerId),
+    })),
+    nextCursor: rows.length > input.limit && last ? encodeCursor(input.sort, input.dir, last.k, last.row.id) : null,
+  };
 }
 
 /** Name of a company the caller may read (RLS + company read scope), else null. */
@@ -109,7 +188,11 @@ async function resolveCustomFields(
   return merged;
 }
 
-/** archive / restore / set owner / scoped load: identical for companies and people. */
+type Effects = { emit: (type: string, payload: unknown) => void; audit: (e: AuditEntry) => void };
+/** Bulk actions are partial-success. `skipped` never says why, so ids the caller cannot see are not revealed. */
+export type BulkResult = { changed: string[]; skipped: number };
+
+/** archive / restore / set owner / scoped load, single and bulk: identical for companies and people. */
 function lifecycle<T extends typeof companies | typeof people>(
   table: T,
   kind: "company" | "person",
@@ -123,6 +206,14 @@ function lifecycle<T extends typeof companies | typeof people>(
     if (!row) throw new NotFoundError(kind); // out of scope looks the same as missing: no existence leak
     return row as Row;
   };
+  /** Rows among ids the scope may touch, locked; id order keeps lock order stable between concurrent batches. */
+  const lockVisible = async (tx: AppTx, ctx: RequestContext, scope: Scope, ids: string[]): Promise<Row[]> =>
+    (await tx
+      .select()
+      .from(table as typeof companies)
+      .where(and(inArray(table.id, ids), visible(ctx, scope, table.ownerId)))
+      .orderBy(table.id)
+      .for("update")) as Row[];
   const write = async (tx: AppTx, id: string, set: Record<string, unknown>): Promise<Row> => {
     const [row] = await tx
       .update(table as typeof companies)
@@ -131,44 +222,104 @@ function lifecycle<T extends typeof companies | typeof people>(
       .returning();
     return row as Row;
   };
+
+  const applyArchive = async (tx: AppTx, ctx: RequestContext, fx: Effects, before: Row, archive: boolean): Promise<Row> => {
+    const after = await write(tx, before.id, { archivedAt: archive ? new Date() : null });
+    fx.audit({ action: `${kind}.${archive ? "archived" : "restored"}`, entityType: kind, entityId: before.id, before, after });
+    fx.emit(archive ? ev.archived : ev.restored, { tenantId: ctx.tenantId, [idKey]: before.id });
+    return after;
+  };
   const setArchived = (archive: boolean) =>
     defineMutation({
       name: `directory.${archive ? "archive" : "restore"}.${kind}`,
       permission: perm("archive"),
       input: idInput,
-      run: async ({ tx, ctx, input, scope, emit, audit }) => {
+      run: async ({ tx, ctx, input, scope, ...fx }) => {
         const before = await load(tx, ctx, scope, input.id);
         if (archive === !!before.archivedAt) throw new ConflictError(archive ? "archived" : "not_archived");
-        const after = await write(tx, input.id, { archivedAt: archive ? new Date() : null });
-        audit({ action: `${kind}.${archive ? "archived" : "restored"}`, entityType: kind, entityId: input.id, before, after });
-        emit(archive ? ev.archived : ev.restored, { tenantId: ctx.tenantId, [idKey]: input.id });
-        return after;
+        return applyArchive(tx, ctx, fx, before, archive);
       },
     });
+  const bulkSetArchived = (archive: boolean) =>
+    defineMutation({
+      name: `directory.bulk${archive ? "Archive" : "Restore"}.${kind}`,
+      permission: perm("archive"),
+      input: bulkIdsInput,
+      run: async ({ tx, ctx, input, scope, ...fx }): Promise<BulkResult> => {
+        const ids = [...new Set(input.ids)];
+        const changed: string[] = [];
+        for (const before of await lockVisible(tx, ctx, scope, ids)) {
+          if (archive === !!before.archivedAt) continue; // already in the target state
+          await applyArchive(tx, ctx, fx, before, archive);
+          changed.push(before.id);
+        }
+        return { changed, skipped: ids.length - changed.length };
+      },
+    });
+
+  /** Why this update scope may not hand records to ownerId, or null when it may. */
+  const ownerRuleViolation = (ctx: RequestContext, scope: Scope, ownerId: string): string | null =>
+    scope === "own"
+      ? `${perm("update")} with scope team or all (change owner)`
+      : scope === "team" && ![ctx.userId, ...ctx.teamUserIds].includes(ownerId)
+        ? `${perm("update")} with scope all (owner outside your teams)`
+        : null;
+  const assertActiveMember = async (tx: AppTx, ownerId: string) => {
+    const [m] = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .where(and(eq(memberships.userId, ownerId), eq(memberships.status, "active")));
+    if (!m) throw invalid("ownerId", "not an active member of this organization");
+  };
+  const applyOwner = async (tx: AppTx, ctx: RequestContext, fx: Effects, before: Row, ownerId: string): Promise<Row> => {
+    const after = await write(tx, before.id, { ownerId });
+    fx.audit({ action: `${kind}.owner_changed`, entityType: kind, entityId: before.id, before, after });
+    fx.emit(ev.updated, { tenantId: ctx.tenantId, [idKey]: before.id, changed: ["ownerId"] });
+    return after;
+  };
   const setOwner = defineMutation({
     name: `directory.setOwner.${kind}`,
     permission: perm("update"),
     input: setOwnerInput,
-    run: async ({ tx, ctx, input, scope, emit, audit }) => {
-      if (scope === "own") throw new ForbiddenError(`${perm("update")} with scope team or all (change owner)`);
-      if (scope === "team" && ![ctx.userId, ...ctx.teamUserIds].includes(input.ownerId)) {
-        throw new ForbiddenError(`${perm("update")} with scope all (owner outside your teams)`);
-      }
+    run: async ({ tx, ctx, input, scope, ...fx }) => {
+      const violation = ownerRuleViolation(ctx, scope, input.ownerId);
+      if (violation) throw new ForbiddenError(violation);
       const before = await load(tx, ctx, scope, input.id);
       if (before.archivedAt) throw new ConflictError("archived");
-      const [m] = await tx
-        .select({ id: memberships.id })
-        .from(memberships)
-        .where(and(eq(memberships.userId, input.ownerId), eq(memberships.status, "active")));
-      if (!m) throw invalid("ownerId", "not an active member of this organization");
+      await assertActiveMember(tx, input.ownerId);
       if (before.ownerId === input.ownerId) return before;
-      const after = await write(tx, input.id, { ownerId: input.ownerId });
-      audit({ action: `${kind}.owner_changed`, entityType: kind, entityId: input.id, before, after });
-      emit(ev.updated, { tenantId: ctx.tenantId, [idKey]: input.id, changed: ["ownerId"] });
-      return after;
+      return applyOwner(tx, ctx, fx, before, input.ownerId);
     },
   });
-  return { load, write, archive: setArchived(true), restore: setArchived(false), setOwner };
+  const bulkSetOwner = defineMutation({
+    name: `directory.bulkSetOwner.${kind}`,
+    permission: perm("update"),
+    input: bulkSetOwnerInput,
+    run: async ({ tx, ctx, input, scope, ...fx }): Promise<BulkResult> => {
+      // Depends on caller and new owner only, never on the ids: throwing reveals nothing about the records.
+      const violation = ownerRuleViolation(ctx, scope, input.ownerId);
+      if (violation) throw new ForbiddenError(violation);
+      const ids = [...new Set(input.ids)];
+      await assertActiveMember(tx, input.ownerId);
+      const changed: string[] = [];
+      for (const before of await lockVisible(tx, ctx, scope, ids)) {
+        if (before.archivedAt || before.ownerId === input.ownerId) continue;
+        await applyOwner(tx, ctx, fx, before, input.ownerId);
+        changed.push(before.id);
+      }
+      return { changed, skipped: ids.length - changed.length };
+    },
+  });
+  return {
+    load,
+    write,
+    archive: setArchived(true),
+    restore: setArchived(false),
+    setOwner,
+    bulkArchive: bulkSetArchived(true),
+    bulkRestore: bulkSetArchived(false),
+    bulkSetOwner,
+  };
 }
 
 const company = lifecycle(companies, "company", {
@@ -184,36 +335,36 @@ const person = lifecycle(people, "person", {
 
 // ---------- companies ----------
 
-const companySortKey = sql<string>`lower(${companies.name})`;
-
 export const listCompanies = defineQuery({
   name: "directory.listCompanies",
   permission: "directory.company.read",
   input: listCompaniesInput,
   run: async ({ tx, ctx, input, scope }) => {
-    const after = input.cursor ? decodeCursor(input.cursor, 2) : undefined;
     const q = input.q ? likePattern(input.q) : undefined;
-    const rows = await tx
-      .select({ row: companies, k: companySortKey })
-      .from(companies)
-      .where(
-        and(
-          visible(ctx, scope, companies.ownerId),
-          input.includeArchived ? undefined : isNull(companies.archivedAt),
-          q ? or(ilike(companies.name, q), ilike(companies.domain, q)) : undefined,
-          after ? sql`(${companySortKey}, ${companies.id}) > (${after[0]}, ${after[1]}::uuid)` : undefined,
-        ),
-      )
-      .orderBy(companySortKey, companies.id)
-      .limit(input.limit + 1);
-    const page = rows.slice(0, input.limit);
-    const last = page.at(-1);
-    return {
-      items: page.map((r) => r.row),
-      nextCursor: rows.length > input.limit && last ? encodeCursor([last.k, last.row.id]) : null,
-    };
+    return listPage(tx, ctx, scope, companies, "company", input, [
+      q ? or(ilike(companies.name, q), ilike(companies.domain, q)) : undefined,
+      input.industry ? eq(companies.industry, input.industry) : undefined,
+    ]);
   },
 });
+
+const industriesQuery = defineQuery({
+  name: "directory.listIndustries",
+  permission: "directory.company.read",
+  input: z.object({}),
+  run: async ({ tx, ctx, scope }) =>
+    (
+      await tx
+        .selectDistinct({ v: companies.industry })
+        .from(companies)
+        .where(and(visible(ctx, scope, companies.ownerId), isNotNull(companies.industry)))
+        .orderBy(companies.industry)
+        .limit(200)
+    ).map((r) => r.v as string),
+});
+
+/** Distinct industries of the companies the caller may read, sorted, at most 200 (the list's industry filter). */
+export const listIndustries = (ctx: RequestContext): Promise<string[]> => industriesQuery(ctx, {});
 
 export const getCompany = defineQuery({
   name: "directory.getCompany",
@@ -271,41 +422,23 @@ export const archiveCompany = company.archive;
 export const restoreCompany = company.restore;
 /** Requires directory.company.update with scope all, or team when the new owner is the caller or a teammate. */
 export const setCompanyOwner = company.setOwner;
+/** Bulk (max 100 ids, one transaction): the single-record rules per row; rows that cannot change are counted in `skipped`. */
+export const bulkArchiveCompanies = company.bulkArchive;
+export const bulkRestoreCompanies = company.bulkRestore;
+export const bulkSetCompanyOwner = company.bulkSetOwner;
 
 // ---------- people ----------
-
-// Null last names sort first; coalesce keeps the keyset comparison total (a NULL would make the row comparison unknown).
-// shortcut: the people_tenant_name_idx index (no coalesce) is not used for this order; add a matching index if lists get slow.
-const personSortKeys = [sql<string>`coalesce(lower(${people.lastName}), '')`, sql<string>`lower(${people.firstName})`] as const;
 
 export const listPeople = defineQuery({
   name: "directory.listPeople",
   permission: "directory.person.read",
   input: listPeopleInput,
   run: async ({ tx, ctx, input, scope }) => {
-    const after = input.cursor ? decodeCursor(input.cursor, 3) : undefined;
     const q = input.q ? likePattern(input.q) : undefined;
-    const [k1, k2] = personSortKeys;
-    const rows = await tx
-      .select({ row: people, k1, k2 })
-      .from(people)
-      .where(
-        and(
-          visible(ctx, scope, people.ownerId),
-          input.includeArchived ? undefined : isNull(people.archivedAt),
-          input.companyId ? eq(people.companyId, input.companyId) : undefined,
-          q ? or(ilike(sql`${people.firstName} || ' ' || coalesce(${people.lastName}, '')`, q), ilike(people.email, q)) : undefined,
-          after ? sql`(${k1}, ${k2}, ${people.id}) > (${after[0]}, ${after[1]}, ${after[2]}::uuid)` : undefined,
-        ),
-      )
-      .orderBy(k1, k2, people.id)
-      .limit(input.limit + 1);
-    const page = rows.slice(0, input.limit);
-    const last = page.at(-1);
-    return {
-      items: page.map((r) => r.row),
-      nextCursor: rows.length > input.limit && last ? encodeCursor([last.k1, last.k2, last.row.id]) : null,
-    };
+    return listPage(tx, ctx, scope, people, "person", input, [
+      input.company ? eq(people.companyId, input.company) : undefined,
+      q ? or(ilike(sql`${people.firstName} || ' ' || coalesce(${people.lastName}, '')`, q), ilike(people.email, q)) : undefined,
+    ]);
   },
 });
 
@@ -361,3 +494,6 @@ export const archivePerson = person.archive;
 export const restorePerson = person.restore;
 /** Requires directory.person.update with scope all, or team when the new owner is the caller or a teammate. */
 export const setPersonOwner = person.setOwner;
+export const bulkArchivePeople = person.bulkArchive;
+export const bulkRestorePeople = person.bulkRestore;
+export const bulkSetPersonOwner = person.bulkSetOwner;

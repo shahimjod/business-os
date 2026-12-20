@@ -128,11 +128,11 @@
 **Interfaces:**
 - Produces: columns `companies.nameKey`, `people.nameKey` (`text`, generated always as stored); indexes `companies_tenant_name_key_idx (tenant_id, name_key, id)`, `companies_tenant_created_idx (tenant_id, created_at, id)`, and the same two for `people`. Drop `companies_tenant_name_idx` and `people_tenant_name_idx`.
 
-- [ ] **Step 1: Write the failing test** `name_key is generated`: insert a company "ÄCME Ltd" and expect `nameKey === "äcme ltd"`. Insert a person with lastName null, firstName "Zed", and expect `nameKey === " zed"`.
-- [ ] **Step 2: Run** `pnpm --filter @orbit/module-directory test:int directory`. Expected: FAIL (column missing).
-- [ ] **Step 3: Add the columns** with drizzle `.generatedAlwaysAs(sql\`lower(...)\`)` using the exact expressions from Global Constraints. Then add the indexes, generate 0017, and run `pnpm db:migrate`.
-- [ ] **Step 4: Run the int test.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat(db): stored sort keys and keyset indexes for companies and people (0017)`.
+- [x] **Step 1: Write the failing test** `name_key is generated`: insert a company "ÄCME Ltd" and expect `nameKey === "äcme ltd"`. Insert a person with lastName null, firstName "Zed", and expect `nameKey === " zed"`.
+- [x] **Step 2: Run** `pnpm --filter @orbit/module-directory test:int directory`. Expected: FAIL (column missing).
+- [x] **Step 3: Add the columns** with drizzle `.generatedAlwaysAs(sql\`lower(...)\`)` using the exact expressions from Global Constraints. Then add the indexes, generate 0017, and run `pnpm db:migrate`.
+- [x] **Step 4: Run the int test.** Expected: PASS.
+- [x] **Step 5: Commit** `feat(db): stored sort keys and keyset indexes for companies and people (0017)`.
 
 ### Task 4: List filters, sort and cursor v2
 
@@ -168,7 +168,7 @@
   - Return rows carry `canChange: boolean`: the caller holds `directory.<kind>.update`, and the scope allows this owner (the same rule as `directory-screens.md` §6).
   - `listIndustries(ctx): Promise<string[]>`: distinct non-null industries of visible companies, sorted, at most 200.
 
-- [ ] **Step 1: Write the failing tests** in `list.int.test.ts`, using the existing tenant/user seed helpers from `directory.int.test.ts`:
+- [x] **Step 1: Write the failing tests** in `list.int.test.ts`, using the existing tenant/user seed helpers from `directory.int.test.ts`:
   - `owner=me returns only my rows`.
   - `owner filter cannot widen own scope`: a Member with scope `own` sends `owner: "team"` and gets only their own rows. (Review Focus 1.)
   - `created=7d excludes older rows`: seed `created_at` with `now() - interval '8 days'`.
@@ -178,14 +178,14 @@
   - `cursor from another sort is rejected`: `ValidationError` with path `cursor`. (Review Focus 3.)
   - `canChange reflects scope`: a Member sees `canChange` true on their own row and false on others.
   - `listIndustries returns distinct sorted values`.
-- [ ] **Step 2: Run.** Expected: FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run.** Expected: FAIL.
+- [x] **Step 3: Implement.**
   - Owner: `me` becomes `eq(ownerId, ctx.userId)`; `team` becomes `inArray(ownerId, ctx.teamUserIds ∪ {ctx.userId})`. Always AND with `visible(...)`.
   - Created: compute the lower bound in SQL (`now() - interval`, `date_trunc('year', now())`).
   - Keyset: compare `(sortCol, id)` with `>` for asc or `<` for desc, where `sortCol` is `nameKey` or `createdAt`. Encode `createdAt` in the cursor as its ISO string with microseconds (reuse the approach in `timeline.ts`).
   - Remove the old `personSortKeys` comment and `shortcut:`.
-- [ ] **Step 4: Run** `pnpm --filter @orbit/module-directory test:int`. Expected: PASS, including the existing tests, which are updated only where the input shape changed.
-- [ ] **Step 5: Commit** `feat(directory): list filters, sort, canChange and industries`.
+- [x] **Step 4: Run** `pnpm --filter @orbit/module-directory test:int`. Expected: PASS, including the existing tests, which are updated only where the input shape changed.
+- [x] **Step 5: Commit** `feat(directory): list filters, sort, canChange and industries`.
 
 ### Task 5: Bulk mutations
 
@@ -204,16 +204,16 @@
   ```
   - Permissions: the same as the single-record versions (`directory.<kind>.archive` / `.update`).
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `mixed batch changes only allowed rows`: ids are [own active, other member's (hidden under own scope), own archived]. `bulkArchiveCompanies` returns `{ changed: [own active], skipped: 2 }`. Exactly one `company.archived` audit row is written, and none references the hidden id. (Review Focus 2.)
   - `101 ids is a ValidationError`.
   - `duplicate ids count once`.
   - `bulkSetCompanyOwner applies the setOwner rule per row`: team scope, new owner outside the team, so the row is skipped.
   - `one event per changed row`.
-- [ ] **Step 2: Run.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Dedupe the ids. Load the visible rows with `FOR UPDATE` in one query. Filter by target state. Write each row through the existing `company.write` / `person.write`, calling `audit` and `emit` per row, so single and bulk share code. `skipped = uniqueIds.length - changed.length`.
-- [ ] **Step 4: Run** `pnpm --filter @orbit/module-directory test:int`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(directory): bulk archive, restore and owner change (max 100)`. Request **security review** for Tasks 4–5 before opening the Group B PR.
+- [x] **Step 2: Run.** Expected: FAIL.
+- [x] **Step 3: Implement.** Dedupe the ids. Load the visible rows with `FOR UPDATE` in one query. Filter by target state. Write each row through the existing `company.write` / `person.write`, calling `audit` and `emit` per row, so single and bulk share code. `skipped = uniqueIds.length - changed.length`.
+- [x] **Step 4: Run** `pnpm --filter @orbit/module-directory test:int`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(directory): bulk archive, restore and owner change (max 100)`. Request **security review** for Tasks 4–5 before opening the Group B PR.
 
 ---
 

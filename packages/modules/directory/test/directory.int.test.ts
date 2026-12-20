@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { and, eq } from "drizzle-orm";
-import { appDb, auditLog, outboxEvents, type Db } from "@orbit/db";
+import { appDb, auditLog, companies, people, outboxEvents, type Db } from "@orbit/db";
 import { defaultRoleGrants, ForbiddenError, NotFoundError, ValidationError, ConflictError, withTenant, type RequestContext } from "@orbit/core";
 import { createFieldDefinition } from "@orbit/core/custom-fields";
 import { setAppDb } from "@orbit/core/testing";
@@ -23,6 +23,7 @@ import {
   updateCompany,
   updatePerson,
 } from "../src/service";
+import { getRecordTimeline } from "../src/timeline";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
 
@@ -121,6 +122,9 @@ describe("companies", () => {
       companyId: c.id,
       changed: ["name", "industry"],
     });
+    const [renamed] = (await getRecordTimeline(m1, { entityType: "company", entityId: c.id })).items;
+    expect(renamed!.changedFields).toContain("name");
+    expect(renamed!.changedFields).not.toContain("nameKey");
   });
 
   it("archive and restore, with conflicts; archived hidden from list unless asked", async () => {
@@ -129,7 +133,7 @@ describe("companies", () => {
     await expect(archiveCompany(m1, { id: c.id })).rejects.toBeInstanceOf(ConflictError);
     await expect(updateCompany(m1, { id: c.id, name: "no" })).rejects.toBeInstanceOf(ConflictError);
     expect((await listCompanies(m1, { q: "Arch Co" })).items).toHaveLength(0);
-    expect((await listCompanies(m1, { q: "Arch Co", includeArchived: true })).items).toHaveLength(1);
+    expect((await listCompanies(m1, { q: "Arch Co", archived: true })).items).toHaveLength(1);
     const r = await restoreCompany(m1, { id: c.id });
     expect(r.archivedAt).toBeNull();
     await expect(restoreCompany(m1, { id: c.id })).rejects.toBeInstanceOf(ConflictError);
@@ -232,7 +236,7 @@ describe("people", () => {
     const c = await createCompany(m1, { name: "Roster" });
     await createPerson(m1, { firstName: "Zed", lastName: "Roster", email: "zed@roster.io", companyId: c.id });
     await createPerson(m1, { firstName: "Amy", lastName: "Roster", companyId: c.id });
-    expect((await listPeople(m1, { companyId: c.id })).items.map((p) => p.firstName)).toEqual(["Amy", "Zed"]);
+    expect((await listPeople(m1, { company: c.id })).items.map((p) => p.firstName)).toEqual(["Amy", "Zed"]);
     expect((await listPeople(m1, { q: "zed@roster" })).items.map((p) => p.firstName)).toEqual(["Zed"]);
     expect((await listPeople(m1, { q: "amy roster" })).items.map((p) => p.firstName)).toEqual(["Amy"]);
   });
@@ -335,4 +339,15 @@ describe("security review fixes", () => {
 
 it("customFields that JSON cannot encode fail validation instead of throwing", async () => {
   await expect(createCompany(m1, { name: "Bigint", customFields: { n: 1n } })).rejects.toBeInstanceOf(ValidationError);
+});
+
+it("name_key is generated for companies and people", async () => {
+  const c = await createCompany(m1, { name: "ÄCME Ltd" });
+  const p = await createPerson(m1, { firstName: "Zed" });
+  const [co, po] = await withTenant(m1.tenantId, async (tx) => [
+    await tx.select({ k: companies.nameKey }).from(companies).where(eq(companies.id, c.id)),
+    await tx.select({ k: people.nameKey }).from(people).where(eq(people.id, p.id)),
+  ]);
+  expect(co[0]?.k).toBe("äcme ltd");
+  expect(po[0]?.k).toBe(" zed");
 });

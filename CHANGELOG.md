@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Directory list backend: stored `name_key` sort columns and keyset indexes (migration 0017); list filters (owner any/me/team, created, industry, archived), sort by name or created with a validated keyset cursor, `canChange` per row, `listIndustries`; bulk archive, restore and change owner (max 100, partial success `{changed, skipped}`, one audit entry per row) (module pages plan, Group B).
 - Module page layouts: `ModuleListPage` (filter panel, view row, selection bar, max 100 selected, stale selections pruned) and `ModuleRecordPage` (summary line, sections rail, activity column); Home becomes a card grid (module pages plan, Group A).
 - Home figures strip: Companies, People and Members with the change vs last week; hidden per permission (PR #50).
 - Record activity timeline backend (#40): `getRecordTimeline` for companies and people (newest first, 20 per page, cursor paging); changed field names for every reader, old/new values only with new permission `org.audit.values` (Owner/Admin); migration 0016 adds the `audit_log` entity index.

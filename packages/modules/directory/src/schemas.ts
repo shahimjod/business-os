@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { companyViewQuery, personViewQuery } from "./view-schema";
 
 // TODO(#25): use @orbit/core contact helpers (email/domain/phone normalizers) once they land.
 
@@ -67,7 +68,7 @@ const personFields = {
 export const idInput = z.object({ id: z.uuid() });
 export type IdInput = z.input<typeof idInput>;
 
-export const setOwnerInput = z.object({ id: z.uuid(), ownerId: z.string().min(1) });
+export const setOwnerInput = z.object({ id: z.uuid(), ownerId: z.string().min(1).max(64) });
 export type SetOwnerInput = z.input<typeof setOwnerInput>;
 
 export const createCompanyInput = z.object(companyFields);
@@ -80,14 +81,18 @@ export type CreatePersonInput = z.input<typeof createPersonInput>;
 export const updatePersonInput = z.object({ id: z.uuid(), ...z.object(personFields).partial().shape });
 export type UpdatePersonInput = z.input<typeof updatePersonInput>;
 
-const listFields = {
-  q: z.string().trim().max(200).optional(),
-  includeArchived: z.boolean().optional(),
+const page = {
   cursor: z.string().max(1000).optional(),
   limit: z.number().int().min(1).max(100).default(50),
 };
 
-export const listCompaniesInput = z.object(listFields);
+export const listCompaniesInput = companyViewQuery.omit({ columns: true }).extend(page);
 export type ListCompaniesInput = z.input<typeof listCompaniesInput>;
-export const listPeopleInput = z.object({ ...listFields, companyId: z.uuid().optional() });
+export const listPeopleInput = personViewQuery.omit({ columns: true }).extend(page);
 export type ListPeopleInput = z.input<typeof listPeopleInput>;
+
+/** Bulk actions: at most 100 ids per call (one page of selection). */
+export const bulkIdsInput = z.object({ ids: z.array(z.uuid()).min(1).max(100) });
+export type BulkIdsInput = z.input<typeof bulkIdsInput>;
+export const bulkSetOwnerInput = bulkIdsInput.extend({ ownerId: z.string().min(1).max(64) });
+export type BulkSetOwnerInput = z.input<typeof bulkSetOwnerInput>;
