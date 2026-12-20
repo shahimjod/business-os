@@ -314,6 +314,13 @@ export const en = {
   "directory.filter.industry": "Industry",
   "directory.filter.industry.any": "Any",
   "directory.filter.clear": "Clear filters",
+  "directory.companies.table": "Companies",
+  "directory.companies.selectAll": "Select all companies",
+  "directory.companies.selectRow": "Select {name}",
+  "directory.companies.empty": "No companies yet",
+  "directory.companies.emptyBody": "Add your first company to start building your directory.",
+  "directory.companies.noMatches": "No companies match",
+  "directory.companies.created": "Company created",
   "directory.tabs": "Directory",
 } as const satisfies Record<string, string | { one: string; other: string }>;
 
