@@ -1,0 +1,119 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { can as scopeOf, ForbiddenError, NotFoundError, ValidationError } from "@orbit/core";
+import { t } from "@orbit/core/i18n";
+import { getCompany, listPeople } from "@orbit/module-directory/service";
+import { getRecordTimeline } from "@orbit/module-directory/timeline";
+import { Avatar, AvatarFallback, Badge, focusRing } from "@orbit/ui";
+import { ModuleRecordPage } from "@/components/module/record-page";
+import { loadMemberOptions, memberNameMap } from "@/lib/directory";
+import { guardPage } from "@/lib/settings-guard";
+import { AddPerson } from "./add-person";
+import { CompanyDetails } from "./company-details";
+import { ArchiveButton } from "./company-actions";
+import { formFromRow } from "./company-form";
+import { RecordActivity } from "./record-activity";
+
+export const instant = false;
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");
+
+/** Company record: details, people and activity. Missing, out-of-scope and malformed ids all 404. */
+export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const { ctx, can } = await guardPage("directory.company.read");
+  const company = await getCompany(ctx, { id }).catch((e: unknown) => {
+    if (e instanceof NotFoundError || e instanceof ValidationError) notFound();
+    throw e;
+  });
+
+  // Owner names need org.member.read; without it the page still renders, with no owner list.
+  const ownerOptions = await loadMemberOptions(ctx).catch(() => []);
+  const ownerName = memberNameMap(ownerOptions).get(company.ownerId) ?? null;
+  const archived = !!company.archivedAt;
+  const updateScope = scopeOf(ctx.grants, "directory.company.update");
+  const peopleShown = company.peopleCount === null ? [] : (await listPeople(ctx, { company: id, limit: 5 })).items;
+  const timeline = await getRecordTimeline(ctx, { entityType: "company", entityId: id }).catch((e: unknown) => {
+    if (e instanceof ForbiddenError || e instanceof NotFoundError) return { items: [] };
+    throw e;
+  });
+
+  return (
+    <ModuleRecordPage
+      breadcrumb={{ label: t("directory.companies"), href: "/directory/companies" }}
+      title={company.name}
+      avatar={
+        <Avatar className="size-10">
+          <AvatarFallback>{initials(company.name)}</AvatarFallback>
+        </Avatar>
+      }
+      badge={archived ? <Badge tone="warning">{t("directory.archived")}</Badge> : undefined}
+      summary={[company.domain, ownerName, company.industry].filter((s): s is string => !!s)}
+      actions={can("directory.company.archive") ? <ArchiveButton id={id} archived={archived} /> : null}
+      sections={[
+        {
+          id: "overview",
+          label: t("directory.company.overview"),
+          content: (
+            <CompanyDetails
+              id={id}
+              initial={formFromRow(company)}
+              ownerId={company.ownerId}
+              ownerName={ownerName}
+              ownerOptions={ownerOptions}
+              canEdit={!!updateScope && !archived}
+              canAssign={(updateScope === "all" || updateScope === "team") && ownerOptions.length > 0}
+            />
+          ),
+        },
+        ...(company.peopleCount === null
+          ? []
+          : [
+              {
+                id: "people",
+                label: t("directory.company.people"),
+                count: company.peopleCount,
+                content: (
+                  <>
+                    <div className="flex h-11 items-center justify-between px-4">
+                      <h2 className="text-sm font-medium">{t("directory.company.people")}</h2>
+                      <div className="flex items-center gap-2">
+                        {can("directory.person.create") && !archived && <AddPerson companyId={id} companyName={company.name} />}
+                        <Link
+                          href={`/directory/people?company=${id}`}
+                          className={`orbit-transition rounded-(--radius-sm) px-1 text-sm text-accent-text hover:underline ${focusRing}`}
+                        >
+                          {t("module.viewAll")}
+                        </Link>
+                      </div>
+                    </div>
+                    {peopleShown.length === 0 ? (
+                      <p className="px-4 pb-4 text-sm text-text-muted">{t("directory.company.peopleEmpty")}</p>
+                    ) : (
+                      <ul aria-label={t("directory.company.peopleList")} className="divide-y divide-border">
+                        {peopleShown.map((p) => (
+                          <li key={p.id} className="flex flex-wrap items-baseline gap-x-4 px-4 py-2 text-sm">
+                            <Link href={`/directory/people/${p.id}`} className={`rounded-(--radius-sm) font-medium hover:underline ${focusRing}`}>
+                              {[p.firstName, p.lastName].filter(Boolean).join(" ")}
+                            </Link>
+                            {p.email && <span className="text-text-muted">{p.email}</span>}
+                            {p.jobTitle && <span className="text-text-muted">{p.jobTitle}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                ),
+              },
+            ]),
+      ]}
+      activity={<RecordActivity items={timeline.items} />}
+    />
+  );
+}
