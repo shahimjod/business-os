@@ -1,4 +1,4 @@
-import { Home, Settings, type LucideIcon } from "lucide-react";
+import { Building2, Home, Settings, type LucideIcon } from "lucide-react";
 import type { MessageKey } from "@orbit/core/i18n";
 
 export type SubNavItem = { label: MessageKey; href: string; permission?: string };
@@ -28,6 +28,10 @@ export const settingsNav: SubNavItem[] = [
 /** Sidebar groups. Filtered by permission now; by plan entitlement from Phase 0B. */
 export const navRegistry: NavGroup[] = [
   { id: "home", items: [{ id: "home", label: "nav.home", href: "/", icon: Home }] },
+  {
+    id: "directory",
+    items: [{ id: "directory", label: "nav.directory", href: "/directory/companies", icon: Building2, permission: "directory.company.read", activePrefix: "/directory" }],
+  },
   {
     id: "organization",
     label: "nav.organization",

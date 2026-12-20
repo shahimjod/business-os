@@ -1,0 +1,79 @@
+"use client";
+import { t, type MessageKey } from "@orbit/core/i18n";
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, focusRing } from "@orbit/ui";
+
+type Owner = "any" | "me" | "team";
+type Created = "any" | "7d" | "30d" | "year";
+export type FilterView = { owner: Owner; created: Created; industry?: string | undefined; archived: boolean };
+
+const CREATED: readonly Created[] = ["any", "7d", "30d", "year"];
+const ANY = "__any";
+
+function Radios<T extends string>(props: { name: string; legend: string; value: T; options: readonly T[]; label(o: T): string; onChange(v: T): void }) {
+  return (
+    <fieldset className="flex flex-col gap-1">
+      <legend className="mb-1 text-sm font-medium text-text">{props.legend}</legend>
+      {props.options.map((o) => (
+        <label key={o} className="flex h-8 items-center gap-2 text-sm">
+          <input type="radio" name={props.name} checked={props.value === o} onChange={() => props.onChange(o)} className={`size-4 accent-(--accent) ${focusRing}`} />
+          {props.label(o)}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** Controlled spec 5.1 filters; pages push `onChange(next)` to the URL. */
+export function FilterPanel<V extends FilterView>(props: {
+  view: V;
+  /** Owner choices; the page omits "team" when the user's read scope is own. */
+  ownerOptions: readonly Owner[];
+  /** Industry values; the Industry field is omitted when undefined. */
+  industries?: string[];
+  onChange(next: V): void;
+}) {
+  const { view, onChange } = props;
+  return (
+    <div className="flex flex-col gap-4">
+      <Radios
+        name="owner"
+        legend={t("directory.filter.owner")}
+        value={view.owner}
+        options={props.ownerOptions}
+        label={(o) => t(`directory.filter.owner.${o}` as MessageKey)}
+        onChange={(owner) => onChange({ ...view, owner })}
+      />
+      <Radios
+        name="created"
+        legend={t("directory.filter.created")}
+        value={view.created}
+        options={CREATED}
+        label={(o) => t(`directory.filter.created.${o}` as MessageKey)}
+        onChange={(created) => onChange({ ...view, created })}
+      />
+      {props.industries && (
+        <div className="flex flex-col gap-1">
+          <span id="filter-industry" className="text-sm font-medium text-text">{t("directory.filter.industry")}</span>
+          <Select value={view.industry ?? ANY} onValueChange={(v) => onChange({ ...view, industry: v === ANY ? undefined : v })}>
+            <SelectTrigger aria-labelledby="filter-industry">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ANY}>{t("directory.filter.industry.any")}</SelectItem>
+              {props.industries.map((i) => (
+                <SelectItem key={i} value={i}>{i}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+      <label className="flex h-8 items-center gap-2 text-sm">
+        <input type="checkbox" checked={view.archived} onChange={(e) => onChange({ ...view, archived: e.target.checked })} className={`size-4 accent-(--accent) ${focusRing}`} />
+        {t("directory.showArchived")}
+      </label>
+      <Button variant="ghost" onClick={() => onChange({ ...view, owner: "any", created: "any", industry: undefined, archived: false })}>
+        {t("directory.filter.clear")}
+      </Button>
+    </div>
+  );
+}
