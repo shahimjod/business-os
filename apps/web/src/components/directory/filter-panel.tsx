@@ -60,7 +60,7 @@ export function FilterPanel<V extends FilterView>(props: {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ANY}>{t("directory.filter.industry.any")}</SelectItem>
-              {(view.industry && !props.industries.includes(view.industry) ? [view.industry, ...props.industries] : props.industries).map((i) => (
+              {(view.industry && view.industry !== ANY && !props.industries.includes(view.industry) ? [view.industry, ...props.industries] : props.industries).map((i) => (
                 <SelectItem key={i} value={i}>{i}</SelectItem>
               ))}
             </SelectContent>
