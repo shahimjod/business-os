@@ -1,0 +1,188 @@
+"use client";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { t } from "@orbit/core/i18n";
+import { Button, Combobox, FormField, Input, focusRing } from "@orbit/ui";
+import { OwnerSelect, type MemberOption } from "@/components/directory/owner-select";
+import { useToast } from "@/components/toaster";
+import { archivePersonAction, restorePersonAction, savePersonAction, searchCompaniesAction } from "./actions";
+
+export type PersonData = {
+  id: string;
+  firstName: string;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
+  jobTitle: string | null;
+  companyId: string | null;
+  companyName: string | null;
+  ownerId: string;
+};
+
+const dash = "-";
+
+/** Archive / Restore button for the record header. */
+export function ArchiveButton({ id, archived }: { id: string; archived: boolean }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [pending, start] = useTransition();
+  const run = () =>
+    start(async () => {
+      const res = await (archived ? restorePersonAction(id) : archivePersonAction(id));
+      if (!res.ok) return toast({ title: res.toast ?? t("errors.conflict"), tone: "danger" });
+      toast({ title: archived ? t("directory.person.restored") : t("directory.person.archivedToast") });
+      router.refresh();
+    });
+  return (
+    <Button variant="secondary" onClick={run} disabled={pending}>
+      {archived ? t("directory.restore") : t("directory.archive")}
+    </Button>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-sm text-text-muted">{label}</dt>
+      <dd className="text-sm">{children}</dd>
+    </div>
+  );
+}
+
+/** Overview details card; the Edit form swaps in when the user may update an active person. */
+export function PersonDetails({ person, ownerName, owners, canEdit }: { person: PersonData; ownerName: string | null; owners: MemberOption[]; canEdit: boolean }) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <div>
+      <div className="flex h-11 items-center justify-between px-4">
+        <h2 className="text-sm font-medium">{t("directory.person.details")}</h2>
+        {canEdit && !editing && (
+          <Button variant="ghost" onClick={() => setEditing(true)}>
+            {t("directory.person.edit")}
+          </Button>
+        )}
+      </div>
+      <div className="border-t border-border p-4">
+        {editing ? (
+          <PersonForm person={person} owners={owners} onDone={() => setEditing(false)} />
+        ) : (
+          <dl className="grid gap-4 sm:grid-cols-2">
+            <Row label={t("directory.field.firstName")}>{person.firstName}</Row>
+            <Row label={t("directory.field.lastName")}>{person.lastName || dash}</Row>
+            <Row label={t("directory.field.email")}>{person.email || dash}</Row>
+            <Row label={t("directory.field.phone")}>{person.phone || dash}</Row>
+            <Row label={t("directory.field.jobTitle")}>{person.jobTitle || dash}</Row>
+            <Row label={t("directory.field.company")}>
+              {person.companyId ? (
+                <Link href={`/directory/companies/${person.companyId}`} className={`text-accent-text underline ${focusRing}`}>
+                  {person.companyName ?? t("directory.person.openCompany")}
+                </Link>
+              ) : (
+                dash
+              )}
+            </Row>
+            <Row label={t("directory.field.owner")}>{ownerName ?? dash}</Row>
+          </dl>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PersonForm({ person, owners, onDone }: { person: PersonData; owners: MemberOption[]; onDone: () => void }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [v, setV] = useState({
+    firstName: person.firstName,
+    lastName: person.lastName ?? "",
+    email: person.email ?? "",
+    phone: person.phone ?? "",
+    jobTitle: person.jobTitle ?? "",
+  });
+  const [companyId, setCompanyId] = useState(person.companyId);
+  // null = untouched: follows the server value, so a refresh after a teammate's owner change is not reverted on Save.
+  const [ownerChoice, setOwnerChoice] = useState<string | null>(null);
+  const ownerId = ownerChoice ?? person.ownerId;
+  // The picker lists the first 20 companies plus the current one; shortcut: no server search while typing, upgrade when Combobox exposes onSearch.
+  const [companies, setCompanies] = useState<{ value: string; label: string }[]>(
+    person.companyId ? [{ value: person.companyId, label: person.companyName ?? person.companyId }] : [],
+  );
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [pending, start] = useTransition();
+
+  useEffect(() => {
+    void searchCompaniesAction("").then((r) => {
+      if (!r.ok) return;
+      setCompanies((cur) => [...cur, ...r.data.filter((c) => !cur.some((x) => x.value === c.id)).map((c) => ({ value: c.id, label: c.name }))]);
+    });
+  }, []);
+
+  const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    start(async () => {
+      const res = await savePersonAction({
+        id: person.id,
+        ...v,
+        companyId,
+        ...(ownerChoice && ownerChoice !== person.ownerId ? { ownerId } : {}),
+      });
+      if (res.ok) {
+        toast({ title: t("directory.person.saved") });
+        onDone();
+        router.refresh();
+        return;
+      }
+      setErrors(res.fieldErrors ?? {});
+      router.refresh(); // any failed save may follow a partly saved update (e.g. owner step): show the saved state
+      if (res.toast) toast({ title: res.toast, tone: "danger" });
+    });
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+      <FormField label={t("directory.field.firstName")} error={errors.firstName}>
+        {(p) => <Input {...p} value={v.firstName} onChange={set("firstName")} required maxLength={200} />}
+      </FormField>
+      <FormField label={t("directory.field.lastName")} error={errors.lastName}>
+        {(p) => <Input {...p} value={v.lastName} onChange={set("lastName")} maxLength={200} />}
+      </FormField>
+      <FormField label={t("directory.field.email")} error={errors.email}>
+        {(p) => <Input {...p} type="email" value={v.email} onChange={set("email")} maxLength={254} />}
+      </FormField>
+      <FormField label={t("directory.field.phone")} error={errors.phone}>
+        {(p) => <Input {...p} type="tel" value={v.phone} onChange={set("phone")} maxLength={50} />}
+      </FormField>
+      <FormField label={t("directory.field.jobTitle")} error={errors.jobTitle}>
+        {(p) => <Input {...p} value={v.jobTitle} onChange={set("jobTitle")} maxLength={200} />}
+      </FormField>
+      <FormField label={t("directory.field.company")} error={errors.companyId}>
+        {(p) => (
+          <Combobox
+            {...p}
+            aria-label={t("directory.field.company")}
+            options={companies}
+            value={companyId}
+            onValueChange={setCompanyId}
+            placeholder={t("directory.person.companyPlaceholder")}
+            searchPlaceholder={t("directory.person.companySearch")}
+            emptyText={t("directory.person.companyEmpty")}
+          />
+        )}
+      </FormField>
+      {owners.length > 0 && (
+        <OwnerSelect options={owners} value={ownerId} onChange={setOwnerChoice} label={t("directory.field.owner")} />
+      )}
+      <div className="flex justify-end gap-2 sm:col-span-2">
+        <Button type="button" variant="ghost" onClick={onDone}>
+          {t("directory.person.cancel")}
+        </Button>
+        <Button type="submit" disabled={pending}>
+          {t("common.save")}
+        </Button>
+      </div>
+    </form>
+  );
+}

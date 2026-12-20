@@ -1,0 +1,103 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { NotFoundError } from "@orbit/core";
+import { t } from "@orbit/core/i18n";
+import { getCompany, getPerson } from "@orbit/module-directory/service";
+import { getRecordTimeline } from "@orbit/module-directory/timeline";
+import { Avatar, AvatarFallback, Badge, EmptyState, focusRing } from "@orbit/ui";
+import { ModuleRecordPage } from "@/components/module/record-page";
+import { initials } from "@/lib/home";
+import { loadMemberOptions, memberNameMap } from "@/lib/directory";
+import { guardPage } from "@/lib/settings-guard";
+import { ArchiveButton, PersonDetails } from "./person-view";
+import { RecordActivity } from "./record-activity";
+
+export const instant = false;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const orNull = async <T,>(p: Promise<T>): Promise<T | null> => p.catch(() => null);
+
+export default async function PersonPage({ params }: PageProps<"/directory/people/[id]">) {
+  const { id } = await params;
+  const { ctx, can } = await guardPage("directory.person.read");
+  if (!UUID.test(id)) notFound();
+  const person = await getPerson(ctx, { id }).catch((e: unknown) => {
+    if (e instanceof NotFoundError) notFound();
+    throw e;
+  });
+  // Without org.member.read the owner list is empty; the page still renders.
+  const owners = (await orNull(loadMemberOptions(ctx))) ?? [];
+  const ownerName = memberNameMap(owners).get(person.ownerId) ?? null;
+  const company = person.companyId && can("directory.company.read") ? await orNull(getCompany(ctx, { id: person.companyId })) : null;
+  const timeline = await orNull(getRecordTimeline(ctx, { entityType: "person", entityId: id }));
+
+  const name = [person.firstName, person.lastName].filter(Boolean).join(" ");
+  const archived = !!person.archivedAt;
+  const canEdit = can("directory.person.update") && !archived;
+  const companyHref = person.companyId ? `/directory/companies/${person.companyId}` : null;
+
+  return (
+    <ModuleRecordPage
+      breadcrumb={{ label: t("directory.people"), href: "/directory/people" }}
+      title={name}
+      avatar={
+        <Avatar aria-hidden className="size-12">
+          <AvatarFallback className="text-sm">{initials(name)}</AvatarFallback>
+        </Avatar>
+      }
+      badge={archived ? <Badge>{t("directory.archived")}</Badge> : undefined}
+      summary={[person.jobTitle, person.companyName, ownerName].filter((s): s is string => !!s)}
+      actions={can("directory.person.archive") ? <ArchiveButton id={id} archived={archived} /> : null}
+      sections={[
+        {
+          id: "overview",
+          label: t("directory.person.overview"),
+          content: (
+            <PersonDetails
+              person={{
+                id,
+                firstName: person.firstName,
+                lastName: person.lastName,
+                email: person.email,
+                phone: person.phone,
+                jobTitle: person.jobTitle,
+                companyId: person.companyId,
+                companyName: person.companyName,
+                ownerId: person.ownerId,
+              }}
+              ownerName={ownerName}
+              owners={owners}
+              canEdit={canEdit}
+            />
+          ),
+        },
+        {
+          id: "company",
+          label: t("directory.person.company"),
+          content: (
+            <div>
+              <h2 className="flex h-11 items-center px-4 text-sm font-medium">{t("directory.person.company")}</h2>
+              <div className="border-t border-border">
+                {companyHref ? (
+                  <div className="flex flex-col gap-1 p-4 text-sm">
+                    {company ? (
+                      <Link href={companyHref} className={`font-medium text-accent-text underline ${focusRing}`}>
+                        {company.name}
+                      </Link>
+                    ) : (
+                      <span className="font-medium">{person.companyName ?? t("directory.person.noCompany")}</span>
+                    )}
+                    {company?.domain && <span className="text-text-muted">{company.domain}</span>}
+                  </div>
+                ) : (
+                  <EmptyState title={t("directory.person.noCompany")} description={t("directory.person.noCompanyBody")} />
+                )}
+              </div>
+            </div>
+          ),
+        },
+      ]}
+      activity={timeline ? <RecordActivity items={timeline.items} /> : undefined}
+    />
+  );
+}
