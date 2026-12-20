@@ -9,7 +9,8 @@ import {
 } from "@orbit/ui";
 import { ColumnsMenu } from "@/components/directory/columns-menu";
 import { FilterPanel } from "@/components/directory/filter-panel";
-import { OwnerSelect, type MemberOption } from "@/components/directory/owner-select";
+import type { MemberOption } from "@/components/directory/members";
+import { OwnerSelect } from "@/components/directory/owner-select";
 import { toSearchParams } from "@/components/directory/parse-view";
 import { useColumns } from "@/components/directory/use-columns";
 import { ModuleListPage } from "@/components/module/list-page";
