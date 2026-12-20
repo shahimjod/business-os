@@ -43,7 +43,8 @@ describe("ModuleRecordPage", () => {
   it("breadcrumb marks the current page", () => {
     const html = render();
     expect(html).toContain('<nav aria-label="Breadcrumb"');
-    expect(html).toMatch(/<h1[^>]*aria-current="page"[^>]*>Acme Ltd<\/h1>/);
+    expect(html).toMatch(/<li aria-current="page">Acme Ltd<\/li>/);
+    expect(html).not.toMatch(/<h1[^>]*aria-current/);
     expect(html).toContain('href="/directory/companies"');
   });
 });

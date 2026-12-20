@@ -35,7 +35,7 @@ export function ModuleRecordPage(props: {
             </Link>
           </li>
           <li aria-hidden>/</li>
-          <li>{title}</li>
+          <li aria-current="page">{title}</li>
         </ol>
       </nav>
 
@@ -44,7 +44,7 @@ export function ModuleRecordPage(props: {
           {avatar}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 aria-current="page" className="truncate text-xl font-semibold">{title}</h1>
+              <h1 className="truncate text-xl font-semibold">{title}</h1>
               {badge}
             </div>
             {summary.length > 0 && (

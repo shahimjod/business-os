@@ -225,11 +225,6 @@ export const en = {
   "home.figures.up": "+{n} vs last week",
   "home.figures.down": "\u2212{n} vs last week",
   "home.figures.same": "Same as last week",
-  "module.breadcrumb": "Breadcrumb",
-  "module.sections": "Sections",
-  "module.activity": "Activity",
-  "module.viewAll": "View all",
-  "module.add": "Add",
   "home.checklist": "Set up Orbit",
   "home.checklist.progress": "{done} of {total}",
   "home.checklist.progressLabel": "Setup progress",
@@ -259,6 +254,11 @@ export const en = {
   "activity.tax_rate.archived": "{actor} archived a tax rate",
   "activity.tax_rate.restored": "{actor} restored a tax rate",
   "activity.currency.updated": "{actor} changed enabled currencies",
+  "module.breadcrumb": "Breadcrumb",
+  "module.sections": "Sections",
+  "module.activity": "Activity",
+  "module.viewAll": "View all",
+  "module.add": "Add",
 } as const satisfies Record<string, string | { one: string; other: string }>;
 
 export type MessageKey = keyof typeof en;

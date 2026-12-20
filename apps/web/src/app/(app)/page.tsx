@@ -89,7 +89,7 @@ export default async function HomePage() {
 
         <section
           aria-labelledby="checklist-heading"
-          className="rounded-(--radius-md) border border-border bg-surface-1"
+          className={`rounded-(--radius-md) border border-border bg-surface-1 ${activity ? "" : "lg:col-span-2"}`}
         >
           <div className="px-4 py-3">
             <div className="flex items-baseline">
