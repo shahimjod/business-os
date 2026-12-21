@@ -139,3 +139,12 @@ describe("saved views", () => {
     expect(rows.map((r) => r.action).sort()).toEqual(["view.created", "view.deleted", "view.renamed", "view.shared"]);
   });
 });
+
+describe("saved views module re-check", () => {
+  it("a caller with only company read gets NotFound on a person view", async () => {
+    const v = await createView(m1, { module: "directory.person", name: "People mine", query: {} });
+    const companyOnly = { ...m1, grants: [{ permission: "directory.company.read", scope: "all" as const }] };
+    await expect(renameView(companyOnly, { id: v.id, name: "x" })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(deleteView(companyOnly, { id: v.id })).rejects.toBeInstanceOf(NotFoundError);
+  });
+});

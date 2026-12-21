@@ -83,3 +83,13 @@ describe("saved_views write isolation", () => {
     await expect(asTenant(app, A, (c) => insert(c, A, "arr", "directory.company", "[]"))).rejects.toThrow(/saved_views_query_object_chk/);
   });
 });
+
+describe("saved_views user cascade", () => {
+  it("deleting the owner user deletes their views", async () => {
+    const T = "views-cascade-user";
+    await owner.query(`insert into "user" (id, name, email) values ($1, 'u', 'views-cascade@x.com') on conflict do nothing`, [T]);
+    await asTenant(app, A, (c) => c.query(`insert into saved_views (id, tenant_id, owner_id, module, name, query) values (gen_random_uuid(), $1, $2, 'directory.company', 'gone', '{}')`, [A, T]));
+    await owner.query(`delete from "user" where id = $1`, [T]);
+    expect(await asTenant(app, A, async (c) => (await c.query(`select 1 from saved_views where owner_id = $1`, [T])).rowCount)).toBe(0);
+  });
+});

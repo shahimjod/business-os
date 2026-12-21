@@ -1,4 +1,4 @@
-import { and, asc, count, eq, or, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, or, sql, type SQL } from "drizzle-orm";
 import { savedViews } from "@orbit/db";
 import { can, ConflictError, defineMutation, defineQuery, ForbiddenError, NotFoundError, type RequestContext } from "@orbit/core";
 import { z } from "zod";
@@ -35,7 +35,7 @@ async function guarded<T>(p: Promise<T>): Promise<T> {
   } catch (e) {
     const code = pgCode(e);
     if (code === "23505") throw new ConflictError("view_name_taken");
-    if (code === "23503") throw new ConflictError("view_invalid");
+    if (code === "23503" || code === "23514") throw new ConflictError("view_invalid");
     throw e;
   }
 }
@@ -56,6 +56,7 @@ const createFor = <M extends ViewModule>(module: M) =>
     run: async ({ tx, ctx, input, ...fx }) => {
       const owner = me(ctx);
       if (input.shared && !can(ctx.grants, SHARE)) throw new ForbiddenError(SHARE);
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ctx.tenantId}::text || ':' || ${owner}::text || ':' || ${module}::text))`);
       const [cnt] = await tx.select({ n: count() }).from(savedViews).where(and(eq(savedViews.ownerId, owner), eq(savedViews.module, module)));
       if ((cnt?.n ?? 0) >= MAX_VIEWS_PER_MODULE) throw new ConflictError("view_limit");
       const [row] = await guarded(
