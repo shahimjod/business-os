@@ -37,3 +37,8 @@ export function applyMove(s: BoardState, dealId: string, toStageId: string): Boa
     }),
   };
 }
+
+/** Rolls back a failed optimistic move: `prev` itself when the board is still `next`, else just this card back to fromStageId. */
+export function revertMove(cur: BoardState, next: BoardState, prev: BoardState, dealId: string, fromStageId: string): BoardState {
+  return cur === next ? prev : applyMove(cur, dealId, fromStageId);
+}

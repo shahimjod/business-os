@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMove, findStage, type BoardState } from "./board-state";
+import { applyMove, findStage, revertMove, type BoardState } from "./board-state";
 
 const card = (id: string, stageId: string, amount: bigint, currency = "USD") => ({
   id,
@@ -93,5 +93,21 @@ describe("board-state", () => {
     applyMove(s, "a", "won");
     applyMove(s, "b", "lost");
     expect(s).toEqual(snapshot);
+  });
+
+  it("revertMove restores the exact previous object when nothing else changed", () => {
+    const prev = board();
+    const next = applyMove(prev, "a", "won");
+    expect(revertMove(next, next, prev, "a", "lead")).toBe(prev);
+  });
+
+  it("revertMove moves only the failed card back when another move landed meanwhile", () => {
+    const prev = board();
+    const next = applyMove(prev, "a", "won");
+    const cur = applyMove(next, "b", "lost");
+    const r = revertMove(cur, next, prev, "a", "lead");
+    expect(findStage(r, "a")).toBe("lead");
+    expect(findStage(r, "b")).toBe("lost");
+    expect(col(r, "won").count).toBe(1);
   });
 });

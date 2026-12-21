@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { t } from "@orbit/core/i18n";
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, FormField, Input } from "@orbit/ui";
 
-/** Asks for an optional lost reason. Confirm passes the trimmed reason (undefined when blank); Close or Escape aborts (no shared cancel label exists yet). */
+/** Asks for an optional lost reason. Confirm passes the trimmed reason (undefined when blank); Cancel, close or Escape aborts. */
 export function LostReasonDialog(props: { open: boolean; onCancel(): void; onConfirm(reason: string | undefined): void }) {
   const [reason, setReason] = useState("");
 
@@ -33,6 +33,10 @@ export function LostReasonDialog(props: { open: boolean; onCancel(): void; onCon
             {(p) => <Input {...p} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}
           </FormField>
           <DialogFooter>
+            {/* TODO(T5 merge): switch the label to t("common.cancel") once en.ts has it. */}
+            <Button variant="secondary" type="button" onClick={cancel}>
+              {t("common.close")}
+            </Button>
             <Button type="submit">{t("crm.deal.markLost")}</Button>
           </DialogFooter>
         </form>

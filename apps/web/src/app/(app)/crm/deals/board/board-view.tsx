@@ -20,7 +20,7 @@ import {
   cn,
   focusRing,
 } from "@orbit/ui";
-import { applyMove, findStage, type BoardState } from "@/components/crm/board-state";
+import { applyMove, findStage, revertMove, type BoardState } from "@/components/crm/board-state";
 import { useToast } from "@/components/toaster";
 import { moveDealAction } from "./actions";
 import { LostReasonDialog } from "./lost-reason-dialog";
@@ -53,10 +53,12 @@ export function BoardView({ board, canCreate }: { board: Board; canCreate: boole
     if (next === prev) return;
     const deal = prev.columns.flatMap((c) => c.cards).find((c) => c.id === id)!;
     setState(next);
-    const r = await moveDealAction({ id, toStageId: to, expectedStageId: from, lostReason });
+    // Keyboard moves keep focus on the moved card's menu trigger once it re-renders in its new column.
+    requestAnimationFrame(() => document.getElementById(`move-${id}`)?.focus());
+    // A thrown action (network, non-domain error) rolls back like a domain failure.
+    const r = await moveDealAction({ id, toStageId: to, expectedStageId: from, lostReason }).catch(() => ({ ok: false as const, toast: undefined }));
     if (!r.ok) {
-      // Untouched since: restore the exact previous object; otherwise move just this card back.
-      setState((cur) => (cur === next ? prev : applyMove(cur, id, from)));
+      setState((cur) => revertMove(cur, next, prev, id, from));
       toast({ title: r.toast ?? t("errors.stage_changed"), tone: "danger", action: { label: t("crm.board.refresh"), onClick: () => router.refresh() } });
       return;
     }
@@ -67,6 +69,7 @@ export function BoardView({ board, canCreate }: { board: Board; canCreate: boole
   function move(id: string, to: string) {
     const from = findStage(state, id);
     if (!from || from === to) return; // a foreign drag payload or a drop on its own column
+    if (!state.columns.find((c) => c.id === from)?.cards.find((c) => c.id === id)?.canChange) return;
     if (state.columns.find((c) => c.id === to)?.kind === "lost") setLostMove({ id, to });
     else void commit(id, to, undefined);
   }
@@ -180,6 +183,11 @@ function DealCard({ card, stages, onMove }: { card: BoardCard; stages: { id: str
     <article
       draggable={card.canChange}
       onDragStart={(e) => {
+        // The name link is natively draggable even when the card is not.
+        if (!card.canChange) {
+          e.preventDefault();
+          return;
+        }
         e.dataTransfer.setData("text/plain", card.id);
         e.dataTransfer.effectAllowed = "move";
       }}
@@ -193,6 +201,7 @@ function DealCard({ card, stages, onMove }: { card: BoardCard; stages: { id: str
           // Non-modal: the lost-reason dialog can open from an item without a stuck pointer-events lock.
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger
+              id={`move-${card.id}`}
               aria-label={`${t("crm.board.moveTo")} ${card.name}`}
               className={`orbit-transition -m-1 inline-flex size-6 shrink-0 items-center justify-center rounded-(--radius-sm) text-text-muted hover:bg-surface-2 hover:text-text ${focusRing}`}
             >
