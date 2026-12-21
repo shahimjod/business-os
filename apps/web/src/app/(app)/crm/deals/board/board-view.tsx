@@ -1,0 +1,226 @@
+"use client";
+import { useState, type DragEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { MoreHorizontal } from "lucide-react";
+import { t } from "@orbit/core/i18n";
+import { formatAmount, formatTotals } from "@/components/crm/money";
+import type { Board, BoardCard } from "@orbit/module-crm/service";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  cn,
+  focusRing,
+} from "@orbit/ui";
+import { applyMove, findStage, revertMove, type BoardState } from "@/components/crm/board-state";
+import { useToast } from "@/components/toaster";
+import { moveDealAction } from "./actions";
+import { LostReasonDialog } from "./lost-reason-dialog";
+
+const dateFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
+
+export function BoardView({ board, canCreate }: { board: Board; canCreate: boolean }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [state, setState] = useState<BoardState>(board);
+  const [synced, setSynced] = useState(board);
+  const [over, setOver] = useState<string | null>(null);
+  const [lostMove, setLostMove] = useState<{ id: string; to: string } | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+
+  // Fresh server data (router.refresh, pipeline switch) replaces the local board.
+  if (board !== synced) {
+    setSynced(board);
+    setState(board);
+  }
+
+  const stageName = (id: string) => board.columns.find((c) => c.id === id)?.name ?? "";
+
+  async function commit(id: string, to: string, lostReason: string | undefined) {
+    const from = findStage(state, id);
+    if (!from) return;
+    const prev = state;
+    const next = applyMove(prev, id, to);
+    if (next === prev) return;
+    const deal = prev.columns.flatMap((c) => c.cards).find((c) => c.id === id)!;
+    setState(next);
+    // Keyboard moves keep focus on the moved card's menu trigger once it re-renders in its new column.
+    requestAnimationFrame(() => document.getElementById(`move-${id}`)?.focus());
+    // A thrown action (network, non-domain error) rolls back like a domain failure.
+    const r = await moveDealAction({ id, toStageId: to, expectedStageId: from, lostReason }).catch(() => ({ ok: false as const, toast: undefined }));
+    if (!r.ok) {
+      setState((cur) => revertMove(cur, next, prev, id, from));
+      toast({ title: r.toast ?? t("errors.stage_changed"), tone: "danger", action: { label: t("crm.board.refresh"), onClick: () => router.refresh() } });
+      return;
+    }
+    setAnnouncement(t("crm.board.moved", { deal: deal.name, stage: stageName(to) }));
+    router.refresh();
+  }
+
+  function move(id: string, to: string) {
+    const from = findStage(state, id);
+    if (!from || from === to) return; // a foreign drag payload or a drop on its own column
+    if (!state.columns.find((c) => c.id === from)?.cards.find((c) => c.id === id)?.canChange) return;
+    if (state.columns.find((c) => c.id === to)?.kind === "lost") setLostMove({ id, to });
+    else void commit(id, to, undefined);
+  }
+
+  function onDrop(e: DragEvent, stageId: string) {
+    e.preventDefault();
+    setOver(null);
+    const id = e.dataTransfer.getData("text/plain");
+    if (id) move(id, stageId);
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {board.pipelines.length > 1 && (
+          <Select value={board.pipeline.id} onValueChange={(v) => router.push(`/crm/deals/board?pipeline=${encodeURIComponent(v)}`)}>
+            <SelectTrigger aria-label={t("crm.board.pipeline")} className="w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {board.pipelines.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {canCreate && (
+          <Button asChild className="ml-auto">
+            <Link href="/crm/deals?new=1">{t("crm.deals.new")}</Link>
+          </Button>
+        )}
+      </div>
+
+      <div className="flex items-start gap-4 overflow-x-auto pb-2">
+        {board.columns.map((stage) => {
+          const col = state.columns.find((c) => c.id === stage.id) ?? stage;
+          const headingId = `stage-${stage.id}`;
+          return (
+            <section
+              key={stage.id}
+              aria-labelledby={headingId}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                setOver(stage.id);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
+              }}
+              onDrop={(e) => onDrop(e, stage.id)}
+              className={cn(
+                "orbit-transition flex w-72 shrink-0 flex-col gap-2 rounded-(--radius-md) border-2 border-transparent bg-surface-2 p-2",
+                over === stage.id && "border-accent",
+              )}
+            >
+              <header className="flex flex-col gap-0.5 px-1">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 id={headingId} className="truncate text-sm font-medium text-text">
+                    {stage.name}
+                  </h2>
+                  <span className="text-xs tabular-nums text-text-muted">{t("crm.board.count", { count: col.count })}</span>
+                </div>
+                {col.totals.length > 0 && (
+                  <p className="text-xs tabular-nums text-text-muted">
+                    <span className="sr-only">{t("crm.board.totals")}: </span>
+                    {formatTotals(col.totals)}
+                  </p>
+                )}
+              </header>
+              <ul className="flex flex-col gap-2">
+                {col.cards.map((card) => (
+                  <li key={card.id}>
+                    <DealCard card={card} stages={board.columns.filter((s) => s.id !== col.id)} onMove={(to) => move(card.id, to)} />
+                  </li>
+                ))}
+              </ul>
+              {col.count > col.cards.length && (
+                <p className="flex items-center justify-between gap-2 px-1 text-xs text-text-muted">
+                  <span className="tabular-nums">{t("crm.board.showing", { shown: col.cards.length, total: col.count })}</span>
+                  <Link href={`/crm/deals?stage=${stage.id}`} className={`rounded-(--radius-sm) text-sm text-accent-text hover:underline ${focusRing}`}>
+                    {t("crm.board.viewAll")}
+                  </Link>
+                </p>
+              )}
+            </section>
+          );
+        })}
+      </div>
+
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+
+      <LostReasonDialog
+        open={lostMove !== null}
+        onCancel={() => setLostMove(null)}
+        onConfirm={(reason) => {
+          const m = lostMove;
+          setLostMove(null);
+          if (m) void commit(m.id, m.to, reason);
+        }}
+      />
+    </div>
+  );
+}
+
+function DealCard({ card, stages, onMove }: { card: BoardCard; stages: { id: string; name: string }[]; onMove(to: string): void }) {
+  return (
+    <article
+      draggable={card.canChange}
+      onDragStart={(e) => {
+        // The name link is natively draggable even when the card is not.
+        if (!card.canChange) {
+          e.preventDefault();
+          return;
+        }
+        e.dataTransfer.setData("text/plain", card.id);
+        e.dataTransfer.effectAllowed = "move";
+      }}
+      className={cn("flex flex-col gap-1 rounded-(--radius-md) border border-border bg-surface-1 p-3 text-sm", card.canChange && "cursor-grab")}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <Link href={`/crm/deals/${card.id}`} className={`min-w-0 truncate rounded-(--radius-sm) font-medium text-text hover:underline ${focusRing}`}>
+          {card.name}
+        </Link>
+        {card.canChange && (
+          // Non-modal: the lost-reason dialog can open from an item without a stuck pointer-events lock.
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger
+              id={`move-${card.id}`}
+              aria-label={`${t("crm.board.moveTo")} ${card.name}`}
+              className={`orbit-transition -m-1 inline-flex size-6 shrink-0 items-center justify-center rounded-(--radius-sm) text-text-muted hover:bg-surface-2 hover:text-text ${focusRing}`}
+            >
+              <MoreHorizontal aria-hidden className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {stages.map((s) => (
+                <DropdownMenuItem key={s.id} onSelect={() => onMove(s.id)}>
+                  {s.name}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+      <span className="tabular-nums text-text">{formatAmount(card.amount, card.currency)}</span>
+      {card.companyName && <span className="truncate text-text-muted">{card.companyName}</span>}
+      {card.expectedCloseDate && (
+        <span className="tabular-nums text-xs text-text-muted">{dateFmt.format(new Date(card.expectedCloseDate))}</span>
+      )}
+    </article>
+  );
+}
