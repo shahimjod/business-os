@@ -104,6 +104,30 @@ describe("moveDealStage", () => {
     expect((e as ValidationError).issues[0]!.path).toEqual(["toStageId"]);
   });
 
+  it("a stage archived concurrently (pipeline then stage locked, as lane B) is not a valid move target", async () => {
+    const d = await createDeal(m1, { name: "Race archive" });
+    const s = await rows(
+      "insert into pipeline_stages (id, tenant_id, pipeline_id, name, position, probability_bps, kind) values (gen_random_uuid(), $1, $2, 'Racy', 8, 0, 'open') returning id",
+      [owner.tenantId, sales.id],
+    );
+    const c = await env.owner.connect();
+    try {
+      await c.query("begin");
+      await c.query("select set_config('app.tenant_id', $1, true)", [owner.tenantId]);
+      await c.query("select id from pipelines where id = $1 for update", [sales.id]);
+      await c.query("update pipeline_stages set archived_at = now() where id = $1", [s[0]!.id]);
+      const move = moveDealStage(m1, { id: d.id, expectedStageId: stage("Lead"), toStageId: s[0]!.id }).catch((x: unknown) => x);
+      await new Promise((r) => setTimeout(r, 300)); // the move now waits on the pipeline lock
+      await c.query("commit");
+      const e = await move;
+      expect(e).toBeInstanceOf(ValidationError);
+      expect((e as ValidationError).issues[0]!.path).toEqual(["toStageId"]);
+    } finally {
+      c.release();
+    }
+    expect((await rows("select stage_id from deals where id = $1", [d.id]))[0]!.stage_id).toBe(stage("Lead"));
+  });
+
   it("archived deal cannot move", async () => {
     const d = await createDeal(m1, { name: "Archived deal" });
     await archiveDeal(m1, { id: d.id });

@@ -75,8 +75,9 @@ async function writeDeal(tx: AppTx, id: string, set: Partial<Deal>): Promise<Dea
 }
 
 /** The currency (default: tenant base currency) must be enabled for the tenant. */
-async function resolveCurrency(tx: AppTx, code: string | undefined): Promise<string> {
-  const c = code ?? (await tx.select({ base: tenants.baseCurrency }).from(tenants))[0]?.base;
+async function resolveCurrency(tx: AppTx, ctx: RequestContext, code: string | undefined): Promise<string> {
+  // tenants has no RLS: always filter by id.
+  const c = code ?? (await tx.select({ base: tenants.baseCurrency }).from(tenants).where(eq(tenants.id, ctx.tenantId)))[0]?.base;
   const [ok] = c
     ? await tx.select({ code: tenantCurrencies.code }).from(tenantCurrencies).where(and(eq(tenantCurrencies.code, c), eq(tenantCurrencies.enabled, true)))
     : [];
@@ -109,6 +110,40 @@ async function resolvePipeline(tx: AppTx, ctx: RequestContext, pipelineId: strin
     .limit(1);
   if (!p) throw invalid("pipelineId", pipelineId ? "unknown pipeline" : "no active pipeline");
   return p.id;
+}
+
+/**
+ * The target stage, active and in an active pipeline, locked FOR SHARE so it cannot be archived until this transaction ends.
+ * Lock order is pipeline, then stage: the same as pipeline/stage archive (FOR UPDATE), so the two cannot deadlock.
+ * `by.kind` picks the first active stage of that kind by position.
+ */
+async function lockStage(tx: AppTx, pipelineId: string, by: { id: string } | { kind: StageKind }): Promise<StageView | undefined> {
+  const [p] = await tx
+    .select({ id: pipelines.id })
+    .from(pipelines)
+    .where(and(eq(pipelines.id, pipelineId), isNull(pipelines.archivedAt)))
+    .for("share");
+  if (!p) return undefined;
+  const [stage] = await tx
+    .select({
+      id: pipelineStages.id,
+      name: pipelineStages.name,
+      position: pipelineStages.position,
+      probabilityBps: pipelineStages.probabilityBps,
+      kind: pipelineStages.kind,
+    })
+    .from(pipelineStages)
+    .where(
+      and(
+        eq(pipelineStages.pipelineId, pipelineId),
+        isNull(pipelineStages.archivedAt),
+        "id" in by ? eq(pipelineStages.id, by.id) : eq(pipelineStages.kind, by.kind),
+      ),
+    )
+    .orderBy(asc(pipelineStages.position), asc(pipelineStages.id))
+    .limit(1)
+    .for("share");
+  return stage;
 }
 
 const closedFields = (kind: StageKind, before?: Pick<Deal, "status" | "closedAt">, lostReason?: string) => ({
@@ -161,6 +196,12 @@ async function lockForTransition(tx: AppTx, ctx: RequestContext, scope: Scope, i
 
 // ---------- reads ----------
 
+/** Links the caller cannot read come back as null: no raw ids of out-of-scope companies/people. */
+const hideUnreadable = (d: Pick<Deal, "companyId" | "personId">, companies: Map<string, string>, persons: Map<string, string>) => ({
+  companyId: d.companyId && companies.has(d.companyId) ? d.companyId : null,
+  personId: d.personId && persons.has(d.personId) ? d.personId : null,
+});
+
 type Sort = "name" | "created";
 type Dir = "asc" | "desc";
 const cursorShape = z.tuple([z.enum(["name", "created"]), z.enum(["asc", "desc"]), z.string(), z.uuid()]);
@@ -212,10 +253,12 @@ export const listDeals = defineQuery({
       .limit(input.limit + 1);
     const page = rows.slice(0, input.limit);
     const names = await readableCompanyNames(tx, ctx, page.flatMap((r) => (r.row.companyId ? [r.row.companyId] : [])));
+    const persons = await readablePersonNames(tx, ctx, page.flatMap((r) => (r.row.personId ? [r.row.personId] : [])));
     const last = page.at(-1);
     return {
       items: page.map((r) => ({
         ...r.row,
+        ...hideUnreadable(r.row, names, persons),
         stageName: r.stageName,
         stageKind: r.stageKind,
         companyName: (r.row.companyId && names.get(r.row.companyId)) || null,
@@ -248,6 +291,7 @@ export const getDeal = defineQuery({
     const persons = d.personId ? await readablePersonNames(tx, ctx, [d.personId]) : new Map<string, string>();
     return {
       ...d,
+      ...hideUnreadable(d, companies, persons),
       pipeline: { ...p!, stages: await loadStages(tx, d.pipelineId) },
       stage: stage!,
       companyName: (d.companyId && companies.get(d.companyId)) || null,
@@ -266,11 +310,10 @@ export const createDeal = defineMutation({
   run: async ({ tx, ctx, input, emit, audit }): Promise<Deal> => {
     const ownerId = actor(ctx);
     await assertActiveMember(tx, ownerId);
-    const currency = await resolveCurrency(tx, input.currency);
+    const currency = await resolveCurrency(tx, ctx, input.currency);
     await assertLinks(tx, ctx, input);
     const pipelineId = await resolvePipeline(tx, ctx, input.pipelineId);
-    const stages = await loadStages(tx, pipelineId);
-    const stage = input.stageId ? stages.find((s) => s.id === input.stageId) : stages.find((s) => s.kind === "open");
+    const stage = await lockStage(tx, pipelineId, input.stageId ? { id: input.stageId } : { kind: "open" });
     if (!stage) throw invalid("stageId", input.stageId ? "unknown stage" : "pipeline has no open stage");
     const [row] = await tx
       .insert(deals)
@@ -312,7 +355,10 @@ export const updateDeal = defineMutation({
     const before = await loadDeal(tx, ctx, scope, id, true);
     if (before.archivedAt) throw new ConflictError("deal_archived");
     const patch = defined(rest);
+    // Unchanged owner/links are not re-checked: a narrower-scope caller may save a deal someone else linked.
     if (patch.ownerId === before.ownerId) delete patch.ownerId;
+    if (patch.companyId === before.companyId) delete patch.companyId;
+    if (patch.personId === before.personId) delete patch.personId;
     const changed = Object.keys(patch);
     if (!changed.length) return before;
     if (patch.ownerId !== undefined) {
@@ -320,7 +366,7 @@ export const updateDeal = defineMutation({
       if (violation) throw new ForbiddenError(violation);
       await assertActiveMember(tx, patch.ownerId);
     }
-    if (patch.currency !== undefined) patch.currency = await resolveCurrency(tx, patch.currency);
+    if (patch.currency !== undefined) patch.currency = await resolveCurrency(tx, ctx, patch.currency);
     await assertLinks(tx, ctx, patch);
     const after = await writeDeal(tx, id, patch);
     audit({ action: patch.ownerId !== undefined && changed.length === 1 ? "deal.owner_changed" : "deal.updated", entityType: "deal", entityId: id, before, after });
@@ -335,7 +381,7 @@ export const moveDealStage = defineMutation({
   input: moveStageInput,
   run: async ({ tx, ctx, input, scope, ...fx }): Promise<Deal> => {
     const before = await lockForTransition(tx, ctx, scope, input.id, input.expectedStageId);
-    const toStage = (await loadStages(tx, before.pipelineId)).find((s) => s.id === input.toStageId);
+    const toStage = await lockStage(tx, before.pipelineId, { id: input.toStageId });
     if (!toStage) throw invalid("toStageId", "unknown stage");
     return applyStage(tx, ctx, fx, before, toStage, input.lostReason);
   },
@@ -349,7 +395,7 @@ const closeDeal = (kind: "won" | "lost") =>
     run: async ({ tx, ctx, input, scope, ...fx }): Promise<Deal> => {
       const before = await lockForTransition(tx, ctx, scope, input.id, input.expectedStageId);
       // First active stage of that kind by position; the pipeline invariants keep at least one.
-      const toStage = (await loadStages(tx, before.pipelineId)).find((s) => s.kind === kind);
+      const toStage = await lockStage(tx, before.pipelineId, { kind });
       if (!toStage) throw new ConflictError(`no_${kind}_stage`);
       return applyStage(tx, ctx, fx, before, toStage, input.lostReason);
     },
@@ -366,6 +412,8 @@ const setArchived = (archive: boolean) =>
     run: async ({ tx, ctx, input, scope, emit, audit }): Promise<Deal> => {
       const before = await loadDeal(tx, ctx, scope, input.id, true);
       if (archive === !!before.archivedAt) throw new ConflictError(archive ? "archived" : "not_archived");
+      // A restored deal must sit in an active stage; FOR SHARE keeps it active until commit.
+      if (!archive && !(await lockStage(tx, before.pipelineId, { id: before.stageId }))) throw new ConflictError("stage_archived");
       const after = await writeDeal(tx, before.id, { archivedAt: archive ? new Date() : null });
       audit({ action: `deal.${archive ? "archived" : "restored"}`, entityType: "deal", entityId: before.id, before, after });
       emit(archive ? CRM_DEAL_ARCHIVED : CRM_DEAL_RESTORED, { tenantId: ctx.tenantId, dealId: before.id } satisfies CrmDealEvent);

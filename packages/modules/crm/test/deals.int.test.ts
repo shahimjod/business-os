@@ -22,7 +22,7 @@ let viewer: RequestContext;
 let outsider: RequestContext;
 let sales: PipelineView;
 
-const USERS = ["crm-d-owner", "crm-d-m1", "crm-d-m2", "crm-d-viewer", "crm-d-out", "crm-d-c"];
+const USERS = ["crm-d-owner", "crm-d-m1", "crm-d-m2", "crm-d-viewer", "crm-d-out", "crm-d-c", "crm-d-eur"];
 
 /** Member whose read grants are narrowed to own scope. */
 const ownReads = (ctx: RequestContext): RequestContext => ({
@@ -180,6 +180,46 @@ describe("updateDeal", () => {
     const back = await restoreDeal(m1, { id: d.id });
     expect(back.archivedAt).toBeNull();
     expect((await updateDeal(m1, { id: d.id, name: "Arch-unique 2" })).name).toBe("Arch-unique 2");
+  });
+});
+
+describe("fix round 1", () => {
+  it("default currency is this tenant's base currency, not another tenant's", async () => {
+    const t = await createOrganization({ userId: "crm-d-eur", name: "CRM D EUR" });
+    await env.owner.query("update tenants set base_currency = 'EUR' where id = $1", [t.tenantId]);
+    await rows(t.tenantId, "update tenant_currencies set enabled = false where code = 'USD'", []);
+    await rows(t.tenantId, "insert into tenant_currencies (id, tenant_id, code) values (gen_random_uuid(), $1, 'EUR')", [t.tenantId]);
+    const d = await createDeal(mk("crm-d-eur", t.tenantId, "owner"), { name: "Euro default" });
+    expect(d.currency).toBe("EUR");
+    expect((await createDeal(m1, { name: "Still USD" })).currency).toBe("USD");
+  });
+
+  it("own-scope member can save their deal linked (by an admin) to a company/person they cannot read; ids are not exposed", async () => {
+    const co = await createCompany(m2, { name: "Hidden Co" });
+    const pe = await createPerson(m2, { firstName: "Hidden" });
+    const d = await createDeal(m1, { name: "Linked-hidden" });
+    await updateDeal(owner, { id: d.id, companyId: co.id, personId: pe.id });
+    const me = ownReads(m1);
+    const saved = await updateDeal(me, { id: d.id, name: "Linked-hidden 2", companyId: co.id, personId: pe.id });
+    expect(saved).toMatchObject({ name: "Linked-hidden 2", companyId: co.id, personId: pe.id });
+    expect(await getDeal(me, { id: d.id })).toMatchObject({ companyId: null, companyName: null, personId: null, personName: null });
+    expect((await listDeals(me, { q: "Linked-hidden" })).items[0]).toMatchObject({ companyId: null, companyName: null, personId: null });
+    expect(await getDeal(owner, { id: d.id })).toMatchObject({ companyId: co.id, companyName: "Hidden Co", personId: pe.id });
+  });
+});
+
+describe("restore", () => {
+  it("restoring a deal whose stage was archived raises ConflictError(stage_archived)", async () => {
+    const st = await rows(
+      owner.tenantId,
+      "insert into pipeline_stages (id, tenant_id, pipeline_id, name, position, probability_bps, kind) values (gen_random_uuid(), $1, $2, 'Tmp', 7, 0, 'open') returning id",
+      [owner.tenantId, sales.id],
+    );
+    const d = await createDeal(m1, { name: "Restore-archived-stage", stageId: st[0]!.id });
+    await archiveDeal(m1, { id: d.id });
+    await rows(owner.tenantId, "update pipeline_stages set archived_at = now() where id = $1", [st[0]!.id]);
+    await expect(restoreDeal(m1, { id: d.id })).rejects.toThrow(new ConflictError("stage_archived"));
+    expect((await rows(owner.tenantId, "select archived_at from deals where id = $1", [d.id]))[0]!.archived_at).not.toBeNull();
   });
 });
 
