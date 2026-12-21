@@ -24,7 +24,7 @@ export function LostReasonDialog(props: { open: boolean; onCancel(): void; onCon
       open={props.open}
       onOpenChange={(open) => !open && cancel()}
     >
-      <DialogContent closeLabel={t("common.close")}>
+      <DialogContent closeLabel={t("common.cancel")}>
         <DialogHeader>
           <DialogTitle>{t("crm.deal.lostReasonPrompt")}</DialogTitle>
         </DialogHeader>
@@ -33,7 +33,6 @@ export function LostReasonDialog(props: { open: boolean; onCancel(): void; onCon
             {(p) => <Input {...p} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}
           </FormField>
           <DialogFooter>
-            {/* TODO(T5 merge): switch the label to t("common.cancel") once en.ts has it. */}
             <Button variant="secondary" type="button" onClick={cancel}>
               {t("common.close")}
             </Button>

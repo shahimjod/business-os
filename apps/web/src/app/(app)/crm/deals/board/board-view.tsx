@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
 import { t } from "@orbit/core/i18n";
-import { formatMoney } from "@orbit/core/money";
-import type { Board, BoardCard, MoneyTotal } from "@orbit/module-crm/service";
+import { formatAmount, formatTotals } from "@/components/crm/money";
+import type { Board, BoardCard } from "@orbit/module-crm/service";
 import {
   Button,
   DropdownMenu,
@@ -26,7 +26,6 @@ import { moveDealAction } from "./actions";
 import { LostReasonDialog } from "./lost-reason-dialog";
 
 const dateFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
-const formatTotals = (totals: MoneyTotal[]) => totals.map((m) => formatMoney(m)).join(" · ");
 
 export function BoardView({ board, canCreate }: { board: Board; canCreate: boolean }) {
   const router = useRouter();
@@ -217,7 +216,7 @@ function DealCard({ card, stages, onMove }: { card: BoardCard; stages: { id: str
           </DropdownMenu>
         )}
       </div>
-      <span className="tabular-nums text-text">{formatMoney(card)}</span>
+      <span className="tabular-nums text-text">{formatAmount(card.amount, card.currency)}</span>
       {card.companyName && <span className="truncate text-text-muted">{card.companyName}</span>}
       {card.expectedCloseDate && (
         <span className="tabular-nums text-xs text-text-muted">{dateFmt.format(new Date(card.expectedCloseDate))}</span>

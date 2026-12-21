@@ -31,8 +31,7 @@ export default async function DealsBoardPage({ searchParams }: { searchParams: P
       {board ? (
         <BoardView board={board} canCreate={can("crm.deal.create")} />
       ) : (
-        // TODO(T5 merge): use t("crm.board.noPipeline") once en.ts has it.
-        <EmptyState title={t("errors.last_pipeline")} />
+        <EmptyState title={t("crm.board.noPipeline")} />
       )}
     </div>
   );
