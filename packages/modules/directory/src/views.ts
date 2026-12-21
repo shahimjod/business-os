@@ -29,6 +29,7 @@ const pgCode = (e: unknown): string | undefined => {
   }
   return undefined;
 };
+/** @internal test seam: exported only so the 23514 mapping can be unit-tested; not part of the service API. */
 export async function guarded<T>(p: Promise<T>): Promise<T> {
   try {
     return await p;

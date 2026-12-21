@@ -34,6 +34,7 @@ export function CompaniesView(props: {
   view: ListView;
   savedViews: MenuView[];
   canShareViews: boolean;
+  viewsScope: string;
   rows: CompanyRow[];
   nextCursor: string | null;
   industries: string[];
@@ -209,7 +210,7 @@ export function CompaniesView(props: {
       <ModuleListPage
         title={props.title}
         primaryAction={props.canCreate ? <Button onClick={() => setCreating(true)}>{t("directory.newCompany")}</Button> : undefined}
-        viewsMenu={<DirectoryViewsMenu module="companies" views={props.savedViews} currentQuery={toSearchParams(view, DEFAULT_VIEW)} canShare={props.canShareViews} />}
+        viewsMenu={<DirectoryViewsMenu module="companies" views={props.savedViews} currentQuery={toSearchParams(view, DEFAULT_VIEW)} canShare={props.canShareViews} scope={props.viewsScope} />}
         search={search}
         columnsMenu={
           <ColumnsMenu

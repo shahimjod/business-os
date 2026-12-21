@@ -17,10 +17,11 @@ const BUILT_INS = {
 };
 
 /** Binds the saved-views menu to the Directory server actions. `currentQuery` and `views[].query` use the same canonical form (defaults omitted). */
-export function DirectoryViewsMenu(props: { module: "companies" | "people"; views: MenuView[]; currentQuery: string; canShare: boolean }) {
+export function DirectoryViewsMenu(props: { module: "companies" | "people"; views: MenuView[]; currentQuery: string; canShare: boolean; scope: string }) {
   return (
     <ViewsMenu
       module={props.module}
+      scope={props.scope}
       builtIns={BUILT_INS[props.module]}
       views={props.views}
       currentQuery={props.currentQuery}

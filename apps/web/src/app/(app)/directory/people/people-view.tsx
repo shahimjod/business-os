@@ -72,6 +72,7 @@ export function PeopleView(props: {
   view: View;
   savedViews: MenuView[];
   canShareViews: boolean;
+  viewsScope: string;
   defaults: object;
   items: Item[];
   nextCursor: string | null;
@@ -253,7 +254,7 @@ export function PeopleView(props: {
     <>
       <ModuleListPage
         title={t("directory.people")}
-        viewsMenu={<DirectoryViewsMenu module="people" views={props.savedViews} currentQuery={toSearchParams(view, props.defaults)} canShare={props.canShareViews} />}
+        viewsMenu={<DirectoryViewsMenu module="people" views={props.savedViews} currentQuery={toSearchParams(view, props.defaults)} canShare={props.canShareViews} scope={props.viewsScope} />}
         primaryAction={
           props.canCreate ? (
             <Button onClick={() => setCreating(true)}>

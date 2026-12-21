@@ -32,6 +32,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
         view={view}
         savedViews={menu.views}
         canShareViews={menu.canShare}
+        viewsScope={menu.scope}
         rows={page.items.map(toRow)}
         nextCursor={page.nextCursor}
         industries={industries}

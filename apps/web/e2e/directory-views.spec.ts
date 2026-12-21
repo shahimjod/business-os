@@ -23,7 +23,7 @@ test("saved views: save a filter, reload, reopen it from the menu, rename and de
   await page.getByRole("button", { name: "Views" }).click();
   await page.getByRole("menuitem", { name: "Save current view…" }).click();
   const save = page.getByRole("dialog", { name: "Save current view…" });
-  await save.getByLabel("View name").fill("London clients");
+  await save.getByLabel("View name").fill("Logistics clients");
   await expectNoSeriousA11yViolations(page);
   await save.getByRole("button", { name: "Save" }).click();
   await expect(save).toBeHidden();
@@ -32,19 +32,23 @@ test("saved views: save a filter, reload, reopen it from the menu, rename and de
   await page.goto("/directory/companies?industry=Retail");
   await expect(table.getByRole("link", { name: "Shop Ltd" })).toBeVisible();
   await page.getByRole("button", { name: "Views" }).click();
-  await page.getByRole("menuitem", { name: "London clients" }).click();
+  await page.getByRole("menuitem", { name: "Logistics clients" }).click();
   await expect(page).toHaveURL(/industry=Logistics/);
   await expect(table.getByRole("link")).toHaveCount(1);
   await expect(page.getByRole("combobox", { name: "Industry" })).toHaveText("Logistics");
   await expectNoSeriousA11yViolations(page);
 
   // Rename, then delete.
-  await page.getByRole("button", { name: "London clients" }).click();
+  await page.getByRole("button", { name: "Logistics clients" }).click();
   await page.getByRole("menuitem", { name: "Manage views…" }).click();
   const manage = page.getByRole("dialog", { name: "Manage views…" });
   await manage.getByLabel("View name").fill("Docks");
   await manage.getByRole("button", { name: "Rename" }).click();
   await expect(page.getByText("View renamed")).toBeVisible();
-  await manage.getByRole("button", { name: "Delete" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Docks" })).toBeVisible();
+  await page.getByRole("button", { name: "Docks" }).click();
+  await page.getByRole("menuitem", { name: "Manage views…" }).click();
+  await page.getByRole("dialog", { name: "Manage views…" }).getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("View deleted")).toBeVisible();
 });

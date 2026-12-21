@@ -31,6 +31,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         view={view}
         savedViews={menu.views}
         canShareViews={menu.canShare}
+        viewsScope={menu.scope}
         defaults={personViewQuery.parse({})}
         items={page.items}
         nextCursor={page.nextCursor}

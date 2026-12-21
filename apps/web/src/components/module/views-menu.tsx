@@ -14,18 +14,38 @@ export type BuiltInView = { label: string; query: string };
 /** `query` is the URL query string (no "?") the view opens with. */
 export type MenuView = { id: string; name: string; shared: boolean; mine: boolean; query: string };
 
-type Entry = { kind: "builtin" | "saved"; label: string; query: string; shared?: boolean } | { kind: "divider" };
+type Item = { kind: "builtin" | "saved"; id: string; label: string; query: string; shared?: boolean };
+type Entry = Item | { kind: "divider" };
+
+/** Browser storage that may be blocked (private mode, policy): every access is guarded. */
+export type KeyValueStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+export const storageKey = (scope: string, module: string) => `orbit.view.${scope}.${module}`;
+const attempt = <T,>(f: () => T): T | null => {
+  try {
+    return f();
+  } catch {
+    return null;
+  }
+};
+export const remember = (store: KeyValueStore | undefined, key: string, query: string) =>
+  attempt(() => (query ? store?.setItem(key, query) : store?.removeItem(key)));
+/** Opens the last-used view when the list URL has no filter; a blocked store does nothing. */
+export function restoreLastView(store: KeyValueStore | undefined, key: string, currentQuery: string, replace: (query: string) => void): void {
+  if (currentQuery !== "") return;
+  const last = attempt(() => store?.getItem(key));
+  if (last) replace(last);
+}
 
 /** Pure layout of the menu: built-ins, a divider, then saved views by name; `active` is the entry that matches the URL. */
-export function viewsMenuModel(p: { builtIns: BuiltInView[]; views: MenuView[]; currentQuery: string }): { entries: Entry[]; active: string | null } {
+export function viewsMenuModel(p: { builtIns: BuiltInView[]; views: MenuView[]; currentQuery: string }): { entries: Entry[]; activeId: string | null; active: string | null } {
   const saved = [...p.views].sort((a, b) => a.name.localeCompare(b.name));
   const entries: Entry[] = [
-    ...p.builtIns.map((b) => ({ kind: "builtin" as const, ...b })),
+    ...p.builtIns.map((b) => ({ kind: "builtin" as const, id: `b:${b.query}`, ...b })),
     ...(saved.length ? [{ kind: "divider" as const }] : []),
-    ...saved.map((v) => ({ kind: "saved" as const, label: v.name, query: v.query, shared: v.shared })),
+    ...saved.map((v) => ({ kind: "saved" as const, id: `v:${v.id}`, label: v.name, query: v.query, shared: v.shared })),
   ];
-  const hit = entries.find((e): e is Exclude<Entry, { kind: "divider" }> => e.kind !== "divider" && e.query === p.currentQuery);
-  return { entries, active: hit?.label ?? null };
+  const hit = entries.find((e): e is Item => e.kind !== "divider" && e.query === p.currentQuery);
+  return { entries, activeId: hit?.id ?? null, active: hit?.label ?? null };
 }
 
 export function SaveViewForm(props: { canShare: boolean; pending?: boolean; error?: string; onSubmit(name: string, shared: boolean): void }) {
@@ -70,6 +90,8 @@ function ManageRow(props: { view: MenuView; onRename(id: string, name: string): 
 /** Saved-views dropdown for a list page. The last view picked per module is remembered in localStorage `orbit.view.<module>`. */
 export function ViewsMenu(props: {
   module: string;
+  /** Tenant and user, so remembered views never leak between accounts sharing a browser. */
+  scope: string;
   builtIns: BuiltInView[];
   views: MenuView[];
   currentQuery: string;
@@ -81,7 +103,8 @@ export function ViewsMenu(props: {
   const router = useRouter();
   const pathname = usePathname();
   const toast = useToast();
-  const key = `orbit.view.${props.module}`;
+  const key = storageKey(props.scope, props.module);
+  const store = typeof window === "undefined" ? undefined : attempt(() => window.localStorage) ?? undefined;
   const [saving, setSaving] = useState(false);
   const [managing, setManaging] = useState(false);
   const [error, setError] = useState<string>();
@@ -91,8 +114,7 @@ export function ViewsMenu(props: {
 
   const open = (query: string) => router.push(query ? `${pathname}?${query}` : pathname);
   const pick = (query: string) => {
-    if (query) localStorage.setItem(key, query);
-    else localStorage.removeItem(key);
+    remember(store, key, query);
     open(query);
   };
   // Reopen the last-used view when the list is opened without any filter.
@@ -100,8 +122,7 @@ export function ViewsMenu(props: {
   useEffect(() => {
     if (restored.current) return;
     restored.current = true;
-    const last = localStorage.getItem(key);
-    if (last && props.currentQuery === "") open(last);
+    restoreLastView(store, key, props.currentQuery, (q) => router.replace(`${pathname}?${q}`));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -126,8 +147,8 @@ export function ViewsMenu(props: {
             e.kind === "divider" ? (
               <DropdownMenuSeparator key={`d${i}`} />
             ) : (
-              <DropdownMenuItem key={`${e.kind}:${e.label}`} onSelect={() => pick(e.query)}>
-                <span className="inline-flex size-4 items-center">{model.active === e.label && <Check aria-hidden className="size-4" />}</span>
+              <DropdownMenuItem key={e.id} onSelect={() => pick(e.query)}>
+                <span className="inline-flex size-4 items-center">{model.activeId === e.id && <Check aria-hidden className="size-4" />}</span>
                 {e.label}
                 {e.shared && <span className="ml-auto text-xs text-text-muted">{t("views.shared")}</span>}
               </DropdownMenuItem>
@@ -180,7 +201,7 @@ export function ViewsMenu(props: {
                   onRename={async (id, name) => void done(await props.onRename(id, name), t("views.renamed"))}
                   onDelete={async (id) => {
                     if (done(await props.onDelete(id), t("views.deleted"))) {
-                      if (localStorage.getItem(key) === v.query) localStorage.removeItem(key);
+                      if (attempt(() => store?.getItem(key)) === v.query) remember(store, key, "");
                     }
                   }}
                 />
