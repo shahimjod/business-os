@@ -1,0 +1,83 @@
+import { t, en, type MessageKey } from "@orbit/core/i18n";
+import { Avatar, AvatarFallback, EmptyState } from "@orbit/ui";
+import { relativeTime } from "./relative-time";
+
+export type ActivityItem = {
+  id: string;
+  /** Audit action such as "company.updated"; the part after the dot picks the sentence. */
+  action: string;
+  actorName: string | null;
+  createdAt: Date;
+  changedFields: string[];
+  before?: unknown;
+  after?: unknown;
+};
+
+export type ActivityEntity = "company" | "person";
+
+const isKey = (k: string): k is MessageKey => k in en;
+const absolute = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+
+/** Up to two initials for the avatar ("Ada Lovelace" -> "AL"). Local on purpose: @/lib/home pulls in the database driver. */
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return parts.slice(0, 2).map((p) => p.charAt(0).toUpperCase()).join("") || "?";
+}
+
+/** Translated field label; unknown fields fall back to the raw name. */
+export function fieldLabel(f: string): string {
+  if (f === "ownerId") return t("directory.field.owner");
+  const k = `directory.field.${f}`;
+  return isKey(k) ? t(k) : f;
+}
+
+/** "company.updated" -> "updated" sentence; unknown actions fall back instead of crashing. */
+export function describeAction(entity: ActivityEntity, action: string): string {
+  if (entity === "company") {
+    const k = `directory.company.activity.${action.split(".")[1] ?? ""}`;
+    return t(isKey(k) ? k : "directory.company.activity.other");
+  }
+  const k = `directory.person.action.${action.replace(/^person\./, "")}`;
+  return isKey(k) ? t(k) : t("directory.person.action.unknown", { action });
+}
+
+/** Audit history for record pages (company and person; deals later). */
+export function RecordActivity({ items, entity, now = new Date() }: { items: ActivityItem[]; entity: ActivityEntity; now?: Date }) {
+  if (items.length === 0) {
+    return <EmptyState title={t(entity === "company" ? "directory.company.activityEmpty" : "directory.person.activityEmpty")} />;
+  }
+  return (
+    <ol aria-label={t("directory.company.activityList")} className="flex flex-col divide-y divide-border">
+      {items.map((i) => {
+        const actor = i.actorName ?? t(entity === "company" ? "directory.company.activitySystem" : "directory.person.unknownActor");
+        const fields = i.changedFields.map(fieldLabel).join(", ");
+        return (
+          <li key={i.id} className="flex flex-col gap-1 px-4 py-3 text-sm">
+            <div className="flex items-center gap-2">
+              <Avatar aria-hidden className="size-6 rounded-(--radius-sm)">
+                <AvatarFallback className="text-xs">{initials(actor)}</AvatarFallback>
+              </Avatar>
+              <p className="min-w-0 truncate">
+                {entity === "company" ? (
+                  <>
+                    <span className="font-medium">{actor}</span> {describeAction(entity, i.action)}
+                  </>
+                ) : (
+                  t("directory.person.activityBy", { actor, action: describeAction(entity, i.action) })
+                )}
+              </p>
+            </div>
+            {i.changedFields.length > 0 && (
+              <p className="text-text-muted">
+                {entity === "company" ? t("directory.company.activityChanged", { fields }) : t("directory.person.changed", { fields })}
+              </p>
+            )}
+            <time dateTime={i.createdAt.toISOString()} title={absolute.format(i.createdAt)} className="text-xs text-text-muted tabular-nums">
+              {relativeTime(i.createdAt, now)}
+            </time>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
