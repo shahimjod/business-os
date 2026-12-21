@@ -1,0 +1,21 @@
+import { ForbiddenError, type RequestContext } from "@orbit/core";
+import { listDeals, type DealViewQuery } from "@orbit/module-crm/service";
+import { getOrganization, listCurrencies } from "@orbit/module-org/service";
+
+export const PAGE_LIMIT = 50;
+
+export async function loadDealsPage(ctx: RequestContext, view: DealViewQuery, cursor?: string) {
+  const page = await listDeals(ctx, { ...view, limit: PAGE_LIMIT, ...(cursor ? { cursor } : {}) });
+  return { items: page.items, nextCursor: page.nextCursor };
+}
+
+/** Enabled currency codes and the base currency. Without org.settings.read: no choice, the service defaults to the base currency. */
+export async function loadCurrencies(ctx: RequestContext): Promise<{ base: string | null; codes: string[] }> {
+  try {
+    const [list, org] = await Promise.all([listCurrencies(ctx, {}), getOrganization(ctx, {})]);
+    return { base: org.baseCurrency, codes: list.filter((c) => c.enabled).map((c) => c.code) };
+  } catch (e) {
+    if (e instanceof ForbiddenError) return { base: null, codes: [] };
+    throw e;
+  }
+}
