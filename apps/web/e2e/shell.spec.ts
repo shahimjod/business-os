@@ -23,6 +23,8 @@ test("sidebar: groups, active row, nested settings pages, keyboard navigation", 
   await page.keyboard.press("Tab");
   await expect(home).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(nav.getByRole("link", { name: "Directory", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(settings).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/settings\/organization$/);
