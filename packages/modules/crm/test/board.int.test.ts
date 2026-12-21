@@ -96,6 +96,28 @@ describe("getBoard", () => {
     expect(col(b, "Proposal")).toMatchObject({ count: 0, totals: [], cards: [] });
   });
 
+  it("cards carry company names the reader may see; own Directory scope hides another member's company", async () => {
+    const q = await createPipeline(admin, { name: "Company names" });
+    const [m1Co, m2Co] = await withTenant(admin.tenantId, async (tx) => {
+      const ids: string[] = [];
+      for (const [owner, name] of [["crm-b-m1", "Acme"], ["crm-b-m2", "Globex"]] as const) {
+        const r = await tx.execute<{ id: string }>(
+          sql`insert into companies (id, tenant_id, owner_id, name) values (gen_random_uuid(), ${admin.tenantId}, ${owner}, ${name}) returning id`,
+        );
+        ids.push(r.rows[0]!.id);
+      }
+      return ids;
+    });
+    await insertDeals(admin, q.id, [
+      { owner: "crm-b-m1", stage: q.stages[0]!.id, companyId: m1Co },
+      { owner: "crm-b-m1", stage: q.stages[0]!.id, companyId: m2Co },
+    ]);
+    const names = (b: Board) => b.columns[0]!.cards.map((c) => c.companyName).sort();
+    expect(names(await getBoard(admin, { pipelineId: q.id }))).toEqual(["Acme", "Globex"]);
+    const m1 = { ...m1Own, grants: [...m1Own.grants, { permission: "directory.company.read", scope: "own" as const }] };
+    expect(names(await getBoard(m1, { pipelineId: q.id }))).toEqual(["Acme", null]);
+  });
+
   it("member own scope: cards, counts and totals exclude m2's deals; owner=team does not widen", async () => {
     for (const owner of ["any", "me", "team"] as const) {
       const b = await getBoard(m1Own, { owner });

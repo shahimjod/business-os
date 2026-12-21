@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull, lte, sql, type SQL } from "drizzle-orm";
 import { deals, pipelines } from "@orbit/db";
 import { can, defineQuery, NotFoundError, type RequestContext, type Scope } from "@orbit/core";
-import { visible as directoryVisible } from "@orbit/module-directory/service";
+import { readableCompanyNames, visible as directoryVisible } from "@orbit/module-directory/service";
 import { z } from "zod";
 import { ensureDefaultPipeline } from "./internal";
 import { loadStages, type StageView } from "./pipelines-read";
@@ -86,8 +86,7 @@ export const getBoard = defineQuery({
       .orderBy(asc(deals.currency));
     const stages = await loadStages(tx, pipeline.id);
 
-    // shortcut: company names not resolved yet; Directory's readableCompanyNames (A2) lands with Task 3, then fill companyName from it.
-    const companyNameOf = new Map<string, string>();
+    const companyNameOf = await readableCompanyNames(tx, ctx, cards.flatMap((c) => (c.companyId ? [c.companyId] : [])));
     const updateScope = can(ctx.grants, "crm.deal.update");
     const mayChange = (ownerId: string) =>
       !!updateScope && (updateScope === "all" || ownerId === ctx.userId || (updateScope === "team" && ctx.teamUserIds.includes(ownerId)));
