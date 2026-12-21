@@ -1,5 +1,5 @@
 import { and, asc, eq, isNull, lte, sql, type SQL } from "drizzle-orm";
-import { companies, deals, pipelines } from "@orbit/db";
+import { deals, pipelines } from "@orbit/db";
 import { can, defineQuery, NotFoundError, type RequestContext, type Scope } from "@orbit/core";
 import { visible as directoryVisible } from "@orbit/module-directory/service";
 import { z } from "zod";
@@ -22,10 +22,8 @@ export type BoardCard = {
 export type BoardColumn = StageView & { count: number; totals: MoneyTotal[]; cards: BoardCard[] };
 export type Board = { pipeline: { id: string; name: string }; pipelines: { id: string; name: string }[]; columns: BoardColumn[] };
 
-/** Directory's scope predicate on deals.owner_id (same text owner column; its signature names Directory's tables only). */
-// The cast only satisfies visible()'s parameter type, which names Directory's tables; deals.owner_id is the same text column.
-const visibleDeals = (ctx: RequestContext, scope: Scope): SQL | undefined =>
-  directoryVisible(ctx, scope, deals.ownerId as unknown as typeof companies.ownerId);
+/** Directory's scope predicate on deals.owner_id. */
+const visibleDeals = (ctx: RequestContext, scope: Scope): SQL | undefined => directoryVisible(ctx, scope, deals.ownerId);
 
 /** Read scope ANDed with the owner filter (which only narrows, never widens) and active rows. */
 const dealReadFilter = (ctx: RequestContext, scope: Scope, owner: "any" | "me" | "team"): SQL | undefined =>

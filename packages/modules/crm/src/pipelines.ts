@@ -44,11 +44,16 @@ async function lockPipeline(tx: AppTx, id: string, entity = "pipeline"): Promise
   return p;
 }
 
-/** Active stage and its (locked, active) pipeline. */
+/**
+ * Active stage, locked FOR UPDATE after its (active) pipeline: lock order pipeline then stage, as in archivePipeline.
+ * Task 3's deal create/move takes FOR SHARE on the target stage, so an archive waits for it and then sees its deal.
+ */
 async function lockStage(tx: AppTx, id: string): Promise<Stage> {
-  const [s] = await tx.select().from(pipelineStages).where(and(eq(pipelineStages.id, id), isNull(pipelineStages.archivedAt)));
+  const [found] = await tx.select({ pipelineId: pipelineStages.pipelineId }).from(pipelineStages).where(eq(pipelineStages.id, id));
+  if (!found) throw new NotFoundError("stage");
+  await lockPipeline(tx, found.pipelineId, "stage");
+  const [s] = await tx.select().from(pipelineStages).where(and(eq(pipelineStages.id, id), isNull(pipelineStages.archivedAt))).for("update");
   if (!s) throw new NotFoundError("stage");
-  await lockPipeline(tx, s.pipelineId, "stage");
   return s;
 }
 
@@ -132,6 +137,8 @@ export const archivePipeline = defineMutation({
     const rows = await lockPipelines(tx, ctx);
     const target = find(rows, input.id);
     if (rows.length === 1) throw new ConflictError("last_pipeline");
+    // Waits for any in-flight deal write holding FOR SHARE on one of its stages (see lockStage).
+    await tx.select({ id: pipelineStages.id }).from(pipelineStages).where(eq(pipelineStages.pipelineId, target.id)).orderBy(asc(pipelineStages.id)).for("update");
     if (await hasActiveDeals(tx, eq(deals.pipelineId, target.id))) throw new ConflictError("stage_has_deals");
     const next = target.isDefault ? rows.find((r) => r.id !== target.id)! : undefined;
     await tx.update(pipelines).set({ archivedAt: new Date(), isDefault: false, updatedAt: new Date() }).where(eq(pipelines.id, target.id));

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { companies, deals } from "@orbit/db";
+import { deals } from "@orbit/db";
 import { can, defineQuery, type RequestContext } from "@orbit/core";
 import { visible } from "@orbit/module-directory/service";
 import { z } from "zod";
@@ -22,7 +22,7 @@ const openDealsFigure = defineQuery({
           and (${deals.closedAt} is null or ${deals.closedAt} > now() - interval '7 days'))::int`,
       })
       .from(deals)
-      .where(visible(ctx, scope, deals.ownerId as unknown as typeof companies.ownerId)); // cast: see board.ts visibleDeals
+      .where(visible(ctx, scope, deals.ownerId));
     return r!;
   },
 });

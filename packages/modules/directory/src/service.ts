@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { companies, memberships, people, tenantCurrencies } from "@orbit/db";
 import {
   can,
@@ -55,7 +56,7 @@ const actor = (ctx: RequestContext): string => {
 };
 
 /** Row filter for a grant scope; a context without a user matches nothing below scope "all". */
-export const visible = (ctx: RequestContext, scope: Scope, ownerColumn: typeof companies.ownerId | typeof people.ownerId): SQL | undefined =>
+export const visible = (ctx: RequestContext, scope: Scope, ownerColumn: AnyPgColumn): SQL | undefined =>
   scope === "all" ? undefined : ctx.userId ? scopeFilter({ userId: ctx.userId, teamUserIds: ctx.teamUserIds }, scope, ownerColumn) : sql`false`;
 
 const defined = <T extends object>(o: T): Partial<T> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;

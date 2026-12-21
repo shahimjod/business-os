@@ -214,6 +214,21 @@ describe("stages", () => {
     await expect(updateStage(ctx, { id: s.id, kind: "won" })).rejects.toBeInstanceOf(ValidationError);
   });
 
+  it("a stage holding active deals can never change kind (open deals must not sit in a won stage)", async () => {
+    const ctx = await freshTenant();
+    const p = await sales(ctx);
+    const lead = p.stages[0]!;
+    await insertDeal(ctx, p.id, lead.id);
+    for (const kind of ["won", "lost"]) {
+      await expect(updateStage(ctx, { id: lead.id, kind })).rejects.toBeInstanceOf(ValidationError);
+      await expect(updateStage(ctx, { id: lead.id, name: "Renamed", kind })).rejects.toBeInstanceOf(ValidationError);
+    }
+    const after = (await sales(ctx)).stages[0]!;
+    expect(after).toMatchObject({ id: lead.id, name: "Lead", kind: "open" });
+    const deal = await asTenant(env.owner, ctx.tenantId, (c) => c.query("select status, stage_id from deals"));
+    expect(deal.rows).toEqual([{ status: "open", stage_id: lead.id }]);
+  });
+
   it("reorderStages sets positions in the given order", async () => {
     const ctx = await freshTenant();
     const p = await sales(ctx);
@@ -256,6 +271,41 @@ describe("stages", () => {
     const w2 = await addStage(ctx, { pipelineId: p.id, name: "Won 2", probabilityBps: 10000, kind: "won" });
     await archiveStage(ctx, { id: by("won")[0]!.id });
     expect((await sales(ctx)).stages.map((s) => s.id)).toContain(w2.id);
+  });
+});
+
+describe("archive vs a concurrent deal write", () => {
+  /** Simulates Task 3's create/move: FOR SHARE on the target stage, then a deal insert, committed after `fn` has started. */
+  async function racingDealInsert(ctx: RequestContext, pipelineId: string, stageId: string, fn: () => Promise<unknown>): Promise<{ archive: Promise<unknown> }> {
+    let archive: Promise<unknown> | undefined;
+    let settled = false;
+    await withTenant(ctx.tenantId, async (tx) => {
+      await tx.execute(sql`select 1 from pipeline_stages where id = ${stageId} for share`);
+      archive = fn().finally(() => void (settled = true));
+      archive.catch(() => undefined);
+      await new Promise((r) => setTimeout(r, 300));
+      expect(settled, "archive must wait for the deal write to commit").toBe(false);
+      await tx.execute(sql`insert into deals (id, tenant_id, owner_id, name, pipeline_id, stage_id, currency)
+        values (gen_random_uuid(), ${ctx.tenantId}, ${ctx.userId}, 'Racer', ${pipelineId}, ${stageId}, 'USD')`);
+    });
+    return { archive: archive! }; // wrapped: an async function would otherwise adopt (await) the promise
+  }
+
+  it("archiveStage waits on a FOR SHARE stage lock, then sees the new deal", async () => {
+    const ctx = await freshTenant();
+    const p = await sales(ctx);
+    const stage = p.stages[1]!;
+    const { archive } = await racingDealInsert(ctx, p.id, stage.id, () => archiveStage(ctx, { id: stage.id }));
+    await expect(archive).rejects.toThrow(new ConflictError("stage_has_deals"));
+    expect((await sales(ctx)).stages.map((s) => s.id)).toContain(stage.id);
+  });
+
+  it("archivePipeline waits on a FOR SHARE stage lock, then sees the new deal", async () => {
+    const ctx = await freshTenant();
+    const q = await createPipeline(ctx, { name: "Racing" });
+    const { archive } = await racingDealInsert(ctx, q.id, q.stages[0]!.id, () => archivePipeline(ctx, { id: q.id }));
+    await expect(archive).rejects.toThrow(new ConflictError("stage_has_deals"));
+    expect((await listPipelines(ctx, {})).map((x) => x.id)).toContain(q.id);
   });
 });
 
