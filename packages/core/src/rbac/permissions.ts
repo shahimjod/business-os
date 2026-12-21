@@ -40,6 +40,9 @@ registerPermissions("org", [
   "org.audit.values", // audit before/after payloads; not .read and not member-writable, so only Owner/Admin (`*`) hold it by default
 ]);
 
+// Saved views: sharing a view with the tenant is not member-writable, so only Owner/Admin (`*`) hold it.
+registerPermissions("views", ["views.view.share"]);
+
 // Directory (companies, people) is core: shared by CRM, Finance, Support, Marketing, Projects.
 // Existing tenants got these grants via migration 0014_directory_grants.
 registerPermissions(

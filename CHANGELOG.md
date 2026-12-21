@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Saved views on the Companies and People lists: save the current filter as a private view (or shared, with `views.view.share`), built-in views, rename/delete in Manage views, last view remembered per user; migration 0018 `saved_views` with forced RLS (PR #61).
 - Demo tenant seed: `pnpm db:seed:demo` creates the Northwind Traders demo organization (owner/admin/member/viewer logins, teams, currencies, tax rates, 30 companies, 80 people on `.example` domains); idempotent, `--reset`, refuses non-local databases and production; walkthrough in `docs/demo/walkthrough.md` (#6).
 
 ### Changed

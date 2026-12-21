@@ -44,9 +44,9 @@ Goal set by the Technical Lead: a pitchable app as soon as possible (partial is 
 |---|---|---|---|---|
 | — | Directory screens (Group C) | orchestrator | done | PR #55 merged (squash 53ab063); sidebar keyboard e2e updated for the Directory row |
 | — | Speed fixes | orchestrator | done | PR #56 merged: People list company names in one query (was one getCompany per company), record pages load members/people/activity in parallel, `loading.tsx` skeletons on the four Directory routes |
-| 3 | Saved views (Group D) Task 7 fix round → Task 8 | engineer (sonnet) | in progress | worktree `views`, migration 0018 (only migration lane this wave): cascade test, cap advisory lock, 23514 → view_invalid, module re-check test |
+| 3 | Saved views (Group D) Tasks 6–8 | engineer (sonnet) | in review (PR #61) | migration 0018; task, security and fix-round reviews approved; e2e `directory-views.spec.ts` first runs in CI |
 | seed | Demo tenant seed (#6) | engineer (sonnet) | done (task + security review approved) | worktree `seed`, `pnpm db:seed:demo`, demo org with 4 role users, teams, ~30 companies / ~80 people, `docs/demo/walkthrough.md`; no migration |
-| plan | CRM Deals plan (pipelines, stages, deals, kanban, record page) | architect-researcher (opus) | in progress | `docs/superpowers/plans/2026-12-21-crm-deals.md`; backend lane (migration 0019) starts after saved views merges |
+| plan | CRM Deals plan (pipelines, stages, deals, kanban, record page) | architect-researcher (opus) | done (PR #59; A1–A4 approved) | `docs/superpowers/plans/2026-12-21-crm-deals.md`; backend lane (migration 0019) starts after saved views merges |
 | review | PR #49 (Ashiq, #43 formatter) | reviewer (sonnet) | in progress | first review |
 
 Developers (GitHub, 2026-12-21):
@@ -132,6 +132,7 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 
 
 ## Deferred issues (minor; triaged in the final branch review)
+- Saved views (PR #61, security review minors): no admin moderation of shared views (a removed/demoted sharer's shared views stay visible and only the owner can rename/delete); shared view names can mimic built-in or colleagues' names; column choice is not saved into a view (spec §5.1 says it is) — stays per browser. Archived built-in uses `archived=true` (plan said `archived=1`; `parseView` accepts true/false).
 
 | Task | Issue |
 |---|---|

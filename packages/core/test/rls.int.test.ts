@@ -33,6 +33,7 @@ const factories: Record<string, (t: string) => string> = {
   tax_rates: (t) => `insert into tax_rates (id, tenant_id, name, rate_bps) values (gen_random_uuid(), '${t}', 'vat', 1000)`,
   companies: (t) => `insert into companies (id, tenant_id, owner_id, name) values (gen_random_uuid(), '${t}', '${U}', 'c')`,
   people: (t) => `insert into people (id, tenant_id, owner_id, first_name) values (gen_random_uuid(), '${t}', '${U}', 'p')`,
+  saved_views: (t) => `insert into saved_views (id, tenant_id, owner_id, module, name, query) values (gen_random_uuid(), '${t}', '${U}', 'directory.company', 'v', '{}')`,
 };
 
 let owner: pg.Pool;
