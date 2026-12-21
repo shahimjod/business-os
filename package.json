@@ -14,7 +14,10 @@
     "db:seed": "pnpm --filter @orbit/db db:seed",
     "db:seed:demo": "pnpm --filter @orbit/db db:seed:demo --",
     "services:up": "docker compose up -d --wait",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:int && pnpm build && pnpm e2e"
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:int && pnpm build && pnpm e2e",
+    "qa:preflight": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON qa/scripts/preflight.ts",
+    "qa:bug": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON qa/scripts/new-bug.ts",
+    "qa:journeys": "pnpm --filter @orbit/web exec playwright test -c playwright.qa.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

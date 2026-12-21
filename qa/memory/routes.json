@@ -1,0 +1,19 @@
+{
+  "updated": "2026-12-21",
+  "routes": [
+    { "path": "/login", "auth": false, "status": "ok", "checked": "2026-12-21", "notes": "bad credentials show generic error, 401" },
+    { "path": "/signup", "auth": false, "status": "ok", "checked": "2026-12-21", "notes": "used by isolation journey via Mailpit" },
+    { "path": "/reset", "auth": false, "status": "unexplored" },
+    { "path": "/", "auth": true, "status": "bug", "checked": "2026-12-21", "bugs": ["BUG-003"] },
+    { "path": "/directory/companies", "auth": true, "status": "ok", "checked": "2026-12-21" },
+    { "path": "/directory/companies/[id]", "auth": true, "status": "bug", "checked": "2026-12-21", "bugs": ["BUG-002", "BUG-004"] },
+    { "path": "/directory/people", "auth": true, "status": "unexplored" },
+    { "path": "/directory/people/[id]", "auth": true, "status": "unexplored" },
+    { "path": "/crm/deals/board", "auth": true, "status": "bug", "checked": "2026-12-21", "bugs": ["BUG-001"], "notes": "route not built yet (CRM Deals lane)" },
+    { "path": "/settings/organization", "auth": true, "status": "seen", "checked": "2026-12-21" },
+    { "path": "/settings/members", "auth": true, "status": "unexplored" },
+    { "path": "/settings/teams", "auth": true, "status": "unexplored" },
+    { "path": "/settings/tax-rates", "auth": true, "status": "unexplored" },
+    { "path": "/settings/currencies", "auth": true, "status": "unexplored" }
+  ]
+}
