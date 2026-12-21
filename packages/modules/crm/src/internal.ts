@@ -23,13 +23,14 @@ export function actor(ctx: RequestContext): string {
 }
 
 /**
- * Idempotent: inserts the default pipeline + stages once per tenant, ever. The partial unique index
- * pipelines_tenant_default_uq makes a concurrent seeder wait, then insert nothing; is_default stays set on archive.
- * If an active pipeline already uses the name "Sales" (and no default exists), nothing is seeded and callers see the tenant's pipelines.
+ * Idempotent: seeds the default pipeline + stages only for a tenant with no pipeline rows at all (archived included).
+ * The partial unique index pipelines_tenant_default_uq makes a concurrent seeder wait, then insert nothing.
+ * Archiving the default moves is_default to another active pipeline (pipelines.ts), so some row keeps it.
+ * A tenant whose pipelines exist without a default is never re-seeded; getBoard falls back to the first active pipeline.
  * Writes from inside read queries (listPipelines, getBoard): needs a read-write primary transaction, never a replica or read-only tx.
  */
 export async function ensureDefaultPipeline(tx: AppTx, ctx: RequestContext): Promise<void> {
-  const seeded = await tx.execute(sql`select 1 from ${pipelines} where ${pipelines.isDefault} limit 1`);
+  const seeded = await tx.execute(sql`select 1 from ${pipelines} limit 1`);
   if (seeded.rows.length) return;
   const [p] = await tx
     .insert(pipelines)

@@ -28,8 +28,24 @@ type Fx = { emit: (type: string, payload: unknown) => void; audit: (e: AuditEntr
  */
 async function lockPipelines(tx: AppTx, ctx: RequestContext): Promise<Pipeline[]> {
   await ensureDefaultPipeline(tx, ctx); // a fresh tenant gets "Sales" before its first own pipeline, so it keeps a default
-  return tx.select().from(pipelines).where(isNull(pipelines.archivedAt)).orderBy(asc(pipelines.position), asc(pipelines.id)).for("update");
+  const active = () => tx.select().from(pipelines).where(isNull(pipelines.archivedAt)).orderBy(asc(pipelines.position), asc(pipelines.id));
+  await active().for("update");
+  // Re-read in a new statement: after waiting on the lock, READ COMMITTED still hides rows a concurrent tx inserted.
+  return active();
 }
+
+/** Backstop for a name race the lock missed: the unique index pipelines_tenant_name_uq becomes the API's conflict. */
+const mapNameTaken =
+  <A extends unknown[], R>(fn: (...a: A) => Promise<R>) =>
+  async (...a: A): Promise<R> => {
+    try {
+      return await fn(...a);
+    } catch (e) {
+      const c = (e as { cause?: { code?: string; constraint?: string } }).cause;
+      if (c?.code === "23505" && c.constraint === "pipelines_tenant_name_uq") throw new ConflictError("pipeline_name_taken");
+      throw e;
+    }
+  };
 
 const find = (rows: Pipeline[], id: string): Pipeline => {
   const p = rows.find((r) => r.id === id);
@@ -77,7 +93,7 @@ function changed(fx: Fx, ctx: RequestContext, pipelineId: string, action: string
   fx.emit(CRM_PIPELINE_CHANGED, { tenantId: ctx.tenantId, pipelineId, action: action.replace(/^pipeline\./, "") });
 }
 
-export const createPipeline = defineMutation({
+export const createPipeline = mapNameTaken(defineMutation({
   name: "crm.pipeline.create",
   permission: PERMISSION,
   input: z.object({ name: pipelineName, stages: z.array(stageInput).min(1).max(MAX_STAGES).optional() }),
@@ -96,9 +112,9 @@ export const createPipeline = defineMutation({
     changed(fx, ctx, p!.id, "pipeline.created", { entityType: "pipeline", entityId: p!.id, after });
     return after;
   },
-});
+}));
 
-export const renamePipeline = defineMutation({
+export const renamePipeline = mapNameTaken(defineMutation({
   name: "crm.pipeline.rename",
   permission: PERMISSION,
   input: z.object({ id: z.uuid(), name: pipelineName }),
@@ -110,7 +126,7 @@ export const renamePipeline = defineMutation({
     changed(fx, ctx, before.id, "pipeline.renamed", { entityType: "pipeline", entityId: before.id, before: { name: before.name }, after: { name: input.name } });
     return view(tx, before.id);
   },
-});
+}));
 
 /** Clears and sets is_default in one transaction under the pipeline lock: the tenant never has zero or two defaults. */
 export const setDefaultPipeline = defineMutation({
@@ -142,6 +158,11 @@ export const archivePipeline = defineMutation({
     if (await hasActiveDeals(tx, eq(deals.pipelineId, target.id))) throw new ConflictError("stage_has_deals");
     const next = target.isDefault ? rows.find((r) => r.id !== target.id)! : undefined;
     await tx.update(pipelines).set({ archivedAt: new Date(), isDefault: false, updatedAt: new Date() }).where(eq(pipelines.id, target.id));
+    // Its stages go too: a deal write's "active stage" lookup must not find a stage of an archived pipeline.
+    await tx
+      .update(pipelineStages)
+      .set({ archivedAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(pipelineStages.pipelineId, target.id), isNull(pipelineStages.archivedAt)));
     if (next) await tx.update(pipelines).set({ isDefault: true, updatedAt: new Date() }).where(eq(pipelines.id, next.id));
     changed(fx, ctx, target.id, "pipeline.archived", { entityType: "pipeline", entityId: target.id, before: target, after: { defaultMovedTo: next?.id ?? null } });
   },
@@ -167,7 +188,9 @@ export const updateStage = defineMutation({
   name: "crm.stage.update",
   permission: PERMISSION,
   // strict: kind is immutable, so sending it is a validation error rather than silently ignored
-  input: z.strictObject({ id: z.uuid(), name: stageInput.shape.name.optional(), probabilityBps: stageInput.shape.probabilityBps.optional() }),
+  input: z
+    .strictObject({ id: z.uuid(), name: stageInput.shape.name.optional(), probabilityBps: stageInput.shape.probabilityBps.optional() })
+    .refine((v) => v.name !== undefined || v.probabilityBps !== undefined, { message: "name or probabilityBps is required", path: ["name"] }),
   run: async ({ tx, ctx, input, ...fx }): Promise<StageView> => {
     const before = await lockStage(tx, input.id);
     const [s] = await tx

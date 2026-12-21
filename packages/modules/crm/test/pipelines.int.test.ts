@@ -147,6 +147,33 @@ describe("pipelines", () => {
     expect((await listPipelines(ctx, {})).map((x) => x.name)).toEqual(["Sales", "Busy"]);
   });
 
+  it("archivePipeline archives its active stages too, so no deal write can find them", async () => {
+    const ctx = await freshTenant();
+    const q = await createPipeline(ctx, { name: "Retired" });
+    await archivePipeline(ctx, { id: q.id });
+    const rows = await asTenant(env.owner, ctx.tenantId, (c) =>
+      c.query<{ archived: boolean }>("select archived_at is not null as archived from pipeline_stages where pipeline_id = $1", [q.id]),
+    );
+    expect(rows.rows).toHaveLength(6);
+    expect(rows.rows.every((r) => r.archived)).toBe(true);
+    const lookup = await withTenant(ctx.tenantId, (tx) =>
+      tx.execute(sql`select id from pipeline_stages where pipeline_id = ${q.id} and archived_at is null for share`),
+    );
+    expect(lookup.rows).toEqual([]);
+  });
+
+  it("concurrent creates: the waiter re-reads, so a duplicate name is a ConflictError and positions stay distinct", async () => {
+    const ctx = await freshTenant();
+    await listPipelines(ctx, {}); // seed outside the race
+    const same = await Promise.allSettled([createPipeline(ctx, { name: "Twin" }), createPipeline(ctx, { name: "twin" })]);
+    expect(same.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const lost = same.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(lost.reason).toEqual(new ConflictError("pipeline_name_taken"));
+    await Promise.all([createPipeline(ctx, { name: "A" }), createPipeline(ctx, { name: "B" })]);
+    const pos = await asTenant(env.owner, ctx.tenantId, (c) => c.query<{ position: number }>("select position from pipelines order by position"));
+    expect(new Set(pos.rows.map((r) => r.position)).size).toBe(pos.rows.length);
+  });
+
   it("archiving the default pipeline moves the default to the first remaining active pipeline (never zero defaults)", async () => {
     const ctx = await freshTenant();
     const s = await sales(ctx);
@@ -214,6 +241,14 @@ describe("stages", () => {
     await expect(updateStage(ctx, { id: s.id, kind: "won" })).rejects.toBeInstanceOf(ValidationError);
   });
 
+  it("updateStage needs name or probabilityBps; an empty update writes nothing", async () => {
+    const ctx = await freshTenant();
+    const s = (await sales(ctx)).stages[0]!;
+    const before = await sideEffects(ctx.tenantId);
+    await expect(updateStage(ctx, { id: s.id })).rejects.toBeInstanceOf(ValidationError);
+    expect(await sideEffects(ctx.tenantId)).toEqual(before);
+  });
+
   it("a stage holding active deals can never change kind (open deals must not sit in a won stage)", async () => {
     const ctx = await freshTenant();
     const p = await sales(ctx);
@@ -275,11 +310,12 @@ describe("stages", () => {
 });
 
 describe("archive vs a concurrent deal write", () => {
-  /** Simulates Task 3's create/move: FOR SHARE on the target stage, then a deal insert, committed after `fn` has started. */
+  /** Simulates Task 3's create/move: FOR SHARE on the pipeline and the target stage, then a deal insert, committed after `fn` has started. */
   async function racingDealInsert(ctx: RequestContext, pipelineId: string, stageId: string, fn: () => Promise<unknown>): Promise<{ archive: Promise<unknown> }> {
     let archive: Promise<unknown> | undefined;
     let settled = false;
     await withTenant(ctx.tenantId, async (tx) => {
+      await tx.execute(sql`select 1 from pipelines where id = ${pipelineId} for share`); // agreed order: pipeline, then stage
       await tx.execute(sql`select 1 from pipeline_stages where id = ${stageId} for share`);
       archive = fn().finally(() => void (settled = true));
       archive.catch(() => undefined);
