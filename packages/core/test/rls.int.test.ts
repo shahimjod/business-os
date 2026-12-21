@@ -15,8 +15,10 @@ const R = "0190a000-0000-7000-8000-0000000000c1";
 const M = "0190a000-0000-7000-8000-0000000000c2";
 const T = "0190a000-0000-7000-8000-0000000000c3";
 const E = "0190a000-0000-7000-8000-0000000000c4";
+const P = "0190a000-0000-7000-8000-0000000000c5";
+const S = "0190a000-0000-7000-8000-0000000000c6";
 
-// Minimal valid row per tenant table, FK parents (R, M, T, U) come first in insertion order.
+// Minimal valid row per tenant table, FK parents (R, M, T, U, P, S) come first in insertion order.
 const factories: Record<string, (t: string) => string> = {
   roles: (t) => `insert into roles (id, tenant_id, name, key) values ('${R}', '${t}', 'r', 'custom')`,
   memberships: (t) => `insert into memberships (id, tenant_id, user_id) values ('${M}', '${t}', '${U}')`,
@@ -34,6 +36,11 @@ const factories: Record<string, (t: string) => string> = {
   companies: (t) => `insert into companies (id, tenant_id, owner_id, name) values (gen_random_uuid(), '${t}', '${U}', 'c')`,
   people: (t) => `insert into people (id, tenant_id, owner_id, first_name) values (gen_random_uuid(), '${t}', '${U}', 'p')`,
   saved_views: (t) => `insert into saved_views (id, tenant_id, owner_id, module, name, query) values (gen_random_uuid(), '${t}', '${U}', 'directory.company', 'v', '{}')`,
+  pipelines: (t) => `insert into pipelines (id, tenant_id, name) values ('${P}', '${t}', 'p')`,
+  pipeline_stages: (t) =>
+    `insert into pipeline_stages (id, tenant_id, pipeline_id, name, position, probability_bps, kind) values ('${S}', '${t}', '${P}', 's', 0, 0, 'open')`,
+  deals: (t) =>
+    `insert into deals (id, tenant_id, owner_id, name, pipeline_id, stage_id, currency) values (gen_random_uuid(), '${t}', '${U}', 'd', '${P}', '${S}', 'USD')`,
 };
 
 let owner: pg.Pool;
@@ -55,7 +62,8 @@ beforeAll(async () => {
   await owner.query(`insert into tenants (id, name, slug) values ('${A}', 'A', 'rls-a'), ('${B}', 'B', 'rls-b') on conflict do nothing`);
   await owner.query(`insert into "user" (id, name, email) values ('${U}', 'u', 'rls@x.com') on conflict do nothing`);
   // FORCE RLS applies to the owner too: insert each row with the tenant context set, in a transaction.
-  const order = ["roles", "memberships", "teams", ...tenantTables.filter((t) => !["roles", "memberships", "teams"].includes(t))];
+  const parents = ["roles", "memberships", "teams", "pipelines", "pipeline_stages"];
+  const order = [...parents, ...tenantTables.filter((t) => !parents.includes(t))];
   const c = await owner.connect();
   try {
     await c.query("begin");

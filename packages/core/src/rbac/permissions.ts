@@ -50,3 +50,8 @@ registerPermissions(
   ["directory.company.read", "directory.person.read"],
   ["company", "person"].flatMap((r) => ["create", "update", "archive"].map((a) => `directory.${r}.${a}`)),
 );
+
+// CRM deals and pipelines. Registered here (not in the CRM package) so defaultRoleGrants() at signup sees them.
+// Pipelines are read with crm.deal.read; crm.pipeline.manage is not member-writable, so only Owner/Admin (`*`) hold it.
+// Existing tenants got member/viewer grants via migration 0019_crm_deals.
+registerPermissions("crm", ["crm.deal.read", "crm.pipeline.manage"], ["crm.deal.create", "crm.deal.update", "crm.deal.archive"]);
