@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 
 ## [Unreleased]
 
+### Added
+- Demo tenant seed: `pnpm db:seed:demo` creates the Northwind Traders demo organization (owner/admin/member/viewer logins, teams, currencies, tax rates, 30 companies, 80 people on `.example` domains); idempotent, `--reset`, refuses non-local databases and production; walkthrough in `docs/demo/walkthrough.md` (#6).
+
 ### Changed
 - Directory speed: the People list loads company names in one query per page (was one lookup per company); Company and Person pages load members, people and activity in parallel; loading skeletons on the four Directory pages (PR #56).
 
