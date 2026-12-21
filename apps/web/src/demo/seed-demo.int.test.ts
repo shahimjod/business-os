@@ -5,7 +5,7 @@ import { withTenant } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ARCHIVED_COMPANIES, ARCHIVED_PEOPLE, COMPANIES, DEMO_ORG, DEMO_USERS, PEOPLE_COUNT } from "./data";
+import { ARCHIVED_COMPANIES, ARCHIVED_PEOPLE, COMPANIES, DEMO_ORG, DEMO_USERS, PEOPLE_COUNT, personAt } from "./data";
 import { assertDevOnly, seedDemo } from "./seed-demo";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
@@ -28,7 +28,7 @@ afterAll(async () => {
   await owner.$client.end();
 });
 
-describe("demo seed", () => {
+describe("demo seed", { timeout: 60_000 }, () => {
   it("creates the tenant, 4 role-correct members, directory data, and audit rows", async () => {
     const r = await seedDemo(owner, { password: PW });
     expect(r.created).toBe(true);
@@ -95,9 +95,39 @@ describe("demo seed", () => {
     expect(await owner.select().from(user).where(inArray(user.email, DEMO_USERS.map((u) => u.email)))).toHaveLength(4);
   });
 
-  it("refuses production and non-local databases", () => {
+  it("--reset keeps a same-named tenant that has no demo owner", async () => {
+    const id = `twin-${Date.now()}`;
+    await owner.insert(user).values({ id, name: "Twin", email: `${id}@x.com` });
+    const { tenantId: twin } = await createOrganization({ userId: id, name: DEMO_ORG });
+    await seedDemo(owner, { password: PW, reset: true });
+    expect(await owner.select().from(tenants).where(eq(tenants.id, twin))).toHaveLength(1);
+  });
+
+  it("refuses a partial seed (user without tenant) instead of reporting success", async () => {
+    await owner.execute(sql`delete from tenants where name = ${DEMO_ORG} and id in (select tenant_id from memberships m join "user" u on u.id = m.user_id where u.email = 'demo-owner@orbit.local')`);
+    await expect(seedDemo(owner, { password: PW })).rejects.toThrow(/--reset/);
+    expect((await seedDemo(owner, { password: PW, reset: true })).created).toBe(true);
+  });
+
+  it("rejects a DEMO_PASSWORD shorter than the auth minimum", async () => {
+    await expect(seedDemo(owner, { password: "short" })).rejects.toThrow(/at least 8/);
+  });
+
+  it("uses only reserved .example domains for contact data", () => {
+    for (const [, domain] of COMPANIES) expect(domain).toMatch(/\.example$/);
+    for (let i = 0; i < PEOPLE_COUNT; i++) expect(personAt(i).email).toMatch(/\.example$/);
+  });
+
+  it("guard refuses production and non-local hosts, including ?host= overrides", () => {
+    const bad = [
+      "postgres://u:p@db.example.com:5432/x",
+      "postgres://u:p@localhost/x?host=db.example.com",
+      "postgres://u:p@localhost/x?HOSTADDR=10.0.0.5",
+      "postgres://u:p@localhost.evil.com/x",
+    ];
     expect(() => assertDevOnly([], "production")).toThrow();
-    expect(() => assertDevOnly(["postgres://u:p@db.example.com:5432/x"], "development")).toThrow();
-    expect(() => assertDevOnly(["postgres://u:p@127.0.0.1:5432/x", "postgres://u:p@localhost/x"], "development")).not.toThrow();
+    for (const u of bad) expect(() => assertDevOnly([u], "development"), u).toThrow();
+    const good = ["postgres://u:p@127.0.0.1:5432/x", "postgres://u:p@localhost/x", "postgres://u:p@[::1]:5432/x"];
+    expect(() => assertDevOnly(good, "development")).not.toThrow();
   });
 });

@@ -31,20 +31,41 @@ import {
 
 const EMAILS = DEMO_USERS.map((u) => u.email);
 
-/** Dev-only guard: refuses production and any database that is not on this machine. */
+const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+// Better Auth's default; apps/web/src/lib/auth.ts does not override minPasswordLength.
+export const MIN_PASSWORD_LENGTH = 8;
+
+/**
+ * Dev-only guard for every URL the seed connects with: refuses production and any non-local host.
+ * pg lets a `?host=` / `?hostaddr=` query param override the URL host, so those are refused outright.
+ * (pg-connection-string is not a direct dependency of apps/web, so this checks the URL itself with an allow-list.)
+ */
 export function assertDevOnly(urls: (string | undefined)[], env: string | undefined = process.env.NODE_ENV): void {
   if (env === "production") throw new Error("demo seed refused: NODE_ENV=production");
   for (const u of urls) {
     if (!u) continue;
-    const host = new URL(u).hostname;
-    if (host !== "localhost" && host !== "127.0.0.1") throw new Error(`demo seed refused: database host "${host}" is not local`);
+    let url: URL;
+    try {
+      url = new URL(u);
+    } catch {
+      throw new Error("demo seed refused: database URL is not parseable");
+    }
+    for (const k of url.searchParams.keys()) {
+      if (["host", "hostaddr"].includes(k.toLowerCase())) throw new Error(`demo seed refused: "${k}" query parameter in database URL`);
+    }
+    if (!LOCAL_HOSTS.includes(url.hostname)) throw new Error(`demo seed refused: database host "${url.hostname}" is not local`);
   }
 }
 
-/** Deletes the demo tenant(s) and demo users only. Tenant-scoped: cascades from the tenant row. */
+const demoOwnerTenants = sql`select m.tenant_id from memberships m
+  join "user" u on u.id = m.user_id
+  join membership_roles mr on mr.membership_id = m.id
+  join roles r on r.id = mr.role_id
+  where u.email = ${DEMO_USERS[0].email} and r.key = 'owner'`;
+
+/** Deletes only tenants named "Northwind Traders" owned by the demo owner, then the demo users. */
 export async function resetDemo(owner: Db): Promise<void> {
-  await owner.execute(sql`delete from tenants where name = ${DEMO_ORG} and id in (
-    select m.tenant_id from memberships m join "user" u on u.id = m.user_id where u.email in (${sql.join(EMAILS.map((e) => sql`${e}`), sql`, `)}))`);
+  await owner.execute(sql`delete from tenants where name = ${DEMO_ORG} and id in (${demoOwnerTenants})`);
   await owner.delete(user).where(inArray(user.email, EMAILS));
 }
 
@@ -55,9 +76,16 @@ export type SeedResult = { created: boolean; tenantId?: string; password?: strin
  * services as the demo users, so audit log, outbox and timelines fill like real usage.
  */
 export async function seedDemo(owner: Db, opts: { password?: string; reset?: boolean } = {}): Promise<SeedResult> {
+  if (opts.password !== undefined && opts.password.length < MIN_PASSWORD_LENGTH) {
+    throw new Error(`DEMO_PASSWORD must be at least ${MIN_PASSWORD_LENGTH} characters`);
+  }
   if (opts.reset) await resetDemo(owner);
   const existing = await owner.select({ id: user.id }).from(user).where(inArray(user.email, [DEMO_USERS[0].email]));
-  if (existing.length) return { created: false };
+  if (existing.length) {
+    const t = await owner.execute(sql`select 1 from tenants where name = ${DEMO_ORG} and id in (${demoOwnerTenants})`);
+    if (!t.rows.length) throw new Error("demo users exist without the demo tenant (partial seed): run with --reset");
+    return { created: false };
+  }
 
   const generated = opts.password === undefined;
   const password = opts.password ?? randomBytes(12).toString("base64url").slice(0, 16);
