@@ -162,7 +162,7 @@ Detailed scope for Phases 0–1 (first build). Later phases get their own design
 - Objects: Companies, People (contacts), Deals, Pipelines + stages (multiple pipelines), Tasks, Notes. Custom fields on all.
 - Views: table, kanban (deals by stage, drag to move), calendar (tasks); saved/shared views; filters incl. custom fields.
 - Record pages: header with key fields, inline edit, unified timeline, related records, files.
-- Deal value in any currency; pipeline totals converted to tenant base currency.
+- Deal value in any currency; pipeline totals converted to tenant base currency. (2026-12-21: the first Deals slice shows totals per currency; conversion follows once an `fx_rates` source exists — DECISIONS A1.)
 - CSV import with column mapping + dedupe (by email/domain), export.
 - Duplicate detection and merge (people, companies).
 - Events: `crm.deal.created/stage_changed/won/lost`, `crm.person.created`, etc.

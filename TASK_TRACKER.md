@@ -1,6 +1,6 @@
 # Task Tracker
 
-_Last updated: 2026-12-17 (Phase 0A merged to main; tracking moves to GitHub Issues + board)_
+_Last updated: 2026-12-21 (Directory screens + speed fixes merged; pitch push: saved views, demo seed, CRM Deals plan)_
 
 Legend: **done** · **in progress** · **review** · **pending** · **blocked**.
 Lane = parallel work stream (each parallel lane runs in its own git worktree with its own test database).
@@ -35,6 +35,27 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 - Final reviews: quality (0 Critical / 4 Important / 8 Minor) and security (0 / 2 / 6) — both "not ready to merge".
 - Pre-merge fix branch `fix/phase0a-premerge` in progress (see row F).
 - GitHub: private repo `shahimjod/business-os` created; `main` = docs root commit 7f59610 until Phase 0A merges via PR; teammates invited (write). Team process docs in `docs/team/` + `AGENTS.md`.
+
+## Current work (2026-12-21)
+
+Goal set by the Technical Lead: a pitchable app as soon as possible (partial is fine), without lowering the phase. Phase 1 (CRM) stays the target.
+
+| Lane | Task | Owner | State | Notes |
+|---|---|---|---|---|
+| — | Directory screens (Group C) | orchestrator | done | PR #55 merged (squash 53ab063); sidebar keyboard e2e updated for the Directory row |
+| — | Speed fixes | orchestrator | done | PR #56 merged: People list company names in one query (was one getCompany per company), record pages load members/people/activity in parallel, `loading.tsx` skeletons on the four Directory routes |
+| 3 | Saved views (Group D) Task 7 fix round → Task 8 | engineer (sonnet) | in progress | worktree `views`, migration 0018 (only migration lane this wave): cascade test, cap advisory lock, 23514 → view_invalid, module re-check test |
+| seed | Demo tenant seed (#6) | engineer (sonnet) | in progress | worktree `seed`, `pnpm db:seed:demo`, demo org with 4 role users, teams, ~30 companies / ~80 people, `docs/demo/walkthrough.md`; no migration |
+| plan | CRM Deals plan (pipelines, stages, deals, kanban, record page) | architect-researcher (opus) | in progress | `docs/superpowers/plans/2026-12-21-crm-deals.md`; backend lane (migration 0019) starts after saved views merges |
+| review | PR #49 (Ashiq, #43 formatter) | reviewer (sonnet) | in progress | first review |
+
+Developers (GitHub, 2026-12-21):
+- Hinan: #31–#33 closed as completed by #55 (comment on each). Assigned #57 (shared record activity list, new, Phase 1) and keeps #37 (custom fields on Directory screens, now unblocked; formatter from #43 when PR #49 merges).
+- Razeen: PR #35 (#21) changes requested since 2026-12-19, CI red; nudged. Then #17, then #36.
+- Ashiq: PR #41 (#25) changes requested since 2026-12-19; nudged. PR #49 (#43) under review.
+- GitHub milestones added for Phases 2–11 (roadmap unchanged).
+
+Follow-ups still open: Combobox server search (company picker capped at 100/20); unshare a removed/demoted admin's shared views (security L2); user deletion blocked by `companies.owner_id`/`people.owner_id` no-action FKs; sidebar "Clear filters" keeps the search text. Done today: people list N+1 (PR #56); record-activity dedupe moved to Hinan (#57).
 
 ## Current work (2026-12-20)
 
