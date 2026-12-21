@@ -1,0 +1,156 @@
+"use client";
+import { useState, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { Pencil } from "lucide-react";
+import { t } from "@orbit/core/i18n";
+import { Button, FormField, Input } from "@orbit/ui";
+import type { MemberOption } from "@/components/directory/members";
+import { OwnerSelect } from "@/components/directory/owner-select";
+import { useToast } from "@/components/toaster";
+import { saveCompanyAction } from "./actions";
+import { diffCompany, type CompanyForm } from "./company-form";
+
+type Props = {
+  id: string;
+  initial: CompanyForm;
+  ownerId: string;
+  ownerName: string | null;
+  ownerOptions: MemberOption[];
+  canEdit: boolean;
+  /** The update scope lets this user hand the record to someone else; the service still decides per owner. */
+  canAssign: boolean;
+};
+
+const FIELDS = ["domain", "website", "phone", "industry"] as const;
+const ADDRESS = ["line1", "line2", "city", "region", "postalCode", "country"] as const;
+const ADDRESS_LABEL = {
+  line1: "directory.field.addressLine1",
+  line2: "directory.field.addressLine2",
+  city: "directory.field.city",
+  region: "directory.field.region",
+  postalCode: "directory.field.postalCode",
+  country: "directory.field.country",
+} as const;
+
+export function CompanyDetails({ id, initial, ownerId, ownerName, ownerOptions, canEdit, canAssign }: Props) {
+  const router = useRouter();
+  const toast = useToast();
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState(initial);
+  const [owner, setOwner] = useState(ownerId);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [pending, start] = useTransition();
+  const set = (k: keyof CompanyForm) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const cancel = () => {
+    setForm(initial);
+    setOwner(ownerId);
+    setErrors({});
+    setEditing(false);
+  };
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    start(async () => {
+      const res = await saveCompanyAction(id, diffCompany(initial, form), owner !== ownerId ? owner : undefined);
+      if (res.ok) {
+        toast({ title: t("directory.company.saved") });
+        setEditing(false);
+        setErrors({});
+        router.refresh();
+        return;
+      }
+      setErrors(res.fieldErrors ?? {});
+      if (res.toast) toast({ title: res.toast, tone: "danger" });
+    });
+  }
+
+  const header = (
+    <div className="flex h-11 items-center justify-between px-4">
+      <h2 className="text-sm font-medium">{t("directory.company.details")}</h2>
+      {canEdit && !editing && (
+        <Button variant="secondary" size="sm" onClick={() => {
+            setForm(initial);
+            setOwner(ownerId);
+            setErrors({});
+            setEditing(true);
+          }}>
+          <Pencil aria-hidden className="size-4" />
+          {t("directory.company.edit")}
+        </Button>
+      )}
+    </div>
+  );
+
+  if (!editing) {
+    const rows: [string, string | null][] = [
+      [t("directory.field.name"), initial.name],
+      [t("directory.field.domain"), initial.domain],
+      [t("directory.field.website"), initial.website],
+      [t("directory.field.phone"), initial.phone],
+      [t("directory.field.industry"), initial.industry],
+      [t("directory.field.owner"), ownerName],
+      ...ADDRESS.map((k): [string, string | null] => [t(ADDRESS_LABEL[k]), initial[k]]),
+    ];
+    return (
+      <>
+        {header}
+        <dl className="grid gap-x-6 gap-y-3 px-4 pb-4 text-sm sm:grid-cols-2">
+          {rows.map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-text-muted">{label}</dt>
+              <dd className="truncate">{value || "—"}</dd>
+            </div>
+          ))}
+        </dl>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {header}
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4 px-4 pb-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label={t("directory.field.name")} error={errors.name}>
+            {(p) => <Input {...p} value={form.name} onChange={(e) => set("name")(e.target.value)} required maxLength={200} />}
+          </FormField>
+          {FIELDS.map((k) => (
+            <FormField key={k} label={t(`directory.field.${k}`)} error={errors[k]}>
+              {(p) => <Input {...p} value={form[k]} onChange={(e) => set(k)(e.target.value)} />}
+            </FormField>
+          ))}
+          {canAssign ? (
+            <div className="flex flex-col gap-1">
+              <span className="text-sm font-medium">{t("directory.field.owner")}</span>
+              <OwnerSelect options={ownerOptions} value={owner} onChange={(v) => v && setOwner(v)} label={t("directory.field.owner")} />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1">
+              <span className="text-sm font-medium">{t("directory.field.owner")}</span>
+              <p className="text-sm">{ownerName ?? "—"}</p>
+            </div>
+          )}
+        </div>
+        <fieldset className="flex flex-col gap-1">
+          <legend className="mb-2 text-sm font-medium">{t("directory.field.address")}</legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {ADDRESS.map((k) => (
+              <FormField key={k} label={t(ADDRESS_LABEL[k])} error={k === "line1" ? errors.address : undefined}>
+                {(p) => <Input {...p} value={form[k]} onChange={(e) => set(k)(e.target.value)} maxLength={k === "country" ? 2 : undefined} />}
+              </FormField>
+            ))}
+          </div>
+        </fieldset>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={cancel} disabled={pending}>
+            {t("directory.company.cancel")}
+          </Button>
+          <Button type="submit" disabled={pending}>
+            {t("common.save")}
+          </Button>
+        </div>
+      </form>
+    </>
+  );
+}

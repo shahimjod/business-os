@@ -219,7 +219,9 @@
 
 ## Group C: Directory screens on the layouts (Hinan, issues #31–#33, #37)
 
-Not executed from this plan. Orchestrator step: update issues #31–#33 with the acceptance criteria below, after Groups A and B merge. Hinan keeps his table columns, dialog and details work.
+**Done 2026-12-21 by the orchestrator** (user: "dont wait for hinan you build them"): lanes C0 shared pieces, C1 companies list, C2 company page, C3 people list, C4 person page; all criteria below met, 4 e2e with axe green. Issues #31–#33 remain assigned to Hinan until the user decides.
+
+Original note: Not executed from this plan. Orchestrator step: update issues #31–#33 with the acceptance criteria below, after Groups A and B merge. Hinan keeps his table columns, dialog and details work.
 
 - The companies and people lists render inside `ModuleListPage`:
   - URL state is parsed with `companyViewQuery` / `personViewQuery` (invalid params fall back to defaults);
