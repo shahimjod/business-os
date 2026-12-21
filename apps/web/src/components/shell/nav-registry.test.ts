@@ -36,8 +36,25 @@ describe("nav registry", () => {
     expect(SHELL_PERMISSIONS).toContain("directory.company.read");
   });
 
+  it("Deals is visible with crm.deal.read", () => {
+    const groups = visibleNav(["crm.deal.read"]);
+    expect(groups.map((g) => g.id)).toEqual(["home", "crm"]);
+    expect(groups[1]!.items[0]).toMatchObject({ id: "deals", href: "/crm/deals/board", activePrefix: "/crm/deals" });
+    expect(SHELL_PERMISSIONS).toContain("crm.deal.read");
+  });
+
+  it("Deals is hidden without it", () => {
+    expect(visibleNav(["directory.company.read"]).map((g) => g.id)).not.toContain("crm");
+  });
+
+  it("currentLink is parent on /crm/deals/abc", () => {
+    const deals = navRegistry.find((g) => g.id === "crm")!.items[0]!;
+    expect(currentLink(deals, "/crm/deals/abc")).toBe("parent");
+    expect(currentLink(deals, "/directory/companies")).toBeNull();
+  });
+
   it("marks the matching sub-page current, else the parent while inside its section", () => {
-    const settings = navRegistry[2]!.items[0]!;
+    const settings = navRegistry.find((g) => g.id === "organization")!.items[0]!;
     expect(currentLink(settings, "/")).toBeNull();
     expect(currentLink(settings, "/settings/teams")).toBe("/settings/teams");
     expect(currentLink(settings, "/settings/tax-rates/abc")).toBe("/settings/tax-rates");
