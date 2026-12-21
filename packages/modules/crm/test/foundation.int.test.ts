@@ -145,6 +145,14 @@ describe("default pipeline", () => {
     expect(await seedCounts(tenantId)).toEqual({ pipelines: 1, stages: 0, audits: 0 });
   });
 
+  it("a tenant with pipelines but no default is never seeded (seed only when it has no pipeline rows at all)", async () => {
+    const { tenantId } = await createOrganization({ userId: "crm-f-fresh", name: "CRM F No Default" });
+    const ctx = mk("crm-f-fresh", tenantId, "owner");
+    await asTenant(env.owner, tenantId, (c) => c.query("insert into pipelines (id, tenant_id, name, archived_at) values (gen_random_uuid(), $1, 'Old', now())", [tenantId]));
+    expect(await listPipelines(ctx, {})).toEqual([]);
+    expect(await seedCounts(tenantId)).toEqual({ pipelines: 1, stages: 0, audits: 0 });
+  });
+
   it("an archived default pipeline is never re-seeded", async () => {
     const { tenantId } = await createOrganization({ userId: "crm-f-fresh", name: "CRM F Archived" });
     const ctx = mk("crm-f-fresh", tenantId, "owner");
