@@ -64,6 +64,8 @@ export const people = pgTable(
     index("people_tenant_name_key_idx").on(t.tenantId, t.nameKey, t.id),
     index("people_tenant_created_idx").on(t.tenantId, t.createdAt, t.id),
     index("people_tenant_owner_idx").on(t.tenantId, t.ownerId),
+    // Target of the composite deals person FK (added in migration 0019).
+    unique("people_tenant_id_id_uq").on(t.tenantId, t.id),
     // Migration 0013 hand-edits this to ON DELETE SET NULL (company_id): drizzle cannot express the PG15+ column list,
     // and plain SET NULL would also null tenant_id.
     foreignKey({ name: "people_tenant_company_fk", columns: [t.tenantId, t.companyId], foreignColumns: [companies.tenantId, companies.id] }).onDelete("set null"),
