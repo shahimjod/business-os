@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CheckCircle2, Circle } from "lucide-react";
 import { en, t, type MessageKey } from "@orbit/core/i18n";
 import { Avatar, AvatarFallback, EmptyState, focusRing } from "@orbit/ui";
+import { getDealFigures } from "@orbit/module-crm/figures";
 import { getDirectoryFigures } from "@orbit/module-directory/figures";
 import { getMemberFigures } from "@orbit/module-org/member-figures";
 import { CHECKLIST, formatDelta, getHomeData, initials } from "@/lib/home";
@@ -18,16 +19,18 @@ const activityKey = (action: string): MessageKey | null => {
 
 export default async function HomePage() {
   const ctx = await getRequestContext();
-  const [{ org, activity, done }, dir, members] = await Promise.all([
+  const [{ org, activity, done }, dir, members, deals] = await Promise.all([
     getHomeData(ctx),
     getDirectoryFigures(ctx),
     getMemberFigures(ctx),
+    getDealFigures(ctx),
   ]);
   const numFmt = new Intl.NumberFormat("en-GB");
   const figures = [
     { key: "companies", f: dir?.companies ?? null },
     { key: "people", f: dir?.people ?? null },
     { key: "members", f: members },
+    { key: "openDeals", f: deals.openDeals },
   ] as const;
   const shown = figures.filter((x) => x.f !== null);
   const now = new Date();
