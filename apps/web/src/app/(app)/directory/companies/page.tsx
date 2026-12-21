@@ -5,6 +5,7 @@ import { DirectoryTabs } from "@/components/directory/directory-tabs";
 import { parseView } from "@/components/directory/parse-view";
 import { memberNameMap } from "@/components/directory/members";
 import { loadMemberOptions } from "@/lib/directory";
+import { loadMenuViews } from "../load-views";
 import { guardPage } from "@/lib/settings-guard";
 import { CompaniesView } from "./companies-view";
 import { toRow } from "./rows";
@@ -15,11 +16,12 @@ export const instant = false;
 export default async function CompaniesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, can: allowed } = await guardPage("directory.company.read");
   const view = parseView(companyViewQuery, await searchParams);
-  const [page, industries, members] = await Promise.all([
+  const [page, industries, members, menu] = await Promise.all([
     listCompanies(ctx, view),
     listIndustries(ctx),
     // Without org.member.read the owner list is empty; owner names then fall back to a dash.
     loadMemberOptions(ctx).catch(() => []),
+    loadMenuViews(ctx, "directory.company", companyViewQuery.parse({})),
   ]);
   const updateScope = can(ctx.grants, "directory.company.update");
   return (
@@ -28,6 +30,8 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
       <CompaniesView
         title={t("directory.companies")}
         view={view}
+        savedViews={menu.views}
+        canShareViews={menu.canShare}
         rows={page.items.map(toRow)}
         nextCursor={page.nextCursor}
         industries={industries}

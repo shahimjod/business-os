@@ -5,6 +5,7 @@ import { DirectoryTabs } from "@/components/directory/directory-tabs";
 import { parseView } from "@/components/directory/parse-view";
 import { guardPage } from "@/lib/settings-guard";
 import { loadMemberOptions } from "@/lib/directory";
+import { loadMenuViews } from "../load-views";
 import { loadPeoplePage } from "./load";
 import { PeopleView } from "./people-view";
 
@@ -17,9 +18,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   // An unknown or invisible company is ignored: no filter, no chip.
   const company = parsed.company ? await getCompany(ctx, { id: parsed.company }).catch(() => null) : null;
   const view = company ? parsed : { ...parsed, company: undefined };
-  const [page, members] = await Promise.all([
+  const [page, members, menu] = await Promise.all([
     loadPeoplePage(ctx, view),
     loadMemberOptions(ctx).catch(() => []), // no org.member.read: page renders with an empty owner list
+    loadMenuViews(ctx, "directory.person", personViewQuery.parse({})),
   ]);
   return (
     <div className="flex flex-col gap-4">
@@ -27,6 +29,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       <DirectoryTabs active="people" />
       <PeopleView
         view={view}
+        savedViews={menu.views}
+        canShareViews={menu.canShare}
         defaults={personViewQuery.parse({})}
         items={page.items}
         nextCursor={page.nextCursor}

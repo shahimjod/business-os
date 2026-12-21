@@ -23,6 +23,8 @@ import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { toSearchParams } from "@/components/directory/parse-view";
 import { useColumns } from "@/components/directory/use-columns";
+import type { MenuView } from "@/components/module/views-menu";
+import { DirectoryViewsMenu } from "../directory-views-menu";
 import { ModuleListPage } from "@/components/module/list-page";
 import { useSelection } from "@/components/module/use-selection";
 import { useToast } from "@/components/toaster";
@@ -68,6 +70,8 @@ const dash = <span className="text-text-muted">—</span>;
 
 export function PeopleView(props: {
   view: View;
+  savedViews: MenuView[];
+  canShareViews: boolean;
   defaults: object;
   items: Item[];
   nextCursor: string | null;
@@ -249,6 +253,7 @@ export function PeopleView(props: {
     <>
       <ModuleListPage
         title={t("directory.people")}
+        viewsMenu={<DirectoryViewsMenu module="people" views={props.savedViews} currentQuery={toSearchParams(view, props.defaults)} canShare={props.canShareViews} />}
         primaryAction={
           props.canCreate ? (
             <Button onClick={() => setCreating(true)}>

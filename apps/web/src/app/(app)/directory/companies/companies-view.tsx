@@ -7,6 +7,7 @@ import {
   Badge, Button, DataTable, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FormField, Input, focusRing,
   type DataTableProps, type SortState,
 } from "@orbit/ui";
+import type { MenuView } from "@/components/module/views-menu";
 import { ColumnsMenu } from "@/components/directory/columns-menu";
 import { FilterPanel } from "@/components/directory/filter-panel";
 import type { MemberOption } from "@/components/directory/members";
@@ -20,6 +21,7 @@ import { useToast } from "@/components/toaster";
 import {
   bulkArchiveCompaniesAction, bulkRestoreCompaniesAction, bulkSetCompanyOwnerAction, createCompanyAction, loadMoreCompaniesAction,
 } from "./actions";
+import { DirectoryViewsMenu } from "../directory-views-menu";
 import type { CompanyRow, ListView } from "./rows";
 
 const OPTIONAL = ["domain", "industry", "owner", "created"] as const;
@@ -30,6 +32,8 @@ const fmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC"
 export function CompaniesView(props: {
   title: string;
   view: ListView;
+  savedViews: MenuView[];
+  canShareViews: boolean;
   rows: CompanyRow[];
   nextCursor: string | null;
   industries: string[];
@@ -205,6 +209,7 @@ export function CompaniesView(props: {
       <ModuleListPage
         title={props.title}
         primaryAction={props.canCreate ? <Button onClick={() => setCreating(true)}>{t("directory.newCompany")}</Button> : undefined}
+        viewsMenu={<DirectoryViewsMenu module="companies" views={props.savedViews} currentQuery={toSearchParams(view, DEFAULT_VIEW)} canShare={props.canShareViews} />}
         search={search}
         columnsMenu={
           <ColumnsMenu
