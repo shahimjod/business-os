@@ -26,7 +26,7 @@ Press Enter twice to skip the passphrase (the deploy workflow needs a key withou
 2. Menu → Compute → Instances → **Create instance**.
    - Name: `orbit-staging`
    - Image: **Canonical Ubuntu 24.04**
-   - Shape: **Ampere → VM.Standard.A1.Flex**, 4 OCPU, 24 GB memory (Always Free eligible).
+   - Shape: **Ampere → VM.Standard.A1.Flex**, 2 OCPU, 12 GB memory (the Always Free limit since Oracle halved it in 2026).
    - Networking: keep the default VCN and public subnet, and **Assign a public IPv4 address**.
    - SSH keys: **Upload public key** → choose `orbit_staging.pub`.
    - Boot volume: default (up to 200 GB is free).
