@@ -45,7 +45,7 @@ Goal set by the Technical Lead: a pitchable app as soon as possible (partial is 
 | — | Directory screens (Group C) | orchestrator | done | PR #55 merged (squash 53ab063); sidebar keyboard e2e updated for the Directory row |
 | — | Speed fixes | orchestrator | done | PR #56 merged: People list company names in one query (was one getCompany per company), record pages load members/people/activity in parallel, `loading.tsx` skeletons on the four Directory routes |
 | 3 | Saved views (Group D) Task 7 fix round → Task 8 | engineer (sonnet) | in progress | worktree `views`, migration 0018 (only migration lane this wave): cascade test, cap advisory lock, 23514 → view_invalid, module re-check test |
-| seed | Demo tenant seed (#6) | engineer (sonnet) | in progress | worktree `seed`, `pnpm db:seed:demo`, demo org with 4 role users, teams, ~30 companies / ~80 people, `docs/demo/walkthrough.md`; no migration |
+| seed | Demo tenant seed (#6) | engineer (sonnet) | done (task + security review approved) | worktree `seed`, `pnpm db:seed:demo`, demo org with 4 role users, teams, ~30 companies / ~80 people, `docs/demo/walkthrough.md`; no migration |
 | plan | CRM Deals plan (pipelines, stages, deals, kanban, record page) | architect-researcher (opus) | in progress | `docs/superpowers/plans/2026-12-21-crm-deals.md`; backend lane (migration 0019) starts after saved views merges |
 | review | PR #49 (Ashiq, #43 formatter) | reviewer (sonnet) | in progress | first review |
 

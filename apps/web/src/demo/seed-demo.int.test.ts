@@ -80,7 +80,7 @@ describe("demo seed", { timeout: 60_000 }, () => {
   it("--reset recreates the demo tenant and leaves other tenants alone", async () => {
     const [other] = await owner
       .insert(user)
-      .values({ id: `other-${Date.now()}`, name: "Other", email: `other-${Date.now()}@x.com` })
+      .values({ id: `other-${Date.now()}`, name: "Other", email: `other-${Date.now()}@twin.example` })
       .returning();
     const { tenantId: otherTenant } = await createOrganization({ userId: other!.id, name: "Unrelated Inc" });
     const old = (await demoTenant())!;
@@ -97,7 +97,7 @@ describe("demo seed", { timeout: 60_000 }, () => {
 
   it("--reset keeps a same-named tenant that has no demo owner", async () => {
     const id = `twin-${Date.now()}`;
-    await owner.insert(user).values({ id, name: "Twin", email: `${id}@x.com` });
+    await owner.insert(user).values({ id, name: "Twin", email: `${id}@twin.example` });
     const { tenantId: twin } = await createOrganization({ userId: id, name: DEMO_ORG });
     await seedDemo(owner, { password: PW, reset: true });
     expect(await owner.select().from(tenants).where(eq(tenants.id, twin))).toHaveLength(1);
