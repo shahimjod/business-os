@@ -1,4 +1,4 @@
-import { Building2, Home, Settings, type LucideIcon } from "lucide-react";
+import { Building2, Handshake, Home, Settings, type LucideIcon } from "lucide-react";
 import type { MessageKey } from "@orbit/core/i18n";
 
 export type SubNavItem = { label: MessageKey; href: string; permission?: string };
@@ -31,6 +31,11 @@ export const navRegistry: NavGroup[] = [
   {
     id: "directory",
     items: [{ id: "directory", label: "nav.directory", href: "/directory/companies", icon: Building2, permission: "directory.company.read", activePrefix: "/directory" }],
+  },
+  {
+    id: "crm",
+    label: "nav.crm",
+    items: [{ id: "deals", label: "nav.deals", href: "/crm/deals/board", icon: Handshake, permission: "crm.deal.read", activePrefix: "/crm/deals" }],
   },
   {
     id: "organization",
