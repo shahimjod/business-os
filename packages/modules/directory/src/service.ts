@@ -435,10 +435,22 @@ export const listPeople = defineQuery({
   input: listPeopleInput,
   run: async ({ tx, ctx, input, scope }) => {
     const q = input.q ? likePattern(input.q) : undefined;
-    return listPage(tx, ctx, scope, people, "person", input, [
+    const page = await listPage(tx, ctx, scope, people, "person", input, [
       input.company ? eq(people.companyId, input.company) : undefined,
       q ? or(ilike(sql`${people.firstName} || ' ' || coalesce(${people.lastName}, '')`, q), ilike(people.email, q)) : undefined,
     ]);
+    // One query for the page's company names, same rule as readableCompany (getPerson).
+    const companyIds = [...new Set(page.items.flatMap((p) => (p.companyId ? [p.companyId] : [])))];
+    const companyScope = can(ctx.grants, "directory.company.read");
+    const named =
+      companyScope && companyIds.length
+        ? await tx
+            .select({ id: companies.id, name: companies.name })
+            .from(companies)
+            .where(and(inArray(companies.id, companyIds), visible(ctx, companyScope, companies.ownerId)))
+        : [];
+    const nameOf = new Map(named.map((c) => [c.id, c.name]));
+    return { ...page, items: page.items.map((p) => ({ ...p, companyName: (p.companyId && nameOf.get(p.companyId)) || null })) };
   },
 });
 
