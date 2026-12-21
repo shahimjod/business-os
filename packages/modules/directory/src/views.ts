@@ -29,7 +29,7 @@ const pgCode = (e: unknown): string | undefined => {
   }
   return undefined;
 };
-async function guarded<T>(p: Promise<T>): Promise<T> {
+export async function guarded<T>(p: Promise<T>): Promise<T> {
   try {
     return await p;
   } catch (e) {

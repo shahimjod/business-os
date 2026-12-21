@@ -1,12 +1,12 @@
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { appDb, auditLog, savedViews, type Db } from "@orbit/db";
 import { ConflictError, defaultRoleGrants, ForbiddenError, NotFoundError, ValidationError, withTenant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createView, deleteView, listViews, renameView, setViewShared } from "../src/views";
+import { createView, deleteView, guarded, listViews, renameView, setViewShared } from "../src/views";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
 
@@ -17,7 +17,7 @@ let m1: RequestContext;
 let m2: RequestContext;
 let other: RequestContext;
 
-const USERS = ["vw-owner", "vw-m1", "vw-m2", "vw-other"];
+const USERS = ["vw-owner", "vw-m1", "vw-m2", "vw-other", "vw-conc"];
 const CO = "directory.company";
 const mk = (userId: string, tenantId: string, role: "owner" | "member"): RequestContext => ({ userId, tenantId, grants: defaultRoleGrants(role), teamUserIds: [], via: "ui" });
 
@@ -146,5 +146,30 @@ describe("saved views module re-check", () => {
     const companyOnly = { ...m1, grants: [{ permission: "directory.company.read", scope: "all" as const }] };
     await expect(renameView(companyOnly, { id: v.id, name: "x" })).rejects.toBeInstanceOf(NotFoundError);
     await expect(deleteView(companyOnly, { id: v.id })).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe("saved views cap race and error mapping", () => {
+  it("8 parallel creates at 49 views: exactly one wins", async () => {
+    await withTenant(m1.tenantId, (tx) =>
+      tx.insert(savedViews).values(
+        Array.from({ length: 49 }, (_, i) => ({ tenantId: m1.tenantId, ownerId: "vw-conc", module: CO, name: `seed${i}`, query: {} })),
+      ),
+    );
+    // Warm 8 pool connections first, otherwise the first transaction can finish before the others connect and the race never happens.
+    await Promise.all(Array.from({ length: 8 }, () => withTenant(m1.tenantId, (tx) => tx.execute(sql`select pg_sleep(0.2)`))));
+    const c = mk("vw-conc", m1.tenantId, "member");
+    const r = await Promise.allSettled(Array.from({ length: 8 }, (_, i) => createView(c, { module: CO, name: `race-${i}`, query: {} })));
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    for (const x of r.filter((y): y is PromiseRejectedResult => y.status === "rejected")) {
+      expect(x.reason).toBeInstanceOf(ConflictError);
+      expect(x.reason.message).toBe("view_limit");
+    }
+  }, 30_000);
+
+  it("guarded maps check violation 23514 to view_invalid (unit-level: zod blocks every input first)", async () => {
+    const e = await guarded(Promise.reject(Object.assign(new Error("new row violates check constraint saved_views_name_chk"), { code: "23514" }))).catch((x) => x);
+    expect(e).toBeInstanceOf(ConflictError);
+    expect(e.message).toBe("view_invalid");
   });
 });
