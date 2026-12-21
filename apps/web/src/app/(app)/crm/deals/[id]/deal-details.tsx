@@ -1,0 +1,192 @@
+"use client";
+import { useState, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { Pencil } from "lucide-react";
+import { t } from "@orbit/core/i18n";
+import { Button, Combobox, FormField, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@orbit/ui";
+import { formatAmount, fromMinor, toMinor } from "@/components/crm/money";
+import { useToast } from "@/components/toaster";
+import { searchCompaniesAction } from "../../../directory/people/actions";
+import { searchPeopleAction } from "../actions";
+import { moveStageAction, saveDealAction, type DealFields } from "./actions";
+
+type Link = { id: string | null; name: string | null };
+export type DealForm = {
+  id: string;
+  name: string;
+  amount: bigint;
+  currency: string;
+  expectedCloseDate: string | null;
+  stageId: string;
+  company: Link;
+  person: Link;
+};
+type Pick = { value: string; label: string };
+
+const merge = (rows: { id: string; name: string }[], cur: Link): Pick[] => {
+  const out = rows.map((r) => ({ value: r.id, label: r.name }));
+  return cur.id && !out.some((o) => o.value === cur.id) ? [{ value: cur.id, label: cur.name ?? cur.id }, ...out] : out;
+};
+
+export function DealDetails(props: {
+  deal: DealForm;
+  stages: { id: string; name: string }[];
+  ownerName: string | null;
+  currencies: string[];
+  canEdit: boolean;
+}) {
+  const { deal } = props;
+  const router = useRouter();
+  const toast = useToast();
+  const [pending, start] = useTransition();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(deal.name);
+  const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState(deal.currency);
+  const [close, setClose] = useState(deal.expectedCloseDate ?? "");
+  const [companyId, setCompanyId] = useState(deal.company.id);
+  const [personId, setPersonId] = useState(deal.person.id);
+  const [companies, setCompanies] = useState<Pick[]>([]);
+  const [people, setPeople] = useState<Pick[]>([]);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  function begin() {
+    setName(deal.name);
+    setAmount(fromMinor(deal.amount, deal.currency));
+    setCurrency(deal.currency);
+    setClose(deal.expectedCloseDate ?? "");
+    setCompanyId(deal.company.id);
+    setPersonId(deal.person.id);
+    setErrors({});
+    setEditing(true);
+    // shortcut: first 100 companies and people, local filter; switch to Combobox server search
+    void searchCompaniesAction("").then((r) => setCompanies(merge(r, deal.company)));
+    void searchPeopleAction("").then((r) => setPeople(merge(r, deal.person)));
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const minor = toMinor(amount, currency);
+    if (!minor.ok) return setErrors({ amount: t("errors.invalid") });
+    // Send only what changed. A link the reader could not see arrives as null and must never be echoed back (null unlinks).
+    const f: DealFields = {};
+    if (name !== deal.name) f.name = name;
+    if (minor.amount !== deal.amount) f.amount = minor.amount;
+    if (currency !== deal.currency) f.currency = currency;
+    if (close !== (deal.expectedCloseDate ?? "")) f.expectedCloseDate = close;
+    if (companyId !== deal.company.id) f.companyId = companyId;
+    if (personId !== deal.person.id) f.personId = personId;
+    start(async () => {
+      const r = Object.keys(f).length ? await saveDealAction(deal.id, f) : ({ ok: true, data: undefined } as const);
+      if (r.ok) {
+        setEditing(false);
+        router.refresh();
+        return;
+      }
+      setErrors(r.fieldErrors ?? {});
+      if (r.toast) toast({ title: r.toast, tone: "danger" });
+    });
+  }
+
+  function move(toStageId: string) {
+    start(async () => {
+      const r = await moveStageAction(deal.id, toStageId, deal.stageId);
+      if (!r.ok) toast({ title: r.toast ?? t("errors.conflict"), tone: "danger" });
+      router.refresh();
+    });
+  }
+
+  const stageName = props.stages.find((s) => s.id === deal.stageId)?.name ?? null;
+  const stageSelect = (
+    <Select value={deal.stageId} onValueChange={move} disabled={pending || !props.canEdit}>
+      <SelectTrigger aria-label={t("crm.deal.field.stage")}><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {props.stages.map((s) => (
+          <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
+  const header = (
+    <div className="flex h-11 items-center justify-between px-4">
+      <h2 className="text-sm font-medium">{t("crm.deal.overview")}</h2>
+      {props.canEdit && !editing && (
+        <Button variant="secondary" size="sm" onClick={begin}>
+          <Pencil aria-hidden className="size-4" />
+          {t("directory.company.edit")}
+        </Button>
+      )}
+    </div>
+  );
+
+  if (!editing) {
+    const rows: [string, React.ReactNode][] = [
+      [t("crm.deal.field.name"), deal.name],
+      [t("crm.deal.field.amount"), <span key="a" className="tabular-nums">{formatAmount(deal.amount, deal.currency)}</span>],
+      [t("crm.deal.field.stage"), props.canEdit ? stageSelect : stageName],
+      [t("crm.deal.field.expectedCloseDate"), deal.expectedCloseDate ? <span key="c" className="tabular-nums">{deal.expectedCloseDate}</span> : null],
+      [t("crm.deal.field.owner"), props.ownerName],
+    ];
+    return (
+      <>
+        {header}
+        <dl className="grid gap-x-6 gap-y-3 px-4 pb-4 text-sm sm:grid-cols-2">
+          {rows.map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-text-muted">{label}</dt>
+              <dd className="truncate">{value || "—"}</dd>
+            </div>
+          ))}
+        </dl>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {header}
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4 px-4 pb-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label={t("crm.deal.field.name")} error={errors.name}>
+            {(p) => <Input {...p} required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />}
+          </FormField>
+          <FormField label={t("crm.deal.field.amount")} error={errors.amount}>
+            {(p) => <Input {...p} inputMode="decimal" className="tabular-nums" value={amount} onChange={(e) => setAmount(e.target.value)} />}
+          </FormField>
+          {props.currencies.length > 1 && (
+            <FormField label={t("crm.deal.field.currency")} error={errors.currency}>
+              {(p) => (
+                <Select value={currency} onValueChange={setCurrency}>
+                  <SelectTrigger id={p.id} aria-describedby={p["aria-describedby"]} aria-invalid={p["aria-invalid"]}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {props.currencies.map((c) => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
+          )}
+          <FormField label={t("crm.deal.field.expectedCloseDate")} error={errors.expectedCloseDate}>
+            {(p) => <Input {...p} type="date" className="tabular-nums" value={close} onChange={(e) => setClose(e.target.value)} />}
+          </FormField>
+          <FormField label={t("crm.deal.field.company")} error={errors.companyId}>
+            {(p) => <Combobox {...p} aria-label={t("crm.deal.field.company")} options={companies} value={companyId} onValueChange={setCompanyId} />}
+          </FormField>
+          <FormField label={t("crm.deal.field.person")} error={errors.personId}>
+            {(p) => <Combobox {...p} aria-label={t("crm.deal.field.person")} options={people} value={personId} onValueChange={setPersonId} />}
+          </FormField>
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={() => setEditing(false)} disabled={pending}>
+            {t("directory.company.cancel")}
+          </Button>
+          <Button type="submit" disabled={pending}>
+            {t("common.save")}
+          </Button>
+        </div>
+      </form>
+    </>
+  );
+}
