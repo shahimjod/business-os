@@ -12,6 +12,7 @@
     "e2e": "pnpm --filter @orbit/web e2e",
     "db:migrate": "pnpm --filter @orbit/db db:migrate",
     "db:seed": "pnpm --filter @orbit/db db:seed",
+    "db:seed:demo": "pnpm --filter @orbit/db db:seed:demo --",
     "services:up": "docker compose up -d --wait",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:int && pnpm build && pnpm e2e"
   },

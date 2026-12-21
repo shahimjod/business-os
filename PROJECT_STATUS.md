@@ -1,8 +1,8 @@
 # Project Status
 
-_Last updated: 2026-12-19 (pre-staging hardening + deploy files)_
+_Last updated: 2026-12-21 (Directory screens and speed fixes merged; pitch push)_
 
-**Current phase:** 0A done (merged via PR #14, tag `v0.1.0-phase0a`); 0B planning
+**Current phase:** 1 — CRM (Directory done; saved views, demo seed and Deals next). 0A done (`v0.1.0-phase0a`); 0B items run alongside
 **Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
 **GitHub:** https://github.com/shahimjod/business-os · board https://github.com/users/shahimjod/projects/1
 **Plan:** `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
@@ -43,6 +43,13 @@ _2026-12-19:_ pre-staging integration (`chore/pre-staging`: #3 rate limiting, #4
 - OPEN PRODUCT QUESTION: Member and Viewer roles currently get `org.audit.read` (see full audit log incl. before/after values). Confirm or restrict to Admin/Owner.
 - OPEN PRODUCT QUESTION: duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm.
 - Better Auth / Next.js 16 APIs verified from installed packages (context7 needs `/mcp` auth for live docs).
+
+## Resume checkpoint — 2026-12-21
+
+- `develop` includes PR #55 (Directory screens) and PR #56 (speed fixes).
+- Background lanes: `views` (saved views, engineer resumed), `seed` (demo seed, test DB `orbit_test_seed`), Deals plan (architect, writes only the plan file), PR #49 review. When each reports: task review → fix loop → PR → CI → merge → docs.
+- Next wave after saved views merges: Deals backend (only migration lane, 0019), then web list/board/record lanes in their own worktrees.
+- Old worktrees `dir-c1..c4`, `dir-shell`, `perf`, `layouts`, `dirlist`, `figures`, `strip`, `timeline` are merged and can be removed.
 
 ## Resume checkpoint — 2026-12-20
 

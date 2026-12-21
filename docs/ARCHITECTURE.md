@@ -41,7 +41,7 @@ Migrations so far: `0000` base schema · `0001` audit append-only · `0002` tena
 
 ## RBAC
 
-Permissions are `module.resource.action`, registered per module. Grants carry a scope `own | team | all`; `can()` returns the widest matching scope; wildcards are trailing `.*` prefixes and `*`. `scopeFilter(ctx, scope, ownerColumn)` turns a scope into a SQL condition. `defaultRoleGrants(roleKey)` expands the four system roles (owner, admin, member, viewer) into concrete permissions at tenant creation.
+Permissions are `module.resource.action`. Core module permissions (Directory, CRM) are registered in `packages/core/src/rbac/permissions.ts` so signup grants include them (DECISIONS 2026-12-21 A4). Grants carry a scope `own | team | all`; `can()` returns the widest matching scope; wildcards are trailing `.*` prefixes and `*`. `scopeFilter(ctx, scope, ownerColumn)` turns a scope into a SQL condition. `defaultRoleGrants(roleKey)` expands the four system roles (owner, admin, member, viewer) into concrete permissions at tenant creation.
 
 ## Events and worker
 
