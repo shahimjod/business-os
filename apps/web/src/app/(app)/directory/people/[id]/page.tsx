@@ -11,7 +11,7 @@ import { memberNameMap } from "@/components/directory/members";
 import { loadMemberOptions } from "@/lib/directory";
 import { guardPage } from "@/lib/settings-guard";
 import { ArchiveButton, PersonDetails } from "./person-view";
-import { RecordActivity } from "./record-activity";
+import { RecordActivity } from "@/components/module/record-activity";
 
 export const instant = false;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -101,7 +101,7 @@ export default async function PersonPage({ params }: PageProps<"/directory/peopl
           ),
         },
       ]}
-      activity={timeline ? <RecordActivity items={timeline.items} /> : undefined}
+     activity={timeline ? <RecordActivity items={timeline.items} entity="person" /> : undefined}
     />
   );
 }
