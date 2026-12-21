@@ -45,7 +45,8 @@ test("saved views: save a filter, reload, reopen it from the menu, rename and de
   await manage.getByLabel("View name").fill("Docks");
   await manage.getByRole("button", { name: "Rename" }).click();
   await expect(page.getByText("View renamed")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await manage.getByRole("button", { name: "Close" }).click();
+  await expect(manage).toBeHidden();
   await expect(page.getByRole("button", { name: "Docks" })).toBeVisible();
   await page.getByRole("button", { name: "Docks" }).click();
   await page.getByRole("menuitem", { name: "Manage views…" }).click();
