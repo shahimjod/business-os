@@ -25,6 +25,8 @@ export function actor(ctx: RequestContext): string {
 /**
  * Idempotent: inserts the default pipeline + stages once per tenant, ever. The partial unique index
  * pipelines_tenant_default_uq makes a concurrent seeder wait, then insert nothing; is_default stays set on archive.
+ * If an active pipeline already uses the name "Sales" (and no default exists), nothing is seeded and callers see the tenant's pipelines.
+ * Writes from inside read queries (listPipelines, getBoard): needs a read-write primary transaction, never a replica or read-only tx.
  */
 export async function ensureDefaultPipeline(tx: AppTx, ctx: RequestContext): Promise<void> {
   const seeded = await tx.execute(sql`select 1 from ${pipelines} where ${pipelines.isDefault} limit 1`);
@@ -32,7 +34,8 @@ export async function ensureDefaultPipeline(tx: AppTx, ctx: RequestContext): Pro
   const [p] = await tx
     .insert(pipelines)
     .values({ tenantId: ctx.tenantId, name: DEFAULT_PIPELINE.name, isDefault: true })
-    .onConflictDoNothing({ target: pipelines.tenantId, where: sql`${pipelines.isDefault}` })
+    // Targetless: an active non-default "Sales" (pipelines_tenant_name_uq) also means "insert nothing", never a 23505.
+    .onConflictDoNothing()
     .returning({ id: pipelines.id });
   if (!p) return; // another transaction seeded it first
   await tx.insert(pipelineStages).values(

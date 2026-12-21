@@ -1,8 +1,9 @@
 import pg from "pg";
-import { defaultRoleGrants, ForbiddenError, type RequestContext } from "@orbit/core";
+import { defaultRoleGrants, ForbiddenError, withTenant, type RequestContext } from "@orbit/core";
 import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { listPipelines } from "../src/service";
+import { ensureDefaultPipeline } from "../src/internal";
+import { listPipelines, type PipelineView } from "../src/service";
 import { asTenant, mk, startEnv, stopEnv, type Env } from "./helpers";
 
 let env: Env;
@@ -103,23 +104,45 @@ describe("crm tables: grants and constraints", () => {
 });
 
 describe("default pipeline", () => {
-  it("ensureDefaultPipeline seeds once under concurrency", async () => {
+  const seedCounts = (tenantId: string) =>
+    asTenant(env.owner, tenantId, async (c) => ({
+      pipelines: (await c.query("select 1 from pipelines")).rowCount,
+      stages: (await c.query("select 1 from pipeline_stages")).rowCount,
+      audits: (await c.query("select 1 from audit_log where action = 'pipeline.seeded'")).rowCount,
+    }));
+
+  it("ensureDefaultPipeline seeds once under concurrency (the loser blocks on the index, then inserts nothing)", async () => {
     const { tenantId } = await createOrganization({ userId: "crm-f-fresh", name: "CRM F Fresh" });
     const ctx = mk("crm-f-fresh", tenantId, "owner");
-    const [r1, r2] = await Promise.all([listPipelines(ctx, {}), listPipelines(ctx, {})]);
-    for (const r of [r1, r2, await listPipelines(ctx, {})]) {
+    let second: Promise<PipelineView[]> | undefined;
+    let settled = false;
+    // Hold the first seed uncommitted while the second request runs: it must wait on pipelines_tenant_default_uq.
+    await withTenant(tenantId, async (tx) => {
+      await ensureDefaultPipeline(tx, ctx);
+      second = listPipelines(ctx, {}).finally(() => void (settled = true));
+      await new Promise((r) => setTimeout(r, 300));
+      expect(settled, "second call must block until the first commits").toBe(false);
+    });
+    const r2 = await second!;
+    for (const r of [r2, await listPipelines(ctx, {})]) {
       expect(r).toHaveLength(1);
       expect(r[0]).toMatchObject({ name: "Sales", isDefault: true });
       expect(r[0]!.stages.map((s) => s.name)).toEqual(["Lead", "Qualified", "Proposal", "Negotiation", "Won", "Lost"]);
       expect(r[0]!.stages.map((s) => s.kind)).toEqual(["open", "open", "open", "open", "won", "lost"]);
       expect(r[0]!.stages.map((s) => s.probabilityBps)).toEqual([1000, 2500, 5000, 7500, 10000, 0]);
     }
-    const counts = await asTenant(env.owner, tenantId, async (c) => ({
-      pipelines: (await c.query("select 1 from pipelines")).rowCount,
-      stages: (await c.query("select 1 from pipeline_stages")).rowCount,
-      audits: (await c.query("select 1 from audit_log where action = 'pipeline.seeded'")).rowCount,
-    }));
-    expect(counts).toEqual({ pipelines: 1, stages: 6, audits: 1 });
+    expect(await seedCounts(tenantId)).toEqual({ pipelines: 1, stages: 6, audits: 1 });
+  });
+
+  it("an active non-default pipeline named Sales does not break the seed: no default is created, the call succeeds", async () => {
+    const { tenantId } = await createOrganization({ userId: "crm-f-fresh", name: "CRM F Name Clash" });
+    const ctx = mk("crm-f-fresh", tenantId, "owner");
+    await asTenant(env.owner, tenantId, (c) => c.query("insert into pipelines (id, tenant_id, name) values (gen_random_uuid(), $1, 'sales')", [tenantId]));
+    for (let i = 0; i < 2; i++) {
+      const r = await listPipelines(ctx, {});
+      expect(r.map((p) => ({ name: p.name, isDefault: p.isDefault }))).toEqual([{ name: "sales", isDefault: false }]);
+    }
+    expect(await seedCounts(tenantId)).toEqual({ pipelines: 1, stages: 0, audits: 0 });
   });
 
   it("an archived default pipeline is never re-seeded", async () => {
