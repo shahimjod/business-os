@@ -69,22 +69,27 @@ export function NewDealDialog(props: {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const cur = currency ?? props.currencies.base ?? "USD";
+    // Without a known currency the amount cannot be read safely: the field is hidden and the service defaults to 0.
+    const cur = currency ?? props.currencies.base;
     // Blank amount means 0; a typed one must parse.
-    const minor = amount.trim() === "" ? ({ ok: true, amount: 0n } as const) : toMinor(amount, cur);
+    const minor = !cur || amount.trim() === "" ? ({ ok: true, amount: cur ? 0n : null } as const) : toMinor(amount, cur);
     if (!minor.ok) return setErrors({ amount: t("errors.invalid") });
     setBusy(true);
-    const r = await createDealAction({
-      name,
-      amount: minor.amount,
-      currency,
-      pipelineId,
-      stageId,
-      companyId,
-      personId,
-      expectedCloseDate: close,
-    });
-    setBusy(false);
+    let r;
+    try {
+      r = await createDealAction({
+        name,
+        amount: minor.amount,
+        currency,
+        pipelineId,
+        stageId,
+        companyId,
+        personId,
+        expectedCloseDate: close,
+      });
+    } finally {
+      setBusy(false);
+    }
     if (!r.ok) {
       setErrors(r.fieldErrors ?? {});
       if (r.toast) toast({ title: r.toast, tone: "danger" });
@@ -106,9 +111,11 @@ export function NewDealDialog(props: {
             {(p) => <Input {...p} required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />}
           </FormField>
           <div className="grid gap-3 sm:grid-cols-2">
-            <FormField label={t("crm.deal.field.amount")} error={errors.amount}>
-              {(p) => <Input {...p} inputMode="decimal" className="tabular-nums" value={amount} onChange={(e) => setAmount(e.target.value)} />}
-            </FormField>
+            {(currency ?? props.currencies.base) && (
+              <FormField label={t("crm.deal.field.amount")} error={errors.amount}>
+                {(p) => <Input {...p} inputMode="decimal" className="tabular-nums" value={amount} onChange={(e) => setAmount(e.target.value)} />}
+              </FormField>
+            )}
             {props.currencies.codes.length > 0 && (
               <FormField label={t("crm.deal.field.currency")} error={errors.currency}>
                 {(p) => (
@@ -173,10 +180,10 @@ export function NewDealDialog(props: {
           </FormField>
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => props.onOpenChange(false)}>
-              {t("directory.people.cancel")}
+              {t("crm.deal.cancel")}
             </Button>
             <Button type="submit" disabled={busy}>
-              {t("crm.deals.new")}
+              {t("crm.deal.create")}
             </Button>
           </DialogFooter>
         </form>

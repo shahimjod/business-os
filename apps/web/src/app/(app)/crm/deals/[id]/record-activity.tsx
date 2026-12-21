@@ -24,7 +24,7 @@ export function RecordActivity({ items }: { items: ActivityItem[] }) {
               <Avatar aria-hidden className="size-6 rounded-(--radius-sm)">
                 <AvatarFallback className="text-xs">{initials(actor)}</AvatarFallback>
               </Avatar>
-              <span className="min-w-0 truncate">{t("directory.person.activityBy", { actor, action: describe(a.action) })}</span>
+              <span className="min-w-0 truncate">{t("crm.deal.activityBy", { actor, action: describe(a.action) })}</span>
             </div>
             {a.changedFields.length > 0 && (
               <p className="text-text-muted">{t("crm.deal.activityChanged", { fields: a.changedFields.join(", ") })}</p>

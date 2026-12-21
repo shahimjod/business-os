@@ -6,10 +6,10 @@ import { buttonVariants } from "@orbit/ui";
 export default function DealNotFound() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col items-center gap-2 py-12 text-center">
-      <h1 className="text-xl font-semibold">{t("settings.notFound.title")}</h1>
-      <p className="text-sm text-text-muted">{t("settings.notFound.body")}</p>
+      <h1 className="text-xl font-semibold">{t("crm.deal.notFound.title")}</h1>
+      <p className="text-sm text-text-muted">{t("crm.deal.notFound.body")}</p>
       <Link href="/crm/deals" className={buttonVariants({ variant: "secondary" })}>
-        {t("settings.notFound.back", { name: t("crm.deals") })}
+        {t("crm.deal.notFound.back")}
       </Link>
     </div>
   );

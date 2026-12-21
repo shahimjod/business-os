@@ -62,7 +62,8 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
           status={deal.status}
           archived={archived}
           canChange={deal.canChange}
-          canArchive={can("crm.deal.archive")}
+          // canChange is false once archived, so Restore needs only the permission; the service enforces scope.
+          canArchive={can("crm.deal.archive") && (archived || deal.canChange)}
         />
       }
       sections={[
@@ -84,7 +85,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
               stages={stages}
               ownerName={ownerName}
               currencies={currencies.codes}
-              canEdit={deal.canChange}
+              canEdit={deal.canChange && !archived}
             />
           ),
         },

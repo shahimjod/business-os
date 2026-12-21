@@ -42,6 +42,7 @@ type Column = DataTableProps<Item>["columns"][number];
 
 const LIST = "/crm/deals";
 const ANY = "__any";
+const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const dash = <span className="text-text-muted">—</span>;
 const STATUSES: readonly Status[] = ["any", "open", "won", "lost"];
 
@@ -139,7 +140,7 @@ export function DealsView(props: {
       id: "created",
       header: t("crm.deal.field.created"),
       accessorFn: (d: Item) => d.createdAt,
-      cell: ({ row }) => <span className="tabular-nums">{new Date(row.original.createdAt).toISOString().slice(0, 10)}</span>,
+      cell: ({ row }) => <span className="tabular-nums">{DATE.format(new Date(row.original.createdAt))}</span>,
     },
   ];
 
@@ -152,11 +153,11 @@ export function DealsView(props: {
   const filters = (
     <div className="flex flex-col gap-4">
       <fieldset className="flex flex-col gap-1">
-        <legend className="mb-1 text-sm font-medium text-text">{t("directory.filter.owner")}</legend>
+        <legend className="mb-1 text-sm font-medium text-text">{t("crm.filter.owner")}</legend>
         {props.ownerChoices.map((o) => (
           <label key={o} className="flex h-8 items-center gap-2 text-sm">
             <input type="radio" name="owner" checked={view.owner === o} onChange={() => go({ ...view, owner: o })} className={`size-4 accent-(--accent) ${focusRing}`} />
-            {t(`directory.filter.owner.${o}` as MessageKey)}
+            {t(`crm.filter.owner.${o}` as MessageKey)}
           </label>
         ))}
       </fieldset>
@@ -188,10 +189,10 @@ export function DealsView(props: {
       </div>
       <label className="flex h-8 items-center gap-2 text-sm">
         <input type="checkbox" checked={view.archived} onChange={(e) => go({ ...view, archived: e.target.checked })} className={`size-4 accent-(--accent) ${focusRing}`} />
-        {t("directory.showArchived")}
+        {t("crm.deals.showArchived")}
       </label>
-      <Button variant="ghost" onClick={() => go({ ...view, owner: "any", status: "any", stage: undefined, pipeline: undefined, archived: false })}>
-        {t("directory.filter.clear")}
+      <Button variant="ghost" onClick={() => go({ ...view, owner: "any", status: "any", company: undefined, stage: undefined, pipeline: undefined, archived: false })}>
+        {t("crm.deals.clearFilters")}
       </Button>
     </div>
   );
@@ -217,7 +218,7 @@ export function DealsView(props: {
             }}
             className="w-64"
           >
-            <Input type="search" aria-label={t("crm.deals")} placeholder={t("crm.deals")} value={q} onChange={(e) => setQ(e.target.value)} />
+            <Input type="search" aria-label={t("crm.deals.search")} placeholder={t("crm.deals.search")} value={q} onChange={(e) => setQ(e.target.value)} />
           </form>
         }
         filters={filters}
@@ -227,7 +228,7 @@ export function DealsView(props: {
           <div className="mb-3">
             <Badge className="gap-1">
               {props.companyChip.name}
-              <button type="button" aria-label={t("directory.filter.clear")} onClick={() => go({ ...view, company: undefined })} className={`rounded-(--radius-sm) ${focusRing}`}>
+              <button type="button" aria-label={t("crm.deals.removeCompanyFilter")} onClick={() => go({ ...view, company: undefined })} className={`rounded-(--radius-sm) ${focusRing}`}>
                 <X aria-hidden className="size-3" />
               </button>
             </Badge>
@@ -244,7 +245,7 @@ export function DealsView(props: {
           sort={{ id: view.sort, desc: view.dir === "desc" }}
           onSortChange={(s) => go({ ...view, sort: (s?.id as View["sort"]) ?? "created", dir: s ? (s.desc ? "desc" : "asc") : "desc" })}
           empty={{ title: filtered ? t("crm.deals.noMatch") : t("crm.deals.empty") }}
-          footer={cursor ? <Button variant="secondary" size="sm" onClick={loadMore}>{t("directory.loadMore")}</Button> : null}
+          footer={cursor ? <Button variant="secondary" size="sm" onClick={loadMore}>{t("crm.deals.loadMore")}</Button> : null}
         />
       </ModuleListPage>
       {props.canCreate && (

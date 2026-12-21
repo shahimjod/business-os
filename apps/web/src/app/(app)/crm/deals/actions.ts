@@ -7,7 +7,7 @@ import { loadDealsPage } from "./load";
 
 export type NewDealInput = {
   name: string;
-  amount: bigint;
+  amount: bigint | null;
   currency: string | null;
   pipelineId: string | null;
   stageId: string | null;
@@ -21,7 +21,7 @@ export async function createDealAction(f: NewDealInput): Promise<ActionResult<{ 
   const r = await runAction(() =>
     createDeal(ctx, {
       name: f.name,
-      amount: f.amount,
+      amount: f.amount ?? undefined,
       currency: f.currency ?? undefined,
       pipelineId: f.pipelineId ?? undefined,
       stageId: f.stageId ?? undefined,

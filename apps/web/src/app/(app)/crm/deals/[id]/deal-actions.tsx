@@ -68,7 +68,7 @@ export function DealActions(props: {
             <FormField label={t("crm.deal.lostReasonPrompt")}>{(p) => <Input {...p} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}</FormField>
             <DialogFooter>
               <Button type="button" variant="secondary" onClick={() => setLosing(false)}>
-                {t("directory.people.cancel")}
+                {t("crm.deal.cancel")}
               </Button>
               <Button type="submit" disabled={pending}>
                 {t("crm.deal.markLost")}

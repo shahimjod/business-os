@@ -114,7 +114,7 @@ export function DealDetails(props: {
       {props.canEdit && !editing && (
         <Button variant="secondary" size="sm" onClick={begin}>
           <Pencil aria-hidden className="size-4" />
-          {t("directory.company.edit")}
+          {t("crm.deal.edit")}
         </Button>
       )}
     </div>
@@ -180,7 +180,7 @@ export function DealDetails(props: {
         </div>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={() => setEditing(false)} disabled={pending}>
-            {t("directory.company.cancel")}
+            {t("crm.deal.cancel")}
           </Button>
           <Button type="submit" disabled={pending}>
             {t("common.save")}
