@@ -8,7 +8,7 @@ test("BUG-001 Deals nav link opens a page, not a 404 @known-bug", async ({ page,
   test.fail(true, "qa/bugs/BUG-001.md: nav item shipped (#62) before the board route");
   await loginAs("owner");
   await page.getByRole("link", { name: "Deals" }).click();
-  await page.waitForLoadState("networkidle");
+  await expect(page).toHaveURL(/\/crm\/deals/);
   await page.screenshot({ path: testInfo.outputPath("screenshot.png") });
   await expect(page.getByText("This page could not be found.")).toHaveCount(0);
 });

@@ -17,6 +17,11 @@ describe("redact", () => {
     expect(out).not.toMatch(/abc123|eyJhbGciOi/);
   });
 
+  it("removes prefixed secret and token pairs outside URLs", () => {
+    const out = redact("client_secret=abc1 session_token=xyz2; access_token=tok3");
+    expect(out).not.toMatch(/abc1|xyz2|tok3/);
+  });
+
   it("removes token query parameters from URLs", () => {
     expect(redact("http://localhost:3100/verify-email?token=AbC123&next=/")).toBe("http://localhost:3100/verify-email?token=[redacted]&next=/");
   });

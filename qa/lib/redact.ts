@@ -10,7 +10,7 @@ export function redact(text: string, opts: { secrets?: string[] } = {}): string 
       // JSON values of sensitive keys: "password":"…", "clientSecret":"…", "token":"…"
       .replace(/("[A-Za-z_]*(?:password|secret|token|apiKey|api_key|cookie)[A-Za-z_]*"\s*:\s*)"[^"]*"/gi, '$1"[redacted]"')
       // key=value pairs in logs: password=…, secret=…
-      .replace(/\b(password|passwd|secret)=[^\s&;"']+/gi, "$1=[redacted]")
+      .replace(/\b([\w-]*(?:password|passwd|secret|token))=[^\s&;"']+/gi, "$1=[redacted]")
       // header values
       .replace(/\b(set-cookie|cookie)\s*:\s*[^\n]*/gi, "$1: [redacted]")
       .replace(/\b(authorization)\s*:\s*[^\n]*/gi, "$1: [redacted]")

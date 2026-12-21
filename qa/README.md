@@ -55,6 +55,9 @@ This migrates, seeds currencies and the demo tenant (idempotent), starts the app
 
 The guard (`qa/lib/guard.ts`) refuses `NODE_ENV=production` and any host that is not local or allow-listed.
 
+Keep the QA port separate from your dev server: if `QA_BASE_URL` points at an already running local server, the journeys reuse it, and the migrate/seed setup runs against whatever database the root `.env` names.
+Hosted runs keep no traces or screenshots, because those record typed values (the test-account password).
+
 ## Journeys
 
 `apps/web/e2e/journeys/*.journey.ts`, config `apps/web/playwright.qa.config.ts`. The normal e2e suite does not pick them up.

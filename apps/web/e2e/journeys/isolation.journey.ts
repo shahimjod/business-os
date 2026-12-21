@@ -12,7 +12,7 @@ test("isolation: another tenant cannot open a Northwind company by URL @local-on
   const outsider = await other.newPage();
   await signUpAndLogIn(outsider, "Outsider");
   const res = await outsider.goto(recordUrl);
-  await outsider.waitForLoadState("networkidle");
+  await expect(outsider.getByRole("heading", { name: "Not found" })).toBeVisible();
   await outsider.screenshot({ path: testInfo.outputPath("outsider.png"), fullPage: true });
   await expect(outsider.getByRole("heading", { name: "Not found" })).toBeVisible();
   await expect(outsider.getByText("Acme Logistics")).toHaveCount(0); // the data must never leak

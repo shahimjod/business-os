@@ -7,5 +7,7 @@ export default function globalSetup() {
   const root = path.join(__dirname, "../../../..");
   execSync("pnpm db:migrate", { cwd: root, stdio: "inherit" });
   execSync("pnpm db:seed", { cwd: root, stdio: "inherit" });
-  execSync("pnpm db:seed:demo", { cwd: root, stdio: "ignore" });
+  // The seed reads DEMO_PASSWORD only; journeys log in with QA_PASSWORD first, so seed with that same value.
+  const password = process.env.QA_PASSWORD || process.env.DEMO_PASSWORD;
+  execSync("pnpm db:seed:demo", { cwd: root, stdio: "ignore", env: { ...process.env, DEMO_PASSWORD: password } });
 }
