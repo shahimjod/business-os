@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Directory screens (module pages plan, Group C): Companies and People lists (search, filter panel, sortable Name/Created, Columns menu, Load more, bulk Archive/Restore/Change owner with Undo, create dialogs, `?company=` filter chip) and Company and Person record pages (summary, inline Edit, owner change, People card, Archive/Restore, activity history); Directory group in the sidebar; e2e with axe for all four pages.
 - Directory list backend: stored `name_key` sort columns and keyset indexes (migration 0017); list filters (owner any/me/team, created, industry, archived), sort by name or created with a validated keyset cursor, `canChange` per row, `listIndustries`; bulk archive, restore and change owner (max 100, partial success `{changed, skipped}`, one audit entry per row) (module pages plan, Group B).
 - Module page layouts: `ModuleListPage` (filter panel, view row, selection bar, max 100 selected, stale selections pruned) and `ModuleRecordPage` (summary line, sections rail, activity column); Home becomes a card grid (module pages plan, Group A).
 - Home figures strip: Companies, People and Members with the change vs last week; hidden per permission (PR #50).
