@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { companies, memberships, people, tenantCurrencies } from "@orbit/db";
 import {
   can,
@@ -55,7 +56,7 @@ const actor = (ctx: RequestContext): string => {
 };
 
 /** Row filter for a grant scope; a context without a user matches nothing below scope "all". */
-export const visible = (ctx: RequestContext, scope: Scope, ownerColumn: typeof companies.ownerId | typeof people.ownerId): SQL | undefined =>
+export const visible = (ctx: RequestContext, scope: Scope, ownerColumn: AnyPgColumn): SQL | undefined =>
   scope === "all" ? undefined : ctx.userId ? scopeFilter({ userId: ctx.userId, teamUserIds: ctx.teamUserIds }, scope, ownerColumn) : sql`false`;
 
 const defined = <T extends object>(o: T): Partial<T> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
@@ -159,9 +160,40 @@ async function readableCompany(tx: AppTx, ctx: RequestContext, companyId: string
   return c ?? null;
 }
 
+/** Names of the companies among ids the caller may read (RLS + company read scope), in the caller's transaction. */
+export async function readableCompanyNames(tx: AppTx, ctx: RequestContext, ids: string[]): Promise<Map<string, string>> {
+  const scope = can(ctx.grants, "directory.company.read");
+  if (!scope || !ids.length) return new Map();
+  const rows = await tx
+    .select({ id: companies.id, name: companies.name })
+    .from(companies)
+    .where(and(inArray(companies.id, [...new Set(ids)]), visible(ctx, scope, companies.ownerId)));
+  return new Map(rows.map((c) => [c.id, c.name]));
+}
+
+/** Display names ("first last") of the people among ids the caller may read (RLS + person read scope). */
+export async function readablePersonNames(tx: AppTx, ctx: RequestContext, ids: string[]): Promise<Map<string, string>> {
+  const scope = can(ctx.grants, "directory.person.read");
+  if (!scope || !ids.length) return new Map();
+  const rows = await tx
+    .select({ id: people.id, name: sql<string>`trim(${people.firstName} || ' ' || coalesce(${people.lastName}, ''))` })
+    .from(people)
+    .where(and(inArray(people.id, [...new Set(ids)]), visible(ctx, scope, people.ownerId)));
+  return new Map(rows.map((p) => [p.id, p.name]));
+}
+
+/**
+ * Other modules link records only to companies/people the caller can read: else ValidationError on `<kind>Id` ("unknown <kind>").
+ * The composite FK is the cross-tenant backstop.
+ */
+export async function assertReadable(tx: AppTx, ctx: RequestContext, kind: "company" | "person", id: string): Promise<void> {
+  const names = kind === "company" ? await readableCompanyNames(tx, ctx, [id]) : await readablePersonNames(tx, ctx, [id]);
+  if (!names.has(id)) throw invalid(`${kind}Id`, `unknown ${kind}`);
+}
+
 /** A person may only link to a company the caller can read; the composite FK (0013) is the cross-tenant backstop. */
 async function assertLinkableCompany(tx: AppTx, ctx: RequestContext, companyId: string | null | undefined): Promise<void> {
-  if (companyId && !(await readableCompany(tx, ctx, companyId))) throw invalid("companyId", "unknown company");
+  if (companyId) await assertReadable(tx, ctx, "company", companyId);
 }
 
 /**
@@ -440,16 +472,7 @@ export const listPeople = defineQuery({
       q ? or(ilike(sql`${people.firstName} || ' ' || coalesce(${people.lastName}, '')`, q), ilike(people.email, q)) : undefined,
     ]);
     // One query for the page's company names, same rule as readableCompany (getPerson).
-    const companyIds = [...new Set(page.items.flatMap((p) => (p.companyId ? [p.companyId] : [])))];
-    const companyScope = can(ctx.grants, "directory.company.read");
-    const named =
-      companyScope && companyIds.length
-        ? await tx
-            .select({ id: companies.id, name: companies.name })
-            .from(companies)
-            .where(and(inArray(companies.id, companyIds), visible(ctx, companyScope, companies.ownerId)))
-        : [];
-    const nameOf = new Map(named.map((c) => [c.id, c.name]));
+    const nameOf = await readableCompanyNames(tx, ctx, page.items.flatMap((p) => (p.companyId ? [p.companyId] : [])));
     return { ...page, items: page.items.map((p) => ({ ...p, companyName: (p.companyId && nameOf.get(p.companyId)) || null })) };
   },
 });
