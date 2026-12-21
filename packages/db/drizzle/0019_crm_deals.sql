@@ -64,7 +64,7 @@ ALTER TABLE "deals" ADD CONSTRAINT "deals_tenant_stage_fk" FOREIGN KEY ("tenant_
 -- Hand-edited (as 0013): SET NULL (<col>) keeps tenant_id; drizzle only emits plain SET NULL.
 ALTER TABLE "deals" ADD CONSTRAINT "deals_tenant_company_fk" FOREIGN KEY ("tenant_id","company_id") REFERENCES "public"."companies"("tenant_id","id") ON DELETE SET NULL ("company_id") ON UPDATE no action;--> statement-breakpoint
 -- Hand-written: people had no UNIQUE (tenant_id, id) yet; it is the target of the composite person FK below.
--- Not in schema/directory.ts or the 0019 snapshot (lane file scope); add both together, or drizzle-kit re-emits it.
+-- Declared in schema/directory.ts and the 0019 snapshot.
 ALTER TABLE "people" ADD CONSTRAINT "people_tenant_id_id_uq" UNIQUE("tenant_id","id");--> statement-breakpoint
 ALTER TABLE "deals" ADD CONSTRAINT "deals_tenant_person_fk" FOREIGN KEY ("tenant_id","person_id") REFERENCES "public"."people"("tenant_id","id") ON DELETE SET NULL ("person_id") ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pipeline_stages" ADD CONSTRAINT "pipeline_stages_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
