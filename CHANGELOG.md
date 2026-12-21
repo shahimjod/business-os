@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 
 ## [Unreleased]
 
+### Changed
+- Directory speed: the People list loads company names in one query per page (was one lookup per company); Company and Person pages load members, people and activity in parallel; loading skeletons on the four Directory pages (PR #56).
+
 ### Added
 - Directory screens (module pages plan, Group C): Companies and People lists (search, filter panel, sortable Name/Created, Columns menu, Load more, bulk Archive/Restore/Change owner with Undo, create dialogs, `?company=` filter chip) and Company and Person record pages (summary, inline Edit, owner change, People card, Archive/Restore, activity history); Directory group in the sidebar; e2e with axe for all four pages.
 - Directory list backend: stored `name_key` sort columns and keyset indexes (migration 0017); list filters (owner any/me/team, created, industry, archived), sort by name or created with a validated keyset cursor, `canChange` per row, `listIndustries`; bulk archive, restore and change owner (max 100, partial success `{changed, skipped}`, one audit entry per row) (module pages plan, Group B).
