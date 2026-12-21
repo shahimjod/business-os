@@ -34,16 +34,18 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
     throw e;
   });
 
-  // Owner names need org.member.read; without it the page still renders, with no owner list.
-  const ownerOptions = await loadMemberOptions(ctx).catch(() => []);
+  // Independent reads run together. Owner names need org.member.read; without it the page renders with no owner list.
+  const [ownerOptions, peopleShown, timeline] = await Promise.all([
+    loadMemberOptions(ctx).catch(() => []),
+    company.peopleCount === null ? [] : listPeople(ctx, { company: id, limit: 5 }).then((r) => r.items),
+    getRecordTimeline(ctx, { entityType: "company", entityId: id }).catch((e: unknown) => {
+      if (e instanceof ForbiddenError || e instanceof NotFoundError) return { items: [] };
+      throw e;
+    }),
+  ]);
   const ownerName = memberNameMap(ownerOptions).get(company.ownerId) ?? null;
   const archived = !!company.archivedAt;
   const updateScope = scopeOf(ctx.grants, "directory.company.update");
-  const peopleShown = company.peopleCount === null ? [] : (await listPeople(ctx, { company: id, limit: 5 })).items;
-  const timeline = await getRecordTimeline(ctx, { entityType: "company", entityId: id }).catch((e: unknown) => {
-    if (e instanceof ForbiddenError || e instanceof NotFoundError) return { items: [] };
-    throw e;
-  });
 
   return (
     <ModuleRecordPage

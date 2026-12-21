@@ -26,11 +26,14 @@ export default async function PersonPage({ params }: PageProps<"/directory/peopl
     if (e instanceof NotFoundError) notFound();
     throw e;
   });
-  // Without org.member.read the owner list is empty; the page still renders.
-  const owners = (await orNull(loadMemberOptions(ctx))) ?? [];
+  // Independent reads run together. Without org.member.read the owner list is empty; the page still renders.
+  const [memberOptions, company, timeline] = await Promise.all([
+    orNull(loadMemberOptions(ctx)),
+    person.companyId && can("directory.company.read") ? orNull(getCompany(ctx, { id: person.companyId })) : null,
+    orNull(getRecordTimeline(ctx, { entityType: "person", entityId: id })),
+  ]);
+  const owners = memberOptions ?? [];
   const ownerName = memberNameMap(owners).get(person.ownerId) ?? null;
-  const company = person.companyId && can("directory.company.read") ? await orNull(getCompany(ctx, { id: person.companyId })) : null;
-  const timeline = await orNull(getRecordTimeline(ctx, { entityType: "person", entityId: id }));
 
   const name = [person.firstName, person.lastName].filter(Boolean).join(" ");
   const archived = !!person.archivedAt;

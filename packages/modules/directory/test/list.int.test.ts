@@ -257,6 +257,20 @@ describe("canChange and industries", () => {
     expect((await listCompanies(admin, { q: "Can archived", archived: true })).items.map((r) => r.canChange)).toEqual([false]);
   });
 
+  it("people rows carry companyName only for companies the caller may read", async () => {
+    const c = await createCompany(admin, { name: "Cn co" });
+    await createPerson(admin, { firstName: "Cnp", lastName: "A", companyId: c.id });
+    await createPerson(admin, { firstName: "Cnp", lastName: "B" });
+    const names = async (ctx: RequestContext) =>
+      (await listPeople(ctx, { q: "Cnp", sort: "name", dir: "asc" })).items.map((p) => p.companyName);
+    expect(await names(admin)).toEqual(["Cn co", null]);
+    // Person read all, company read only own: admin's company stays unnamed.
+    const ownCompany = { ...m1, grants: [{ permission: "directory.person.read", scope: "all" as const }, { permission: "directory.company.read", scope: "own" as const }] };
+    expect(await names(ownCompany)).toEqual([null, null]);
+    const noCompany = { ...m1, grants: [{ permission: "directory.person.read", scope: "all" as const }] };
+    expect(await names(noCompany)).toEqual([null, null]);
+  });
+
   it("listIndustries returns distinct sorted values", async () => {
     const t = await createOrganization({ userId: "ls-solo", name: "List ind" });
     const ctx = mk("ls-solo", t.tenantId, "owner");
