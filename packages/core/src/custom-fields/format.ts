@@ -1,5 +1,4 @@
-
-import type { FieldDefinitionLike } from "./types";
+﻿import type { FieldDefinitionLike } from "./types";
 import { currencyExponent } from "../money/currencies";
 
 type FormatOptions = {
@@ -36,11 +35,13 @@ function formatMoneyValue(
     const digits = negative ? amount.slice(1) : amount;
     const padded = digits.padStart(exponent + 1, "0");
 
+    // Amount is stored in minor units (for USD, cents).
     const major =
       exponent === 0
         ? digits
         : `${padded.slice(0, -exponent)}.${padded.slice(-exponent)}`;
 
+    // Shortcut: precision may be lost above 2^53 minor units; use BigInt if needed.
     const numericValue = Number(`${negative ? "-" : ""}${major}`);
 
     if (!Number.isFinite(numericValue)) return EMPTY_VALUE;
@@ -91,7 +92,10 @@ export function formatCustomFieldValue(
 
         const date = new Date(`${value}T00:00:00.000Z`);
 
-        if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+        if (
+          Number.isNaN(date.getTime()) ||
+          date.toISOString().slice(0, 10) !== value
+        ) {
           return EMPTY_VALUE;
         }
 
@@ -121,13 +125,18 @@ export function formatCustomFieldValue(
       case "select": {
         if (typeof value !== "string") return EMPTY_VALUE;
 
-        return def.options?.options?.find((option) => option.value === value)?.label ?? value;
+        return (
+          def.options?.options?.find((option) => option.value === value)?.label ??
+          value
+        );
       }
 
       case "multi_select": {
         if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) {
           return EMPTY_VALUE;
         }
+
+        if (value.length === 0) return EMPTY_VALUE;
 
         const options = def.options?.options ?? [];
 

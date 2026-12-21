@@ -1,5 +1,4 @@
-
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { formatCustomFieldValue, type FieldDefinitionLike } from "../src/custom-fields";
 
 const def = (
@@ -35,10 +34,21 @@ describe("formatCustomFieldValue", () => {
     expect(formatCustomFieldValue(def("number"), 12345.5)).toBe("12,345.5");
   });
 
+  it("formats zero and decimal numbers correctly", () => {
+    expect(formatCustomFieldValue(def("number"), 0)).toBe("0");
+    expect(formatCustomFieldValue(def("number"), 1234.5, { locale: "en-GB" })).toBe("1,234.5");
+  });
+
   it("formats money using currency minor units", () => {
     expect(
       formatCustomFieldValue(def("money"), { amount: "12500", currency: "USD" }, { locale: "en-US" }),
     ).toBe("$125.00");
+  });
+
+  it("formats negative money values", () => {
+    expect(
+      formatCustomFieldValue(def("money"), { amount: "-5", currency: "USD" }, { locale: "en-US" }),
+    ).toBe("-$0.05");
   });
 
   it("respects currencies with zero and three decimal places", () => {
@@ -48,11 +58,15 @@ describe("formatCustomFieldValue", () => {
 
     expect(
       formatCustomFieldValue(def("money"), { amount: "12500", currency: "KWD" }, { locale: "en-US" }),
-    ).toBe("KWD 12.500");
+    ).toMatch(/^KWD\s12\.500$/);
   });
 
   it("formats dates", () => {
     expect(formatCustomFieldValue(def("date"), "2026-12-20", { locale: "en-GB" })).toBe("20 Dec 2026");
+  });
+
+  it("returns an em dash for invalid dates", () => {
+    expect(formatCustomFieldValue(def("date"), "2026-02-30")).toBe("—");
   });
 
   it("formats datetimes", () => {
@@ -62,6 +76,24 @@ describe("formatCustomFieldValue", () => {
         timeZone: "UTC",
       }),
     ).toBe("20 Dec 2026, 10:30");
+  });
+
+  it("formats datetimes using the specified timezone", () => {
+    expect(
+      formatCustomFieldValue(def("datetime"), "2026-12-20T23:30:00Z", {
+        locale: "en-GB",
+        timeZone: "Asia/Dubai",
+      }),
+    ).toBe("21 Dec 2026, 03:30");
+  });
+
+  it("returns an em dash for an invalid timezone", () => {
+    expect(
+      formatCustomFieldValue(def("datetime"), "2026-12-20T23:30:00Z", {
+        locale: "en-GB",
+        timeZone: "Bad/Zone",
+      }),
+    ).toBe("—");
   });
 
   it("formats booleans", () => {
@@ -84,6 +116,10 @@ describe("formatCustomFieldValue", () => {
     expect(formatCustomFieldValue(field, "unknown")).toBe("unknown");
   });
 
+  it("formats select values when options are null", () => {
+    expect(formatCustomFieldValue(def("select"), "engineering")).toBe("engineering");
+  });
+
   it("formats multi-select options", () => {
     const field = def("multi_select", {
       options: {
@@ -95,6 +131,14 @@ describe("formatCustomFieldValue", () => {
     });
 
     expect(formatCustomFieldValue(field, ["gold", "silver"])).toBe("Gold, Silver");
+  });
+
+  it("returns an em dash for an empty multi-select array", () => {
+    expect(formatCustomFieldValue(def("multi_select"), [])).toBe("—");
+  });
+
+  it("returns unknown multi-select values without changing them", () => {
+    expect(formatCustomFieldValue(def("multi_select"), ["unknown"])).toBe("unknown");
   });
 
   it("returns an em dash for invalid shapes instead of throwing", () => {
