@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { formatCustomFieldValue, type FieldDefinitionLike } from "../src/custom-fields";
 
 const def = (
@@ -49,6 +49,15 @@ describe("formatCustomFieldValue", () => {
     expect(
       formatCustomFieldValue(def("money"), { amount: "-5", currency: "USD" }, { locale: "en-US" }),
     ).toBe("-$0.05");
+  });
+
+  it("formats negative zero money values without a minus sign", () => {
+    expect(
+      formatCustomFieldValue(def("money"), { amount: "-0", currency: "USD" }, { locale: "en-US" }),
+    ).toBe("$0.00");
+    expect(
+      formatCustomFieldValue(def("money"), { amount: "-000", currency: "USD" }, { locale: "en-US" }),
+    ).toBe("$0.00");
   });
 
   it("respects currencies with zero and three decimal places", () => {
