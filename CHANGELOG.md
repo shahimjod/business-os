@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
-- CRM Deals (Phase 1, T1–T8): `@orbit/module-crm` with `pipelines`, `pipeline_stages` and `deals` (migration 0019, forced RLS, composite tenant FKs, `crm.deal.*` / `crm.pipeline.manage` permissions); deal service (list, record, create, update, stage move with stale-move conflict, won/lost, archive/restore, timeline), pipeline management, board query with per-currency totals, deals list, deal record page, new-deal dialog, kanban board with drag and keyboard moves, Home "Open deals" figure, and e2e coverage (PRs #62, #63, #65, #66, #67, #69, #71). T9 demo seed deals is open in PR #82.
+- CRM Deals (Phase 1, T1–T8): `@orbit/module-crm` with `pipelines`, `pipeline_stages` and `deals` (migration 0019, forced RLS, composite tenant FKs, `crm.deal.*` / `crm.pipeline.manage` permissions); deal service (list, record, create, update, stage move with stale-move conflict, won/lost, archive/restore, timeline), pipeline management, board query with per-currency totals, deals list, deal record page, new-deal dialog, kanban board with drag and keyboard moves, Home "Open deals" figure, and e2e coverage (PRs #62, #63, #65, #66, #67, #69, #71). T9 demo seed deals (PR #82).
 - QA agent: `orbit-qa` skill (`.claude/skills/orbit-qa`), `qa/` folder, QA journeys in CI and first QA run (PR #64). Open QA bugs: BUG-002/003 fixed in PR #85 (merged); BUG-004 open (security, Technical Lead).
 - Shared `RecordActivity` component for company and person record pages (PR #68, Hinan).
 - Custom field value formatter in core (PR #49, Ashiq).
@@ -40,6 +40,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Migration 0010: app and worker roles can no longer DELETE tenants.
 
 ### Fixed
+- Money custom fields no longer show "-$0.00" for a zero amount; UTF-8 BOM removed from the formatter files (PR #90).
+- Deal activity shows a readable label for every audited deal field (PR #91).
+- QA journeys CI step has a 15-minute timeout and uploads its Playwright report on failure (PR #89).
 - Signed-in user with no active organization sees a "no organization" page with sign-out instead of a crash; root and app error boundaries.
 - Signup organization-name max length matches server (100).
 

@@ -44,12 +44,13 @@ test("saved views: save a filter, reload, reopen it from the menu, rename and de
   const manage = page.getByRole("dialog", { name: "Manage views…" });
   await manage.getByLabel("View name").fill("Docks");
   await manage.getByRole("button", { name: "Rename" }).click();
-  await expect(page.getByText("View renamed")).toBeVisible();
+  // Radix Toast also renders a hidden announcer copy of the text, so match only the visible one.
+  await expect(page.getByText("View renamed").filter({ visible: true })).toBeVisible();
   await manage.getByRole("button", { name: "Close" }).click();
   await expect(manage).toBeHidden();
   await expect(page.getByRole("button", { name: "Docks" })).toBeVisible();
   await page.getByRole("button", { name: "Docks" }).click();
   await page.getByRole("menuitem", { name: "Manage views…" }).click();
   await page.getByRole("dialog", { name: "Manage views…" }).getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByText("View deleted")).toBeVisible();
+  await expect(page.getByText("View deleted").filter({ visible: true })).toBeVisible();
 });
