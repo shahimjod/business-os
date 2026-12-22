@@ -14,3 +14,4 @@ export {
   type CustomFieldChangedEvent,
   type UpdateFieldDefinitionInput,
 } from "./definitions";
+export { formatCustomFieldValue } from "./format";
