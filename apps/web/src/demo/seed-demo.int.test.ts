@@ -1,10 +1,11 @@
 import { fileURLToPath } from "node:url";
 import { eq, inArray, isNotNull, sql } from "drizzle-orm";
-import { account, appDb, auditLog, companies, memberships, ownerDb, people, tenants, user, type Db } from "@orbit/db";
+import { account, appDb, auditLog, companies, deals, memberships, ownerDb, people, tenants, user, type Db } from "@orbit/db";
 import { withTenant } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { DEALS } from "./deals-data";
 import { ARCHIVED_COMPANIES, ARCHIVED_PEOPLE, COMPANIES, DEMO_ORG, DEMO_USERS, PEOPLE_COUNT, personAt } from "./data";
 import { assertDevOnly, seedDemo } from "./seed-demo";
 
@@ -66,6 +67,25 @@ describe("demo seed", { timeout: 60_000 }, () => {
       const cur = (await tx.execute<{ code: string }>(sql`select code from tenant_currencies where enabled order by code`)).rows.map((x) => x.code);
       expect(cur).toEqual(["EUR", "GBP", "USD"]);
       expect((await tx.execute(sql`select 1 from tax_rates`)).rows).toHaveLength(2);
+
+      const rows = await tx.execute<{ stage: string; status: string; kind: string; n: number; cur: string }>(sql`
+        select s.name as stage, d.status, s.kind, d.currency as cur, count(*)::int as n
+        from deals d join pipeline_stages s on s.id = d.stage_id where d.archived_at is null
+        group by 1, 2, 3, 4`);
+      const active = DEALS.filter((d) => !d.archive);
+      for (const stage of [0, 1, 2, 3, 4, 5]) {
+        const got = rows.rows.filter((x) => x.stage === ["Lead", "Qualified", "Proposal", "Negotiation", "Won", "Lost"][stage]);
+        expect(got.reduce((a, x) => a + x.n, 0)).toBe(active.filter((d) => d.stage === stage).length);
+        expect(got.every((x) => x.status === x.kind)).toBe(true);
+      }
+      expect(rows.rows.some((x) => x.cur === "EUR")).toBe(true);
+      const all = await tx.select().from(deals);
+      expect(all).toHaveLength(DEALS.length);
+      expect(all.filter((d) => d.archivedAt)).toHaveLength(DEALS.filter((d) => d.archive).length);
+      expect(all.filter((d) => d.status === "lost").every((d) => d.lostReason && d.closedAt)).toBe(true);
+      expect(all.filter((d) => d.status === "won").every((d) => d.closedAt && !d.lostReason)).toBe(true);
+      expect(all.every((d) => d.companyId && d.personId && typeof d.amount === "bigint")).toBe(true);
+      expect(new Set(all.map((d) => d.ownerId)).size).toBeGreaterThan(2);
     });
   });
 
