@@ -104,7 +104,13 @@ export function BoardView({ board, canCreate }: { board: Board; canCreate: boole
         )}
       </div>
 
-      <div className="flex items-start gap-4 overflow-x-auto pb-2">
+      {/* Focusable so keyboard users can scroll the columns sideways (axe scrollable-region-focusable). */}
+      <div
+        role="region"
+        aria-label={t("crm.board.columns")}
+        tabIndex={0}
+        className="flex items-start gap-4 overflow-x-auto pb-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+      >
         {board.columns.map((stage) => {
           const col = state.columns.find((c) => c.id === stage.id) ?? stage;
           const headingId = `stage-${stage.id}`;
