@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { describeAction, fieldLabel, initials } from "./record-activity";
+import { describeAction, describeHomeActivity, fieldLabel, initials } from "./record-activity";
 
 it("describes company actions and falls back for unknown ones", () => {
   expect(describeAction("company", "company.updated")).toBe("updated this record");
@@ -8,14 +8,25 @@ it("describes company actions and falls back for unknown ones", () => {
   expect(describeAction("company", "nodot")).toBe("made a change");
 });
 
-it("describes person actions and shows the raw action when unknown", () => {
+it("describes person actions and falls back for unknown ones without raw codes", () => {
   expect(describeAction("person", "person.archived")).toBe("archived this person");
-  expect(describeAction("person", "person.something_new")).toBe("made a change (person.something_new)");
+  expect(describeAction("person", "person.something_new")).toBe("made a change");
 });
 
-it("labels the owner field and falls back to the raw field name", () => {
+it("labels known fields and falls back for unknown fields without raw keys", () => {
   expect(fieldLabel("ownerId")).toBe("Owner");
-  expect(fieldLabel("not_a_real_field")).toBe("not_a_real_field");
+  expect(fieldLabel("createdAt")).toBe("Created");
+  expect(fieldLabel("archivedAt")).toBe("Archived");
+  expect(fieldLabel("not_a_real_field")).toBe("Unknown field");
+});
+
+it("describes Home feed actions using existing sentences and generic fallbacks", () => {
+  expect(describeHomeActivity("Olivia Owner", "team.created")).toBe("Olivia Owner created a team");
+  expect(describeHomeActivity("Olivia Owner", "person.archived")).toBe("Olivia Owner archived this person");
+  expect(describeHomeActivity("Olivia Owner", "company.created")).toBe("Olivia Owner created this record");
+  expect(describeHomeActivity("Olivia Owner", "person.something_new")).toBe("Olivia Owner made a change");
+  expect(describeHomeActivity("Olivia Owner", "weird.action")).toBe("Olivia Owner made a change");
+  expect(describeHomeActivity("Olivia Owner", "nodot")).toBe("Olivia Owner made a change");
 });
 
 it("builds up to two initials for the avatar", () => {

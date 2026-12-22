@@ -24,11 +24,13 @@ export function initials(name: string): string {
   return parts.slice(0, 2).map((p) => p.charAt(0).toUpperCase()).join("") || "?";
 }
 
-/** Translated field label; unknown fields fall back to the raw name. */
+/** Translated field label; unknown fields fall back to a readable generic label. */
 export function fieldLabel(f: string): string {
   if (f === "ownerId") return t("directory.field.owner");
+  if (f === "createdAt") return t("directory.field.created");
+  if (f === "archivedAt") return t("directory.archived");
   const k = `directory.field.${f}`;
-  return isKey(k) ? t(k) : f;
+  return isKey(k) ? t(k) : t("directory.field.unknown");
 }
 
 /** "company.updated" -> "updated" sentence; unknown actions fall back instead of crashing. */
@@ -38,7 +40,18 @@ export function describeAction(entity: ActivityEntity, action: string): string {
     return t(isKey(k) ? k : "directory.company.activity.other");
   }
   const k = `directory.person.action.${action.replace(/^person\./, "")}`;
-  return isKey(k) ? t(k) : t("directory.person.action.unknown", { action });
+  return isKey(k) ? t(k) : t("directory.person.action.other");
+}
+
+/** Complete Home feed sentence: org activity keys first, then the shared record-activity sentences. */
+export function describeHomeActivity(actor: string, action: string): string {
+  const key = `activity.${action}`;
+  if (isKey(key)) return t(key, { actor });
+  const entity = action.split(".")[0];
+  if (entity === "company" || entity === "person") {
+    return t("activity.by", { actor, action: describeAction(entity, action) });
+  }
+  return t("activity.other", { actor });
 }
 
 /** Audit history for record pages (company and person; deals later). */
