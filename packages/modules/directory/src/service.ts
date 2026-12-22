@@ -41,6 +41,15 @@ import {
   updateCompanyInput,
   updatePersonInput,
 } from "./schemas";
+import {
+  importCompaniesInput,
+  importPeopleInput,
+  IMPORT_LIMITS,
+  type ImportChunkResult,
+  type ImportCompanyRow,
+  type ImportPersonRow,
+} from "./csv/contract";
+import { companyViewQuery, personViewQuery, type CompanyViewQuery, type PersonViewQuery } from "./view-schema";
 
 export * from "./schemas";
 export * from "./view-schema";
@@ -532,3 +541,190 @@ export const setPersonOwner = person.setOwner;
 export const bulkArchivePeople = person.bulkArchive;
 export const bulkRestorePeople = person.bulkRestore;
 export const bulkSetPersonOwner = person.bulkSetOwner;
+
+// ---------- import / export ----------
+
+/** In-file dedupe on a row key: keeps the first row per key; rows without a key are always kept. */
+function dropInFileDuplicates<T extends { row: number }>(
+  rows: T[],
+  keyOf: (row: T) => string | null,
+): { unique: T[]; duplicateRows: number[] } {
+  const seen = new Set<string>();
+  const unique: T[] = [];
+  const duplicateRows: number[] = [];
+  for (const row of rows) {
+    const key = keyOf(row);
+    if (key !== null && seen.has(key)) {
+      duplicateRows.push(row.row);
+      continue;
+    }
+    if (key !== null) seen.add(key);
+    unique.push(row);
+  }
+  return { unique, duplicateRows };
+}
+
+/** One chunk of companies: validation, required custom fields, scoped dedupe, one insert, one audit/event per row. */
+export const importCompanies: (ctx: RequestContext, input: z.input<typeof importCompaniesInput>) => Promise<ImportChunkResult> =
+  defineMutation({
+    name: "directory.importCompanies",
+    permission: "directory.company.create",
+    input: importCompaniesInput,
+    run: async ({ tx, ctx, input, audit, emit }): Promise<ImportChunkResult> => {
+      const customFields = (await resolveCustomFields(tx, "company", {})) ?? {};
+      const { unique, duplicateRows } = dropInFileDuplicates(input.rows, (r) => r.domain ?? null);
+      const keys = [...new Set(unique.flatMap((r) => (r.domain ? [r.domain] : [])))];
+      const readScope = can(ctx.grants, "directory.company.read");
+      const existing =
+        readScope && keys.length
+          ? await tx
+              .select({ domain: companies.domain })
+              .from(companies)
+              .where(and(inArray(companies.domain, keys), visible(ctx, readScope, companies.ownerId)))
+          : [];
+      const existingDomains = new Set(existing.flatMap((r) => (r.domain ? [r.domain] : [])));
+      const toCreate: ImportCompanyRow[] = [];
+      for (const row of unique) {
+        if (row.domain && existingDomains.has(row.domain)) duplicateRows.push(row.row);
+        else toCreate.push(row);
+      }
+      const ownerId = actor(ctx);
+      let created = 0;
+      if (toCreate.length) {
+        const values = toCreate.map((r) => ({
+          name: r.name,
+          domain: r.domain,
+          website: r.website,
+          phone: r.phone,
+          industry: r.industry,
+          address: r.address,
+          customFields,
+          tenantId: ctx.tenantId,
+          ownerId,
+        }));
+        const inserted = await tx.insert(companies).values(values).returning();
+        created = inserted.length;
+        for (const row of inserted) {
+          audit({ action: "company.created", entityType: "company", entityId: row.id, after: row });
+          emit(DIRECTORY_COMPANY_CREATED, { tenantId: ctx.tenantId, companyId: row.id });
+        }
+      }
+      duplicateRows.sort((a, b) => a - b);
+      return { created, duplicateRows, unlinkedRows: [] };
+    },
+  });
+
+/** One chunk of people: validation, required custom fields, scoped dedupe, domain links, one insert, one audit/event per row. */
+export const importPeople: (ctx: RequestContext, input: z.input<typeof importPeopleInput>) => Promise<ImportChunkResult> =
+  defineMutation({
+    name: "directory.importPeople",
+    permission: "directory.person.create",
+    input: importPeopleInput,
+    run: async ({ tx, ctx, input, audit, emit }): Promise<ImportChunkResult> => {
+      const customFields = (await resolveCustomFields(tx, "person", {})) ?? {};
+      const { unique, duplicateRows } = dropInFileDuplicates(input.rows, (r) => r.email ?? null);
+      const emailKeys = [...new Set(unique.flatMap((r) => (r.email ? [r.email] : [])))];
+      const readScope = can(ctx.grants, "directory.person.read");
+      const existing =
+        readScope && emailKeys.length
+          ? await tx
+              .select({ email: sql<string>`lower(${people.email})` })
+              .from(people)
+              .where(and(inArray(sql<string>`lower(${people.email})`, emailKeys), visible(ctx, readScope, people.ownerId)))
+          : [];
+      const existingEmails = new Set(existing.map((r) => r.email));
+      const candidates: ImportPersonRow[] = [];
+      for (const row of unique) {
+        if (row.email && existingEmails.has(row.email)) duplicateRows.push(row.row);
+        else candidates.push(row);
+      }
+      const domains = [...new Set(candidates.flatMap((r) => (r.companyDomain ? [r.companyDomain] : [])))];
+      const companyReadScope = can(ctx.grants, "directory.company.read");
+      const domainRows =
+        companyReadScope && domains.length
+          ? await tx
+              .select({ id: companies.id, domain: companies.domain })
+              .from(companies)
+              .where(
+                and(
+                  inArray(companies.domain, domains),
+                  isNull(companies.archivedAt),
+                  visible(ctx, companyReadScope, companies.ownerId),
+                ),
+              )
+              .orderBy(asc(companies.createdAt), asc(companies.id))
+          : [];
+      const companyIdByDomain = new Map<string, string>();
+      for (const c of domainRows) {
+        if (c.domain && !companyIdByDomain.has(c.domain)) companyIdByDomain.set(c.domain, c.id);
+      }
+      const unlinkedRows: number[] = [];
+      const ownerId = actor(ctx);
+      const values = candidates.map((r) => {
+        const companyId = r.companyDomain ? (companyIdByDomain.get(r.companyDomain) ?? null) : null;
+        if (r.companyDomain && !companyId) unlinkedRows.push(r.row);
+        return {
+          firstName: r.firstName,
+          lastName: r.lastName,
+          email: r.email,
+          phone: r.phone,
+          jobTitle: r.jobTitle,
+          companyId,
+          customFields,
+          tenantId: ctx.tenantId,
+          ownerId,
+        };
+      });
+      let created = 0;
+      if (values.length) {
+        const inserted = await tx.insert(people).values(values).returning();
+        created = inserted.length;
+        for (const row of inserted) {
+          audit({ action: "person.created", entityType: "person", entityId: row.id, after: row });
+          emit(DIRECTORY_PERSON_CREATED, { tenantId: ctx.tenantId, personId: row.id });
+        }
+      }
+      duplicateRows.sort((a, b) => a - b);
+      unlinkedRows.sort((a, b) => a - b);
+      return { created, duplicateRows, unlinkedRows };
+    },
+  });
+
+const recordCompanyExportInput = z.object({
+  count: z.number().int().min(0).max(IMPORT_LIMITS.maxExportRows),
+  view: companyViewQuery,
+});
+const recordPersonExportInput = z.object({
+  count: z.number().int().min(0).max(IMPORT_LIMITS.maxExportRows),
+  view: personViewQuery,
+});
+
+export const recordCompanyExport: (ctx: RequestContext, input: { count: number; view: CompanyViewQuery }) => Promise<void> =
+  defineMutation({
+    name: "directory.recordCompanyExport",
+    permission: "directory.company.read",
+    input: recordCompanyExportInput,
+    run: async ({ ctx, input, audit }) => {
+      audit({
+        action: "company.exported",
+        entityType: "tenant",
+        entityId: ctx.tenantId,
+        after: { count: input.count, view: input.view },
+      });
+    },
+  });
+
+export const recordPersonExport: (ctx: RequestContext, input: { count: number; view: PersonViewQuery }) => Promise<void> =
+  defineMutation({
+    name: "directory.recordPersonExport",
+    permission: "directory.person.read",
+    input: recordPersonExportInput,
+    run: async ({ ctx, input, audit }) => {
+      audit({
+        action: "person.exported",
+        entityType: "tenant",
+        entityId: ctx.tenantId,
+        after: { count: input.count, view: input.view },
+      });
+    },
+  });
