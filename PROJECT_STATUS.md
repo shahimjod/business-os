@@ -52,7 +52,7 @@ _2026-12-19:_ pre-staging integration (`chore/pre-staging`: #3 rate limiting, #4
 - CI: the saved-views e2e flake (Radix Toast announcer duplicated the toast text) is fixed in #92.
 - Next for the orchestrator: B2-2 import page, actions and export route once Ashiq's B1-3 (#78) and B1-4 (#79) merge, with the constraints in TASK_TRACKER deferred (c)/(d); then B2-3 e2e. BUG-004 (cross-tenant record returns 200, not 404) is security and stays with the Technical Lead.
 - Waiting on juniors: Hinan #37 → #74 → #75; Ashiq #76–#79; Razeen #88 fixes → #36 → #17.
-- Post-merge review of PR #41 running; outcome goes to TASK_TRACKER.
+- PR #41 post-merge review: keep as is; minor follow-ups listed in TASK_TRACKER.
 
 ## Resume checkpoint — 2026-12-21
 
