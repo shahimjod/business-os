@@ -33,6 +33,12 @@ const DEAL_FIELDS: Record<string, string> = {
   createdAt: "created",
   archivedAt: "archived",
   closedAt: "closedAt",
+  amount: "amount",
+  currency: "currency",
+  name: "name",
+  expectedCloseDate: "expectedCloseDate",
+  lostReason: "lostReason",
+  status: "status",
 };
 
 /** Translated field label; unknown fields fall back to a readable generic label. */
