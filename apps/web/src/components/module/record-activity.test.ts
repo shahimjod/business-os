@@ -49,6 +49,28 @@ it("labels deal fields and falls back to a readable generic label", () => {
   expect(fieldLabel("not_a_real_field", "deal")).toBe("Unknown field");
 });
 
+it("every audited deal field maps to a label that is not 'Unknown field'", () => {
+  const dealFields: Record<string, unknown> = {
+    ownerId: "owner",
+    pipelineId: "pipeline",
+    stageId: "stage",
+    companyId: "company",
+    personId: "person",
+    createdAt: "created",
+    archivedAt: "archived",
+    closedAt: "closedAt",
+    amount: "amount",
+    currency: "currency",
+    name: "name",
+    expectedCloseDate: "expected close date",
+    lostReason: "lost reason",
+    status: "status",
+  };
+  for (const [fieldKey] of Object.entries(dealFields)) {
+    expect(fieldLabel(fieldKey, "deal")).not.toBe("Unknown field");
+  }
+});
+
 it("builds up to two initials for the avatar", () => {
   expect(initials("Ada Lovelace")).toBe("AL");
   expect(initials("ada")).toBe("A");
