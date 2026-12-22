@@ -16,6 +16,7 @@ import {
   listCompanies,
   listPeople,
   recordCompanyExport,
+  recordPersonExport,
 } from "../src/service";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
@@ -56,6 +57,11 @@ const events = (tenantId: string, type: string) =>
   withTenant(tenantId, (tx) => tx.select().from(outboxEvents).where(and(eq(outboxEvents.type, type))));
 const companyCount = (tenantId: string) =>
   withTenant(tenantId, async (tx) => (await tx.select({ n: count() }).from(companies)).at(0)!.n);
+const personCount = (tenantId: string) =>
+  withTenant(tenantId, async (tx) => (await tx.select({ n: count() }).from(people)).at(0)!.n);
+
+const companyView = { q: "acme", owner: "any" as const, created: "any" as const, archived: false, sort: "name" as const, dir: "asc" as const };
+const personView = { q: "people", owner: "any" as const, created: "any" as const, archived: false, sort: "name" as const, dir: "asc" as const };
 
 /** Paths of the ValidationError the promise rejects with. */
 const errPaths = async (p: Promise<unknown>) => {
@@ -83,6 +89,7 @@ beforeAll(async () => {
   other = mk("imp-other", b.tenantId, "owner");
   requiredAdmin = mk("imp-required", c.tenantId, "owner");
   await createFieldDefinition(requiredAdmin, { objectType: "company", label: "Import Code", type: "text", required: true });
+  await createFieldDefinition(requiredAdmin, { objectType: "person", label: "Import Person Code", type: "text", required: true });
 });
 
 afterAll(async () => {
@@ -229,8 +236,7 @@ describe("Directory CSV import", () => {
   });
 
   it("recordCompanyExport writes one company.exported audit row with count", async () => {
-    const view = { q: "acme", owner: "any" as const, created: "any" as const, archived: false, sort: "name" as const, dir: "asc" as const };
-    await recordCompanyExport(admin, { count: 7, view });
+    await recordCompanyExport(admin, { count: 7, view: companyView });
     const rows = await withTenant(admin.tenantId, (tx) =>
       tx
         .select()
@@ -245,5 +251,128 @@ describe("Directory CSV import", () => {
       actorUserId: "imp-owner",
       after: { count: 7, view: expect.objectContaining({ q: "acme" }) },
     });
+  });
+
+  it("recordPersonExport writes one person.exported audit row with count", async () => {
+    await recordPersonExport(admin, { count: 3, view: personView });
+    const rows = await withTenant(admin.tenantId, (tx) =>
+      tx
+        .select()
+        .from(auditLog)
+        .where(and(eq(auditLog.entityId, admin.tenantId), eq(auditLog.action, "person.exported"))),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      action: "person.exported",
+      entityType: "tenant",
+      entityId: admin.tenantId,
+      actorUserId: "imp-owner",
+      after: { count: 3, view: expect.objectContaining({ q: "people" }) },
+    });
+  });
+
+  it("export audit mutations require read and validate count/view", async () => {
+    const noRead = { ...m1, grants: [] };
+    await expect(recordCompanyExport(noRead, { count: 1, view: companyView })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(recordPersonExport(noRead, { count: 1, view: personView })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(recordCompanyExport(admin, { count: -1, view: companyView })).rejects.toBeInstanceOf(ValidationError);
+    await expect(recordCompanyExport(admin, { count: 10001, view: companyView })).rejects.toBeInstanceOf(ValidationError);
+    await expect(recordCompanyExport(admin, { count: 1.5, view: companyView })).rejects.toBeInstanceOf(ValidationError);
+    await expect(recordPersonExport(admin, { count: 1, view: { ...personView, sort: "bogus" } } as never)).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("unknown keys in a row or at the top level raise ValidationError; nothing written", async () => {
+    const cBefore = await companyCount(admin.tenantId);
+    const pBefore = await personCount(admin.tenantId);
+    const rowIssue = await importCompanies(admin, {
+      rows: [{ name: "Unknown Key Company", row: 2, ownerId: "imp-m2" }],
+    } as never).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(rowIssue).toBeInstanceOf(ValidationError);
+    expect(
+      (rowIssue as ValidationError).issues.some((i) => i.code === "unrecognized_keys" && i.path.join(".") === "rows.0"),
+    ).toBe(true);
+    const topIssue = await importCompanies(admin, {
+      rows: [{ name: "Unknown Top Company", row: 2 }],
+      tenantId: other.tenantId,
+    } as never).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(topIssue).toBeInstanceOf(ValidationError);
+    expect((topIssue as ValidationError).issues.some((i) => i.code === "unrecognized_keys")).toBe(true);
+    const personIssue = await importPeople(admin, {
+      rows: [{ firstName: "Unknown Key Person", row: 2, companyId: "00000000-0000-0000-0000-000000000000" }],
+    } as never).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(personIssue).toBeInstanceOf(ValidationError);
+    expect(
+      (personIssue as ValidationError).issues.some((i) => i.code === "unrecognized_keys" && i.path.join(".") === "rows.0"),
+    ).toBe(true);
+    expect(await companyCount(admin.tenantId)).toBe(cBefore);
+    expect(await personCount(admin.tenantId)).toBe(pBefore);
+  });
+
+  it("a duplicate-only chunk writes no audit row and no outbox event", async () => {
+    await createCompany(m1, { name: "DupOnly Existing", domain: "dup-only.example" });
+    const eventsBefore = (await events(admin.tenantId, "directory.company.created")).length;
+    const auditBefore = (await withTenant(admin.tenantId, (tx) => tx.select({ n: count() }).from(auditLog)))[0]!.n;
+    const r = await importCompanies(admin, { rows: [{ name: "DupOnly Skipped", domain: "dup-only.example", row: 2 }] });
+    expect(r).toEqual({ created: 0, duplicateRows: [2], unlinkedRows: [] });
+    expect((await events(admin.tenantId, "directory.company.created")).length).toBe(eventsBefore);
+    expect((await withTenant(admin.tenantId, (tx) => tx.select({ n: count() }).from(auditLog)))[0]!.n).toBe(auditBefore);
+    expect((await listCompanies(admin, { q: "DupOnly Skipped" })).items).toHaveLength(0);
+  });
+
+  it("importPeople: an email only on a person the member cannot read is created (no existence oracle)", async () => {
+    await createPerson(m2, { firstName: "Hidden Email", email: "hidden-email@x.com" });
+    const ownRead = { ...m1, grants: [{ permission: "directory.*", scope: "own" as const }] };
+    const r = await importPeople(ownRead, { rows: [{ firstName: "Not A Dup Person", email: "hidden-email@x.com", row: 2 }] });
+    expect(r).toEqual({ created: 1, duplicateRows: [], unlinkedRows: [] });
+    const items = (await listPeople(ownRead, { q: "Not A Dup Person" })).items;
+    expect(items).toHaveLength(1);
+    expect(items[0]!.ownerId).toBe("imp-m1");
+  });
+
+  it("a create-only caller without read grants imports rows with no dedupe or link signal", async () => {
+    await createCompany(m2, { name: "NoRead Hidden", domain: "no-read-hidden.example" });
+    const createOnly = {
+      ...m1,
+      grants: [
+        { permission: "directory.company.create", scope: "own" as const },
+        { permission: "directory.person.create", scope: "own" as const },
+      ],
+    };
+    const c = await importCompanies(createOnly, {
+      rows: [{ name: "NoRead Company", domain: "no-read-hidden.example", row: 2 }],
+    });
+    expect(c).toEqual({ created: 1, duplicateRows: [], unlinkedRows: [] });
+    const p = await importPeople(createOnly, {
+      rows: [{ firstName: "NoRead Person", companyDomain: "no-read-hidden.example", row: 2 }],
+    });
+    expect(p).toEqual({ created: 1, duplicateRows: [], unlinkedRows: [2] });
+    expect((await listPeople(admin, { q: "NoRead Person" })).items[0]?.companyId).toBeNull();
+  });
+
+  it("in-chunk duplicate emails: first created, later rows reported", async () => {
+    const r = await importPeople(admin, {
+      rows: [
+        { firstName: "Email First", email: "In-Chunk.Email@X.com", row: 2 },
+        { firstName: "Email Second", email: "in-chunk.email@x.com", row: 3 },
+      ],
+    });
+    expect(r).toEqual({ created: 1, duplicateRows: [3], unlinkedRows: [] });
+    expect((await listPeople(admin, { q: "Email First" })).items).toHaveLength(1);
+  });
+
+  it("required person custom field raises ValidationError on customFields; nothing written", async () => {
+    const before = await personCount(requiredAdmin.tenantId);
+    const paths = await errPaths(importPeople(requiredAdmin, { rows: [{ firstName: "Blocked By Person Custom Field", row: 2 }] }));
+    expect(paths.some((p) => p.startsWith("customFields"))).toBe(true);
+    expect(await personCount(requiredAdmin.tenantId)).toBe(before);
   });
 });
