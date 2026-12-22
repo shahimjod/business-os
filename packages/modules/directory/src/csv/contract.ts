@@ -33,16 +33,22 @@ export type ParseOutcome = { ok: true; csv: ParsedCsv } | { ok: false; code: Par
 export type RawImportRow = { row: number; values: Partial<Record<ImportField, string>> };
 
 const rowNo = z.number().int().min(2).max(IMPORT_LIMITS.maxRows + 1);
-export const importCompanyRow = createCompanyInput.omit({ customFields: true }).extend({ row: rowNo });
-export const importPersonRow = createPersonInput
-  .omit({ customFields: true, companyId: true })
-  .extend({ row: rowNo, companyDomain: domainSchema.optional() });
+// Strict: untrusted server-action input must reject unknown keys (e.g. ownerId/tenantId/companyId) instead of stripping them.
+export const importCompanyRow = z.strictObject({
+  ...createCompanyInput.omit({ customFields: true }).shape,
+  row: rowNo,
+});
+export const importPersonRow = z.strictObject({
+  ...createPersonInput.omit({ customFields: true, companyId: true }).shape,
+  row: rowNo,
+  companyDomain: domainSchema.optional(),
+});
 export type ImportCompanyRow = z.output<typeof importCompanyRow>;
 export type ImportPersonRow = z.output<typeof importPersonRow>;
 export type ImportRow = ImportCompanyRow | ImportPersonRow;
 
-export const importCompaniesInput = z.object({ rows: z.array(importCompanyRow).min(1).max(IMPORT_LIMITS.chunkRows) });
-export const importPeopleInput = z.object({ rows: z.array(importPersonRow).min(1).max(IMPORT_LIMITS.chunkRows) });
+export const importCompaniesInput = z.strictObject({ rows: z.array(importCompanyRow).min(1).max(IMPORT_LIMITS.chunkRows) });
+export const importPeopleInput = z.strictObject({ rows: z.array(importPersonRow).min(1).max(IMPORT_LIMITS.chunkRows) });
 
 export type RowIssue = { row: number; field: ImportField; code: "required" | "invalid" };
 

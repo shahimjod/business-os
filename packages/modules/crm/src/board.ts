@@ -1,9 +1,9 @@
-import { and, asc, eq, isNull, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";
 import { deals, pipelines } from "@orbit/db";
-import { can, defineQuery, NotFoundError, type RequestContext, type Scope } from "@orbit/core";
-import { readableCompanyNames, visible as directoryVisible } from "@orbit/module-directory/service";
+import { can, defineQuery, NotFoundError } from "@orbit/core";
+import { readableCompanyNames } from "@orbit/module-directory/service";
 import { z } from "zod";
-import { ensureDefaultPipeline } from "./internal";
+import { dealReadFilter, ensureDefaultPipeline } from "./internal";
 import { loadStages, type StageView } from "./pipelines-read";
 
 export type MoneyTotal = { currency: string; amount: bigint };
@@ -22,12 +22,6 @@ export type BoardCard = {
 export type BoardColumn = StageView & { count: number; totals: MoneyTotal[]; cards: BoardCard[] };
 export type Board = { pipeline: { id: string; name: string }; pipelines: { id: string; name: string }[]; columns: BoardColumn[] };
 
-/** Directory's scope predicate on deals.owner_id. */
-const visibleDeals = (ctx: RequestContext, scope: Scope): SQL | undefined => directoryVisible(ctx, scope, deals.ownerId);
-
-/** Read scope ANDed with the owner filter (which only narrows, never widens) and active rows. */
-const dealReadFilter = (ctx: RequestContext, scope: Scope, owner: "any" | "me" | "team"): SQL | undefined =>
-  and(visibleDeals(ctx, scope), owner === "any" ? undefined : visibleDeals(ctx, owner === "me" ? "own" : "team"), isNull(deals.archivedAt));
 
 export const getBoard = defineQuery({
   name: "crm.board.get",

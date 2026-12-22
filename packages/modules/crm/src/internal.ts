@@ -1,7 +1,7 @@
-import { sql } from "drizzle-orm";
-import { pipelines, pipelineStages } from "@orbit/db";
-import { ForbiddenError, ValidationError, writeAudit, type AppTx, type RequestContext } from "@orbit/core";
-
+import { and, isNull, sql, type SQL } from "drizzle-orm";
+import { deals, pipelines, pipelineStages } from "@orbit/db";
+import { ForbiddenError, ValidationError, writeAudit, type AppTx, type RequestContext, type Scope } from "@orbit/core";
+import { visible as directoryVisible } from "@orbit/module-directory/service";
 export const DEFAULT_PIPELINE = {
   name: "Sales",
   stages: [
@@ -44,3 +44,10 @@ export async function ensureDefaultPipeline(tx: AppTx, ctx: RequestContext): Pro
   );
   await writeAudit(tx, ctx, { action: "pipeline.seeded", entityType: "pipeline", entityId: p.id, after: DEFAULT_PIPELINE });
 }
+
+/** Directory's scope predicate on deals.owner_id. */
+export const visibleDeals = (ctx: RequestContext, scope: Scope): SQL | undefined => directoryVisible(ctx, scope, deals.ownerId);
+
+/** Read scope ANDed with the owner filter (which only narrows, never widens) and active rows. */
+export const dealReadFilter = (ctx: RequestContext, scope: Scope, owner: "any" | "me" | "team"): SQL | undefined =>
+  and(visibleDeals(ctx, scope), owner === "any" ? undefined : visibleDeals(ctx, owner === "me" ? "own" : "team"), isNull(deals.archivedAt));

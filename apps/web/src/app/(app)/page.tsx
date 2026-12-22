@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { CheckCircle2, Circle } from "lucide-react";
-import { en, t, type MessageKey } from "@orbit/core/i18n";
+import { t } from "@orbit/core/i18n";
 import { Avatar, AvatarFallback, EmptyState, focusRing } from "@orbit/ui";
+import { describeHomeActivity } from "@/components/module/record-activity";
 import { getDealFigures } from "@orbit/module-crm/figures";
 import { getDirectoryFigures } from "@orbit/module-directory/figures";
 import { getMemberFigures } from "@orbit/module-org/member-figures";
@@ -11,11 +12,6 @@ import { trialDaysLeft } from "@/lib/trial";
 
 // Reads the session; instant-navigation validation renders without one and hits the login redirect.
 export const instant = false;
-
-const activityKey = (action: string): MessageKey | null => {
-  const key = `activity.${action}`;
-  return key in en ? (key as MessageKey) : null;
-};
 
 export default async function HomePage() {
   const ctx = await getRequestContext();
@@ -173,7 +169,6 @@ export default async function HomePage() {
               <ol>
                 {activity.map((a) => {
                   const actor = a.actorName ?? t("activity.someone");
-                  const key = activityKey(a.action);
                   return (
                     <li
                       key={a.id}
@@ -188,9 +183,7 @@ export default async function HomePage() {
                         </AvatarFallback>
                       </Avatar>
                       <span className="min-w-0 truncate">
-                        {key
-                          ? t(key, { actor })
-                          : t("activity.unknown", { actor, action: a.action })}
+                        {describeHomeActivity(actor, a.action)}
                       </span>
                       <time
                         dateTime={a.createdAt.toISOString()}
