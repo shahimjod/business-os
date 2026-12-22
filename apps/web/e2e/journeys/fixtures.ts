@@ -20,7 +20,7 @@ type Signals ={ consoleErrors: string[]; pageErrors: string[]; serverErrors: str
  */
 export const test = base.extend<{ signals: Signals; loginAs: (role: Role) => Promise<void> }>({
   signals: [
-    async ({ page }, use, testInfo) => {
+    async ({ page }, provide, testInfo) => {
       const s: Signals = { consoleErrors: [], pageErrors: [], serverErrors: [] };
       page.on("console", (m) => {
         if (m.type() === "error") s.consoleErrors.push(m.text());
@@ -29,7 +29,7 @@ export const test = base.extend<{ signals: Signals; loginAs: (role: Role) => Pro
       page.on("response", (r) => {
         if (r.status() >= 500) s.serverErrors.push(`${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}`);
       });
-      await use(s);
+      await provide(s);
       const secrets = [process.env.QA_PASSWORD, process.env.DEMO_PASSWORD].filter((v): v is string => !!v);
       await testInfo.attach("qa-signals.json", { body: redact(JSON.stringify(s, null, 2), { secrets }), contentType: "application/json" });
       expect(s.pageErrors, "uncaught page errors").toEqual([]);
@@ -37,8 +37,8 @@ export const test = base.extend<{ signals: Signals; loginAs: (role: Role) => Pro
     },
     { auto: true },
   ],
-  loginAs: async ({ page }, use) => {
-    await use(async (role) => {
+  loginAs: async ({ page }, provide) => {
+    await provide(async (role) => {
       const { password, emails } = qaAccounts(process.env);
       await page.goto("/login");
       await page.getByLabel("Work email").fill(emails[role]);
