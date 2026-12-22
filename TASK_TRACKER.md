@@ -1,6 +1,6 @@
 # Task Tracker
 
-_Last updated: 2026-12-22 (CRM Deals T1–T8 merged; QA agent; P0 csv contract; widgets/import plan; T9 and B2-1 open)_
+_Last updated: 2026-12-22 (CRM Deals T1–T8; QA agent; widgets/import plan; P0 csv and B2-1 merged; dashboard query merged; T9 and #86 open)_
 
 Legend: **done** · **in progress** · **review** · **pending** · **blocked**.
 Lane = parallel work stream (each parallel lane runs in its own git worktree with its own test database).
@@ -36,17 +36,19 @@ Goal set by the Technical Lead: a pitchable app as soon as possible (partial is 
 | Lane | Task | Owner | State | Notes |
 |---|---|---|---|---|
 | — | CRM Deals T1–T8 | orchestrator | done | PRs #62, #63, #65, #66, #67, #69, #71 merged; migration 0019, `@orbit/module-crm`, deals list/record/new-deal dialog, kanban board, Home open-deals figure, e2e |
-| S | CRM Deals T9: demo seed deals | orchestrator | in review (PR #82) | demo seed deals across the Sales pipeline |
+| S | CRM Deals T9: demo seed deals | orchestrator | in review (PR #82, open) | demo seed deals across the Sales pipeline; review fixes pushed |
 | QA | QA agent | orchestrator | done | PR #64 merged: `.claude/skills/orbit-qa`, `qa/` folder, QA journeys in CI, first QA run |
-| — | Open QA bugs | — | open | BUG-002 and BUG-003 fixed in PR #85; BUG-004 open (security, Technical Lead) |
+| — | Open QA bugs | — | open | BUG-002 and BUG-003 fixed in PR #85 (merged); BUG-004 open (security, Technical Lead) |
 | — | Shared RecordActivity (#57) | Hinan | done | PR #68 merged (company and person record pages) |
+| — | Deal record page uses shared RecordActivity (#70) | orchestrator | in review (PR #86, open) | branched from PR #85's branch until #85 merged |
 | — | Custom field value formatter (#43) | Ashiq | done | PR #49 merged |
 | plan | CRM widgets and import/export plan | architect-researcher | done | PR #72 merged: `docs/superpowers/plans/2026-12-22-crm-widgets-and-import.md` with approved decisions |
 | P0 | Directory csv subpath + papaparse + import/export contract | orchestrator | done | PR #80 merged (`@orbit/module-directory/csv` client-safe subpath) |
-| B2-1 | Directory import/export backend | Technical Lead | in review (PR #81) | awaiting Technical Lead merge |
-| — | Junior issues | Hinan / Ashiq | assigned | #73–#75 Hinan; #76–#79 Ashiq |
+| B2-1 | Directory import/export backend | Technical Lead | done | PR #81 merged (chunked import mutations with scoped dedupe, export audit) |
+| — | CRM dashboard query | Hinan | done | PR #83 merged (stage, won/lost, owner, activity per currency and scope) |
+| — | Junior issues | Hinan / Ashiq | assigned (open) | #73–#75 Hinan; #76–#79 Ashiq |
 
-Other open PRs: #82 (CRM Deals T9), #83 (Hinan, CRM dashboard query), #84 (dev-watch agent).
+Other open PRs: #82 (CRM Deals T9), #86 (deal record page uses shared RecordActivity), #87 (docs checkpoint). PR #84 (dev-watch agent) is closed — workflow on hold, see deferred issues.
 
 ## Current work (2026-12-17)
 
@@ -153,6 +155,12 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 ## Deferred issues (minor; triaged in the final branch review)
 - Saved views (PR #61, security review minors): no admin moderation of shared views (a removed/demoted sharer's shared views stay visible and only the owner can rename/delete); shared view names can mimic built-in or colleagues' names; column choice is not saved into a view (spec §5.1 says it is) — stays per browser. Archived built-in uses `archived=true` (plan said `archived=1`; `parseView` accepts true/false).
 - CRM Deals / Directory import (deferred 2026-12-22): a DB trigger making `pipeline_stages.kind` immutable; locale-aware decimal-comma money parsing; a service-side `canArchive` flag for deals; B2-1's inline dedupe helpers to be replaced after B1-2 merges.
+- Directory import / export follow-ups (2026-12-22):
+  - (a) import audit/outbox writes are one INSERT per row; batch them in the kernel (Technical Lead);
+  - (b) check with EXPLAIN that the people email dedupe uses the index under RLS;
+  - (c) B2-2 must call `recordCompanyExport` / `recordPersonExport` only inside the export route with the real streamed row count, and add a per-user rate limit on the import action;
+  - (d) show a clear message when a tenant has required custom fields that block import;
+  - (e) PR #84 dev-watch workflow is on hold (PR closed): security review found the personal token exposed and `gh api` too broad.
 
 | Task | Issue |
 |---|---|

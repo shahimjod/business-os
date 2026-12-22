@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-22 (CRM Deals T1–T8 merged; QA agent; P0 csv contract; widgets/import plan)_
+_Last updated: 2026-12-22 (CRM Deals T1–T8 and dashboard query; QA agent; widgets/import plan; P0 csv and B2-1 merged; T9 and #86 open)_
 
 **Current phase:** 1 — CRM (Directory done; CRM Deals T1–T8 merged, T9 open; CRM widgets and CSV import/export plan approved). 0A done (`v0.1.0-phase0a`); 0B items run alongside
 **Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
@@ -36,7 +36,7 @@ _Last updated: 2026-12-22 (CRM Deals T1–T8 merged; QA agent; P0 csv contract; 
 
 ## Next step
 
-_2026-12-22:_ CRM Deals T1–T8 merged (PRs #62, #63, #65, #66, #67, #69, #71); T9 is PR #82 (open). QA agent merged (PR #64: `.claude/skills/orbit-qa`, `qa/`, QA journeys in CI); open QA bugs: BUG-002/003 fixed in PR #85 and BUG-004 open (security, Technical Lead). PR #68 merged (Hinan, shared RecordActivity); PR #49 merged (Ashiq, custom field value formatter). New plan `docs/superpowers/plans/2026-12-22-crm-widgets-and-import.md` merged (PR #72). P0 merged (PR #80, `@orbit/module-directory/csv` with papaparse and import/export contract); B2-1 is PR #81, open, awaiting Technical Lead merge. Issues #73–#75 are Hinan's and #76–#79 are Ashiq's.
+_2026-12-22:_ CRM Deals T1–T8 merged (PRs #62, #63, #65, #66, #67, #69, #71); T9 is PR #82 (open). QA agent merged (PR #64: `.claude/skills/orbit-qa`, `qa/`, QA journeys in CI); open QA bugs: BUG-002/003 fixed in PR #85 (merged), BUG-004 open (security, Technical Lead). PR #68 merged (Hinan, shared RecordActivity); PR #49 merged (Ashiq, custom field value formatter). New plan `docs/superpowers/plans/2026-12-22-crm-widgets-and-import.md` merged (PR #72). P0 merged (PR #80, `@orbit/module-directory/csv` with papaparse and import/export contract); B2-1 merged (PR #81, chunked Directory import/export backend); CRM dashboard query merged (PR #83). Open PRs: #82 (CRM Deals T9), #86 (deal record page uses shared RecordActivity), #87 (docs checkpoint). PR #84 (dev-watch) is closed — on hold after security review. Issues #73–#75 are Hinan's and #76–#79 are Ashiq's.
 
 _2026-12-19:_ pre-staging integration (`chore/pre-staging`: #3 rate limiting, #4 hardening, staging deploy files) → PR into `develop`. Staging server waits for the Technical Lead to create the Oracle/DuckDNS/Brevo accounts (`docs/deploy/STAGING_SETUP.md`), then GitHub secrets per `docs/deploy/RUNBOOK.md` and the first deploy. Then Directory D1–D3 (`docs/superpowers/plans/2026-12-19-directory.md`). Juniors: Hinan #16 (PR #23), Razeen #17 → #21, Ashiq #25.
 
@@ -45,14 +45,6 @@ _2026-12-19:_ pre-staging integration (`chore/pre-staging`: #3 rate limiting, #4
 - OPEN PRODUCT QUESTION: Member and Viewer roles currently get `org.audit.read` (see full audit log incl. before/after values). Confirm or restrict to Admin/Owner.
 - OPEN PRODUCT QUESTION: duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm.
 - Better Auth / Next.js 16 APIs verified from installed packages (context7 needs `/mcp` auth for live docs).
-
-## Resume checkpoint — 2026-12-22
-
-- `develop` includes CRM Deals T1–T8 (PRs #62, #63, #65, #66, #67, #69, #71), QA agent (#64), shared RecordActivity (#68), custom field formatter (#49), widgets/import plan (#72) and P0 csv contract (#80).
-- Open PRs: #82 (CRM Deals T9 demo seed deals), #81 (B2-1 directory import/export backend, awaiting Technical Lead merge), #83 (Hinan, CRM dashboard query), #84 (dev-watch agent), #85 (BUG-002/003 fix), #86 (deal record page uses shared RecordActivity).
-- Open QA bugs: BUG-002/003 fixed in PR #85; BUG-004 open (security, Technical Lead).
-- Issues #73–#75 are Hinan's and #76–#79 are Ashiq's.
-- Deferred: DB trigger making `pipeline_stages.kind` immutable; locale-aware decimal-comma money parsing; service-side `canArchive` flag for deals; B2-1 inline dedupe helpers replaced after B1-2 merges.
 
 ## Resume checkpoint — 2026-12-21
 
