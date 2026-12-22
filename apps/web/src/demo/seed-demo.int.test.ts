@@ -68,24 +68,49 @@ describe("demo seed", { timeout: 60_000 }, () => {
       expect(cur).toEqual(["EUR", "GBP", "USD"]);
       expect((await tx.execute(sql`select 1 from tax_rates`)).rows).toHaveLength(2);
 
+      const stageNames = ["Lead", "Qualified", "Proposal", "Negotiation", "Won", "Lost"] as const;
       const rows = await tx.execute<{ stage: string; status: string; kind: string; n: number; cur: string }>(sql`
         select s.name as stage, d.status, s.kind, d.currency as cur, count(*)::int as n
         from deals d join pipeline_stages s on s.id = d.stage_id where d.archived_at is null
         group by 1, 2, 3, 4`);
       const active = DEALS.filter((d) => !d.archive);
-      for (const stage of [0, 1, 2, 3, 4, 5]) {
-        const got = rows.rows.filter((x) => x.stage === ["Lead", "Qualified", "Proposal", "Negotiation", "Won", "Lost"][stage]);
-        expect(got.reduce((a, x) => a + x.n, 0)).toBe(active.filter((d) => d.stage === stage).length);
+      const perStage: Record<string, number> = {};
+      for (const [i, name] of stageNames.entries()) {
+        const got = rows.rows.filter((x) => x.stage === name);
+        const n = got.reduce((a, x) => a + x.n, 0);
+        perStage[name] = n;
+        expect(n).toBe(active.filter((d) => d.stage === i).length);
+        expect(n).toBeGreaterThanOrEqual(1);
         expect(got.every((x) => x.status === x.kind)).toBe(true);
       }
+      expect(perStage).toEqual({ Lead: 5, Qualified: 4, Proposal: 4, Negotiation: 4, Won: 3, Lost: 2 });
       expect(rows.rows.some((x) => x.cur === "EUR")).toBe(true);
+
       const all = await tx.select().from(deals);
+      expect(all).toHaveLength(23);
       expect(all).toHaveLength(DEALS.length);
       expect(all.filter((d) => d.archivedAt)).toHaveLength(DEALS.filter((d) => d.archive).length);
-      expect(all.filter((d) => d.status === "lost").every((d) => d.lostReason && d.closedAt)).toBe(true);
-      expect(all.filter((d) => d.status === "won").every((d) => d.closedAt && !d.lostReason)).toBe(true);
-      expect(all.every((d) => d.companyId && d.personId && typeof d.amount === "bigint")).toBe(true);
-      expect(new Set(all.map((d) => d.ownerId)).size).toBeGreaterThan(2);
+      const won = all.filter((d) => d.status === "won");
+      const lost = all.filter((d) => d.status === "lost");
+      expect(won).toHaveLength(3);
+      expect(lost).toHaveLength(2);
+      expect(lost.every((d) => d.lostReason && d.lostReason.trim().length > 0 && d.closedAt)).toBe(true);
+      expect(won.every((d) => d.closedAt && !d.lostReason)).toBe(true);
+
+      const companyIds = new Set((await tx.select({ id: companies.id }).from(companies)).map((c) => c.id));
+      const personIds = new Set((await tx.select({ id: people.id }).from(people)).map((p) => p.id));
+      expect(all.every((d) => typeof d.amount === "bigint" && d.amount >= 150_000n && d.amount <= 18_000_000n)).toBe(true);
+      for (const d of all) {
+        expect(d.companyId).toBeTruthy();
+        expect(companyIds.has(d.companyId!)).toBe(true);
+        expect(d.personId).toBeTruthy();
+        expect(personIds.has(d.personId!)).toBe(true);
+      }
+      const demoUserIds = new Set(
+        (await owner.select({ id: user.id }).from(user).where(inArray(user.email, DEMO_USERS.map((u) => u.email)))).map((u) => u.id),
+      );
+      expect(all.every((d) => demoUserIds.has(d.ownerId))).toBe(true);
+      expect(new Set(all.map((d) => d.ownerId)).size).toBe(3);
     });
   });
 
