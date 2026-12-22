@@ -13,8 +13,7 @@ import { AddPerson } from "./add-person";
 import { CompanyDetails } from "./company-details";
 import { ArchiveButton } from "./company-actions";
 import { formFromRow } from "./company-form";
-import { RecordActivity } from "./record-activity";
-
+import { RecordActivity } from "@/components/module/record-activity";
 export const instant = false;
 
 const initials = (name: string) =>
@@ -116,7 +115,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
               },
             ]),
       ]}
-      activity={<RecordActivity items={timeline.items} />}
+      activity={<RecordActivity items={timeline.items} entity="company" />}
     />
   );
 }

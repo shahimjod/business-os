@@ -464,6 +464,7 @@ export const en = {
   "crm.board.viewAll": "View all",
   "crm.board.totals": "Stage totals",
   "crm.board.pipeline": "Pipeline",
+  "crm.board.columns": "Pipeline stages",
   "crm.filter.status": "Status",
   "crm.filter.stage": "Stage",
   "crm.filter.any": "Any",
