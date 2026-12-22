@@ -1,4 +1,4 @@
-﻿import type { FieldDefinitionLike } from "./types";
+import type { FieldDefinitionLike } from "./types";
 import { currencyExponent } from "../money/currencies";
 
 type FormatOptions = {
@@ -33,6 +33,8 @@ function formatMoneyValue(
     const exponent = currencyExponent(currency);
     const negative = amount.startsWith("-");
     const digits = negative ? amount.slice(1) : amount;
+    // Never format an amount of zero as negative: "-0" and "-000" both show "$0.00".
+    const isZero = /^0+$/.test(digits);
     const padded = digits.padStart(exponent + 1, "0");
 
     // Amount is stored in minor units (for USD, cents).
@@ -42,7 +44,7 @@ function formatMoneyValue(
         : `${padded.slice(0, -exponent)}.${padded.slice(-exponent)}`;
 
     // Shortcut: precision may be lost above 2^53 minor units; use BigInt if needed.
-    const numericValue = Number(`${negative ? "-" : ""}${major}`);
+    const numericValue = Number(`${negative && !isZero ? "-" : ""}${major}`);
 
     if (!Number.isFinite(numericValue)) return EMPTY_VALUE;
 
