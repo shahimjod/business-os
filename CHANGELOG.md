@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- CRM Deals (Phase 1, T1–T8): `@orbit/module-crm` with `pipelines`, `pipeline_stages` and `deals` (migration 0019, forced RLS, composite tenant FKs, `crm.deal.*` / `crm.pipeline.manage` permissions); deal service (list, record, create, update, stage move with stale-move conflict, won/lost, archive/restore, timeline), pipeline management, board query with per-currency totals, deals list, deal record page, new-deal dialog, kanban board with drag and keyboard moves, Home "Open deals" figure, and e2e coverage (PRs #62, #63, #65, #66, #67, #69, #71). T9 demo seed deals is open in PR #82.
+- QA agent: `orbit-qa` skill (`.claude/skills/orbit-qa`), `qa/` folder, QA journeys in CI and first QA run (PR #64). Open QA bugs: BUG-002/003 fixed in PR #85; BUG-004 open (security, Technical Lead).
+- Shared `RecordActivity` component for company and person record pages (PR #68, Hinan).
+- Custom field value formatter in core (PR #49, Ashiq).
+- Directory CSV contract (P0): `@orbit/module-directory/csv` client-safe subpath using papaparse, import/export contract (PR #80).
+- Plan for CRM dashboard widgets and CSV import/export with approved decisions (`docs/superpowers/plans/2026-12-22-crm-widgets-and-import.md`, PR #72).
 - Saved views on the Companies and People lists: save the current filter as a private view (or shared, with `views.view.share`), built-in views, rename/delete in Manage views, last view remembered per user; migration 0018 `saved_views` with forced RLS (PR #61).
 - Demo tenant seed: `pnpm db:seed:demo` creates the Northwind Traders demo organization (owner/admin/member/viewer logins, teams, currencies, tax rates, 30 companies, 80 people on `.example` domains); idempotent, `--reset`, refuses non-local databases and production; walkthrough in `docs/demo/walkthrough.md` (#6).
 
