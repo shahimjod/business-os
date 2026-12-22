@@ -46,6 +46,14 @@ _2026-12-19:_ pre-staging integration (`chore/pre-staging`: #3 rate limiting, #4
 - OPEN PRODUCT QUESTION: duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm.
 - Better Auth / Next.js 16 APIs verified from installed packages (context7 needs `/mcp` auth for live docs).
 
+## Resume checkpoint — 2026-12-22
+
+- `develop` at the end of 2026-12-22 includes CRM Deals T1–T9 (#62–#71, #82), QA agent (#64), shared activity (#68, #86, #91), formatter (#49, #90), CSV contract P0 (#80), import/export backend B2-1 (#81), CRM dashboard query A1 (#83), contact helpers (#41), QA CI step (#89), checkpoints (#87, #92).
+- CI: the saved-views e2e flake (Radix Toast announcer duplicated the toast text) is fixed in #92.
+- Next for the orchestrator: B2-2 import page, actions and export route once Ashiq's B1-3 (#78) and B1-4 (#79) merge, with the constraints in TASK_TRACKER deferred (c)/(d); then B2-3 e2e. BUG-004 (cross-tenant record returns 200, not 404) is security and stays with the Technical Lead.
+- Waiting on juniors: Hinan #37 → #74 → #75; Ashiq #76–#79; Razeen #88 fixes → #36 → #17.
+- Post-merge review of PR #41 running; outcome goes to TASK_TRACKER.
+
 ## Resume checkpoint — 2026-12-21
 
 - `develop` includes PR #55 (Directory screens) and PR #56 (speed fixes).

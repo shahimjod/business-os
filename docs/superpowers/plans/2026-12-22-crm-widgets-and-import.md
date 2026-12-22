@@ -227,7 +227,7 @@ File scopes are disjoint inside each wave. `en.ts` is appended by A2, B1-4 and B
 
 # Module A: CRM dashboard widgets (owner: Hinan)
 
-## Task A1: `getCrmDashboard` query
+## Task A1: `getCrmDashboard` query — PR #83 (merged, Hinan)
 
 **Lane A · engineer · security-reviewer**
 
@@ -282,7 +282,7 @@ export const getCrmDashboard: (ctx: RequestContext, input: { pipelineId?: string
    - Uses `audit_log_tenant_entity_created_idx` (0016).
    - Use drizzle `sql` templates with `${deals.x}` column references (as `board.ts`), never string concatenation. Pass `$tz` as a bound parameter.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
   `dashboard-fill.test.ts` (unit):
   - `monthKeys("2026-12", 6)` equals `["2026-07","2026-08","2026-09","2026-10","2026-11","2026-12"]`.
@@ -302,17 +302,17 @@ export const getCrmDashboard: (ctx: RequestContext, input: { pipelineId?: string
   9. `grants [] raise ForbiddenError`. `viewer can read`.
   10. `other-tenant pipelineId raises NotFoundError`.
   11. `fresh tenant: default pipeline, 6 zero stages, 6 zero months, empty byOwner, total 0`.
-- [ ] **Step 2: Run** `pnpm vitest run --project unit packages/modules/crm/test/dashboard-fill` and `pnpm vitest run --project int packages/modules/crm/test/dashboard`. Expected: FAIL.
-- [ ] **Step 3: Implement** `dashboard.ts`, move `dealReadFilter`, and add the re-export.
-- [ ] **Step 4: Run** the two commands, then `pnpm vitest run --project int packages/modules/crm` (board stays green), then `pnpm lint && pnpm typecheck`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(crm): dashboard query (stage, won/lost, owner, activity) per currency and scope`. Open the PR and request **security review**.
+- [x] **Step 2: Run** `pnpm vitest run --project unit packages/modules/crm/test/dashboard-fill` and `pnpm vitest run --project int packages/modules/crm/test/dashboard`. Expected: FAIL.
+- [x] **Step 3: Implement** `dashboard.ts`, move `dealReadFilter`, and add the re-export.
+- [x] **Step 4: Run** the two commands, then `pnpm vitest run --project int packages/modules/crm` (board stays green), then `pnpm lint && pnpm typecheck`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(crm): dashboard query (stage, won/lost, owner, activity) per currency and scope`. Open the PR and request **security review**.
 
 **Definition of done (A1):**
-- [ ] All 4 unit and 11 int tests pass.
-- [ ] `board.int.test.ts` passes unchanged.
-- [ ] `grep -n "Number(" packages/modules/crm/src/dashboard.ts` finds nothing applied to money.
-- [ ] Every statement includes `visibleDeals(ctx, scope)`.
-- [ ] Lint and typecheck are green.
+- [x] All 4 unit and 11 int tests pass.
+- [x] `board.int.test.ts` passes unchanged.
+- [x] `grep -n "Number(" packages/modules/crm/src/dashboard.ts` finds nothing applied to money.
+- [x] Every statement includes `visibleDeals(ctx, scope)`.
+- [x] Lint and typecheck are green.
 
 ---
 
@@ -455,7 +455,7 @@ Test `crm overview: widgets reflect real deals, a11y`:
 
 # Module B: CSV import and export (Directory companies and people)
 
-## Task P0: Package setup and the B1/B2 contract (orchestrator, before B1 and B2 start)
+## Task P0: Package setup and the B1/B2 contract (orchestrator, before B1 and B2 start) — PR #80 (merged)
 
 **Lane: orchestrator · after Q1/Q2 answers**
 
@@ -530,9 +530,9 @@ export type ExportPerson = {
 };
 ```
 
-- [ ] Write `csv-client-safe.test.ts`. It passes on the placeholders.
-- [ ] Run `pnpm --filter @orbit/module-directory typecheck && pnpm vitest run --project unit packages/modules/directory`. Expected: PASS.
-- [ ] Commit `chore(directory): csv subpath, papaparse, import/export contract`. Merge to `develop` before dispatching B1 and B2.
+- [x] Write `csv-client-safe.test.ts`. It passes on the placeholders.
+- [x] Run `pnpm --filter @orbit/module-directory typecheck && pnpm vitest run --project unit packages/modules/directory`. Expected: PASS.
+- [x] Commit `chore(directory): csv subpath, papaparse, import/export contract`. Merge to `develop` before dispatching B1 and B2.
 
 **Definition of done (P0):** `@orbit/module-directory/csv` resolves from `apps/web`; the contract compiles; the guard test is green.
 
@@ -860,7 +860,7 @@ export function importReducer(state: ImportState, action: ImportAction): ImportS
 
 ## Lane B2 (owner: orchestrator)
 
-## Task B2-1: Import and export-audit mutations in the Directory service
+## Task B2-1: Import and export-audit mutations in the Directory service — PR #81 (merged)
 
 **Lane B2 · engineer (opus) · security-reviewer · after P0 (uses B1-2 `dropInFileDuplicates` / `dedupeKey` once merged; until then, inline a 5-line equivalent and replace it at merge)**
 
@@ -891,7 +891,7 @@ export const recordPersonExport:  (ctx, input: { count: number; view: PersonView
 
 `recordCompanyExport` / `recordPersonExport` write only `audit({ action: "company.exported" | "person.exported", entityType: "tenant", entityId: ctx.tenantId, after: { count, view } })`.
 
-- [ ] **Step 1: Write the failing tests** (`import.int.test.ts`; copy the setup from `test/directory.int.test.ts`):
+- [x] **Step 1: Write the failing tests** (`import.int.test.ts`; copy the setup from `test/directory.int.test.ts`):
   1. `importCompanies creates rows owned by the caller with one audit row and one outbox event each` (3 rows).
   2. `domain already on a readable company is a duplicate, not created`.
   3. `domain only on a company the member cannot read is created (no existence oracle)`: Member with own scope, company owned by m2.
@@ -904,9 +904,9 @@ export const recordPersonExport:  (ctx, input: { count: number; view: PersonView
   10. `importPeople links companyDomain to a readable active company; unknown or unreadable domain -> unlinkedRows, company_id null`.
   11. `cross-tenant: a domain in tenant B is never a duplicate or link in tenant A`.
   12. `recordCompanyExport writes one company.exported audit row with count`.
-- [ ] **Step 2: Run** `pnpm vitest run --project int packages/modules/directory/test/import`. Expected: FAIL.
-- [ ] **Step 3: Implement.** **Step 4:** the same command, plus `pnpm vitest run --project int packages/modules/directory`, `pnpm lint && pnpm typecheck`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(directory): chunked import mutations with scoped dedupe, export audit`. Request **security review**.
+- [x] **Step 2: Run** `pnpm vitest run --project int packages/modules/directory/test/import`. Expected: FAIL.
+- [x] **Step 3: Implement.** **Step 4:** the same command, plus `pnpm vitest run --project int packages/modules/directory`, `pnpm lint && pnpm typecheck`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(directory): chunked import mutations with scoped dedupe, export audit`. Request **security review**.
 
 **Definition of done (B2-1):** 12 int tests pass; the Directory suite stays green; the security review is approved.
 

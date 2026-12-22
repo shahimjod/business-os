@@ -10,6 +10,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Shared `RecordActivity` component for company and person record pages (PR #68, Hinan).
 - Custom field value formatter in core (PR #49, Ashiq).
 - Directory CSV contract (P0): `@orbit/module-directory/csv` client-safe subpath using papaparse, import/export contract (PR #80).
+- CRM dashboard query `getCrmDashboard`: deals per stage, won/lost, per owner and activity, per currency and scope (PR #83, Hinan).
+- Directory import/export backend: chunked `importCompanies` / `importPeople` with readable-only dedupe, export audit (PR #81).
+- Contact helpers in core: email, domain, website and phone normalization, country list, person display name and initials (PR #41, Ashiq).
 - Plan for CRM dashboard widgets and CSV import/export with approved decisions (`docs/superpowers/plans/2026-12-22-crm-widgets-and-import.md`, PR #72).
 - Saved views on the Companies and People lists: save the current filter as a private view (or shared, with `views.view.share`), built-in views, rename/delete in Manage views, last view remembered per user; migration 0018 `saved_views` with forced RLS (PR #61).
 - Demo tenant seed: `pnpm db:seed:demo` creates the Northwind Traders demo organization (owner/admin/member/viewer logins, teams, currencies, tax rates, 30 companies, 80 people on `.example` domains); idempotent, `--reset`, refuses non-local databases and production; walkthrough in `docs/demo/walkthrough.md` (#6).
