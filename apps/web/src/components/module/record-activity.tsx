@@ -13,7 +13,7 @@ export type ActivityItem = {
   after?: unknown;
 };
 
-export type ActivityEntity = "company" | "person";
+export type ActivityEntity = "company" | "person" | "deal";
 
 const isKey = (k: string): k is MessageKey => k in en;
 const absolute = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
@@ -24,8 +24,23 @@ export function initials(name: string): string {
   return parts.slice(0, 2).map((p) => p.charAt(0).toUpperCase()).join("") || "?";
 }
 
+const DEAL_FIELDS: Record<string, string> = {
+  ownerId: "owner",
+  pipelineId: "pipeline",
+  stageId: "stage",
+  companyId: "company",
+  personId: "person",
+  createdAt: "created",
+  archivedAt: "archived",
+  closedAt: "closedAt",
+};
+
 /** Translated field label; unknown fields fall back to a readable generic label. */
-export function fieldLabel(f: string): string {
+export function fieldLabel(f: string, entity: ActivityEntity = "company"): string {
+  if (entity === "deal") {
+    const k = `crm.deal.field.${DEAL_FIELDS[f] ?? f}`;
+    return isKey(k) ? t(k) : t("crm.deal.field.unknown");
+  }
   if (f === "ownerId") return t("directory.field.owner");
   if (f === "createdAt") return t("directory.field.created");
   if (f === "archivedAt") return t("directory.archived");
@@ -35,6 +50,10 @@ export function fieldLabel(f: string): string {
 
 /** "company.updated" -> "updated" sentence; unknown actions fall back instead of crashing. */
 export function describeAction(entity: ActivityEntity, action: string): string {
+  if (entity === "deal") {
+    const k = `crm.deal.activity.${action.replace(/^deal\./, "")}`;
+    return isKey(k) && k !== "crm.deal.activity.other" ? t(k) : t("crm.deal.activity.fallback");
+  }
   if (entity === "company") {
     const k = `directory.company.activity.${action.split(".")[1] ?? ""}`;
     return t(isKey(k) ? k : "directory.company.activity.other");
@@ -54,16 +73,20 @@ export function describeHomeActivity(actor: string, action: string): string {
   return t("activity.other", { actor });
 }
 
-/** Audit history for record pages (company and person; deals later). */
+/** Audit history for record pages (company, person and deal). */
 export function RecordActivity({ items, entity, now = new Date() }: { items: ActivityItem[]; entity: ActivityEntity; now?: Date }) {
   if (items.length === 0) {
-    return <EmptyState title={t(entity === "company" ? "directory.company.activityEmpty" : "directory.person.activityEmpty")} />;
+    const title =
+      entity === "company" ? "directory.company.activityEmpty" : entity === "person" ? "directory.person.activityEmpty" : "crm.deal.activityEmpty";
+    return <EmptyState title={t(title)} />;
   }
+  const actorKey =
+    entity === "company" ? "directory.company.activitySystem" : entity === "person" ? "directory.person.unknownActor" : "crm.deal.activitySystem";
   return (
-    <ol aria-label={t("directory.company.activityList")} className="flex flex-col divide-y divide-border">
+    <ol aria-label={t(entity === "deal" ? "crm.deal.activityList" : "directory.company.activityList")} className="flex flex-col divide-y divide-border">
       {items.map((i) => {
-        const actor = i.actorName ?? t(entity === "company" ? "directory.company.activitySystem" : "directory.person.unknownActor");
-        const fields = i.changedFields.map(fieldLabel).join(", ");
+        const actor = i.actorName ?? t(actorKey);
+        const fields = i.changedFields.map((f) => fieldLabel(f, entity)).join(", ");
         return (
           <li key={i.id} className="flex flex-col gap-1 px-4 py-3 text-sm">
             <div className="flex items-center gap-2">
@@ -75,14 +98,20 @@ export function RecordActivity({ items, entity, now = new Date() }: { items: Act
                   <>
                     <span className="font-medium">{actor}</span> {describeAction(entity, i.action)}
                   </>
-                ) : (
+                ) : entity === "person" ? (
                   t("directory.person.activityBy", { actor, action: describeAction(entity, i.action) })
+                ) : (
+                  t("crm.deal.activityBy", { actor, action: describeAction(entity, i.action) })
                 )}
               </p>
             </div>
             {i.changedFields.length > 0 && (
               <p className="text-text-muted">
-                {entity === "company" ? t("directory.company.activityChanged", { fields }) : t("directory.person.changed", { fields })}
+                {entity === "company"
+                  ? t("directory.company.activityChanged", { fields })
+                  : entity === "person"
+                    ? t("directory.person.changed", { fields })
+                    : t("crm.deal.activityChanged", { fields })}
               </p>
             )}
             <time dateTime={i.createdAt.toISOString()} title={absolute.format(i.createdAt)} className="text-xs text-text-muted tabular-nums">

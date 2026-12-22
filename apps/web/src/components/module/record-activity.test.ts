@@ -29,6 +29,26 @@ it("describes Home feed actions using existing sentences and generic fallbacks",
   expect(describeHomeActivity("Olivia Owner", "nodot")).toBe("Olivia Owner made a change");
 });
 
+it("describes deal actions and falls back for unknown ones without raw codes", () => {
+  expect(describeAction("deal", "deal.created")).toBe("created this deal");
+  expect(describeAction("deal", "deal.stage_changed")).toBe("moved this deal to another stage");
+  expect(describeAction("deal", "deal.owner_changed")).toBe("changed the owner");
+  expect(describeAction("deal", "deal.something_new")).toBe("made a change");
+  expect(describeAction("deal", "nodot")).toBe("made a change");
+});
+
+it("labels deal fields and falls back to a readable generic label", () => {
+  expect(fieldLabel("ownerId", "deal")).toBe("Owner");
+  expect(fieldLabel("pipelineId", "deal")).toBe("Pipeline");
+  expect(fieldLabel("stageId", "deal")).toBe("Stage");
+  expect(fieldLabel("companyId", "deal")).toBe("Company");
+  expect(fieldLabel("personId", "deal")).toBe("Contact");
+  expect(fieldLabel("expectedCloseDate", "deal")).toBe("Expected close date");
+  expect(fieldLabel("createdAt", "deal")).toBe("Created");
+  expect(fieldLabel("archivedAt", "deal")).toBe("Archived");
+  expect(fieldLabel("not_a_real_field", "deal")).toBe("Unknown field");
+});
+
 it("builds up to two initials for the avatar", () => {
   expect(initials("Ada Lovelace")).toBe("AL");
   expect(initials("ada")).toBe("A");
