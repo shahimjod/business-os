@@ -1,10 +1,12 @@
 import { fileURLToPath } from "node:url";
-import { eq, inArray, isNotNull, sql } from "drizzle-orm";
-import { account, appDb, auditLog, companies, memberships, ownerDb, people, tenants, user, type Db } from "@orbit/db";
-import { withTenant } from "@orbit/core";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { account, appDb, auditLog, companies, deals, memberships, ownerDb, people, tenants, user, type Db } from "@orbit/db";
+import { defaultRoleGrants, withTenant } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
+import { createDeal } from "@orbit/module-crm/service";
 import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { DEALS } from "./deals-data";
 import { ARCHIVED_COMPANIES, ARCHIVED_PEOPLE, COMPANIES, DEMO_ORG, DEMO_USERS, PEOPLE_COUNT, personAt } from "./data";
 import { assertDevOnly, seedDemo } from "./seed-demo";
 
@@ -15,7 +17,14 @@ let app: Db;
 const PW = "demo-password-1234";
 
 const demoTenant = async () =>
-  (await owner.select().from(tenants).where(eq(tenants.name, DEMO_ORG)))[0];
+  (
+    await owner
+      .select({ tenant: tenants })
+      .from(tenants)
+      .innerJoin(memberships, eq(memberships.tenantId, tenants.id))
+      .innerJoin(user, eq(user.id, memberships.userId))
+      .where(and(eq(tenants.name, DEMO_ORG), eq(user.email, DEMO_USERS[0]!.email)))
+  )[0]?.tenant;
 
 beforeAll(() => {
   owner = ownerDb(process.env.DATABASE_URL_TEST_OWNER);
@@ -66,6 +75,53 @@ describe("demo seed", { timeout: 60_000 }, () => {
       const cur = (await tx.execute<{ code: string }>(sql`select code from tenant_currencies where enabled order by code`)).rows.map((x) => x.code);
       expect(cur).toEqual(["EUR", "GBP", "USD"]);
       expect((await tx.execute(sql`select 1 from tax_rates`)).rows).toHaveLength(2);
+
+      const stageNames = ["Lead", "Qualified", "Proposal", "Negotiation", "Won", "Lost"] as const;
+      const rows = await tx.execute<{ stage: string; status: string; kind: string; n: number; cur: string }>(sql`
+        select s.name as stage, d.status, s.kind, d.currency as cur, count(*)::int as n
+        from deals d join pipeline_stages s on s.id = d.stage_id where d.archived_at is null
+        group by 1, 2, 3, 4`);
+      const active = DEALS.filter((d) => !d.archive);
+      const perStage: Record<string, number> = {};
+      for (const [i, name] of stageNames.entries()) {
+        const got = rows.rows.filter((x) => x.stage === name);
+        const n = got.reduce((a, x) => a + x.n, 0);
+        perStage[name] = n;
+        expect(n).toBe(active.filter((d) => d.stage === i).length);
+        expect(n).toBeGreaterThanOrEqual(1);
+        expect(got.every((x) => x.status === x.kind)).toBe(true);
+      }
+      expect(perStage).toEqual({ Lead: 5, Qualified: 4, Proposal: 4, Negotiation: 4, Won: 3, Lost: 2 });
+      expect(rows.rows.some((x) => x.cur === "EUR")).toBe(true);
+
+      const all = await tx.select().from(deals);
+      expect(all).toHaveLength(DEALS.length);
+      expect(all.filter((d) => d.archivedAt)).toHaveLength(DEALS.filter((d) => d.archive).length);
+      const won = all.filter((d) => d.status === "won");
+      const lost = all.filter((d) => d.status === "lost");
+      expect(won).toHaveLength(3);
+      expect(lost).toHaveLength(2);
+      expect(lost.every((d) => d.lostReason && d.lostReason.trim().length > 0 && d.closedAt)).toBe(true);
+      expect(won.every((d) => d.closedAt && !d.lostReason)).toBe(true);
+
+      const companyIds = new Set((await tx.select({ id: companies.id }).from(companies)).map((c) => c.id));
+      const personIds = new Set((await tx.select({ id: people.id }).from(people)).map((p) => p.id));
+      expect(all.every((d) => typeof d.amount === "bigint" && d.amount >= 150_000n && d.amount <= 18_000_000n)).toBe(true);
+      for (const d of all) {
+        expect(d.companyId).toBeTruthy();
+        expect(companyIds.has(d.companyId!)).toBe(true);
+        expect(d.personId).toBeTruthy();
+        expect(personIds.has(d.personId!)).toBe(true);
+        const close = Date.parse(`${d.expectedCloseDate}T00:00:00Z`);
+        expect(Number.isFinite(close)).toBe(true);
+        expect(Math.abs(close - Date.now())).toBeLessThanOrEqual(61 * 86_400_000);
+      }
+      expect(DEALS.every((d) => Math.abs(d.closeInDays) <= 60)).toBe(true);
+      const demoUserIds = new Set(
+        (await owner.select({ id: user.id }).from(user).where(inArray(user.email, DEMO_USERS.map((u) => u.email)))).map((u) => u.id),
+      );
+      expect(all.every((d) => demoUserIds.has(d.ownerId))).toBe(true);
+      expect(new Set(all.map((d) => d.ownerId)).size).toBe(3);
     });
   });
 
@@ -75,6 +131,18 @@ describe("demo seed", { timeout: 60_000 }, () => {
     expect(r.created).toBe(false);
     expect(await owner.select().from(tenants).where(eq(tenants.name, DEMO_ORG))).toHaveLength(1);
     expect((await demoTenant())!.id).toBe(before.id);
+    await withTenant(before.id, async (tx) => {
+      expect(await tx.select().from(deals)).toHaveLength(DEALS.length);
+    });
+  });
+
+  it("allows a rerun after an extra deal is added without reset", async () => {
+    const t = (await demoTenant())!;
+    const [demoOwner] = await owner.select({ id: user.id }).from(user).where(eq(user.email, DEMO_USERS[0]!.email));
+    const ctx = { userId: demoOwner!.id, tenantId: t.id, grants: defaultRoleGrants("owner"), teamUserIds: [], via: "system" as const };
+    await createDeal(ctx, { name: "Extra demo deal", amount: 100_000n });
+    const r = await seedDemo(owner, { password: PW });
+    expect(r.created).toBe(false);
   });
 
   it("--reset recreates the demo tenant and leaves other tenants alone", async () => {
@@ -106,6 +174,16 @@ describe("demo seed", { timeout: 60_000 }, () => {
   it("refuses a partial seed (user without tenant) instead of reporting success", async () => {
     await owner.execute(sql`delete from tenants where name = ${DEMO_ORG} and id in (select tenant_id from memberships m join "user" u on u.id = m.user_id where u.email = 'demo-owner@orbit.local')`);
     await expect(seedDemo(owner, { password: PW })).rejects.toThrow(/--reset/);
+    expect((await seedDemo(owner, { password: PW, reset: true })).created).toBe(true);
+  });
+
+  it("refuses a partial seed (existing demo tenant missing deals)", async () => {
+    const t = (await demoTenant())!;
+    await owner.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.tenant_id', ${t.id}, true)`);
+      await tx.execute(sql`delete from deals`);
+    });
+    await expect(seedDemo(owner, { password: PW })).rejects.toThrow(/partial seed/);
     expect((await seedDemo(owner, { password: PW, reset: true })).created).toBe(true);
   });
 

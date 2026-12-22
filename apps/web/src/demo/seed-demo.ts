@@ -14,6 +14,7 @@ import {
   setTeamMembers,
   updateOrganization,
 } from "@orbit/module-org/service";
+import { archiveDeal, createDeal, listPipelines, moveDealStage } from "@orbit/module-crm/service";
 import { archiveCompany, archivePerson, createCompany, createPerson } from "@orbit/module-directory/service";
 import {
   ARCHIVED_COMPANIES,
@@ -28,6 +29,7 @@ import {
   personAt,
   type DemoRole,
 } from "./data";
+import { DEALS } from "./deals-data";
 
 const EMAILS = DEMO_USERS.map((u) => u.email);
 
@@ -82,8 +84,10 @@ export async function seedDemo(owner: Db, opts: { password?: string; reset?: boo
   if (opts.reset) await resetDemo(owner);
   const existing = await owner.select({ id: user.id }).from(user).where(inArray(user.email, [DEMO_USERS[0].email]));
   if (existing.length) {
-    const t = await owner.execute(sql`select 1 from tenants where name = ${DEMO_ORG} and id in (${demoOwnerTenants})`);
+    const t = await owner.execute<{ id: string }>(sql`select id from tenants where name = ${DEMO_ORG} and id in (${demoOwnerTenants})`);
     if (!t.rows.length) throw new Error("demo users exist without the demo tenant (partial seed): run with --reset");
+    const n = await withTenant(t.rows[0]!.id, (tx) => tx.execute<{ n: number }>(sql`select count(*)::int as n from deals`));
+    if (n.rows[0]!.n < DEALS.length) throw new Error("demo tenant is incomplete (partial seed): run with --reset");
     return { created: false };
   }
 
@@ -151,6 +155,23 @@ export async function seedDemo(owner: Db, opts: { password?: string; reset?: boo
   }
   for (const i of ARCHIVED_COMPANIES) await archiveCompany(ctx.owner, { id: companyIds[i]! });
   for (const i of ARCHIVED_PEOPLE) await archivePerson(ctx.owner, { id: peopleIds[i]! });
+
+  const stageIds = (await listPipelines(ctx.owner, {})).find((p) => p.isDefault)!.stages.map((s) => s.id);
+  for (const d of DEALS) {
+    const actor = ctx[d.owner];
+    const open = d.stage < 4;
+    const deal = await createDeal(actor, {
+      name: d.name,
+      amount: d.amount,
+      currency: d.currency,
+      companyId: companyIds[d.company],
+      personId: peopleIds[d.person],
+      expectedCloseDate: new Date(Date.now() + d.closeInDays * 86_400_000).toISOString().slice(0, 10), // relative to Date.now() on purpose: dates shift with the seed day
+      stageId: open ? stageIds[d.stage] : stageIds[0],
+    });
+    if (!open) await moveDealStage(actor, { id: deal.id, expectedStageId: stageIds[0]!, toStageId: stageIds[d.stage]!, lostReason: d.lostReason });
+    if (d.archive) await archiveDeal(ctx.owner, { id: deal.id });
+  }
 
   return { created: true, tenantId, password: generated ? password : undefined };
 }
