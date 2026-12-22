@@ -1,6 +1,6 @@
 # Task Tracker
 
-_Last updated: 2026-12-22 (CRM Deals T1–T8; QA agent; widgets/import plan; P0 csv and B2-1 merged; dashboard query merged; T9 and #86 open)_
+_Last updated: 2026-12-22 (CRM Deals T1–T9; QA agent; widgets/import plan; P0 csv and B2-1 merged; dashboard query merged; T9, #86 and DeepSeek batch 3 merged)_
 
 Legend: **done** · **in progress** · **review** · **pending** · **blocked**.
 Lane = parallel work stream (each parallel lane runs in its own git worktree with its own test database).
@@ -36,11 +36,11 @@ Goal set by the Technical Lead: a pitchable app as soon as possible (partial is 
 | Lane | Task | Owner | State | Notes |
 |---|---|---|---|---|
 | — | CRM Deals T1–T8 | orchestrator | done | PRs #62, #63, #65, #66, #67, #69, #71 merged; migration 0019, `@orbit/module-crm`, deals list/record/new-deal dialog, kanban board, Home open-deals figure, e2e |
-| S | CRM Deals T9: demo seed deals | orchestrator | in review (PR #82, open) | demo seed deals across the Sales pipeline; review fixes pushed |
+| S | CRM Deals T9: demo seed deals | orchestrator | done | PR #82 merged: 23 demo deals; rerun guard allows extra deals |
 | QA | QA agent | orchestrator | done | PR #64 merged: `.claude/skills/orbit-qa`, `qa/` folder, QA journeys in CI, first QA run |
 | — | Open QA bugs | — | open | BUG-002 and BUG-003 fixed in PR #85 (merged); BUG-004 open (security, Technical Lead) |
 | — | Shared RecordActivity (#57) | Hinan | done | PR #68 merged (company and person record pages) |
-| — | Deal record page uses shared RecordActivity (#70) | orchestrator | in review (PR #86, open) | branched from PR #85's branch until #85 merged |
+| — | Deal record page uses shared RecordActivity (#70) | orchestrator | done | PR #86 merged; PR #91 adds labels for every audited deal field |
 | — | Custom field value formatter (#43) | Ashiq | done | PR #49 merged |
 | plan | CRM widgets and import/export plan | architect-researcher | done | PR #72 merged: `docs/superpowers/plans/2026-12-22-crm-widgets-and-import.md` with approved decisions |
 | P0 | Directory csv subpath + papaparse + import/export contract | orchestrator | done | PR #80 merged (`@orbit/module-directory/csv` client-safe subpath) |
@@ -48,7 +48,7 @@ Goal set by the Technical Lead: a pitchable app as soon as possible (partial is 
 | — | CRM dashboard query | Hinan | done | PR #83 merged (stage, won/lost, owner, activity per currency and scope) |
 | — | Junior issues | Hinan / Ashiq | assigned (open) | #73–#75 Hinan; #76–#79 Ashiq |
 
-Other open PRs: #82 (CRM Deals T9), #86 (deal record page uses shared RecordActivity), #87 (docs checkpoint). PR #84 (dev-watch agent) is closed — workflow on hold, see deferred issues.
+Also merged 2026-12-22: #87 (docs checkpoint), #89 (QA step timeout + report upload on failure), #90 (no negative zero in money custom fields; BOM stripped). Open: #88 (razrug, health check; changes requested: rebase on develop, add test; replaces #35). PR #84 (dev-watch agent) is closed — workflow on hold, see deferred issues.
 
 ## Current work (2026-12-17)
 
