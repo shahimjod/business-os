@@ -46,9 +46,16 @@ Goal set by the Technical Lead: a pitchable app as soon as possible (partial is 
 | P0 | Directory csv subpath + papaparse + import/export contract | orchestrator | done | PR #80 merged (`@orbit/module-directory/csv` client-safe subpath) |
 | B2-1 | Directory import/export backend | Technical Lead | done | PR #81 merged (chunked import mutations with scoped dedupe, export audit) |
 | — | CRM dashboard query | Hinan | done | PR #83 merged (stage, won/lost, owner, activity per currency and scope) |
-| — | Junior issues | Hinan / Ashiq | assigned (open) | #73–#75 Hinan; #76–#79 Ashiq |
+| — | Contact helpers (#25) | Ashiq | merged, post-merge review | PR #41 merged by its author on 2026-12-22 while changes were still requested (CI green). Process breach: juniors do not merge to `develop`. Post-merge review: keep as is (all requested changes made, 54 unit tests pass, no Critical/Important). Minor follow-ups for Ashiq: BOM in `contact/index.ts`; `normalizePhone` keeps the trunk 0 (`+44 (0) 20…` → `+4402…`); `normalizeEmail` accepts `a..b@x.com` and rejects IDN domains; `www.com` → null; add a `./contact` subpath before the first client use |
+| — | Junior issues | Hinan / Ashiq / Razeen | assigned (open) | Hinan #37 then #74, #75 (#73 done via #83); Ashiq #76–#79; Razeen #88 (health check, replaces #35), #36, #17 |
 
 Also merged 2026-12-22: #87 (docs checkpoint), #89 (QA step timeout + report upload on failure), #90 (no negative zero in money custom fields; BOM stripped). Open: #88 (razrug, health check; changes requested: rebase on develop, add test; replaces #35). PR #84 (dev-watch agent) is closed — workflow on hold, see deferred issues.
+
+Developers (GitHub, 2026-12-22):
+- Hinan: #73 done (PR #83). Next #37 (custom fields on Directory screens), then #74 (CRM Overview page) and #75 (its e2e). Unassigned from #70 (done by PR #86).
+- Ashiq: #43 done (PR #49); #25 merged by himself (PR #41, see above). Next #76 → #77 → #78 → #79 (no Docker needed).
+- Razeen: PR #88 (health check) changes requested: rebase on `develop` (branch is old and touches 12 docs files), add an int test, check `/api/health` is public; then close #35. Then #36 and #17.
+- Technical Lead / orchestrator: B2-2 and B2-3 after #78 and #79 merge; BUG-004 (security).
 
 ## Current work (2026-12-17)
 
@@ -160,7 +167,10 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
   - (b) check with EXPLAIN that the people email dedupe uses the index under RLS;
   - (c) B2-2 must call `recordCompanyExport` / `recordPersonExport` only inside the export route with the real streamed row count, and add a per-user rate limit on the import action;
   - (d) show a clear message when a tenant has required custom fields that block import;
-  - (e) PR #84 dev-watch workflow is on hold (PR closed): security review found the personal token exposed and `gh api` too broad.
+  - (e) PR #84 dev-watch workflow dropped (PR closed, branch deleted, 2026-12-22): the Technical Lead no longer needs it.
+- Activity history (2026-12-22): custom field changes show "Unknown field" on company, person and deal timelines (`customFields.<key>` has no label); map them to the field definition label.
+- Process (2026-12-22): `develop` has no enforced review rule, so a junior could merge his own PR (#41). GitHub Free private repos cannot enforce branch protection; rule stays by agreement until the repo plan changes.
+- Old worktrees under `.claude/worktrees/` (crm-a, crm-b, crm-n, crm-w1, crm-w2, crm-w3, crm-e, crm-s, docs-wi, review-49, m86) are merged and can be removed; test DBs `orbit_test_crmw1` / `orbit_test_crmw3` may need `owner orbit_owner`.
 
 | Task | Issue |
 |---|---|
