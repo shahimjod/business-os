@@ -76,6 +76,7 @@ jobs:
       # Journeys saved by the orbit-qa agent (qa/README.md). Own port 3100; @known-bug checks are excluded in CI.
       # The demo password is random per run and masked: nothing is committed.
       - name: QA journeys
+        timeout-minutes: 15
         env:
           CI: "true"
           E2E_PROD: "1"
@@ -84,6 +85,14 @@ jobs:
           echo "::add-mask::$DEMO_PASSWORD"
           export DEMO_PASSWORD
           pnpm qa:journeys
+
+      - name: Upload QA Playwright report
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: qa-playwright-report
+          path: apps/web/playwright-report/qa/
+          retention-days: 7
 
       - name: Worker log
         if: failure()
