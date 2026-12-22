@@ -73,6 +73,18 @@ jobs:
           pnpm --filter @orbit/worker start > worker.log 2>&1 &
           pnpm e2e
 
+      # Journeys saved by the orbit-qa agent (qa/README.md). Own port 3100; @known-bug checks are excluded in CI.
+      # The demo password is random per run and masked: nothing is committed.
+      - name: QA journeys
+        env:
+          CI: "true"
+          E2E_PROD: "1"
+        run: |
+          DEMO_PASSWORD="qa-$(openssl rand -hex 12)"
+          echo "::add-mask::$DEMO_PASSWORD"
+          export DEMO_PASSWORD
+          pnpm qa:journeys
+
       - name: Worker log
         if: failure()
         run: cat worker.log || true
