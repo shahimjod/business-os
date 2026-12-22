@@ -87,7 +87,7 @@ export async function seedDemo(owner: Db, opts: { password?: string; reset?: boo
     const t = await owner.execute<{ id: string }>(sql`select id from tenants where name = ${DEMO_ORG} and id in (${demoOwnerTenants})`);
     if (!t.rows.length) throw new Error("demo users exist without the demo tenant (partial seed): run with --reset");
     const n = await withTenant(t.rows[0]!.id, (tx) => tx.execute<{ n: number }>(sql`select count(*)::int as n from deals`));
-    if (n.rows[0]!.n !== DEALS.length) throw new Error("demo tenant is incomplete (partial seed): run with --reset");
+    if (n.rows[0]!.n < DEALS.length) throw new Error("demo tenant is incomplete (partial seed): run with --reset");
     return { created: false };
   }
 
@@ -166,7 +166,7 @@ export async function seedDemo(owner: Db, opts: { password?: string; reset?: boo
       currency: d.currency,
       companyId: companyIds[d.company],
       personId: peopleIds[d.person],
-      expectedCloseDate: new Date(Date.now() + d.closeInDays * 86_400_000).toISOString().slice(0, 10),
+      expectedCloseDate: new Date(Date.now() + d.closeInDays * 86_400_000).toISOString().slice(0, 10), // relative to Date.now() on purpose: dates shift with the seed day
       stageId: open ? stageIds[d.stage] : stageIds[0],
     });
     if (!open) await moveDealStage(actor, { id: deal.id, expectedStageId: stageIds[0]!, toStageId: stageIds[d.stage]!, lostReason: d.lostReason });

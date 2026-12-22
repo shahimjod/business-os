@@ -1,8 +1,9 @@
 import { fileURLToPath } from "node:url";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { account, appDb, auditLog, companies, deals, memberships, ownerDb, people, tenants, user, type Db } from "@orbit/db";
-import { withTenant } from "@orbit/core";
+import { defaultRoleGrants, withTenant } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
+import { createDeal } from "@orbit/module-crm/service";
 import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEALS } from "./deals-data";
@@ -94,7 +95,6 @@ describe("demo seed", { timeout: 60_000 }, () => {
       expect(rows.rows.some((x) => x.cur === "EUR")).toBe(true);
 
       const all = await tx.select().from(deals);
-      expect(all).toHaveLength(23);
       expect(all).toHaveLength(DEALS.length);
       expect(all.filter((d) => d.archivedAt)).toHaveLength(DEALS.filter((d) => d.archive).length);
       const won = all.filter((d) => d.status === "won");
@@ -136,6 +136,15 @@ describe("demo seed", { timeout: 60_000 }, () => {
     });
   });
 
+  it("allows a rerun after an extra deal is added without reset", async () => {
+    const t = (await demoTenant())!;
+    const [demoOwner] = await owner.select({ id: user.id }).from(user).where(eq(user.email, DEMO_USERS[0]!.email));
+    const ctx = { userId: demoOwner!.id, tenantId: t.id, grants: defaultRoleGrants("owner"), teamUserIds: [], via: "system" as const };
+    await createDeal(ctx, { name: "Extra demo deal", amount: 100_000n });
+    const r = await seedDemo(owner, { password: PW });
+    expect(r.created).toBe(false);
+  });
+
   it("--reset recreates the demo tenant and leaves other tenants alone", async () => {
     const [other] = await owner
       .insert(user)
@@ -175,6 +184,7 @@ describe("demo seed", { timeout: 60_000 }, () => {
       await tx.execute(sql`delete from deals`);
     });
     await expect(seedDemo(owner, { password: PW })).rejects.toThrow(/partial seed/);
+    expect((await seedDemo(owner, { password: PW, reset: true })).created).toBe(true);
   });
 
   it("rejects a DEMO_PASSWORD shorter than the auth minimum", async () => {
