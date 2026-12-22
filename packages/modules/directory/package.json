@@ -8,7 +8,8 @@
     "./events": "./src/events.ts",
     "./figures": "./src/figures.ts",
     "./timeline": "./src/timeline.ts",
-    "./views": "./src/views.ts"
+    "./views": "./src/views.ts",
+    "./csv": "./src/csv/index.ts"
   },
   "scripts": {
     "lint": "eslint src",
@@ -18,11 +19,13 @@
     "@orbit/core": "workspace:*",
     "@orbit/db": "workspace:*",
     "drizzle-orm": "^0.45.4",
+    "papaparse": "^5.7.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@orbit/module-org": "workspace:*",
     "@types/node": "^20.19.43",
+    "@types/papaparse": "^5.5.3",
     "@types/pg": "^8.23.1",
     "pg": "^8.23.1"
   }
