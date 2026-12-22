@@ -67,7 +67,7 @@ Hosted runs keep no traces or screenshots, because those record typed values (th
 - `@known-bug`: asserts the correct behaviour of an open bug and is expected to fail (`test.fail`). Skipped in CI. When the fix lands Playwright reports "expected to fail but passed": remove `test.fail` and close the bug.
 - Visual: `visual.journey.ts` uses Playwright's `toHaveScreenshot`. Baselines are per platform in `__screenshots__/`; CI skips until a linux baseline is committed. Update with `pnpm qa:journeys visual --update-snapshots`.
 
-Run one file: `pnpm qa:journeys auth`. HTML report in CI: artifact `playwright-report`.
+Run one file: `pnpm qa:journeys auth`. HTML report in CI when the QA journeys step fails: artifact `qa-playwright-report`.
 
 ## Bugs and memory
 
