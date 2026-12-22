@@ -84,8 +84,10 @@ export async function seedDemo(owner: Db, opts: { password?: string; reset?: boo
   if (opts.reset) await resetDemo(owner);
   const existing = await owner.select({ id: user.id }).from(user).where(inArray(user.email, [DEMO_USERS[0].email]));
   if (existing.length) {
-    const t = await owner.execute(sql`select 1 from tenants where name = ${DEMO_ORG} and id in (${demoOwnerTenants})`);
+    const t = await owner.execute<{ id: string }>(sql`select id from tenants where name = ${DEMO_ORG} and id in (${demoOwnerTenants})`);
     if (!t.rows.length) throw new Error("demo users exist without the demo tenant (partial seed): run with --reset");
+    const n = await withTenant(t.rows[0]!.id, (tx) => tx.execute<{ n: number }>(sql`select count(*)::int as n from deals`));
+    if (n.rows[0]!.n !== DEALS.length) throw new Error("demo tenant is incomplete (partial seed): run with --reset");
     return { created: false };
   }
 

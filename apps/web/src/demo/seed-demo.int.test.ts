@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { account, appDb, auditLog, companies, deals, memberships, ownerDb, people, tenants, user, type Db } from "@orbit/db";
 import { withTenant } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
@@ -16,7 +16,14 @@ let app: Db;
 const PW = "demo-password-1234";
 
 const demoTenant = async () =>
-  (await owner.select().from(tenants).where(eq(tenants.name, DEMO_ORG)))[0];
+  (
+    await owner
+      .select({ tenant: tenants })
+      .from(tenants)
+      .innerJoin(memberships, eq(memberships.tenantId, tenants.id))
+      .innerJoin(user, eq(user.id, memberships.userId))
+      .where(and(eq(tenants.name, DEMO_ORG), eq(user.email, DEMO_USERS[0]!.email)))
+  )[0]?.tenant;
 
 beforeAll(() => {
   owner = ownerDb(process.env.DATABASE_URL_TEST_OWNER);
@@ -105,7 +112,11 @@ describe("demo seed", { timeout: 60_000 }, () => {
         expect(companyIds.has(d.companyId!)).toBe(true);
         expect(d.personId).toBeTruthy();
         expect(personIds.has(d.personId!)).toBe(true);
+        const close = Date.parse(`${d.expectedCloseDate}T00:00:00Z`);
+        expect(Number.isFinite(close)).toBe(true);
+        expect(Math.abs(close - Date.now())).toBeLessThanOrEqual(61 * 86_400_000);
       }
+      expect(DEALS.every((d) => Math.abs(d.closeInDays) <= 60)).toBe(true);
       const demoUserIds = new Set(
         (await owner.select({ id: user.id }).from(user).where(inArray(user.email, DEMO_USERS.map((u) => u.email)))).map((u) => u.id),
       );
@@ -120,6 +131,9 @@ describe("demo seed", { timeout: 60_000 }, () => {
     expect(r.created).toBe(false);
     expect(await owner.select().from(tenants).where(eq(tenants.name, DEMO_ORG))).toHaveLength(1);
     expect((await demoTenant())!.id).toBe(before.id);
+    await withTenant(before.id, async (tx) => {
+      expect(await tx.select().from(deals)).toHaveLength(DEALS.length);
+    });
   });
 
   it("--reset recreates the demo tenant and leaves other tenants alone", async () => {
@@ -152,6 +166,15 @@ describe("demo seed", { timeout: 60_000 }, () => {
     await owner.execute(sql`delete from tenants where name = ${DEMO_ORG} and id in (select tenant_id from memberships m join "user" u on u.id = m.user_id where u.email = 'demo-owner@orbit.local')`);
     await expect(seedDemo(owner, { password: PW })).rejects.toThrow(/--reset/);
     expect((await seedDemo(owner, { password: PW, reset: true })).created).toBe(true);
+  });
+
+  it("refuses a partial seed (existing demo tenant missing deals)", async () => {
+    const t = (await demoTenant())!;
+    await owner.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.tenant_id', ${t.id}, true)`);
+      await tx.execute(sql`delete from deals`);
+    });
+    await expect(seedDemo(owner, { password: PW })).rejects.toThrow(/partial seed/);
   });
 
   it("rejects a DEMO_PASSWORD shorter than the auth minimum", async () => {
