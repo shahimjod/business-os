@@ -218,7 +218,7 @@ export const en = {
   "palette.group.companies": "Companies",
   "palette.group.people": "People",
   "palette.group.deals": "Deals",
-  "palette.searching": "Searching…",
+  "palette.searching": "Searching\u2026",
 
   "home.title": "Home",
   "home.trial.line": { one: "Trial ends {date}, {count} day left", other: "Trial ends {date}, {count} days left" },

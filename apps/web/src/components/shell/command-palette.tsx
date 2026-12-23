@@ -17,6 +17,8 @@ const GROUPS = [
 export function CommandPalette({ open, onOpenChange, commands }: { open: boolean; onOpenChange: (open: boolean) => void; commands: Command[] }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  // Reset on every close (select, Ctrl+K, Escape), not only through the dialog callback.
+  if (!open && query) setQuery("");
   const { hits, loading } = useRecordSearch(open ? query : "");
   return (
     <Dialog
@@ -53,7 +55,7 @@ export function CommandPalette({ open, onOpenChange, commands }: { open: boolean
                 {c.label}
               </Cmdk.Item>
             ))}
-            {loading && hits.length === 0 && <Cmdk.Loading className="px-3 py-2 text-sm text-text-muted">{t("palette.searching")}</Cmdk.Loading>}
+            {loading && hits.length === 0 && <Cmdk.Loading label={t("palette.searching")} className="px-3 py-2 text-sm text-text-muted">{t("palette.searching")}</Cmdk.Loading>}
             {GROUPS.map(({ kind, heading }) => {
               const group = hits.filter((h) => h.kind === kind);
               if (group.length === 0) return null;

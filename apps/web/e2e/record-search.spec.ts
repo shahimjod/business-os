@@ -30,5 +30,6 @@ test("⌘K with one character shows commands only", async ({ page }) => {
   await addCompany(page, "Zephyr Labs");
   await openPalette(page, "z");
   await expect(page.getByRole("combobox", { name: "Search commands and records" })).toHaveValue("z");
+  await page.waitForTimeout(400); // past the 200 ms debounce, so a missing 2-character gate would show
   await expect(page.getByRole("option", { name: /Zephyr/ })).toHaveCount(0);
 });
