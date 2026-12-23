@@ -117,20 +117,3 @@ describe("defaultRoleGrants", () => {
     expect(g).toEqual([{ permission: "a.b.read", scope: "all" }]);
   });
 });
-
-describe("directory permissions", () => {
-  const actions = ["read", "create", "update", "archive"];
-  const perms = ["company", "person"].flatMap((r) => actions.map((a) => `directory.${r}.${a}`));
-  it("are registered", () => {
-    expect(allPermissions()).toEqual(expect.arrayContaining(perms));
-  });
-  it("member writes own, reads all; viewer reads only", () => {
-    const member = defaultRoleGrants("member");
-    const viewer = defaultRoleGrants("viewer");
-    for (const r of ["company", "person"]) {
-      expect(member).toContainEqual({ permission: `directory.${r}.read`, scope: "all" });
-      for (const a of ["create", "update", "archive"]) expect(member).toContainEqual({ permission: `directory.${r}.${a}`, scope: "own" });
-      expect(viewer.filter((g) => g.permission.startsWith(`directory.${r}.`))).toEqual([{ permission: `directory.${r}.read`, scope: "all" }]);
-    }
-  });
-});

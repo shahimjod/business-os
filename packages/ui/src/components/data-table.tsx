@@ -26,8 +26,6 @@ export type DataTableProps<TData> = {
   loading?: boolean;
   empty?: EmptyStateProps;
   labels?: DataTableLabels;
-  /** Replaces the page pager, e.g. a "Load more" button for cursor-paged lists (pass page=1, pageSize=rows.length, total=rows.length). */
-  footer?: React.ReactNode;
 };
 
 export type DataTableLabels = {
@@ -42,7 +40,7 @@ const defaultLabels: DataTableLabels = { previous: "Previous", next: "Next", out
 
 export function DataTable<TData>({
   caption, columns, rows, total, page, pageSize, onPageChange, sort, onSortChange, loading = false,
-  empty = { title: "Nothing here yet" }, labels = defaultLabels, footer,
+  empty = { title: "Nothing here yet" }, labels = defaultLabels,
 }: DataTableProps<TData>) {
   const table = useReactTable({
     data: rows,
@@ -119,9 +117,6 @@ export function DataTable<TData>({
           )}
         </tbody>
       </table>
-      {footer !== undefined ? (
-        footer && <div className="flex items-center justify-between border-t border-border px-3 py-2 text-text-muted">{footer}</div>
-      ) : (
       <div className="flex items-center justify-between border-t border-border px-3 py-2 text-text-muted">
         <span aria-live="polite">{labels.range(from, to, total)}</span>
         <div className="flex gap-2">
@@ -129,7 +124,6 @@ export function DataTable<TData>({
           <Button variant="secondary" size="sm" disabled={page >= lastPage || loading} onClick={() => onPageChange(page + 1)}>{labels.next}</Button>
         </div>
       </div>
-      )}
     </div>
   );
 }
