@@ -40,7 +40,7 @@ test("company record: edit, people, archive, activity", async ({ page }) => {
   await page.goBack();
 
   // Archive and restore.
-  await page.getByRole("button", { name: "Archive" }).click();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
   await expect(page.getByText("Archived", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Restore" }).click();
   await expect(page.getByText("Archived", { exact: true })).toBeHidden();

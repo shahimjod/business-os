@@ -84,7 +84,8 @@ export function TaskDialog(props: {
                   aria-label={t("crm.task.field.owner")}
                   options={props.members.map((m) => ({ value: m.id, label: m.name }))}
                   value={ownerId}
-                  onValueChange={setOwnerId}
+                  // Edit: not clearable (an empty picker would read "Me" but leave the assignee unchanged).
+                  onValueChange={(v) => (task ? v && setOwnerId(v) : setOwnerId(v))}
                   placeholder={t("directory.filter.owner.me")}
                 />
               )}

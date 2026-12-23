@@ -35,7 +35,10 @@ export default async function PersonPage({ params }: PageProps<"/directory/peopl
     orNull(loadMemberOptions(ctx)),
     person.companyId && can("directory.company.read") ? orNull(getCompany(ctx, { id: person.companyId })) : null,
     orNull(getRecordTimeline(ctx, { entityType: "person", entityId: id })),
-    orNull(getRecordActivities(ctx, subject)),
+    getRecordActivities(ctx, subject).catch((e: unknown) => {
+      if (e instanceof NotFoundError) return null;
+      throw e;
+    }),
   ]);
   const owners = memberOptions ?? [];
   const ownerName = memberNameMap(owners).get(person.ownerId) ?? null;
