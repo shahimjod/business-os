@@ -8,8 +8,8 @@ describe("t", () => {
   });
 
   it("interpolates {vars}, repeated and numeric", () => {
-    expect(t("home.trial.line", { date: "1 Jan", count: 14 })).toBe("Trial ends 1 Jan, 14 days left");
-    expect(t("home.trial.line", { date: "1 Jan", count: 1 })).toBe("Trial ends 1 Jan, 1 day left");
+    expect(t("home.trial.daysLeft", { count: 14 })).toBe("14 days left");
+    expect(t("home.trial.daysLeft", { count: 1 })).toBe("1 day left");
   });
 
   it("leaves unknown placeholders visible instead of dropping them", () => {

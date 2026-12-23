@@ -9,14 +9,6 @@ import { auth } from "./auth";
 
 const peers = alias(teamMembers, "peers");
 
-/** Tenant ids where the user has an active membership (SECURITY DEFINER lookup, no tenant context needed). */
-export async function getActiveTenantIds(userId: string): Promise<string[]> {
-  const r = await withoutTenant((tx) =>
-    tx.execute<{ tenant_id: string }>(sql`select tenant_id from user_memberships(${userId})`),
-  );
-  return r.rows.map((m) => m.tenant_id);
-}
-
 /** Session -> tenant -> grants + team user ids. Redirects to /login without a session. Memoized per request. */
 export const getRequestContext = cache(async (): Promise<RequestContext> => {
   const h = await headers();
@@ -25,7 +17,9 @@ export const getRequestContext = cache(async (): Promise<RequestContext> => {
   const userId = s.user.id;
 
   // Cross-tenant lookup goes through the SECURITY DEFINER function, never owner credentials.
-  const active = await getActiveTenantIds(userId);
+  const active = await withoutTenant((tx) =>
+    tx.execute<{ tenant_id: string }>(sql`select tenant_id from user_memberships(${userId})`),
+  ).then((r) => r.rows.map((m) => m.tenant_id));
 
   // A stored tenant is honored only while the membership is still active.
   let tenantId = s.session.activeTenantId as string | null | undefined;

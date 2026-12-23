@@ -1,11 +1,6 @@
-import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { workerDb } from "@orbit/db";
-import { loadWorkerEnv } from "./env";
 import { dispatchBatch } from "./outbox-dispatcher";
-
-// Local dev reads the root .env (allow-listed keys only); in Docker the env comes from the container and no file exists.
-loadWorkerEnv(fileURLToPath(new URL("../../../.env", import.meta.url)));
 
 const url = process.env.DATABASE_URL_WORKER;
 if (!url) throw new Error("DATABASE_URL_WORKER not set");

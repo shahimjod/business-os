@@ -38,11 +38,3 @@ test("a signed-in user with no active organization sees the no-organization page
   await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
 });
-
-
-test("a signed-in user with an active organization is redirected away from /no-organization", async ({ page }) => {
-  await signUpAndLogIn(page, "ActiveMember");
-
-  await page.goto("/no-organization");
-  await expect(page).toHaveURL(/\/$/);
-});

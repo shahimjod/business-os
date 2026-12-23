@@ -20,8 +20,6 @@ export { defaultRoleGrants } from "./rbac/default-roles";
 export { defineMutation, defineQuery } from "./kernel/mutation";
 export { writeAudit, type AuditEntry } from "./kernel/audit";
 export { emitEvent } from "./kernel/outbox";
-export { changedFields, readAuditTimeline, type Timeline, type TimelineItem } from "./kernel/audit-timeline";
 export type { RequestContext } from "./kernel/context";
 export { ForbiddenError, NotFoundError, ValidationError, ConflictError } from "./kernel/errors";
 export { t, en, type MessageKey } from "./i18n/t";
-export * from "./contact";

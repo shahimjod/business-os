@@ -47,6 +47,7 @@ test("owner invites a member; the member joins via the emailed link; last owner 
   await expect(b).toHaveURL(/\/invite\//);
   await b.getByRole("button", { name: "Accept invitation" }).click();
   await expect(b).toHaveURL(/\/$/);
+  await expect(b.getByRole("main")).toContainText(owner.orgName);
   await expect(b.getByRole("button", { name: `Organization: ${owner.orgName}` })).toBeVisible();
 
   // B is a Member: no invite button, no invite palette command.
