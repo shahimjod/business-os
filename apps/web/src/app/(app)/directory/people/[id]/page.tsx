@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { NotFoundError } from "@orbit/core";
+import { can as scopeOf, NotFoundError } from "@orbit/core";
 import { t } from "@orbit/core/i18n";
+import { getRecordActivities } from "@orbit/module-crm/service";
 import { getCompany, getPerson } from "@orbit/module-directory/service";
 import { getRecordTimeline } from "@orbit/module-directory/timeline";
 import { Avatar, AvatarFallback, Badge, EmptyState, focusRing } from "@orbit/ui";
@@ -12,6 +13,8 @@ import { loadMemberOptions } from "@/lib/directory";
 import { guardPage } from "@/lib/settings-guard";
 import { ArchiveButton, PersonDetails } from "./person-view";
 import { RecordActivity } from "@/components/module/record-activity";
+import { RecordNotes } from "@/components/crm/record-notes";
+import { RecordTasks } from "@/components/crm/record-tasks";
 
 export const instant = false;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,10 +30,15 @@ export default async function PersonPage({ params }: PageProps<"/directory/peopl
     throw e;
   });
   // Independent reads run together. Without org.member.read the owner list is empty; the page still renders.
-  const [memberOptions, company, timeline] = await Promise.all([
+  const subject = { subjectType: "person", subjectId: id } as const;
+  const [memberOptions, company, timeline, acts] = await Promise.all([
     orNull(loadMemberOptions(ctx)),
     person.companyId && can("directory.company.read") ? orNull(getCompany(ctx, { id: person.companyId })) : null,
     orNull(getRecordTimeline(ctx, { entityType: "person", entityId: id })),
+    getRecordActivities(ctx, subject).catch((e: unknown) => {
+      if (e instanceof NotFoundError) return null;
+      throw e;
+    }),
   ]);
   const owners = memberOptions ?? [];
   const ownerName = memberNameMap(owners).get(person.ownerId) ?? null;
@@ -38,6 +46,7 @@ export default async function PersonPage({ params }: PageProps<"/directory/peopl
   const name = [person.firstName, person.lastName].filter(Boolean).join(" ");
   const archived = !!person.archivedAt;
   const canEdit = can("directory.person.update") && !archived;
+  const taskScope = scopeOf(ctx.grants, "crm.task.create");
   const companyHref = person.companyId ? `/directory/companies/${person.companyId}` : null;
 
   return (
@@ -100,6 +109,37 @@ export default async function PersonPage({ params }: PageProps<"/directory/peopl
             </div>
           ),
         },
+        ...(acts?.tasks
+          ? [
+              {
+                id: "tasks",
+                label: t("module.section.tasks"),
+                count: acts.tasks.openCount,
+                content: (
+                  <RecordTasks
+                    subject={subject}
+                    tasks={acts.tasks.items}
+                    openCount={acts.tasks.openCount}
+                    canCreate={can("crm.task.create")}
+                    canAssign={(taskScope === "all" || taskScope === "team") && owners.length > 0}
+                    members={owners}
+                    archived={archived}
+                    today={acts.today}
+                  />
+                ),
+              },
+            ]
+          : []),
+        ...(acts?.notes
+          ? [
+              {
+                id: "notes",
+                label: t("module.section.notes"),
+                count: acts.notes.count,
+                content: <RecordNotes subject={subject} notes={acts.notes.items} count={acts.notes.count} canCreate={can("crm.note.create")} archived={archived} />,
+              },
+            ]
+          : []),
       ]}
      activity={timeline ? <RecordActivity items={timeline.items} entity="person" /> : undefined}
     />

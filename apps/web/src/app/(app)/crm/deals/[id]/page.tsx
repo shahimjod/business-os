@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ForbiddenError, NotFoundError, ValidationError } from "@orbit/core";
+import { can as scopeOf, ForbiddenError, NotFoundError, ValidationError } from "@orbit/core";
 import { t, type MessageKey } from "@orbit/core/i18n";
-import { getDeal } from "@orbit/module-crm/service";
+import { getDeal, getRecordActivities } from "@orbit/module-crm/service";
 import { getDealTimeline } from "@orbit/module-crm/timeline";
 import { Avatar, AvatarFallback, Badge, focusRing } from "@orbit/ui";
 import { formatAmount } from "@/components/crm/money";
+import { RecordNotes } from "@/components/crm/record-notes";
+import { RecordTasks } from "@/components/crm/record-tasks";
 import { memberNameMap } from "@/components/directory/members";
 import { RecordActivity } from "@/components/module/record-activity";
 import { ModuleRecordPage } from "@/components/module/record-page";
@@ -26,15 +28,21 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
     if (e instanceof NotFoundError || e instanceof ValidationError) notFound();
     throw e;
   });
-  const [members, currencies, timeline] = await Promise.all([
+  const subject = { subjectType: "deal", subjectId: id } as const;
+  const [members, currencies, timeline, acts] = await Promise.all([
     loadMemberOptions(ctx).catch(() => []),
     loadCurrencies(ctx),
     getDealTimeline(ctx, { dealId: id }).catch((e: unknown) => {
       if (e instanceof ForbiddenError || e instanceof NotFoundError) return { items: [] };
       throw e;
     }),
+    getRecordActivities(ctx, subject).catch((e: unknown) => {
+      if (e instanceof NotFoundError) return null;
+      throw e;
+    }),
   ]);
   const archived = !!deal.archivedAt;
+  const taskScope = scopeOf(ctx.grants, "crm.task.create");
   const ownerName = memberNameMap(members).get(deal.ownerId) ?? null;
   // The deal's own stage may be archived: keep it selectable so the select shows it.
   const stages = deal.pipeline.stages.some((s) => s.id === deal.stageId) ? deal.pipeline.stages : [deal.stage, ...deal.pipeline.stages];
@@ -124,6 +132,37 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
             </div>
           ),
         },
+        ...(acts?.tasks
+          ? [
+              {
+                id: "tasks",
+                label: t("module.section.tasks"),
+                count: acts.tasks.openCount,
+                content: (
+                  <RecordTasks
+                    subject={subject}
+                    tasks={acts.tasks.items}
+                    openCount={acts.tasks.openCount}
+                    canCreate={can("crm.task.create")}
+                    canAssign={(taskScope === "all" || taskScope === "team") && members.length > 0}
+                    members={members}
+                    archived={archived}
+                    today={acts.today}
+                  />
+                ),
+              },
+            ]
+          : []),
+        ...(acts?.notes
+          ? [
+              {
+                id: "notes",
+                label: t("module.section.notes"),
+                count: acts.notes.count,
+                content: <RecordNotes subject={subject} notes={acts.notes.items} count={acts.notes.count} canCreate={can("crm.note.create")} archived={archived} />,
+              },
+            ]
+          : []),
       ]}
       activity={<RecordActivity items={timeline.items} entity="deal" />}
     />

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { can as scopeOf, ForbiddenError, NotFoundError, ValidationError } from "@orbit/core";
 import { t } from "@orbit/core/i18n";
+import { getRecordActivities } from "@orbit/module-crm/service";
 import { getCompany, listPeople } from "@orbit/module-directory/service";
 import { getRecordTimeline } from "@orbit/module-directory/timeline";
 import { Avatar, AvatarFallback, Badge, focusRing } from "@orbit/ui";
@@ -14,6 +15,8 @@ import { CompanyDetails } from "./company-details";
 import { ArchiveButton } from "./company-actions";
 import { formFromRow } from "./company-form";
 import { RecordActivity } from "@/components/module/record-activity";
+import { RecordNotes } from "@/components/crm/record-notes";
+import { RecordTasks } from "@/components/crm/record-tasks";
 export const instant = false;
 
 const initials = (name: string) =>
@@ -34,17 +37,23 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   });
 
   // Independent reads run together. Owner names need org.member.read; without it the page renders with no owner list.
-  const [ownerOptions, peopleShown, timeline] = await Promise.all([
+  const subject = { subjectType: "company", subjectId: id } as const;
+  const [ownerOptions, peopleShown, timeline, acts] = await Promise.all([
     loadMemberOptions(ctx).catch(() => []),
     company.peopleCount === null ? [] : listPeople(ctx, { company: id, limit: 5 }).then((r) => r.items),
     getRecordTimeline(ctx, { entityType: "company", entityId: id }).catch((e: unknown) => {
       if (e instanceof ForbiddenError || e instanceof NotFoundError) return { items: [] };
       throw e;
     }),
+    getRecordActivities(ctx, subject).catch((e: unknown) => {
+      if (e instanceof NotFoundError) return null;
+      throw e;
+    }),
   ]);
   const ownerName = memberNameMap(ownerOptions).get(company.ownerId) ?? null;
   const archived = !!company.archivedAt;
   const updateScope = scopeOf(ctx.grants, "directory.company.update");
+  const taskScope = scopeOf(ctx.grants, "crm.task.create");
 
   return (
     <ModuleRecordPage
@@ -114,6 +123,37 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                 ),
               },
             ]),
+        ...(acts?.tasks
+          ? [
+              {
+                id: "tasks",
+                label: t("module.section.tasks"),
+                count: acts.tasks.openCount,
+                content: (
+                  <RecordTasks
+                    subject={subject}
+                    tasks={acts.tasks.items}
+                    openCount={acts.tasks.openCount}
+                    canCreate={can("crm.task.create")}
+                    canAssign={(taskScope === "all" || taskScope === "team") && ownerOptions.length > 0}
+                    members={ownerOptions}
+                    archived={archived}
+                    today={acts.today}
+                  />
+                ),
+              },
+            ]
+          : []),
+        ...(acts?.notes
+          ? [
+              {
+                id: "notes",
+                label: t("module.section.notes"),
+                count: acts.notes.count,
+                content: <RecordNotes subject={subject} notes={acts.notes.items} count={acts.notes.count} canCreate={can("crm.note.create")} archived={archived} />,
+              },
+            ]
+          : []),
       ]}
       activity={<RecordActivity items={timeline.items} entity="company" />}
     />
