@@ -7,7 +7,7 @@ import { createDeal } from "@orbit/module-crm/service";
 import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEALS } from "./deals-data";
-import { ARCHIVED_COMPANIES, ARCHIVED_PEOPLE, COMPANIES, DEMO_ORG, DEMO_USERS, PEOPLE_COUNT, personAt } from "./data";
+import { ARCHIVED_COMPANIES, ARCHIVED_PEOPLE, COMPANIES, DEMO_ORG, DEMO_TZ, DEMO_USERS, PEOPLE_COUNT, personAt } from "./data";
 import { assertDevOnly, seedDemo } from "./seed-demo";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
@@ -132,8 +132,8 @@ describe("demo seed", { timeout: 60_000 }, () => {
         const rows = (
           await tx.execute<{ kind: string; subject_type: string; owner_id: string; due_date: string | null; done: boolean; overdue: boolean; days: number | null }>(sql`
             select kind, subject_type, owner_id, due_date::text, completed_at is not null as done,
-              (completed_at is null and due_date < (now() at time zone 'America/New_York')::date) as overdue,
-              due_date - (now() at time zone 'America/New_York')::date as days
+              (completed_at is null and due_date < (now() at time zone ${DEMO_TZ})::date) as overdue,
+              due_date - (now() at time zone ${DEMO_TZ})::date as days
             from activities where archived_at is null`)
         ).rows;
         return rows;

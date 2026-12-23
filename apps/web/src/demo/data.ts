@@ -1,5 +1,6 @@
 // Deterministic demo content: fixed lists, no randomness, so every run (and every test) sees the same records.
 export const DEMO_ORG = "Northwind Traders";
+export const DEMO_TZ = "America/New_York";
 export const DEMO_USERS = [
   { key: "owner", name: "Olivia Owner", email: "demo-owner@orbit.local" },
   { key: "admin", name: "Adam Admin", email: "demo-admin@orbit.local" },

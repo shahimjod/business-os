@@ -21,6 +21,7 @@ import {
   ARCHIVED_PEOPLE,
   COMPANIES,
   DEMO_ORG,
+  DEMO_TZ,
   DEMO_USERS,
   EXTRA_CURRENCIES,
   PEOPLE_COUNT,
@@ -121,7 +122,7 @@ export async function seedDemo(owner: Db, opts: { password?: string; reset?: boo
     await acceptInvitation(ctx[u.key], { token: inv.token });
   }
 
-  await updateOrganization(ctx.owner, { timeZone: "America/New_York" });
+  await updateOrganization(ctx.owner, { timeZone: DEMO_TZ });
   for (const code of EXTRA_CURRENCIES) await setCurrencyEnabled(ctx.owner, { code, enabled: true });
   for (const t of TAX_RATES) await createTaxRate(ctx.owner, t);
   for (const t of TEAMS) {
@@ -179,7 +180,7 @@ export async function seedDemo(owner: Db, opts: { password?: string; reset?: boo
   }
 
   // Due dates follow the DB date in the tenant time zone (what the app calls "today"), not the app clock.
-  const today = (await withTenant(tenantId, (tx) => tx.execute<{ d: string }>(sql`select (now() at time zone 'America/New_York')::date::text as d`))).rows[0]!.d;
+  const today = (await withTenant(tenantId, (tx) => tx.execute<{ d: string }>(sql`select (now() at time zone ${DEMO_TZ})::date::text as d`))).rows[0]!.d;
   const dueOn = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
   const subjectId = (s: "company" | "person" | "deal", i: number) => (s === "company" ? companyIds : s === "person" ? peopleIds : dealIds)[i]!;
   for (const x of NOTES) await createNote(ctx[x.author], { subjectType: x.subject, subjectId: subjectId(x.subject, x.index), text: x.text });
