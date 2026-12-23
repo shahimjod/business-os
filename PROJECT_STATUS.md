@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-22 (CRM Deals T1–T8 and dashboard query; QA agent; widgets/import plan; P0 csv and B2-1 merged; CRM Deals T1–T9 and #86 merged)_
+_Last updated: 2026-12-23 (CRM Tasks and Notes merged except e2e; ⌘K record search merged; Friday demo plan)_
 
 **Current phase:** 1 — CRM (Directory done; CRM Deals T1–T9 merged; CRM widgets and CSV import/export plan approved). 0A done (`v0.1.0-phase0a`); 0B items run alongside
 **Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
@@ -52,7 +52,9 @@ _2026-12-19:_ pre-staging integration (`chore/pre-staging`: #3 rate limiting, #4
 - Decisions: Tasks/Notes stored in kernel `activities`; `crm.note.*`/`crm.task.*` permissions; dashboard activity count = notes + tasks (DECISIONS 2026-12-23).
 - Decision: org may write `owner_id` on companies/people/deals in `removeMember` (DECISIONS 2026-12-23).
 - Open for the user: billing provider; staging timing (manager summary). Who merged #88 into main from the Technical Lead account is unknown.
-- Next for the orchestrator: Friday demo plan `docs/superpowers/plans/2026-12-23-crm-friday-finish.md` (audience: manager; CRM only): Tasks/Notes T3 (#115) + T4, then W1, W2, T9, W3, T8; F1 ⌘K record search; CSV export/import after Ashiq #111/#79; F2 QA gate + demo script; freeze Fri 12:00.
+- Evening: #114 (Tasks/Notes i18n, nav, calendar helper), #115 (notes and tasks service), #116 (Friday plan), #117 (unified record timeline), #118 (⌘K record search), #119 (tasks calendar, Home card), #120 (int test flake), #121 (record Notes/Tasks sections), #122 (demo notes and tasks), #123 (My tasks list).
+- Next for the orchestrator: Friday demo plan `docs/superpowers/plans/2026-12-23-crm-friday-finish.md`: T8 e2e (running); CSV export/import after Ashiq #111/#109/#79; F2 QA gate + demo script (Thursday evening); freeze Fri 12:00. A pre-T9 dev tenant needs `pnpm db:seed:demo -- --reset`.
+- Open for the Technical Lead: should reassigning a task need `crm.task.create` team/all scope (today `crm.task.update` scope decides; same result for default roles)? Default: defer to after Friday.
 - Waiting on juniors: Hinan #75 (e2e for /crm) and #37; Ashiq #109 and #111 fixes, then #79; Razeen #17 → #36.
 
 ## Resume checkpoint — 2026-12-22

@@ -7,7 +7,7 @@ import { createDeal } from "@orbit/module-crm/service";
 import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEALS } from "./deals-data";
-import { ARCHIVED_COMPANIES, ARCHIVED_PEOPLE, COMPANIES, DEMO_ORG, DEMO_USERS, PEOPLE_COUNT, personAt } from "./data";
+import { ARCHIVED_COMPANIES, ARCHIVED_PEOPLE, COMPANIES, DEMO_ORG, DEMO_TZ, DEMO_USERS, PEOPLE_COUNT, personAt } from "./data";
 import { assertDevOnly, seedDemo } from "./seed-demo";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
@@ -123,6 +123,36 @@ describe("demo seed", { timeout: 60_000 }, () => {
       expect(all.every((d) => demoUserIds.has(d.ownerId))).toBe(true);
       expect(new Set(all.map((d) => d.ownerId)).size).toBe(3);
     });
+  });
+
+  it("creates notes and tasks on every subject type; a re-run keeps the counts", async () => {
+    const t = (await demoTenant())!;
+    const read = () =>
+      withTenant(t.id, async (tx) => {
+        const rows = (
+          await tx.execute<{ kind: string; subject_type: string; owner_id: string; due_date: string | null; done: boolean; overdue: boolean; days: number | null }>(sql`
+            select kind, subject_type, owner_id, due_date::text, completed_at is not null as done,
+              (completed_at is null and due_date < (now() at time zone ${DEMO_TZ})::date) as overdue,
+              due_date - (now() at time zone ${DEMO_TZ})::date as days
+            from activities where archived_at is null`)
+        ).rows;
+        return rows;
+      });
+    const rows = await read();
+    const notes = rows.filter((r) => r.kind === "note");
+    const tasks = rows.filter((r) => r.kind === "task");
+    expect(notes).toHaveLength(30);
+    expect(tasks).toHaveLength(24);
+    for (const kind of [notes, tasks]) {
+      expect(new Set(kind.map((r) => r.subject_type))).toEqual(new Set(["company", "person", "deal"]));
+      expect(new Set(kind.map((r) => r.owner_id)).size).toBe(3);
+    }
+    expect(tasks.filter((r) => r.done)).toHaveLength(8);
+    expect(tasks.filter((r) => r.overdue)).toHaveLength(4);
+    expect(tasks.every((r) => r.days! >= -10 && r.days! <= 30)).toBe(true);
+
+    expect((await seedDemo(owner, { password: PW })).created).toBe(false);
+    expect(await read()).toHaveLength(rows.length);
   });
 
   it("is a no-op the second time", async () => {

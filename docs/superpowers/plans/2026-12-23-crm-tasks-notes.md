@@ -182,7 +182,7 @@ reassigned: { companies: number; people: number; deals: number; activities: numb
 ```
 `removeMember` reassigns every `activities` row with `owner_id = removed` (archived included), auditing each as `${row.kind}.owner_changed` with `entityType: row.kind`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `activities-foundation.int.test.ts`:
     - `orbit_app cannot delete activities` (`42501`);
     - `orbit_worker cannot write activities` (`42501` on insert);
@@ -193,11 +193,11 @@ reassigned: { companies: number; people: number; deals: number; activities: numb
   - `grants-backfill.int.test.ts`: delete a tenant's member/viewer `crm.note.*`/`crm.task.*` grants, run the 0020 block as owner; the 8 member and 2 viewer grants are back.
   - `rls.int.test.ts`: generated isolation test green with the new factory.
   - `members.int.test.ts`: `removeMember reassigns notes and tasks (archived included) with one <kind>.owner_changed audit row each`; guard list updated.
-- [ ] **Step 2: Run** `pnpm vitest run --project int packages/modules/crm/test/activities-foundation packages/modules/crm/test/grants-backfill packages/core/test/rls.int.test.ts packages/modules/org`. Expected: FAIL.
-- [ ] **Step 3: Implement** schema → generate → hand-edit tail → `pnpm db:migrate` → permissions → events → placeholders → org change.
-- [ ] **Step 4: Run** the int tests above and `pnpm vitest run --project unit packages/core`. Expected: PASS.
-- [ ] **Step 5: Run** `pnpm lint && pnpm typecheck`. Expected: PASS.
-- [ ] **Step 6: Commit** `feat(crm): activities columns for notes and tasks (0020), crm.note/task permissions, removeMember reassigns activities`. Request **security review**.
+- [x] **Step 2: Run** `pnpm vitest run --project int packages/modules/crm/test/activities-foundation packages/modules/crm/test/grants-backfill packages/core/test/rls.int.test.ts packages/modules/org`. Expected: FAIL.
+- [x] **Step 3: Implement** schema → generate → hand-edit tail → `pnpm db:migrate` → permissions → events → placeholders → org change.
+- [x] **Step 4: Run** the int tests above and `pnpm vitest run --project unit packages/core`. Expected: PASS.
+- [x] **Step 5: Run** `pnpm lint && pnpm typecheck`. Expected: PASS.
+- [x] **Step 6: Commit** `feat(crm): activities columns for notes and tasks (0020), crm.note/task permissions, removeMember reassigns activities`. Request **security review**.
 
 ---
 
@@ -227,11 +227,11 @@ reassigned: { companies: number; people: number; deals: number; activities: numb
   - errors: `errors.activity_archived`;
   - dashboard (Q6; keys stay, values change): `crm.dashboard.activity` → "Activity, last 8 weeks"; `crm.dashboard.activity.caption` → "Notes and tasks per week"; `crm.dashboard.activity.total` → `{ one: "{count} activity", other: "{count} activities" }`.
 
-- [ ] **Step 1: Write the failing tests** in `nav-registry.test.ts`: `Tasks is visible with crm.task.read`; `Tasks is hidden without it`; `currentLink is "parent" on /crm/tasks/calendar`.
-- [ ] **Step 2: Run** `pnpm vitest run --project unit apps/web/src/components/shell`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** the unit tests and `pnpm --filter @orbit/web typecheck`. Expected: PASS. (The nav link 404s until W3; merge T2 before or with wave 3.)
-- [ ] **Step 5: Commit** `feat(web): Tasks nav item, task tabs and i18n keys`.
+- [x] **Step 1: Write the failing tests** in `nav-registry.test.ts`: `Tasks is visible with crm.task.read`; `Tasks is hidden without it`; `currentLink is "parent" on /crm/tasks/calendar`.
+- [x] **Step 2: Run** `pnpm vitest run --project unit apps/web/src/components/shell`. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run** the unit tests and `pnpm --filter @orbit/web typecheck`. Expected: PASS. (The nav link 404s until W3; merge T2 before or with wave 3.)
+- [x] **Step 5: Commit** `feat(web): Tasks nav item, task tabs and i18n keys`.
 
 ---
 
@@ -252,7 +252,7 @@ export function addDays(day: string, n: number): string;
 export function gridRange(month: string): { from: string; to: string };    // first and last cell (42 days)
 ```
 
-- [ ] **Step 1: Write the failing tests** in `calendar.test.ts`:
+- [x] **Step 1: Write the failing tests** in `calendar.test.ts`:
   - `monthGrid("2026-12")[0][0]` is `"2026-11-30"`; the last cell is `"2027-01-10"`;
   - `monthGrid("2027-02")` has 6 rows, contains `"2027-02-28"`, not `"2027-02-29"`; `monthGrid("2028-02")` contains `"2028-02-29"`;
   - `weekDays("2026-12-23")` is `"2026-12-21"` … `"2026-12-27"`; `weekDays("2026-12-21")[0]` is `"2026-12-21"`;
@@ -260,10 +260,10 @@ export function gridRange(month: string): { from: string; to: string };    // fi
   - `addDays("2026-03-28", 2)` is `"2026-03-30"` (across the EU DST change);
   - `parseMonth("2026-13", "2026-12-23")` and `parseMonth("x", "2026-12-23")` give `"2026-12"`; `parseDay("2026-02-30", "2026-12-23")` gives `"2026-12-23"`;
   - `gridRange("2026-12")` is `{ from: "2026-11-30", to: "2027-01-10" }`.
-- [ ] **Step 2: Run** `pnpm vitest run --project unit apps/web/src/components/crm/calendar`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** the tests and `pnpm --filter @orbit/web typecheck`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(web): calendar date helper for the tasks calendar`.
+- [x] **Step 2: Run** `pnpm vitest run --project unit apps/web/src/components/crm/calendar`. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run** the tests and `pnpm --filter @orbit/web typecheck`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(web): calendar date helper for the tasks calendar`.
 
 ---
 
@@ -339,7 +339,7 @@ export const getRecordActivities: (ctx, input: SubjectRef) => Promise<{
 - **canChange / canArchive:** active, and the kind's update/archive scope covers `owner_id` (Directory rule, `directory/src/service.ts:146-148`).
 - **Completion:** `done: true` sets `completed_at = now()`, audit `task.completed`, event `crm.task.completed`; `done: false` clears it, `task.reopened`, `crm.task.reopened`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `activity-schemas.test.ts` (unit): `noteText` rejects `""`, `"   "` and 10,001 chars, accepts 10,000; `dueDate` rejects `"2026-02-30"`, `"1999-12-31"`, `"2101-01-01"`, `"2026-12-23T00:00:00Z"`; `taskCalendarInput` rejects `to < from` and a 43-day span.
   - `notes.int.test.ts`:
     - `createNote on a company, a person and a deal writes one note.created audit row and one crm.note.created event each`;
@@ -365,10 +365,10 @@ export const getRecordActivities: (ctx, input: SubjectRef) => Promise<{
     - `a task whose subject the caller cannot read is dropped from listTasks and getTaskCalendar` (Review Focus 1);
     - `getTaskCalendar returns tasks in range only, archived excluded, truncated at 500`;
     - `garbage cursor is ValidationError on cursor`.
-- [ ] **Step 2: Run** `pnpm vitest run --project int packages/modules/crm` and `pnpm vitest run --project unit packages/modules/crm`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** the same commands and `pnpm lint && pnpm typecheck`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(crm): notes and tasks service on activities: record sections, my tasks, calendar query`. Request **security review**.
+- [x] **Step 2: Run** `pnpm vitest run --project int packages/modules/crm` and `pnpm vitest run --project unit packages/modules/crm`. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run** the same commands and `pnpm lint && pnpm typecheck`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(crm): notes and tasks service on activities: record sections, my tasks, calendar query`. Request **security review**.
 
 ---
 
@@ -411,7 +411,7 @@ export async function readRecordTimeline(tx: AppTx, ctx: RequestContext,
 
 **Dashboard (Q6).** Replace step 7 with a count over `activities a join deals on deals.id = a.subject_id and a.subject_type = 'deal'` where `${where}` (pipeline + `visibleDeals`), `a.archived_at is null`, the kind read predicate and `a.created_at` in the 8-week window, grouped by `date_trunc('week', a.created_at at time zone tz)`. `WeekSlice` and `CrmDashboard` are unchanged, so the `/crm` page needs no code change.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `record-timeline.int.test.ts`:
     - `merges audit and activity rows newest first`;
     - `pages across both sources without gaps or repeats` (12 audit + 13 activity rows, pages of 20 and 5, four rows sharing one `created_at`; Review Focus 4);
@@ -421,10 +421,10 @@ export async function readRecordTimeline(tx: AppTx, ctx: RequestContext,
     - `activity items carry text, title, dueDate, completedAt, ownerName and never before/after, even with org.audit.values`.
   - `packages/modules/directory/test/timeline.int.test.ts` and `packages/modules/crm/test/timeline.int.test.ts` stay green unchanged.
   - `dashboard.int.test.ts`: replace the :176 test with `activity counts notes and tasks on visible deals of the pipeline per week; excludes other pipelines, archived activities, company subjects and audit rows`; add `own-scope member counts only activities on own deals`.
-- [ ] **Step 2: Run** `pnpm vitest run --project int packages/core/test/record-timeline packages/modules/crm/test/dashboard packages/modules/crm/test/timeline packages/modules/directory/test/timeline`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** the same command and `pnpm lint && pnpm typecheck`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(core): record timeline merges audit_log and activities; CRM activity count from activities`. Request **security review**.
+- [x] **Step 2: Run** `pnpm vitest run --project int packages/core/test/record-timeline packages/modules/crm/test/dashboard packages/modules/crm/test/timeline packages/modules/directory/test/timeline`. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run** the same command and `pnpm lint && pnpm typecheck`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(core): record timeline merges audit_log and activities; CRM activity count from activities`. Request **security review**.
 
 ---
 
@@ -464,11 +464,11 @@ export function RecordTasks(props: { subject: SubjectRef; tasks: Task[]; openCou
 - After any action: `router.refresh()` (pattern: `apps/web/src/app/(app)/crm/deals/[id]/deal-actions.tsx:30`); errors toast via `runAction`.
 - `RecordActivity`: an activity item renders `timeline.note.added` + the text clamped to 4 lines, or `timeline.task.added` + title + `timeline.task.due` + a done badge. Audit items render as today.
 
-- [ ] **Step 1: Write the failing tests** in `record-activity.test.ts`: `renders a note item's text as plain text` (`"<b>x</b>"` appears literally); `renders a task item with due date and done state`; `audit items render unchanged`.
-- [ ] **Step 2: Run** `pnpm vitest run --project unit apps/web/src/components/module`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** the unit tests and `pnpm --filter @orbit/web typecheck`; manual smoke with `pnpm dev` (add/edit/archive a note on a company; add/complete a task on a deal; check the timeline). Expected: PASS.
-- [ ] **Step 5: Commit** `feat(web): notes and tasks sections on company, person and deal pages; unified timeline`.
+- [x] **Step 1: Write the failing tests** in `record-activity.test.ts`: `renders a note item's text as plain text` (`"<b>x</b>"` appears literally); `renders a task item with due date and done state`; `audit items render unchanged`.
+- [x] **Step 2: Run** `pnpm vitest run --project unit apps/web/src/components/module`. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run** the unit tests and `pnpm --filter @orbit/web typecheck`; manual smoke with `pnpm dev` (add/edit/archive a note on a company; add/complete a task on a deal; check the timeline). Expected: PASS.
+- [x] **Step 5: Commit** `feat(web): notes and tasks sections on company, person and deal pages; unified timeline`.
 
 ---
 
@@ -492,10 +492,10 @@ export function RecordTasks(props: { subject: SubjectRef; tasks: Task[]; openCou
 - `truncated` → a notice (`crm.calendar.truncated`) with a link to the list.
 - Home card (module-pages spec §5.3 item 4): add `listTasks(ctx, { owner: "me", status: "open", limit: 5 })` to the `Promise.all` (`page.tsx:18-23`); on `ForbiddenError` the card is hidden. Up to 5 rows (title link, related name, due date, "Overdue"), `home.tasks.empty` when none, `home.tasks.viewAll` → `/crm/tasks`.
 
-- [ ] **Step 1: Test.** Server components have no unit seam; T8 asserts the calendar and the Home card with axe. `apps/web/e2e/shell.spec.ts` (Home axe) must stay green.
-- [ ] **Step 2: Implement.**
-- [ ] **Step 3: Run** `pnpm --filter @orbit/web typecheck`; manual smoke: month and week navigation by keyboard only, 200% zoom, dark theme. Expected: PASS.
-- [ ] **Step 4: Commit** `feat(web): tasks calendar (month, week) and My open tasks on Home`.
+- [x] **Step 1: Test.** Server components have no unit seam; T8 asserts the calendar and the Home card with axe. `apps/web/e2e/shell.spec.ts` (Home axe) must stay green.
+- [x] **Step 2: Implement.**
+- [x] **Step 3: Run** `pnpm --filter @orbit/web typecheck`; manual smoke: month and week navigation by keyboard only, 200% zoom, dark theme. Expected: PASS.
+- [x] **Step 4: Commit** `feat(web): tasks calendar (month, week) and My open tasks on Home`.
 
 ---
 
@@ -516,11 +516,11 @@ export function toTaskSearchParams(v: ReturnType<typeof parseTaskView>): string;
 
 **Behaviour:** `ModuleListPage` titled `crm.tasks` with `TaskTabs active="list"`; filters Owner (me/team/any, limited by scope as `directory/people/page.tsx` does), Status, Due; columns: done checkbox, Title, Due (overdue text + tone), Related (link to the subject record), Assignee, Created; row menu Edit (dialog) / Archive when allowed; "Load more" (keyset); empty states `crm.tasks.empty` / `crm.tasks.noMatch`; no bulk selection. The checkbox calls `setTaskDoneAction`, then `router.refresh()`.
 
-- [ ] **Step 1: Write the failing tests** in `task-view.test.ts`: defaults are `{ owner: "me", status: "open", due: "any" }`; `owner=bogus` falls back to `"me"`; `toTaskSearchParams(parseTaskView(x))` round-trips and omits defaults.
-- [ ] **Step 2: Run** `pnpm vitest run --project unit apps/web/src/components/crm/task-view`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** the tests and `pnpm --filter @orbit/web typecheck`; manual smoke. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(web): My tasks list with filters and completion`.
+- [x] **Step 1: Write the failing tests** in `task-view.test.ts`: defaults are `{ owner: "me", status: "open", due: "any" }`; `owner=bogus` falls back to `"me"`; `toTaskSearchParams(parseTaskView(x))` round-trips and omits defaults.
+- [x] **Step 2: Run** `pnpm vitest run --project unit apps/web/src/components/crm/task-view`. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run** the tests and `pnpm --filter @orbit/web typecheck`; manual smoke. Expected: PASS.
+- [x] **Step 5: Commit** `feat(web): My tasks list with filters and completion`.
 
 ---
 
@@ -553,11 +553,11 @@ export function toTaskSearchParams(v: ReturnType<typeof parseTaskView>): string;
 
 **Rules:** use the CRM service (`createNote`, `createTask`, `setTaskDone`), as the Deals seed uses `createDeal` (`apps/web/src/demo/seed-demo.ts:17`). About 30 notes and 24 tasks across seeded companies, people and deals; owners spread over the demo members; due dates from today − 10 to today + 30 relative to the DB date (so the calendar always has content); 8 completed, 4 overdue. Idempotent like the existing seed.
 
-- [ ] **Step 1: Write the failing test** `demo seed creates notes and tasks on every subject type; a re-run keeps the counts`.
-- [ ] **Step 2: Run** the demo-seed int test. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run.** Expected: PASS. Seed dev and check the calendar and the CRM Overview activity widget by eye.
-- [ ] **Step 5: Commit** `feat(web): demo seed notes and tasks`.
+- [x] **Step 1: Write the failing test** `demo seed creates notes and tasks on every subject type; a re-run keeps the counts`.
+- [x] **Step 2: Run** the demo-seed int test. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run.** Expected: PASS. Seed dev and check the calendar and the CRM Overview activity widget by eye.
+- [x] **Step 5: Commit** `feat(web): demo seed notes and tasks`.
 
 ---
 
