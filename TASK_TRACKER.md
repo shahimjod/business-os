@@ -29,6 +29,18 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | — | Pre-merge fixes (sec I-1, quality I-1, sec M-1 migration 0010, quality M-1/M-2) | done | F (`fix/phase0a-premerge`) | engineer (opus) | security-reviewer (approved, 3 Minor → #3, #4) | f17166f, c0a5f96, 7abc869, d355266, merge d700a69 | final review |
 | — | Merge to main | done | — | — | Technical Lead (delegated) | PR #14 ee8ce79, tag v0.1.0-phase0a | all |
 
+## Current work (2026-12-23)
+
+Swarm wave from the 2026-12-22 repo audit: four lanes in parallel worktrees, each reviewed, merged one at a time.
+
+| Lane | Task | Owner | State | Notes |
+|---|---|---|---|---|
+| A | Removing a member reassigns their records | engineer (opus) | done | PR #101 merged: companies/people/deals `owner_id` → `reassignToUserId` inside `removeMember`; reassign target locked with the owners; one audit row per record via new kernel `auditMany` (1k-row chunks) + summary row; `for share` on `assertActiveMember` in crm/directory; guard test on `owner_id` tables. Security review: approve after 2 fix rounds. Boundary exception user-approved (DECISIONS 2026-12-23) |
+| B | Custom-field money uses core `formatMoney` | engineer (sonnet) | done | PR #100 merged: exact bigint formatting, amounts capped at the schema's 18 digits (review caught "$∞" for 309+ digits) |
+| C | Worker logs outbox events dropped after max attempts | engineer (sonnet) | done | PR #99 merged: one `console.error` without payload, `dispatchBatch` returns `dropped`. No index migration (needs approval) |
+| D | `@orbit/core/contact` subpath; directory schemas use core helpers | engineer (sonnet) | partly done | PR #98 merged: subpath + pin test. Schema switch held: core helpers accept `a..b@x.com` (no 254 cap) and IDN domains. Ashiq told on #76 |
+| — | Docs: #94 review fixes, spec drift report + manager summary | orchestrator | done | PRs #95, #97 (`docs/team-reports/2026-12-23_DRIFT_REPORT.md`, `…-drift-summary-for-manager.md`) |
+
 ## Current work (2026-12-22)
 
 Goal set by the Technical Lead: a pitchable app as soon as possible (partial is fine), without lowering the phase. Phase 1 (CRM) stays the target.
@@ -109,6 +121,8 @@ Follow-ups still open: Combobox server search (company picker capped at 100/20);
 
 ## Open questions for the user
 
+- IDN domains: should Directory accept international domains such as `münchen.de` (stored as punycode `xn--mnchen-3ya.de`)? Decide before the schemas switch to the core contact helpers (PR #98). Recommended: yes (spec §3 global from day one).
+- Billing provider (Stripe invite-only in India; Razorpay or Paddle) and when to bring up the free staging server: see the 2026-12-23 manager summary.
 - Member and Viewer roles currently get `org.audit.read` (full audit log incl. before/after values). Confirm, or restrict to Admin/Owner.
 - Duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm (UI will say "check your email").
 - Invitees must create their own organization at signup (they become Owner of an extra trial tenant). Proposed: 0B adds an invite-aware signup that skips org creation. Confirm.
@@ -160,6 +174,12 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 
 
 ## Deferred issues (minor; triaged in the final branch review)
+- Wave 2026-12-23:
+  - (a) #99 minors: the "dropped" log runs inside the transaction (a failed commit could log twice); no test that attempt 8→9 does not log.
+  - (b) #101: `updateDeal`/`setOwner` naming a member who is being removed can deadlock (40P01, one side aborts, no data damage); marked `shortcut:`, retry if it shows up in logs. A viewer can be chosen as reassign target (can read, cannot edit).
+  - (c) Directory schemas switch to the core contact helpers after Ashiq's `fix/contact-helper-minors` (and the IDN decision); update `contact-schemas.test.ts` rows in the same change.
+  - (d) Drift report findings (spec vs code) not yet planned: Tasks/Notes + calendar, custom fields on deals, custom-field filters + GIN index, pipeline/stage settings UI, duplicate merge, ⌘K record search, public API.
+  - (e) Worktrees from this wave: `.claude/worktrees/agent-*` (lanes A–D) can be removed with the older list below; test DBs `orbit_test_reassign`, `orbit_test_outbox`, `orbit_test_contact`. Item (a) of the 2026-12-22 import follow-ups (batch audit writes) can now use `auditMany`.
 - Saved views (PR #61, security review minors): no admin moderation of shared views (a removed/demoted sharer's shared views stay visible and only the owner can rename/delete); shared view names can mimic built-in or colleagues' names; column choice is not saved into a view (spec §5.1 says it is) — stays per browser. Archived built-in uses `archived=true` (plan said `archived=1`; `parseView` accepts true/false).
 - CRM Deals / Directory import (deferred 2026-12-22): a DB trigger making `pipeline_stages.kind` immutable; locale-aware decimal-comma money parsing; a service-side `canArchive` flag for deals; B2-1's inline dedupe helpers to be replaced after B1-2 merges.
 - Directory import / export follow-ups (2026-12-22):

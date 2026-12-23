@@ -79,7 +79,7 @@ packages/
 docker-compose.yml     postgres(+pgvector), minio, mailpit, stripe-cli (optional)
 ```
 
-Module boundary rule (lint-enforced via eslint import rules): a module may import only `core`, `db`, `ui`, and other modules' `service.ts`/`events.ts`. Never another module's tables directly.
+Module boundary rule (lint-enforced via eslint import rules): a module may import only `core`, `db`, `ui`, and other modules' `service.ts`/`events.ts`. Never another module's tables directly. One recorded exception (2026-12-23, DECISIONS): org's `removeMember` reassigns `owner_id` on `companies`, `people` and `deals` directly, because those modules depend on org.
 
 ### 6.2 Request flow
 
