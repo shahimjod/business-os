@@ -54,8 +54,16 @@ export function fieldLabel(f: string, entity: ActivityEntity = "company"): strin
   return isKey(k) ? t(k) : t("directory.field.unknown");
 }
 
+const FALLBACK_ACTION = {
+  company: "directory.company.activity.other",
+  person: "directory.person.action.other",
+  deal: "crm.deal.activity.fallback",
+} as const satisfies Record<ActivityEntity, MessageKey>;
+
 /** "company.updated" -> "updated" sentence; unknown actions fall back instead of crashing. */
 export function describeAction(entity: ActivityEntity, action: string): string {
+  // Notes and tasks on the record timeline: generic sentence until W1 adds their own (else "note.created" reads as "created this record").
+  if (/^(note|task)\./.test(action)) return t(FALLBACK_ACTION[entity]);
   if (entity === "deal") {
     const k = `crm.deal.activity.${action.replace(/^deal\./, "")}`;
     return isKey(k) && k !== "crm.deal.activity.other" ? t(k) : t("crm.deal.activity.fallback");

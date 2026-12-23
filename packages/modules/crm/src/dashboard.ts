@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import { deals, pipelines, tenants } from "@orbit/db";
-import { defineQuery, NotFoundError } from "@orbit/core";
+import { activities, deals, pipelines, tenants } from "@orbit/db";
+import { activityReadFilter, defineQuery, NotFoundError } from "@orbit/core";
 import { z } from "zod";
 import type { MoneyTotal } from "./board";
 import { ensureDefaultPipeline, visibleDeals } from "./internal";
@@ -123,14 +123,15 @@ export const getCrmDashboard = defineQuery({
     }
     const byOwner = [...owners.values()].sort((a, b) => b.count - a.count || (a.ownerId < b.ownerId ? -1 : 1));
 
-    // 7. activity: deal audit rows of deals the caller can see (archived deals included: archiving is activity), last 8 weeks.
+    // 7. activity: non-archived notes and tasks the caller may read (kind + owner scope) on deals the caller can see in this
+    //    pipeline (archived deals included: the work happened), created in the last 8 tenant-local weeks.
     const weekRows = (
       await tx.execute<{ w: string; count: number }>(sql`
-        select to_char(date_trunc('week', a.created_at at time zone ${tz}::text), 'YYYY-MM-DD') as w, count(*)::int as count
-        from audit_log a
-        join ${deals} on ${deals.id} = a.entity_id
-        where a.tenant_id = ${ctx.tenantId} and a.entity_type = 'deal' and ${where}
-          and a.created_at >= (date_trunc('week', now() at time zone ${tz}::text) - interval '7 weeks') at time zone ${tz}::text
+        select to_char(date_trunc('week', ${activities.createdAt} at time zone ${tz}::text), 'YYYY-MM-DD') as w, count(*)::int as count
+        from ${activities}
+        join ${deals} on ${deals.id} = ${activities.subjectId} and ${activities.subjectType} = 'deal'
+        where ${activities.tenantId} = ${ctx.tenantId} and ${where} and ${activities.archivedAt} is null and ${activityReadFilter(ctx)}
+          and ${activities.createdAt} >= (date_trunc('week', now() at time zone ${tz}::text) - interval '7 weeks') at time zone ${tz}::text
         group by 1`)
     ).rows;
     const weeks: WeekSlice[] = weekKeys(clock.week, DASHBOARD_WEEKS).map((weekStart) => ({
