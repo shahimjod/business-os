@@ -121,7 +121,6 @@ Follow-ups still open: Combobox server search (company picker capped at 100/20);
 
 ## Open questions for the user
 
-- IDN domains: should Directory accept international domains such as `münchen.de` (stored as punycode `xn--mnchen-3ya.de`)? Decide before the schemas switch to the core contact helpers (PR #98). Recommended: yes (spec §3 global from day one).
 - Billing provider (Stripe invite-only in India; Razorpay or Paddle) and when to bring up the free staging server: see the 2026-12-23 manager summary.
 - Member and Viewer roles currently get `org.audit.read` (full audit log incl. before/after values). Confirm, or restrict to Admin/Owner.
 - Duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm (UI will say "check your email").
@@ -177,7 +176,7 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 - Wave 2026-12-23:
   - (a) #99 minors: the "dropped" log runs inside the transaction (a failed commit could log twice); no test that attempt 8→9 does not log.
   - (b) #101: `updateDeal`/`setOwner` naming a member who is being removed can deadlock (40P01, one side aborts, no data damage); marked `shortcut:`, retry if it shows up in logs. A viewer can be chosen as reassign target (can read, cannot edit).
-  - (c) Directory schemas switch to the core contact helpers after Ashiq's `fix/contact-helper-minors` (and the IDN decision); update `contact-schemas.test.ts` rows in the same change.
+  - (c) Directory schemas switch to the core contact helpers after Ashiq's `fix/contact-helper-minors` (IDN domains accepted as punycode, user 2026-12-23); update `contact-schemas.test.ts` rows in the same change.
   - (d) Drift report findings (spec vs code) not yet planned: Tasks/Notes + calendar, custom fields on deals, custom-field filters + GIN index, pipeline/stage settings UI, duplicate merge, ⌘K record search, public API.
   - (e) Worktrees from this wave: `.claude/worktrees/agent-*` (lanes A–D) can be removed with the older list below; test DBs `orbit_test_reassign`, `orbit_test_outbox`, `orbit_test_contact`. Item (a) of the 2026-12-22 import follow-ups (batch audit writes) can now use `auditMany`.
 - Saved views (PR #61, security review minors): no admin moderation of shared views (a removed/demoted sharer's shared views stay visible and only the owner can rename/delete); shared view names can mimic built-in or colleagues' names; column choice is not saved into a view (spec §5.1 says it is) — stays per browser. Archived built-in uses `archived=true` (plan said `archived=1`; `parseView` accepts true/false).
