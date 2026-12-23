@@ -39,7 +39,7 @@ export function CommandPalette({ open, onOpenChange, commands }: { open: boolean
             className="h-11 w-full border-b border-border bg-transparent px-4 pr-10 text-sm text-text outline-hidden placeholder:text-text-muted"
           />
           <Cmdk.List className="max-h-80 overflow-y-auto p-1">
-            {/* Server hits are forceMounted and not counted by cmdk, so hide its empty state while any exist. */}
+            {/* Server hits (groups and items) are forceMounted: cmdk would otherwise hide a group whose item values do not match the query. They are not counted, so hide its empty state while any exist. */}
             {hits.length === 0 && !loading && <Cmdk.Empty className="px-3 py-6 text-center text-sm text-text-muted">{t("palette.empty")}</Cmdk.Empty>}
             {commands.map((c) => (
               <Cmdk.Item
@@ -60,7 +60,7 @@ export function CommandPalette({ open, onOpenChange, commands }: { open: boolean
               const group = hits.filter((h) => h.kind === kind);
               if (group.length === 0) return null;
               return (
-                <Cmdk.Group key={kind} heading={t(heading)} className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-text-muted">
+                <Cmdk.Group key={kind} forceMount heading={t(heading)} className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-text-muted">
                   {group.map((h) => (
                     <Cmdk.Item
                       key={h.id}
