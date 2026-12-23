@@ -29,13 +29,13 @@ test("company record: edit, people, archive, activity", async ({ page }) => {
   await expect(page.getByRole("main")).toContainText("acme-e2e.com");
 
   // People card: add, then View all.
-  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add person" });
   await dialog.getByLabel("First name").fill("Ada");
   await dialog.getByLabel("Last name").fill("Lovelace");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("list", { name: "People at this company" })).toContainText("Ada Lovelace");
-  await page.getByRole("link", { name: "View all" }).click();
+  await page.getByRole("link", { name: "View all", exact: true }).click();
   await expect(page).toHaveURL(/\/directory\/people\?company=[0-9a-f-]{36}/);
   await page.goBack();
 

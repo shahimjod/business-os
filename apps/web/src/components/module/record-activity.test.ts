@@ -1,5 +1,49 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { describeAction, describeHomeActivity, fieldLabel, initials } from "./record-activity";
+import { describeAction, describeHomeActivity, fieldLabel, initials, RecordActivity, type ActivityEntity, type ActivityItem } from "./record-activity";
+
+const now = new Date("2026-12-23T12:00:00Z");
+const render = (items: ActivityItem[], entity: ActivityEntity = "company") => renderToStaticMarkup(createElement(RecordActivity, { items, entity, now }));
+const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+const activity = (over: Partial<NonNullable<ActivityItem["activity"]>> & { kind: "note" | "task" }): ActivityItem => ({
+  id: "a1",
+  source: "activity",
+  action: `${over.kind}.created`,
+  actorName: "Ada Lovelace",
+  createdAt: new Date("2026-12-23T11:00:00Z"),
+  changedFields: [],
+  activity: { text: null, title: null, dueDate: null, completedAt: null, ownerId: "u1", ownerName: "Ada Lovelace", ...over },
+});
+
+it("renders a note item's text as plain text", () => {
+  for (const entity of ["company", "person", "deal"] as const) {
+    const html = render([activity({ kind: "note", text: "<b>x</b>" })], entity);
+    expect(html).toContain("&lt;b&gt;x&lt;/b&gt;");
+    expect(html).not.toContain("<b>x</b>");
+    expect(text(html)).toContain("Ada Lovelace added a note");
+    expect(html).toContain("line-clamp-4");
+  }
+});
+
+it("renders a task item with due date and done state", () => {
+  const open = text(render([activity({ kind: "task", title: "Call back", dueDate: "2026-12-24" })], "deal"));
+  expect(open).toContain("Ada Lovelace created a task");
+  expect(open).toContain("Call back");
+  expect(open).toContain("Due Dec 24, 2026");
+  expect(open).not.toContain("Done");
+  const closed = text(render([activity({ kind: "task", title: "Call back", dueDate: "2026-12-24", completedAt: now })], "deal"));
+  expect(closed).toContain("Done");
+});
+
+it("audit items render unchanged", () => {
+  const html = text(
+    render([{ id: "x1", source: "audit", action: "company.updated", actorName: "Ada Lovelace", createdAt: now, changedFields: ["name"] }]),
+  );
+  expect(html).toContain("Ada Lovelace updated this record");
+  expect(html).toContain("Changed: Name");
+  expect(html).not.toContain("added a note");
+});
 
 it("describes company actions and falls back for unknown ones", () => {
   expect(describeAction("company", "company.updated")).toBe("updated this record");
@@ -8,7 +52,7 @@ it("describes company actions and falls back for unknown ones", () => {
   expect(describeAction("company", "nodot")).toBe("made a change");
 });
 
-it("activity rows (notes, tasks) use the generic sentence, never the record's own action", () => {
+it("audit actions of another entity type (note.*, task.*) fall back, never the record's own sentence", () => {
   for (const entity of ["company", "person", "deal"] as const) {
     for (const action of ["note.created", "task.created"]) expect(describeAction(entity, action)).toBe("made a change");
   }

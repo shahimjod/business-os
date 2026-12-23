@@ -1,5 +1,5 @@
 import { t, en, type MessageKey } from "@orbit/core/i18n";
-import { Avatar, AvatarFallback, EmptyState } from "@orbit/ui";
+import { Avatar, AvatarFallback, Badge, EmptyState } from "@orbit/ui";
 import { relativeTime } from "./relative-time";
 
 export type ActivityItem = {
@@ -11,12 +11,27 @@ export type ActivityItem = {
   changedFields: string[];
   before?: unknown;
   after?: unknown;
+  /** "activity": a note or task on this record (TimelineItem from the kernel record timeline); absent or "audit": an audit row. */
+  source?: "audit" | "activity";
+  activity?: {
+    kind: "note" | "task";
+    text: string | null;
+    title: string | null;
+    dueDate: string | null;
+    completedAt: Date | null;
+    ownerId: string;
+    ownerName: string | null;
+  };
 };
 
 export type ActivityEntity = "company" | "person" | "deal";
 
 const isKey = (k: string): k is MessageKey => k in en;
 const absolute = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+const dayFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
+
+/** "2026-12-24" -> "Dec 24, 2026". Date-only values parse as UTC, so format in UTC too. */
+export const formatDay = (day: string): string => dayFmt.format(new Date(day));
 
 /** Up to two initials for the avatar ("Ada Lovelace" -> "AL"). Local on purpose: @/lib/home pulls in the database driver. */
 export function initials(name: string): string {
@@ -62,15 +77,14 @@ const FALLBACK_ACTION = {
 
 /** "company.updated" -> "updated" sentence; unknown actions fall back instead of crashing. */
 export function describeAction(entity: ActivityEntity, action: string): string {
-  // Notes and tasks on the record timeline: generic sentence until W1 adds their own (else "note.created" reads as "created this record").
-  if (/^(note|task)\./.test(action)) return t(FALLBACK_ACTION[entity]);
   if (entity === "deal") {
     const k = `crm.deal.activity.${action.replace(/^deal\./, "")}`;
     return isKey(k) && k !== "crm.deal.activity.other" ? t(k) : t("crm.deal.activity.fallback");
   }
   if (entity === "company") {
-    const k = `directory.company.activity.${action.split(".")[1] ?? ""}`;
-    return t(isKey(k) ? k : "directory.company.activity.other");
+    // Only company.* actions pick a sentence: "note.created" must not read as "created this record".
+    const k = `directory.company.activity.${action.startsWith("company.") ? action.slice(8) : ""}`;
+    return t(isKey(k) ? k : FALLBACK_ACTION.company);
   }
   const k = `directory.person.action.${action.replace(/^person\./, "")}`;
   return isKey(k) ? t(k) : t("directory.person.action.other");
@@ -87,7 +101,23 @@ export function describeHomeActivity(actor: string, action: string): string {
   return t("activity.other", { actor });
 }
 
-/** Audit history for record pages (company, person and deal). */
+/** Activity sentence: "Ada added a note" / "Ada created a task". */
+const activitySentence = (a: NonNullable<ActivityItem["activity"]>, actor: string): string =>
+  t(a.kind === "note" ? "timeline.note.added" : "timeline.task.added", { actor });
+
+/** Note text or task title, due date and done badge. Plain text only: React escapes it, never HTML. */
+function ActivityDetail({ a }: { a: NonNullable<ActivityItem["activity"]> }) {
+  if (a.kind === "note") return <p className="line-clamp-4 whitespace-pre-wrap break-words">{a.text}</p>;
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="font-medium">{a.title}</span>
+      {a.dueDate && <span className="text-text-muted tabular-nums">{t("timeline.task.due", { date: formatDay(a.dueDate) })}</span>}
+      {a.completedAt && <Badge tone="success">{t("crm.task.done")}</Badge>}
+    </p>
+  );
+}
+
+/** Record timeline for record pages (company, person and deal): audit history plus notes and tasks. */
 export function RecordActivity({ items, entity, now = new Date() }: { items: ActivityItem[]; entity: ActivityEntity; now?: Date }) {
   if (items.length === 0) {
     const title =
@@ -101,6 +131,7 @@ export function RecordActivity({ items, entity, now = new Date() }: { items: Act
       {items.map((i) => {
         const actor = i.actorName ?? t(actorKey);
         const fields = i.changedFields.map((f) => fieldLabel(f, entity)).join(", ");
+        const act = i.source === "activity" ? i.activity : undefined;
         return (
           <li key={i.id} className="flex flex-col gap-1 px-4 py-3 text-sm">
             <div className="flex items-center gap-2">
@@ -108,7 +139,9 @@ export function RecordActivity({ items, entity, now = new Date() }: { items: Act
                 <AvatarFallback className="text-xs">{initials(actor)}</AvatarFallback>
               </Avatar>
               <p className="min-w-0 truncate">
-                {entity === "company" ? (
+                {act ? (
+                  activitySentence(act, actor)
+                ) : entity === "company" ? (
                   <>
                     <span className="font-medium">{actor}</span> {describeAction(entity, i.action)}
                   </>
@@ -119,6 +152,7 @@ export function RecordActivity({ items, entity, now = new Date() }: { items: Act
                 )}
               </p>
             </div>
+            {act && <ActivityDetail a={act} />}
             {i.changedFields.length > 0 && (
               <p className="text-text-muted">
                 {entity === "company"
