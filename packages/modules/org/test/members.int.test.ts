@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { and, eq, inArray } from "drizzle-orm";
-import { appDb, auditLog, companies, deals, invitations, memberships, membershipRoles, outboxEvents, people, pipelines, pipelineStages, roles, type Db } from "@orbit/db";
+import { activities, appDb, auditLog, companies, deals, invitations, memberships, membershipRoles, outboxEvents, people, pipelines, pipelineStages, roles, type Db } from "@orbit/db";
 import { ConflictError, defaultRoleGrants, ForbiddenError, NotFoundError, ValidationError, withTenant, type Grant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -477,6 +477,39 @@ describe("roles and removal", () => {
     expect(await perRecord("deal.owner_changed")).toEqual([row("deal", own.deals[0]!)]);
   });
 
+  it("removeMember reassigns notes and tasks (archived included) with one <kind>.owner_changed audit row each", async () => {
+    const o = await org();
+    const m = await join(o, "member");
+    const subjectId = (await ownedRecords(o.tenantId, m)).companies[0]!;
+    const base = { tenantId: o.tenantId, subjectType: "company", subjectId, actorUserId: m };
+    const acts = await withTenant(o.tenantId, (tx) =>
+      tx
+        .insert(activities)
+        .values([
+          { ...base, kind: "note", body: { text: "n" }, ownerId: m },
+          { ...base, kind: "task", ownerId: m, title: "Call", dueDate: "2026-12-24" },
+          { ...base, kind: "task", ownerId: m, title: "Old", dueDate: "2026-12-01", archivedAt: new Date() },
+          { ...base, kind: "note", body: { text: "mine" }, ownerId: o.ownerId },
+        ])
+        .returning({ id: activities.id }),
+    );
+
+    await removeMember(o.ownerCtx, { userId: m, reassignToUserId: o.ownerId });
+
+    const owners = await withTenant(o.tenantId, (tx) => tx.select({ o: activities.ownerId }).from(activities).where(inArray(activities.id, acts.map((a) => a.id))));
+    expect(owners.map((r) => r.o)).toEqual([o.ownerId, o.ownerId, o.ownerId, o.ownerId]);
+    const perRecord = async (action: string) =>
+      (await audits(o.tenantId, action)).map((r) => ({ entityType: r.entityType, entityId: r.entityId, before: r.before, after: r.after }));
+    const row = (entityType: string, entityId: string) => ({ entityType, entityId, before: { ownerId: m }, after: { ownerId: o.ownerId } });
+    expect(await perRecord("note.owner_changed")).toEqual([row("note", acts[0]!.id)]);
+    expect(await perRecord("task.owner_changed")).toEqual(expect.arrayContaining([row("task", acts[1]!.id), row("task", acts[2]!.id)]));
+    expect(await perRecord("task.owner_changed")).toHaveLength(2);
+    const [a] = await audits(o.tenantId, "member.records_reassigned");
+    expect(a!.after).toMatchObject({ activities: 3 });
+    const [ev] = await events(o.tenantId, "org.member.removed");
+    expect(ev!.payload).toMatchObject({ reassigned: { companies: 2, people: 1, deals: 1, activities: 3 } });
+  });
+
   it("removeMember with an inactive reassign target throws and leaves owners unchanged", async () => {
     const o = await org();
     const m = await join(o, "member");
@@ -520,7 +553,7 @@ describe("roles and removal", () => {
     const r = await owner.query<{ table_name: string }>(
       `select table_name from information_schema.columns where table_schema = 'public' and column_name = 'owner_id' and table_name <> 'saved_views' order by table_name`,
     );
-    expect(r.rows.map((x) => x.table_name)).toEqual(["companies", "deals", "people"]);
+    expect(r.rows.map((x) => x.table_name)).toEqual(["activities", "companies", "deals", "people"]);
   });
 
   it("removeMember reassigns only the current tenant's records", async () => {
@@ -530,10 +563,18 @@ describe("roles and removal", () => {
     const { token } = await inviteMember(b.ownerCtx, { email: (await owner.query(`select email from "user" where id = $1`, [m])).rows[0].email, roleId: b.role.member });
     await acceptInvitation(ctxOf(m, b.tenantId, []), { token });
     const inB = await ownedRecords(b.tenantId, m);
+    const [actB] = await withTenant(b.tenantId, (tx) =>
+      tx
+        .insert(activities)
+        .values({ tenantId: b.tenantId, subjectType: "company", subjectId: inB.companies[0]!, kind: "note", body: { text: "b" }, ownerId: m })
+        .returning({ id: activities.id }),
+    );
 
     await removeMember(a.ownerCtx, { userId: m, reassignToUserId: a.ownerId });
 
     expect(await ownersOf(b.tenantId, inB)).toEqual({ companies: [m, m], people: [m], deals: [m] });
+    const actOwner = await withTenant(b.tenantId, (tx) => tx.select({ o: activities.ownerId }).from(activities).where(eq(activities.id, actB!.id)));
+    expect(actOwner).toEqual([{ o: m }]);
   });
 
   it("listMembers only returns members of the current tenant", async () => {

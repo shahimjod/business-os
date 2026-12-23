@@ -174,7 +174,7 @@ describe("default pipeline", () => {
 
 describe("crm default grants", () => {
   it("member writes own deals and cannot manage pipelines; viewer only reads", () => {
-    const member = defaultRoleGrants("member").filter((g) => g.permission.startsWith("crm."));
+    const member = defaultRoleGrants("member").filter((g) => /^crm\.(deal|pipeline)\./.test(g.permission));
     expect(member).toEqual(
       expect.arrayContaining([
         { permission: "crm.deal.read", scope: "all" },
@@ -185,6 +185,6 @@ describe("crm default grants", () => {
     );
     expect(member).toHaveLength(4);
     expect(member.map((g) => g.permission)).not.toContain("crm.pipeline.manage");
-    expect(defaultRoleGrants("viewer").filter((g) => g.permission.startsWith("crm."))).toEqual([{ permission: "crm.deal.read", scope: "all" }]);
+    expect(defaultRoleGrants("viewer").filter((g) => /^crm\.(deal|pipeline)\./.test(g.permission))).toEqual([{ permission: "crm.deal.read", scope: "all" }]);
   });
 });

@@ -17,14 +17,14 @@ export type OrgMemberJoined = { tenantId: string; userId: string; membershipId: 
 export const ORG_MEMBER_ROLE_CHANGED = "org.member.role_changed";
 export type OrgMemberRoleChanged = { userId: string; membershipId: string; roleId: string; previousRoleIds: string[] };
 
-/** removeMember already moved `userId`'s companies, people and deals to `reassignToUserId` in its transaction (spec "Record scope"); counts in `reassigned`. */
+/** removeMember already moved `userId`'s companies, people, deals and activities (notes, tasks) to `reassignToUserId` in its transaction (spec "Record scope"); counts in `reassigned`. */
 export const ORG_MEMBER_REMOVED = "org.member.removed";
 export type OrgMemberRemoved = {
   userId: string;
   membershipId: string;
   reassignToUserId: string;
   /** Records whose owner moved to reassignToUserId, per table. */
-  reassigned: { companies: number; people: number; deals: number };
+  reassigned: { companies: number; people: number; deals: number; activities: number };
 };
 
 export const ORG_TEAM_CREATED = "org.team.created";

@@ -55,3 +55,11 @@ registerPermissions(
 // Pipelines are read with crm.deal.read; crm.pipeline.manage is not member-writable, so only Owner/Admin (`*`) hold it.
 // Existing tenants got member/viewer grants via migration 0019_crm_deals.
 registerPermissions("crm", ["crm.deal.read", "crm.pipeline.manage"], ["crm.deal.create", "crm.deal.update", "crm.deal.archive"]);
+
+// CRM notes and tasks (rows of the kernel `activities` table). Members read all and write their own; Owner/Admin hold `*`.
+// Existing tenants got member/viewer grants via migration 0020_activities_tasks_notes.
+registerPermissions(
+  "crm",
+  ["crm.note.read", "crm.task.read"],
+  ["note", "task"].flatMap((r) => ["create", "update", "archive"].map((a) => `crm.${r}.${a}`)),
+);

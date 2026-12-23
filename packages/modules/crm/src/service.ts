@@ -3,3 +3,7 @@ export * from "./deals";
 export * from "./pipelines";
 export * from "./board";
 export * from "./dashboard";
+export * from "./activity-schemas";
+export * from "./subjects";
+export * from "./notes";
+export * from "./tasks";

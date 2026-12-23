@@ -13,3 +13,21 @@ export type CrmDealStageChanged = { tenantId: string; dealId: string; pipelineId
 /** crm.deal.won / crm.deal.lost: amount is bigint minor units as a decimal string. */
 export type CrmDealClosed = { tenantId: string; dealId: string; amount: string; currency: string };
 export type CrmPipelineChanged = { tenantId: string; pipelineId: string; action: string };
+
+export const CRM_NOTE_CREATED = "crm.note.created";
+export const CRM_NOTE_UPDATED = "crm.note.updated";
+export const CRM_NOTE_ARCHIVED = "crm.note.archived";
+export const CRM_TASK_CREATED = "crm.task.created";
+export const CRM_TASK_UPDATED = "crm.task.updated";
+export const CRM_TASK_COMPLETED = "crm.task.completed";
+export const CRM_TASK_REOPENED = "crm.task.reopened";
+export const CRM_TASK_ARCHIVED = "crm.task.archived";
+
+/** Every crm.note.* / crm.task.* event. Ids only. */
+export type CrmActivityEvent = {
+  tenantId: string;
+  activityId: string;
+  kind: "note" | "task";
+  subjectType: "company" | "person" | "deal";
+  subjectId: string;
+};

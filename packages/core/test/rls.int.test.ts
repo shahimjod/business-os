@@ -29,7 +29,8 @@ const factories: Record<string, (t: string) => string> = {
   invitations: (t) => `insert into invitations (id, tenant_id, email, role_id, token_hash, invited_by, expires_at) values (gen_random_uuid(), '${t}', 'i@x.com', '${R}', 'h-${t}', '${U}', now())`,
   audit_log: (t) => `insert into audit_log (id, tenant_id, via, action, entity_type, entity_id) values (gen_random_uuid(), '${t}', 'system', 'a', 'e', '${E}')`,
   outbox_events: (t) => `insert into outbox_events (id, tenant_id, type, payload) values (gen_random_uuid(), '${t}', 'x', '{}')`,
-  activities: (t) => `insert into activities (id, tenant_id, subject_type, subject_id, kind, body) values (gen_random_uuid(), '${t}', 's', '${E}', 'k', '{}')`,
+  activities: (t) =>
+    `insert into activities (id, tenant_id, subject_type, subject_id, kind, body, owner_id) values (gen_random_uuid(), '${t}', 'company', '${E}', 'note', '{"text":"n"}', '${U}')`,
   field_definitions: (t) => `insert into field_definitions (id, tenant_id, object_type, key, label, type) values (gen_random_uuid(), '${t}', 'o', 'k', 'l', 'text')`,
   tenant_currencies: (t) => `insert into tenant_currencies (id, tenant_id, code) values (gen_random_uuid(), '${t}', 'USD')`,
   tax_rates: (t) => `insert into tax_rates (id, tenant_id, name, rate_bps) values (gen_random_uuid(), '${t}', 'vat', 1000)`,

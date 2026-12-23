@@ -141,6 +141,13 @@
       "when": 1797839181980,
       "tag": "0019_crm_deals",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798020796617,
+      "tag": "0020_activities_tasks_notes",
+      "breakpoints": true
     }
   ]
 }
