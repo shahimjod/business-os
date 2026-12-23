@@ -208,13 +208,17 @@ export const en = {
 
   "palette.title": "Command palette",
   "palette.placeholder": "Type a command or search…",
-  "palette.label": "Search commands",
+  "palette.label": "Search commands and records",
   "palette.empty": "No matching commands",
   "palette.go": "Go to {name}",
   "palette.inviteMember": "Invite member",
   "palette.createTeam": "Create team",
   "palette.switchOrg": "Switch organization: {name}",
   "palette.toggleTheme": "Toggle theme",
+  "palette.group.companies": "Companies",
+  "palette.group.people": "People",
+  "palette.group.deals": "Deals",
+  "palette.searching": "Searching\u2026",
 
   "home.title": "Home",
   "home.trial.line": { one: "Trial ends {date}, {count} day left", other: "Trial ends {date}, {count} days left" },
