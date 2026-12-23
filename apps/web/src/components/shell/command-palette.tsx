@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Command as Cmdk } from "cmdk";
 import type { SearchHit } from "@orbit/module-crm/search";
@@ -20,6 +20,13 @@ export function CommandPalette({ open, onOpenChange, commands }: { open: boolean
   // Reset on every close (select, Ctrl+K, Escape), not only through the dialog callback.
   if (!open && query) setQuery("");
   const { hits, loading } = useRecordSearch(open ? query : "");
+  // Controlled so the first record hit can be selected when results arrive: cmdk only auto-selects on query change, when no hit is mounted yet.
+  const [selected, setSelected] = useState("");
+  useEffect(() => {
+    const first = hits[0];
+    if (!first) return;
+    setSelected((cur) => (cur === "" || (cur.startsWith("record:") && !hits.some((h) => "record:" + h.id === cur)) ? "record:" + first.id : cur));
+  }, [hits]);
   return (
     <Dialog
       open={open}
@@ -31,7 +38,7 @@ export function CommandPalette({ open, onOpenChange, commands }: { open: boolean
       <DialogContent closeLabel={t("common.close")} aria-describedby={undefined} className="top-[20%] max-w-lg translate-y-0 overflow-hidden p-0">
         <DialogTitle className="sr-only">{t("palette.title")}</DialogTitle>
         {/* `label` names the input (cmdk wires it via aria-labelledby). */}
-        <Cmdk label={t("palette.label")} loop className="[&_[cmdk-label]]:sr-only">
+        <Cmdk label={t("palette.label")} loop value={selected} onValueChange={setSelected} className="[&_[cmdk-label]]:sr-only">
           <Cmdk.Input
             value={query}
             onValueChange={setQuery}
