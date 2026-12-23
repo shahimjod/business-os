@@ -30,6 +30,7 @@ export const settingsNav: SubNavItem[] = [
   { label: "settings.teams", href: "/settings/teams", permission: "org.member.read" },
   { label: "settings.currencies", href: "/settings/currencies", permission: "org.settings.read" },
   { label: "settings.taxRates", href: "/settings/tax-rates", permission: "org.settings.read" },
+  { label: "settings.pipelines", href: "/settings/pipelines", permission: "crm.pipeline.manage" },
 ];
 
 /** Sidebar groups. Filtered by permission now; by plan entitlement from Phase 0B. */
