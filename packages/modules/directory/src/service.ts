@@ -572,7 +572,7 @@ export const importCompanies: (ctx: RequestContext, input: z.input<typeof import
     name: "directory.importCompanies",
     permission: "directory.company.create",
     input: importCompaniesInput,
-    run: async ({ tx, ctx, input, audit, emit }): Promise<ImportChunkResult> => {
+    run: async ({ tx, ctx, input, auditMany, emit }): Promise<ImportChunkResult> => {
       const customFields = (await resolveCustomFields(tx, "company", {})) ?? {};
       const { unique, duplicateRows } = dropInFileDuplicates(input.rows, (r) => r.domain ?? null);
       const keys = [...new Set(unique.flatMap((r) => (r.domain ? [r.domain] : [])))];
@@ -606,8 +606,8 @@ export const importCompanies: (ctx: RequestContext, input: z.input<typeof import
         }));
         const inserted = await tx.insert(companies).values(values).returning();
         created = inserted.length;
+        auditMany(inserted.map((row) => ({ action: "company.created", entityType: "company", entityId: row.id, after: row })));
         for (const row of inserted) {
-          audit({ action: "company.created", entityType: "company", entityId: row.id, after: row });
           emit(DIRECTORY_COMPANY_CREATED, { tenantId: ctx.tenantId, companyId: row.id });
         }
       }
@@ -622,7 +622,7 @@ export const importPeople: (ctx: RequestContext, input: z.input<typeof importPeo
     name: "directory.importPeople",
     permission: "directory.person.create",
     input: importPeopleInput,
-    run: async ({ tx, ctx, input, audit, emit }): Promise<ImportChunkResult> => {
+    run: async ({ tx, ctx, input, auditMany, emit }): Promise<ImportChunkResult> => {
       const customFields = (await resolveCustomFields(tx, "person", {})) ?? {};
       const { unique, duplicateRows } = dropInFileDuplicates(input.rows, (r) => r.email ?? null);
       const emailKeys = [...new Set(unique.flatMap((r) => (r.email ? [r.email] : [])))];
@@ -681,8 +681,8 @@ export const importPeople: (ctx: RequestContext, input: z.input<typeof importPeo
       if (values.length) {
         const inserted = await tx.insert(people).values(values).returning();
         created = inserted.length;
+        auditMany(inserted.map((row) => ({ action: "person.created", entityType: "person", entityId: row.id, after: row })));
         for (const row of inserted) {
-          audit({ action: "person.created", entityType: "person", entityId: row.id, after: row });
           emit(DIRECTORY_PERSON_CREATED, { tenantId: ctx.tenantId, personId: row.id });
         }
       }
