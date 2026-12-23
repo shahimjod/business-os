@@ -46,6 +46,14 @@ _2026-12-19:_ pre-staging integration (`chore/pre-staging`: #3 rate limiting, #4
 - OPEN PRODUCT QUESTION: duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm.
 - Better Auth / Next.js 16 APIs verified from installed packages (context7 needs `/mcp` auth for live docs).
 
+## Resume checkpoint — 2026-12-23
+
+- Merged today: #95 (docs fixes), #97 (spec drift report + manager summary), #98 (`@orbit/core/contact` subpath), #99 (worker logs dropped outbox events), #100 (exact custom-field money format), #101 (member removal reassigns records; kernel `auditMany`).
+- Decision: org may write `owner_id` on companies/people/deals in `removeMember` (DECISIONS 2026-12-23).
+- Open for the user: IDN domains question; billing provider; staging timing (manager summary).
+- Next for the orchestrator: B2-2/B2-3 after Ashiq's #78/#79; plan the Phase 1 gaps from the drift report (Tasks/Notes first); BUG-004.
+- Waiting on juniors: Hinan #37 → #74 → #75; Ashiq `fix/contact-helper-minors`, #76–#79; Razeen #88 fixes → #36 → #17.
+
 ## Resume checkpoint — 2026-12-22
 
 - `develop` at the end of 2026-12-22 includes CRM Deals T1–T9 (#62, #63, #65, #66, #67, #69, #71, #82), QA agent (#64), shared activity (#68, #86, #91), formatter (#49, #90), CSV contract P0 (#80), import/export backend B2-1 (#81), CRM dashboard query A1 (#83), contact helpers (#41), QA CI step (#89), checkpoints (#87, #92).
