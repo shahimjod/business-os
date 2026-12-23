@@ -120,6 +120,35 @@ describe("Directory CSV import", () => {
     }
   });
 
+  it("a chunk import writes exactly one audit row per record (no missing, no duplicates)", async () => {
+    const n = 40;
+    const actions = () =>
+      withTenant(admin.tenantId, (tx) =>
+        tx.select({ action: auditLog.action, entityType: auditLog.entityType, entityId: auditLog.entityId }).from(auditLog),
+      );
+    const cr = await importCompanies(admin, { rows: Array.from({ length: n }, (_, i) => ({ name: `AuditBatch Co ${i}`, row: i + 2 })) });
+    const pr = await importPeople(admin, {
+      rows: Array.from({ length: n }, (_, i) => ({ firstName: `AuditBatch${i}`, lastName: "P", email: `audit-batch-${i}@example.com`, row: i + 2 })),
+    });
+    expect([cr.created, pr.created]).toEqual([n, n]);
+    const cos = (await listCompanies(admin, { q: "AuditBatch Co" })).items.map((c) => c.id);
+    const ppl = (await listPeople(admin, { q: "AuditBatch" })).items.map((p) => p.id);
+    expect(cos).toHaveLength(n);
+    expect(ppl).toHaveLength(n);
+    const all = await actions();
+    const added = all.filter((r) => [...cos, ...ppl].includes(r.entityId));
+    for (const [action, entityType, ids] of [
+      ["company.created", "company", cos],
+      ["person.created", "person", ppl],
+    ] as const) {
+      const rows = added.filter((r) => r.action === action);
+      expect(rows).toHaveLength(n);
+      expect(rows.every((r) => r.entityType === entityType)).toBe(true);
+      expect(new Set(rows.map((r) => r.entityId))).toEqual(new Set(ids));
+    }
+    expect(added).toHaveLength(2 * n);
+  });
+
   it("domain already on a readable company is a duplicate, not created", async () => {
     await createCompany(m1, { name: "Taken Existing", domain: "taken.example" });
     const r = await importCompanies(admin, {
