@@ -28,7 +28,7 @@ const timelineQuery = (kind: keyof typeof ENTITIES) =>
 
 const queries = { company: timelineQuery("company"), person: timelineQuery("person") };
 
-/** Audit history of one company or person. Callers who cannot read the record get NotFoundError, never Forbidden. */
+/** Record timeline: audit history plus notes and tasks of one company or person. Callers who cannot read the record get NotFoundError, never Forbidden. */
 export async function getRecordTimeline(ctx: RequestContext, rawInput: unknown): Promise<Timeline> {
   const parsed = timelineInput.safeParse(rawInput);
   if (!parsed.success) throw new ValidationError(parsed.error.issues);

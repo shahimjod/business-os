@@ -22,7 +22,7 @@ const query = defineQuery({
   },
 });
 
-/** Audit history of one deal. Callers who cannot read it get NotFoundError, never Forbidden. */
+/** Record timeline: audit history plus notes and tasks of one deal. Callers who cannot read it get NotFoundError, never Forbidden. */
 export async function getDealTimeline(ctx: RequestContext, input: { dealId: string; cursor?: string }): Promise<Timeline> {
   const parsed = timelineInput.safeParse(input);
   if (!parsed.success) throw new ValidationError(parsed.error.issues);
