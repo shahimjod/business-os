@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, asc, count, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { ZodIssue, ZodType } from "zod";
-import { invitations, memberships, membershipRoles, roles, session, teamMembers, teams, user } from "@orbit/db";
+import { companies, deals, invitations, memberships, membershipRoles, people, roles, session, teamMembers, teams, user } from "@orbit/db";
 import {
   ConflictError,
   defineMutation,
@@ -429,7 +429,13 @@ export const removeMember = defineMutation({
       emit(ORG_INVITATION_REVOKED, ev);
     }
 
-    const event: OrgMemberRemoved = { userId: input.userId, membershipId: target.id, reassignToUserId: input.reassignToUserId };
+    // Spec "Record scope": a removed member's records (archived included) move to the chosen member. RLS keeps it to this tenant.
+    const reassign = async (t: typeof companies | typeof people | typeof deals): Promise<number> =>
+      (await tx.update(t).set({ ownerId: input.reassignToUserId, updatedAt: sql`now()` }).where(eq(t.ownerId, input.userId))).rowCount ?? 0;
+    const reassigned = { companies: await reassign(companies), people: await reassign(people), deals: await reassign(deals) };
+    audit({ action: "member.records_reassigned", entityType: "membership", entityId: target.id, after: { toUserId: input.reassignToUserId, ...reassigned } });
+
+    const event: OrgMemberRemoved = { userId: input.userId, membershipId: target.id, reassignToUserId: input.reassignToUserId, reassigned };
     audit({ action: "member.removed", entityType: "membership", entityId: target.id, before: { status: "active" }, after: { status: "removed", reassignToUserId: input.reassignToUserId } });
     emit(ORG_MEMBER_REMOVED, event);
   },

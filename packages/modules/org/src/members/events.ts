@@ -19,7 +19,13 @@ export type OrgMemberRoleChanged = { userId: string; membershipId: string; roleI
 
 /** Modules that own records reassign `userId`'s records to `reassignToUserId` (spec "Record scope"). */
 export const ORG_MEMBER_REMOVED = "org.member.removed";
-export type OrgMemberRemoved = { userId: string; membershipId: string; reassignToUserId: string };
+export type OrgMemberRemoved = {
+  userId: string;
+  membershipId: string;
+  reassignToUserId: string;
+  /** Records whose owner moved to reassignToUserId, per table. */
+  reassigned: { companies: number; people: number; deals: number };
+};
 
 export const ORG_TEAM_CREATED = "org.team.created";
 export const ORG_TEAM_RENAMED = "org.team.renamed";
