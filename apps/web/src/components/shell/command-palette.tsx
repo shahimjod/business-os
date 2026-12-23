@@ -18,10 +18,13 @@ export function CommandPalette({ open, onOpenChange, commands }: { open: boolean
   const router = useRouter();
   const [query, setQuery] = useState("");
   // Reset on every close (select, Ctrl+K, Escape), not only through the dialog callback.
-  if (!open && query) setQuery("");
   const { hits, loading } = useRecordSearch(open ? query : "");
   // Controlled so the first record hit can be selected when results arrive: cmdk only auto-selects on query change, when no hit is mounted yet.
   const [selected, setSelected] = useState("");
+  if (!open && (query || selected)) {
+    setQuery("");
+    setSelected("");
+  }
   const [seenHits, setSeenHits] = useState(hits);
   if (seenHits !== hits) {
     setSeenHits(hits);
@@ -32,7 +35,10 @@ export function CommandPalette({ open, onOpenChange, commands }: { open: boolean
     <Dialog
       open={open}
       onOpenChange={(o) => {
-        if (!o) setQuery("");
+        if (!o) {
+          setQuery("");
+          setSelected("");
+        }
         onOpenChange(o);
       }}
     >

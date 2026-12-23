@@ -22,6 +22,9 @@ test("⌘K finds a company and opens it", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/directory\/companies\//);
   await expect(page.getByRole("heading", { name: "Zephyr Labs" })).toBeVisible();
+  // Reopening starts clean: first option highlighted so Enter works at once.
+  await openPalette(page, "");
+  await expect(page.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
 });
 
 test("⌘K with one character shows commands only", async ({ page }) => {
