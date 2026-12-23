@@ -21,7 +21,7 @@ test("owner manages pipelines and stages; a member without crm.pipeline.manage i
   await page.goto("/settings/pipelines");
   await expect(page.getByRole("heading", { name: "Pipelines", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Stages of Sales" })).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("button", { name: "Make Sales the default pipeline" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Make default: Sales" })).toHaveCount(0);
   await expectNoSeriousA11yViolations(page);
 
   // New pipeline (starts with the standard stages).
@@ -77,10 +77,10 @@ test("owner manages pipelines and stages; a member without crm.pipeline.manage i
   await expect(archiveWon).toBeHidden();
 
   // Make Renewals the default; Sales can then be archived.
-  await page.getByRole("button", { name: "Make Renewals the default pipeline" }).click();
+  await page.getByRole("button", { name: "Make default: Renewals" }).click();
   await expect(toast(page, "Renewals is now the default pipeline")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Make Renewals the default pipeline" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Make Sales the default pipeline" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Make default: Renewals" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Make default: Sales" })).toBeVisible();
   await page.getByRole("button", { name: "Archive pipeline Sales" }).click();
   await page.getByRole("dialog", { name: "Archive Sales?" }).getByRole("button", { name: "Archive" }).click();
   await expect(toast(page, "Pipeline archived")).toBeVisible();

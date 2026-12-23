@@ -543,7 +543,7 @@ export const en = {
   "pipelines.default": "Default",
   "pipelines.stageCount": { one: "{count} stage", other: "{count} stages" },
   "pipelines.makeDefault": "Make default",
-  "pipelines.makeDefaultLabel": "Make {name} the default pipeline",
+  "pipelines.makeDefaultLabel": "Make default: {name}",
   "pipelines.archiveLabel": "Archive pipeline {name}",
   "pipelines.archiveTitle": "Archive {name}?",
   "pipelines.archiveBody": "Its stages are archived too. A pipeline with open deals cannot be archived.",
