@@ -112,7 +112,7 @@ UI (server components / server actions) and `/api/v1` both call module **service
 ### 6.6 Shared kernel features (used by every module)
 
 - **Records & custom fields**: each module defines typed core columns; tenants add custom fields stored in `custom_fields jsonb` with definitions in `field_definitions` (type, label, options, required, validation). Indexed via GIN; filterable in views. Custom objects (tenant-defined tables) are a later phase, built on the same definitions.
-- **Activity timeline**: `activities` table (polymorphic: `subject_type`, `subject_id`) — notes, calls, emails, status changes, linked records from any module. One timeline component.
+- **Activity timeline**: `activities` table (polymorphic: `subject_type`, `subject_id`) — notes, calls, emails, status changes, linked records from any module. One timeline component. CRM notes and tasks are `activities` rows (kind `note`/`task`, typed columns from migration 0020; DECISIONS 2026-12-23); the record timeline merges `audit_log` and `activities`.
 - **Saved views**: per object — table/kanban/calendar/timeline, filters, sort, columns, grouping; personal or shared.
 - **Files**: S3-compatible storage, signed URLs, tenant-prefixed keys, attached to any record.
 - **Notifications**: in-app (realtime via SSE) + email digest; user preferences.
