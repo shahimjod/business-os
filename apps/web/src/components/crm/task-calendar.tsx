@@ -93,6 +93,7 @@ export function TaskCalendar(props: { view: "month" | "week"; month: string; day
                     {tasks.length > MAX_PER_DAY && (
                       <Link href={props.weekHref(d)} className={`${link} text-xs`}>
                         {t("crm.calendar.more", { count: tasks.length - MAX_PER_DAY })}
+                        <span className="sr-only"> {dayFmt.format(Date.parse(d))}</span>
                       </Link>
                     )}
                   </td>

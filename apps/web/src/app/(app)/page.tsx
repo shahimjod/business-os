@@ -40,6 +40,7 @@ export default async function HomePage() {
   const daysLeft =
     org.status === "trial" ? trialDaysLeft(org.trialEndsAt, now) : null;
   const dateFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
+  const taskDateFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
   const timeFmt = new Intl.DateTimeFormat("en", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -109,7 +110,7 @@ export default async function HomePage() {
                     <span className="ml-auto flex shrink-0 items-center gap-2 text-xs tabular-nums">
                       {x.overdue && <span className="font-medium text-danger">{t("crm.task.overdue")}</span>}
                       <time dateTime={x.dueDate} className="text-text-muted">
-                        {dateFmt.format(Date.parse(x.dueDate))}
+                        {taskDateFmt.format(Date.parse(x.dueDate))}
                       </time>
                     </span>
                   </li>

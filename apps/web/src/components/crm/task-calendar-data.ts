@@ -1,4 +1,4 @@
-type SubjectType = "company" | "person" | "deal";
+import type { SubjectType } from "@orbit/module-crm/service";
 
 const BASE: Record<SubjectType, string> = { company: "/directory/companies", person: "/directory/people", deal: "/crm/deals" };
 
@@ -10,3 +10,6 @@ export function groupByDay<T extends { dueDate: string }>(items: T[]): Map<strin
   for (const i of items) m.set(i.dueDate, [...(m.get(i.dueDate) ?? []), i]);
   return m;
 }
+
+/** taskCalendarInput accepts due dates in 2000-01-01..2100-12-31 only. */
+export const inBounds = (from: string, to: string) => from >= "2000-01-01" && to <= "2100-12-31";

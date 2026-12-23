@@ -4,6 +4,7 @@ import { t } from "@orbit/core/i18n";
 import { focusRing } from "@orbit/ui";
 import { getTaskCalendar } from "@orbit/module-crm/service";
 import { addDays, gridRange, parseDay, parseMonth, shiftMonth, weekDays } from "@/components/crm/calendar";
+import { inBounds } from "@/components/crm/task-calendar-data";
 import { monthFmt, TaskCalendar } from "@/components/crm/task-calendar";
 import { TaskTabs } from "@/components/crm/task-tabs";
 import { guardPage } from "@/lib/settings-guard";
@@ -23,15 +24,20 @@ export default async function TasksCalendarPage({ searchParams }: { searchParams
   const choices: readonly Owner[] = scopeOf(ctx.grants, "crm.task.read") === "own" ? ["any", "me"] : ["any", "me", "team"];
   // `today` comes from the service (tenant time zone); a first read with the server clock only seeds the range for a missing param.
   const fallback = new Date().toISOString().slice(0, 10);
+  // Fallback (missing, invalid or out-of-range param) starts from the server date, then reseeds to the tenant's today.
   let month = parseMonth(one(sp.month), fallback);
   let day = parseDay(one(sp.day), fallback);
+  let monthFell = month !== one(sp.month);
+  let dayFell = day !== one(sp.day);
+  if (!inBounds(gridRange(month).from, gridRange(month).to)) [month, monthFell] = [fallback.slice(0, 7), true];
+  if (!inBounds(weekDays(day)[0]!, weekDays(day)[6]!)) [day, dayFell] = [fallback, true];
   const range = view === "week" ? { from: weekDays(day)[0]!, to: weekDays(day)[6]! } : gridRange(month);
   let data = await getTaskCalendar(ctx, { ...range, owner });
-  if (!one(sp.month) && view === "month" && month !== data.today.slice(0, 7)) {
+  if (monthFell && view === "month" && month !== data.today.slice(0, 7)) {
     month = data.today.slice(0, 7);
     data = await getTaskCalendar(ctx, { ...gridRange(month), owner });
   }
-  if (!one(sp.day) && view === "week" && day !== data.today) {
+  if (dayFell && view === "week" && day !== data.today) {
     day = data.today;
     data = await getTaskCalendar(ctx, { from: weekDays(day)[0]!, to: weekDays(day)[6]!, owner });
   }

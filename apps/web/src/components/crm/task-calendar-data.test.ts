@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupByDay, taskHref } from "./task-calendar-data";
+import { groupByDay, inBounds, taskHref } from "./task-calendar-data";
 
 describe("task calendar data", () => {
   it("links to the subject record tasks section", () => {
@@ -11,5 +11,13 @@ describe("task calendar data", () => {
     const m = groupByDay([{ dueDate: "2026-12-01", id: "1" }, { dueDate: "2026-12-02", id: "2" }, { dueDate: "2026-12-01", id: "3" }]);
     expect(m.get("2026-12-01")?.map((x) => x.id)).toEqual(["1", "3"]);
     expect(m.get("2026-12-02")).toHaveLength(1);
+  });
+});
+
+describe("inBounds", () => {
+  it("rejects ranges outside the service limits", () => {
+    expect(inBounds("2026-11-30", "2027-01-10")).toBe(true);
+    expect(inBounds("1999-11-29", "2000-01-09")).toBe(false);
+    expect(inBounds("2100-11-30", "2101-01-09")).toBe(false);
   });
 });
