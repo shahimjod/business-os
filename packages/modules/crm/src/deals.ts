@@ -91,6 +91,7 @@ async function assertActiveMember(tx: AppTx, ownerId: string): Promise<void> {
     .select({ id: memberships.id })
     .from(memberships)
     .where(and(eq(memberships.userId, ownerId), eq(memberships.status, "active")))
+    // shortcut: changing a record owned by A to owner C while removeMember(A to C) runs can deadlock (40P01; one aborts, no damage), retry on 40P01 if it shows up in logs.
     .for("share"); // waits for a concurrent removeMember of this user (it locks the membership for update)
   if (!m) throw invalid("ownerId", "not an active member of this organization");
 }

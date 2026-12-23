@@ -407,7 +407,7 @@ export const removeMember = defineMutation({
   name: "org.member.remove",
   permission: "org.member.remove",
   input: removeMemberInput,
-  run: async ({ tx, ctx, input, audit, emit }) => {
+  run: async ({ tx, ctx, input, audit, auditMany, emit }) => {
     if (input.reassignToUserId === input.userId) throw invalidField("reassignToUserId", "must differ from the removed member");
     // Also lock the reassign target, then check it: removeMember(A to B) and removeMember(B to A) cannot both pass.
     const ownerIds = await ownerMembershipIds(tx, { alsoUserIds: [input.userId, input.reassignToUserId] });
@@ -439,9 +439,7 @@ export const removeMember = defineMutation({
         .set({ ownerId: input.reassignToUserId, updatedAt: sql`now()` })
         .where(eq(t.ownerId, input.userId))
         .returning({ id: t.id });
-      for (const r of rows) {
-        audit({ action: `${kind}.owner_changed`, entityType: kind, entityId: r.id, before: { ownerId: input.userId }, after: { ownerId: input.reassignToUserId } });
-      }
+      auditMany(rows.map((r) => ({ action: `${kind}.owner_changed`, entityType: kind, entityId: r.id, before: { ownerId: input.userId }, after: { ownerId: input.reassignToUserId } })));
       return rows.length;
     };
     const reassigned = { companies: await reassign(companies, "company"), people: await reassign(people, "person"), deals: await reassign(deals, "deal") };
