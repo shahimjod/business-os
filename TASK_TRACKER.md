@@ -46,6 +46,7 @@ Swarm wave from the 2026-12-22 repo audit: four lanes in parallel worktrees, eac
 | — | Junior PRs | orchestrator | — | #96 (Ashiq B1-1) and #93 (Hinan A2 /crm Overview) merged with notes; #109 (Ashiq B1-2) and #111 (Ashiq B1-3) changes requested (chunkRows O(n²); test gaps) |
 | — | Flaky saved-views e2e | orchestrator | done | PR #112: the Radix toast announcer matched the same text; exact match |
 | TN | CRM Tasks and Notes (plan `2026-12-23-crm-tasks-notes.md`, approved; DECISIONS 2026-12-23) | orchestrator + engineers | in progress | #108 plan. T1 #110 merged (migration 0020, `crm.note.*`/`crm.task.*`, removeMember reassigns activities; security review approve). T2+T2b, T3, T4 running; then W1, W2, T9, W3, T8 |
+| FRI | Friday 2026-12-25 manager demo: finish the CRM (plan `2026-12-23-crm-friday-finish.md`) | orchestrator + engineers | planned | Orders Tasks/Notes, F1 ⌘K record search, CSV export/import (after Ashiq #111/#79), F2 QA gate + demo script; code freeze Fri 12:00. Finance/ZATCA stays Phase 2 (user 2026-12-23) |
 
 ## Current work (2026-12-22)
 
