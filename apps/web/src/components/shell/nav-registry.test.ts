@@ -5,6 +5,28 @@ const ids = (allowed: string[]) =>
   visibleNav(allowed).map((g) => ({ group: g.id, items: g.items.map((i) => [i.id, ...(i.children ?? []).map((c) => c.href)]) }));
 
 describe("nav registry", () => {
+  it("Overview is visible with crm.deal.read and hidden without it", () => {
+  const groups = visibleNav(["crm.deal.read"]);
+  const crm = groups.find((g) => g.id === "crm")!;
+
+  expect(crm.items[0]).toMatchObject({
+    id: "crm-overview",
+    label: "nav.crmOverview",
+    href: "/crm",
+  });
+
+  expect(visibleNav(["directory.company.read"]).map((g) => g.id))
+    .not.toContain("crm");
+});
+
+it("Overview is active only on /crm", () => {
+  const overview = navRegistry
+    .find((g) => g.id === "crm")!
+    .items.find((i) => i.id === "crm-overview")!;
+
+  expect(currentLink(overview, "/crm")).toBe("parent");
+  expect(currentLink(overview, "/crm/deals")).toBeNull();
+});
   it("shows Home only when the user holds no shell permission", () => {
     expect(ids([])).toEqual([{ group: "home", items: [["home"]] }]);
   });
@@ -39,7 +61,11 @@ describe("nav registry", () => {
   it("Deals is visible with crm.deal.read", () => {
     const groups = visibleNav(["crm.deal.read"]);
     expect(groups.map((g) => g.id)).toEqual(["home", "crm"]);
-    expect(groups[1]!.items[0]).toMatchObject({ id: "deals", href: "/crm/deals/board", activePrefix: "/crm/deals" });
+    expect(groups[1]!.items.find((i) => i.id === "deals")).toMatchObject({
+  id: "deals",
+  href: "/crm/deals/board",
+  activePrefix: "/crm/deals",
+});
     expect(SHELL_PERMISSIONS).toContain("crm.deal.read");
   });
 
@@ -48,7 +74,9 @@ describe("nav registry", () => {
   });
 
   it("currentLink is parent on /crm/deals/abc", () => {
-    const deals = navRegistry.find((g) => g.id === "crm")!.items[0]!;
+    const deals = navRegistry
+  .find((g) => g.id === "crm")!
+  .items.find((i) => i.id === "deals")!;
     expect(currentLink(deals, "/crm/deals/abc")).toBe("parent");
     expect(currentLink(deals, "/directory/companies")).toBeNull();
   });
