@@ -41,7 +41,7 @@ type Column = DataTableProps<Task>["columns"][number];
 type Owner = TaskView["owner"];
 
 const LIST = "/crm/tasks";
-const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const DATE = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }); // fixed locale and zone: SSR and client must agree
 const dash = <span className="text-text-muted">—</span>;
 const STATUSES = ["open", "done", "any"] as const;
 const DUES = ["any", "overdue", "today", "next7"] as const;
@@ -162,11 +162,18 @@ export function TasksView(props: {
   const items = useMemo(() => (extra ? [...props.items, ...extra.items] : props.items), [props.items, extra]);
   const cursor = extra ? extra.cursor : props.nextCursor;
 
-  async function loadMore() {
-    if (!cursor) return;
-    const page = await loadMoreTasksAction(view, cursor);
-    setMore({ base: props.items, items: [...(extra?.items ?? []), ...page.items], cursor: page.nextCursor });
-  }
+  const toast = useToast();
+  const [loading, startLoad] = useTransition();
+  const loadMore = () =>
+    cursor &&
+    startLoad(async () => {
+      try {
+        const page = await loadMoreTasksAction(view, cursor);
+        setMore({ base: props.items, items: [...(extra?.items ?? []), ...page.items], cursor: page.nextCursor });
+      } catch {
+        toast({ title: t("errors.invalid"), tone: "danger" });
+      }
+    });
 
   const columns: Column[] = [
     { id: "done", enableSorting: false, header: () => <span className="sr-only">{t("crm.task.done")}</span>, cell: ({ row }) => <DoneBox task={row.original} /> },
@@ -269,7 +276,7 @@ export function TasksView(props: {
           sort={null}
           onSortChange={() => {}}
           empty={{ title: activeFilters > 0 ? t("crm.tasks.noMatch") : t("crm.tasks.empty") }}
-          footer={cursor ? <Button variant="secondary" size="sm" onClick={loadMore}>{t("directory.loadMore")}</Button> : null}
+          footer={cursor ? <Button variant="secondary" size="sm" disabled={loading} onClick={loadMore}>{t("directory.loadMore")}</Button> : null}
         />
       </ModuleListPage>
     </div>

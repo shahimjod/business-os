@@ -23,3 +23,9 @@ export function toTaskSearchParams(v: TaskView): string {
   for (const k of ["owner", "status", "due"] as const) if (v[k] !== DEFAULTS[k]) p.set(k, v[k]);
   return p.toString();
 }
+
+/** Untrusted load-more input (server action): null when the cursor is not a short string; a non-object view means defaults. */
+export function parseMoreInput(view: unknown, cursor: unknown): { view: TaskView; cursor: string } | null {
+  if (typeof cursor !== "string" || cursor.length === 0 || cursor.length > 256) return null;
+  return { view: parseTaskView(view && typeof view === "object" ? (view as Params) : {}), cursor };
+}
