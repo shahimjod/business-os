@@ -36,10 +36,13 @@ test("owner manages pipelines and stages; a member without crm.pipeline.manage i
 
   // Duplicate name -> the service's conflict as a toast.
   await page.getByRole("button", { name: "New pipeline" }).click();
-  await page.getByRole("dialog", { name: "New pipeline" }).getByLabel("Pipeline name").fill("renewals");
-  await page.getByRole("dialog", { name: "New pipeline" }).getByRole("button", { name: "Save" }).click();
+  const duplicate = page.getByRole("dialog", { name: "New pipeline" });
+  await duplicate.getByLabel("Pipeline name").fill("renewals");
+  await duplicate.getByRole("button", { name: "Save" }).click();
   await expect(toast(page, "A pipeline with that name already exists.")).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Not Escape: the toast is the topmost dismissable layer and would swallow it.
+  await duplicate.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(duplicate).toBeHidden();
 
   // Two stages, appended after the 6 standard ones.
   const toggle = page.getByRole("button", { name: "Stages of Renewals" });
@@ -70,7 +73,8 @@ test("owner manages pipelines and stages; a member without crm.pipeline.manage i
   const archiveWon = page.getByRole("dialog", { name: "Archive stage Won?" });
   await archiveWon.getByRole("button", { name: "Archive" }).click();
   await expect(toast(page, "A pipeline needs at least one won stage.")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await archiveWon.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(archiveWon).toBeHidden();
 
   // Make Renewals the default; Sales can then be archived.
   await page.getByRole("button", { name: "Make Renewals the default pipeline" }).click();
