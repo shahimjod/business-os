@@ -17,7 +17,7 @@ export type OrgMemberJoined = { tenantId: string; userId: string; membershipId: 
 export const ORG_MEMBER_ROLE_CHANGED = "org.member.role_changed";
 export type OrgMemberRoleChanged = { userId: string; membershipId: string; roleId: string; previousRoleIds: string[] };
 
-/** Modules that own records reassign `userId`'s records to `reassignToUserId` (spec "Record scope"). */
+/** removeMember already moved `userId`'s companies, people and deals to `reassignToUserId` in its transaction (spec "Record scope"); counts in `reassigned`. */
 export const ORG_MEMBER_REMOVED = "org.member.removed";
 export type OrgMemberRemoved = {
   userId: string;

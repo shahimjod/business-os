@@ -461,6 +461,68 @@ describe("roles and removal", () => {
     expect(ev!.payload).toMatchObject({ userId: m, reassignToUserId: o.ownerId, reassigned: counts });
   });
 
+  it("removeMember writes one owner_changed audit row per reassigned record", async () => {
+    const o = await org();
+    const m = await join(o, "member");
+    const own = await ownedRecords(o.tenantId, m);
+
+    await removeMember(o.ownerCtx, { userId: m, reassignToUserId: o.ownerId });
+
+    const perRecord = async (action: string) =>
+      (await audits(o.tenantId, action)).map((r) => ({ entityType: r.entityType, entityId: r.entityId, before: r.before, after: r.after }));
+    const row = (entityType: string, entityId: string) => ({ entityType, entityId, before: { ownerId: m }, after: { ownerId: o.ownerId } });
+    expect(await perRecord("company.owner_changed")).toEqual(expect.arrayContaining(own.companies.map((id) => row("company", id))));
+    expect(await perRecord("company.owner_changed")).toHaveLength(2);
+    expect(await perRecord("person.owner_changed")).toEqual([row("person", own.people[0]!)]);
+    expect(await perRecord("deal.owner_changed")).toEqual([row("deal", own.deals[0]!)]);
+  });
+
+  it("removeMember with an inactive reassign target throws and leaves owners unchanged", async () => {
+    const o = await org();
+    const m = await join(o, "member");
+    const gone = await join(o, "member");
+    await removeMember(o.ownerCtx, { userId: gone, reassignToUserId: o.ownerId });
+    const own = await ownedRecords(o.tenantId, m);
+
+    await expect(removeMember(o.ownerCtx, { userId: m, reassignToUserId: gone })).rejects.toThrow(ValidationError);
+
+    expect(await ownersOf(o.tenantId, own)).toEqual({ companies: [m, m], people: [m], deals: [m] });
+  });
+
+  it("removeMember locks the reassign target: a target removed concurrently is rejected, owners unchanged", async () => {
+    const o = await org();
+    const m = await join(o, "member");
+    const b = await join(o, "member");
+    const own = await ownedRecords(o.tenantId, m);
+    // Hold b's membership and remove b in that transaction (as a racing removeMember(b) would). removeMember(m to b)
+    // must wait on b's row and then see b removed; without the target lock it reads b as active and reassigns to b.
+    const blocker = await owner.connect();
+    let result: PromiseSettledResult<void>;
+    try {
+      await blocker.query("begin");
+      await blocker.query("select set_config('app.tenant_id', $1, true)", [o.tenantId]);
+      await blocker.query("select id from memberships where user_id = $1 for update", [b]);
+      await blocker.query("update memberships set status = 'removed' where user_id = $1", [b]);
+      const remove = removeMember(o.ownerCtx, { userId: m, reassignToUserId: b });
+      await new Promise((r) => setTimeout(r, 300));
+      await blocker.query("commit");
+      [result] = await Promise.allSettled([remove]);
+    } finally {
+      blocker.release();
+    }
+    expect(result.status).toBe("rejected");
+    expect((result as PromiseRejectedResult).reason).toBeInstanceOf(ValidationError);
+    expect(await ownersOf(o.tenantId, own)).toEqual({ companies: [m, m], people: [m], deals: [m] });
+  });
+
+  it("removeMember covers every owner-scoped table (saved_views is personal and excluded)", async () => {
+    // A new table with owner_id fails here until removeMember reassigns it (or it is listed as personal).
+    const r = await owner.query<{ table_name: string }>(
+      `select table_name from information_schema.columns where table_schema = 'public' and column_name = 'owner_id' and table_name <> 'saved_views' order by table_name`,
+    );
+    expect(r.rows.map((x) => x.table_name)).toEqual(["companies", "deals", "people"]);
+  });
+
   it("removeMember reassigns only the current tenant's records", async () => {
     const a = await org();
     const b = await org();

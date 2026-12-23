@@ -309,7 +309,8 @@ function lifecycle<T extends typeof companies | typeof people>(
     const [m] = await tx
       .select({ id: memberships.id })
       .from(memberships)
-      .where(and(eq(memberships.userId, ownerId), eq(memberships.status, "active")));
+      .where(and(eq(memberships.userId, ownerId), eq(memberships.status, "active")))
+      .for("share"); // waits for a concurrent removeMember of this user (it locks the membership for update)
     if (!m) throw invalid("ownerId", "not an active member of this organization");
   };
   const applyOwner = async (tx: AppTx, ctx: RequestContext, fx: Effects, before: Row, ownerId: string): Promise<Row> => {
