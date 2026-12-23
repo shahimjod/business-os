@@ -1,5 +1,5 @@
 import type { FieldDefinitionLike } from "./types";
-import { currencyExponent } from "../money/currencies";
+import { formatMoney } from "../money/money";
 
 type FormatOptions = {
   locale?: string;
@@ -22,7 +22,7 @@ function formatMoneyValue(
 
   if (
     typeof amount !== "string" ||
-    !/^-?\d+$/.test(amount) ||
+    !/^-?\d{1,18}$/.test(amount) || // same 18-digit cap as the validate.ts money schema
     typeof currency !== "string" ||
     !/^[A-Z]{3}$/.test(currency)
   ) {
@@ -30,30 +30,7 @@ function formatMoneyValue(
   }
 
   try {
-    const exponent = currencyExponent(currency);
-    const negative = amount.startsWith("-");
-    const digits = negative ? amount.slice(1) : amount;
-    // Never format an amount of zero as negative: "-0" and "-000" both show "$0.00".
-    const isZero = /^0+$/.test(digits);
-    const padded = digits.padStart(exponent + 1, "0");
-
-    // Amount is stored in minor units (for USD, cents).
-    const major =
-      exponent === 0
-        ? digits
-        : `${padded.slice(0, -exponent)}.${padded.slice(-exponent)}`;
-
-    // Shortcut: precision may be lost above 2^53 minor units; use BigInt if needed.
-    const numericValue = Number(`${negative && !isZero ? "-" : ""}${major}`);
-
-    if (!Number.isFinite(numericValue)) return EMPTY_VALUE;
-
-    return new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency,
-      minimumFractionDigits: exponent,
-      maximumFractionDigits: exponent,
-    }).format(numericValue);
+    return formatMoney({ amount: BigInt(amount), currency }, locale);
   } catch {
     return EMPTY_VALUE;
   }

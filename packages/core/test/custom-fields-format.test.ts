@@ -45,6 +45,18 @@ describe("formatCustomFieldValue", () => {
     ).toBe("$125.00");
   });
 
+  it("formats money above 2^53 minor units exactly", () => {
+    expect(
+      formatCustomFieldValue(def("money"), { amount: "9007199254740993", currency: "USD" }, { locale: "en-US" }),
+    ).toBe("$90,071,992,547,409.93");
+  });
+
+  it("rejects money amounts beyond the schema's 18-digit cap", () => {
+    expect(
+      formatCustomFieldValue(def("money"), { amount: "9".repeat(400), currency: "USD" }, { locale: "en-US" }),
+    ).toBe("—");
+  });
+
   it("formats negative money values", () => {
     expect(
       formatCustomFieldValue(def("money"), { amount: "-5", currency: "USD" }, { locale: "en-US" }),
