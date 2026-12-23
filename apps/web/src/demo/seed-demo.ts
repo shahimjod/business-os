@@ -14,13 +14,14 @@ import {
   setTeamMembers,
   updateOrganization,
 } from "@orbit/module-org/service";
-import { archiveDeal, createDeal, listPipelines, moveDealStage } from "@orbit/module-crm/service";
+import { archiveDeal, createDeal, createNote, createTask, listPipelines, moveDealStage, setTaskDone } from "@orbit/module-crm/service";
 import { archiveCompany, archivePerson, createCompany, createPerson } from "@orbit/module-directory/service";
 import {
   ARCHIVED_COMPANIES,
   ARCHIVED_PEOPLE,
   COMPANIES,
   DEMO_ORG,
+  DEMO_TZ,
   DEMO_USERS,
   EXTRA_CURRENCIES,
   PEOPLE_COUNT,
@@ -29,6 +30,7 @@ import {
   personAt,
   type DemoRole,
 } from "./data";
+import { NOTES, TASKS } from "./activities-data";
 import { DEALS } from "./deals-data";
 
 const EMAILS = DEMO_USERS.map((u) => u.email);
@@ -88,6 +90,8 @@ export async function seedDemo(owner: Db, opts: { password?: string; reset?: boo
     if (!t.rows.length) throw new Error("demo users exist without the demo tenant (partial seed): run with --reset");
     const n = await withTenant(t.rows[0]!.id, (tx) => tx.execute<{ n: number }>(sql`select count(*)::int as n from deals`));
     if (n.rows[0]!.n < DEALS.length) throw new Error("demo tenant is incomplete (partial seed): run with --reset");
+    const a = await withTenant(t.rows[0]!.id, (tx) => tx.execute<{ n: number }>(sql`select count(*)::int as n from activities`));
+    if (a.rows[0]!.n < NOTES.length + TASKS.length) throw new Error("demo tenant is incomplete (partial seed): run with --reset");
     return { created: false };
   }
 
@@ -118,7 +122,7 @@ export async function seedDemo(owner: Db, opts: { password?: string; reset?: boo
     await acceptInvitation(ctx[u.key], { token: inv.token });
   }
 
-  await updateOrganization(ctx.owner, { timeZone: "America/New_York" });
+  await updateOrganization(ctx.owner, { timeZone: DEMO_TZ });
   for (const code of EXTRA_CURRENCIES) await setCurrencyEnabled(ctx.owner, { code, enabled: true });
   for (const t of TAX_RATES) await createTaxRate(ctx.owner, t);
   for (const t of TEAMS) {
@@ -157,6 +161,7 @@ export async function seedDemo(owner: Db, opts: { password?: string; reset?: boo
   for (const i of ARCHIVED_PEOPLE) await archivePerson(ctx.owner, { id: peopleIds[i]! });
 
   const stageIds = (await listPipelines(ctx.owner, {})).find((p) => p.isDefault)!.stages.map((s) => s.id);
+  const dealIds: string[] = [];
   for (const d of DEALS) {
     const actor = ctx[d.owner];
     const open = d.stage < 4;
@@ -171,6 +176,24 @@ export async function seedDemo(owner: Db, opts: { password?: string; reset?: boo
     });
     if (!open) await moveDealStage(actor, { id: deal.id, expectedStageId: stageIds[0]!, toStageId: stageIds[d.stage]!, lostReason: d.lostReason });
     if (d.archive) await archiveDeal(ctx.owner, { id: deal.id });
+    dealIds.push(deal.id);
+  }
+
+  // Due dates follow the DB date in the tenant time zone (what the app calls "today"), not the app clock.
+  const today = (await withTenant(tenantId, (tx) => tx.execute<{ d: string }>(sql`select (now() at time zone ${DEMO_TZ})::date::text as d`))).rows[0]!.d;
+  const dueOn = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  const subjectId = (s: "company" | "person" | "deal", i: number) => (s === "company" ? companyIds : s === "person" ? peopleIds : dealIds)[i]!;
+  for (const x of NOTES) await createNote(ctx[x.author], { subjectType: x.subject, subjectId: subjectId(x.subject, x.index), text: x.text });
+  for (const x of TASKS) {
+    const task = await createTask(ctx[x.author], {
+      subjectType: x.subject,
+      subjectId: subjectId(x.subject, x.index),
+      title: x.title,
+      dueDate: dueOn(x.dueInDays),
+      ownerId: x.assignee ? ids[x.assignee] : undefined,
+    });
+    // Completing needs update scope over the assignee, so complete as the assignee.
+    if (x.done) await setTaskDone(ctx[x.assignee ?? x.author], { id: task.id, done: true });
   }
 
   return { created: true, tenantId, password: generated ? password : undefined };
