@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, asc, count, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { ZodIssue, ZodType } from "zod";
-import { invitations, memberships, membershipRoles, roles, session, teamMembers, teams, user } from "@orbit/db";
+import { companies, deals, invitations, memberships, membershipRoles, people, roles, session, teamMembers, teams, user } from "@orbit/db";
 import {
   ConflictError,
   defineMutation,
@@ -97,12 +97,13 @@ async function tenantRole(tx: AppTx, roleId: string): Promise<{ id: string; key:
  * (ordered, so concurrent callers queue instead of deadlocking) and the list is then re-read in a new
  * statement, which under READ COMMITTED sees whatever a concurrent demotion committed meanwhile.
  */
-async function ownerMembershipIds(tx: AppTx, lock: false | { alsoUserId: string }): Promise<string[]> {
+async function ownerMembershipIds(tx: AppTx, lock: false | { alsoUserIds: string[] }): Promise<string[]> {
   const isOwner = sql`m.status = 'active' and exists (
     select 1 from membership_roles mr join roles r on r.id = mr.role_id
     where mr.membership_id = m.id and r.key = 'owner')`;
-  // One id-ordered statement locks the owners and the target member, so callers never lock in opposite orders.
-  if (lock) await tx.execute(sql`select m.id from memberships m where (${isOwner}) or m.user_id = ${lock.alsoUserId} order by m.id for update`);
+  // One id-ordered statement locks the owners and the named members, so callers never lock in opposite orders.
+  const also = lock ? sql.join(lock.alsoUserIds.map((u) => sql`${u}`), sql`, `) : sql``;
+  if (lock) await tx.execute(sql`select m.id from memberships m where (${isOwner}) or m.user_id in (${also}) order by m.id for update`);
   const r = await tx.execute<{ id: string }>(sql`select m.id from memberships m where ${isOwner}`);
   return r.rows.map((x) => x.id);
 }
@@ -372,7 +373,7 @@ export const changeMemberRole = defineMutation({
   run: async ({ tx, ctx, input, audit, emit }) => {
     const role = await tenantRole(tx, input.roleId);
     // Lock first, then read: a concurrent removeMember cannot commit between the status check and the write.
-    const ownerIds = await ownerMembershipIds(tx, { alsoUserId: input.userId });
+    const ownerIds = await ownerMembershipIds(tx, { alsoUserIds: [input.userId] });
     const target = await activeMembership(tx, input.userId);
     if (!target) throw new NotFoundError("member_not_found");
     const targetIsOwner = ownerIds.includes(target.id);
@@ -406,9 +407,10 @@ export const removeMember = defineMutation({
   name: "org.member.remove",
   permission: "org.member.remove",
   input: removeMemberInput,
-  run: async ({ tx, ctx, input, audit, emit }) => {
+  run: async ({ tx, ctx, input, audit, auditMany, emit }) => {
     if (input.reassignToUserId === input.userId) throw invalidField("reassignToUserId", "must differ from the removed member");
-    const ownerIds = await ownerMembershipIds(tx, { alsoUserId: input.userId });
+    // Also lock the reassign target, then check it: removeMember(A to B) and removeMember(B to A) cannot both pass.
+    const ownerIds = await ownerMembershipIds(tx, { alsoUserIds: [input.userId, input.reassignToUserId] });
     const target = await activeMembership(tx, input.userId);
     if (!target) throw new NotFoundError("member_not_found");
     if (!(await activeMembership(tx, input.reassignToUserId))) throw invalidField("reassignToUserId", "must be an active member");
@@ -429,7 +431,21 @@ export const removeMember = defineMutation({
       emit(ORG_INVITATION_REVOKED, ev);
     }
 
-    const event: OrgMemberRemoved = { userId: input.userId, membershipId: target.id, reassignToUserId: input.reassignToUserId };
+    // Spec "Record scope": a removed member's records (archived included) move to the chosen member. RLS keeps it to this tenant.
+    // Same action as the modules' own owner change, so record timelines already label it.
+    const reassign = async (t: typeof companies | typeof people | typeof deals, kind: "company" | "person" | "deal"): Promise<number> => {
+      const rows = await tx
+        .update(t)
+        .set({ ownerId: input.reassignToUserId, updatedAt: sql`now()` })
+        .where(eq(t.ownerId, input.userId))
+        .returning({ id: t.id });
+      auditMany(rows.map((r) => ({ action: `${kind}.owner_changed`, entityType: kind, entityId: r.id, before: { ownerId: input.userId }, after: { ownerId: input.reassignToUserId } })));
+      return rows.length;
+    };
+    const reassigned = { companies: await reassign(companies, "company"), people: await reassign(people, "person"), deals: await reassign(deals, "deal") };
+    audit({ action: "member.records_reassigned", entityType: "membership", entityId: target.id, after: { toUserId: input.reassignToUserId, ...reassigned } });
+
+    const event: OrgMemberRemoved = { userId: input.userId, membershipId: target.id, reassignToUserId: input.reassignToUserId, reassigned };
     audit({ action: "member.removed", entityType: "membership", entityId: target.id, before: { status: "active" }, after: { status: "removed", reassignToUserId: input.reassignToUserId } });
     emit(ORG_MEMBER_REMOVED, event);
   },

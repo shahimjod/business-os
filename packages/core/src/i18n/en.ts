@@ -248,6 +248,7 @@ export const en = {
   "activity.member.joined": "{actor} joined the organization",
   "activity.member.removed": "{actor} removed a member",
   "activity.member.role_changed": "{actor} changed a member's role",
+  "activity.member.records_reassigned": "{actor} reassigned a removed member's records",
   "activity.invitation.revoked": "{actor} revoked an invitation",
   "activity.invitation.consumed": "{actor} used an invitation",
   "activity.session.switched": "{actor} switched to this organization",

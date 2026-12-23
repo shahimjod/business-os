@@ -1,6 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { appDb, auditLog, outboxEvents, teams } from "@orbit/db";
 import { z } from "zod";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -84,6 +85,30 @@ describe("mutation kernel", () => {
     const before = await counts();
     await expect(create({ ...ctx, grants: [] }, { name: "X" })).rejects.toBeInstanceOf(ForbiddenError);
     expect(await counts()).toEqual(before);
+  });
+
+  it("auditMany writes one row per entry (across the 1,000-row chunk) with the same fields as audit()", async () => {
+    const ids = Array.from({ length: 1001 }, () => randomUUID());
+    const entry = (entityType: string, id: string, i: number) => ({ action: "kernel.bulk", entityType, entityId: id, before: { i }, after: { amount: 5n } });
+    const bulk = defineMutation({
+      name: "test.audit.bulk",
+      permission: "org.team.create",
+      input: z.object({}),
+      run: async ({ audit, auditMany }) => {
+        ids.slice(0, 3).forEach((id, i) => audit(entry("single", id, i)));
+        auditMany(ids.map((id, i) => entry("many", id, i)));
+      },
+    });
+    await bulk({ ...ctx, ip: "10.0.0.1", userAgent: "ua-test" }, {});
+    const rows = (entityType: string) =>
+      withTenant(K, (tx) => tx.select().from(auditLog).where(eq(auditLog.entityType, entityType)).orderBy(asc(auditLog.entityId)));
+    const strip = ({ id: _id, createdAt: _c, entityType: _t, ...rest }: Record<string, unknown>) => rest;
+    const many = await rows("many");
+    const single = await rows("single");
+    expect(many).toHaveLength(1001);
+    expect(single).toHaveLength(3);
+    expect(single.map(strip)).toEqual(many.filter((r) => single.some((x) => x.entityId === r.entityId)).map(strip));
+    expect(single[0]).toMatchObject({ tenantId: K, actorUserId: "kernel-user", via: "api", ip: "10.0.0.1", userAgent: "ua-test", after: { amount: "5" } });
   });
 
   it("rejects bad input with issue paths", async () => {
