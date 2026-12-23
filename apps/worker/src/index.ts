@@ -26,7 +26,7 @@ function run(): Promise<void> {
       do {
         again = false;
         const r = await dispatchBatch({ db });
-        if (r.processed || r.failed) console.log("dispatched", r);
+        if (r.processed || r.failed || r.dropped) console.log("dispatched", r);
       } while (again && !stopping);
     } catch (e) {
       console.error("dispatch failed", e);

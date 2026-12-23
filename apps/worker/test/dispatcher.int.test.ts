@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { inArray, sql } from "drizzle-orm";
 import { outboxEvents, tenants, workerDb } from "@orbit/db";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearHandlers, registerHandler } from "../src/handlers";
 import { dispatchBatch } from "../src/outbox-dispatcher";
 
@@ -33,7 +33,7 @@ describe("dispatchBatch", () => {
     const ids = await seed(2);
     const seen: string[] = [];
     registerHandler("t.x", async (e) => void seen.push(e.id));
-    expect(await dispatchBatch({ db })).toEqual({ processed: 2, failed: 0 });
+    expect(await dispatchBatch({ db })).toEqual({ processed: 2, failed: 0, dropped: 0 });
     expect(seen.sort()).toEqual([...ids].sort());
     expect((await get(ids)).every((r) => r.processedAt)).toBe(true);
   });
@@ -41,7 +41,7 @@ describe("dispatchBatch", () => {
   it("failing handler increments attempts, stores error, stays unprocessed", async () => {
     const ids = await seed(1);
     registerHandler("t.x", async () => { throw new Error("boom"); });
-    expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 1 });
+    expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 1, dropped: 0 });
     const [r] = await get(ids);
     expect(r).toMatchObject({ attempts: 1, lastError: "boom", processedAt: null });
   });
@@ -59,31 +59,48 @@ describe("dispatchBatch", () => {
     const ids = await seed(1, 10);
     let calls = 0;
     registerHandler("t.x", async () => void calls++);
-    expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 0 });
+    expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 0, dropped: 0 });
     expect(calls).toBe(0);
     expect((await get(ids))[0]!.processedAt).toBeNull();
   });
 
   it("event with no handler is marked processed", async () => {
     const ids = await seed(1);
-    expect(await dispatchBatch({ db })).toEqual({ processed: 1, failed: 0 });
+    expect(await dispatchBatch({ db })).toEqual({ processed: 1, failed: 0, dropped: 0 });
     expect((await get(ids))[0]!.processedAt).not.toBeNull();
   });
 
   it("backs off after failure until available_at passes", async () => {
     const ids = await seed(1);
     registerHandler("t.x", async () => { throw new Error("boom"); });
-    expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 1 });
-    expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 0 });
+    expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 1, dropped: 0 });
+    expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 0, dropped: 0 });
     await db.update(outboxEvents).set({ availableAt: sql`now() - interval '1 second'` }).where(inArray(outboxEvents.id, ids));
-    expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 1 });
+    expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 1, dropped: 0 });
     expect((await get(ids))[0]!.attempts).toBe(2);
   });
 
   it("hung handler times out and counts as failure", async () => {
     const ids = await seed(1);
     registerHandler("t.x", () => new Promise<void>(() => {}));
-    expect(await dispatchBatch({ db, handlerTimeoutMs: 100 })).toEqual({ processed: 0, failed: 1 });
+    expect(await dispatchBatch({ db, handlerTimeoutMs: 100 })).toEqual({ processed: 0, failed: 1, dropped: 0 });
     expect((await get(ids))[0]).toMatchObject({ attempts: 1, lastError: "handler timeout", processedAt: null });
+  });
+
+  it("logs once and counts dropped when an event fails its final attempt", async () => {
+    const ids = await seed(1, 9);
+    registerHandler("t.x", async () => { throw new Error("final"); });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 1, dropped: 1 });
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledWith("outbox event dropped after max attempts", { id: ids[0], type: "t.x", tenantId: T, lastError: "final" });
+      expect((await get(ids))[0]).toMatchObject({ attempts: 10, processedAt: null });
+      await db.update(outboxEvents).set({ availableAt: sql`now() - interval '1 second'` }).where(inArray(outboxEvents.id, ids));
+      expect(await dispatchBatch({ db })).toEqual({ processed: 0, failed: 0, dropped: 0 });
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
