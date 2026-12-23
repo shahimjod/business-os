@@ -28,3 +28,4 @@ describe("stagePercentToBps", () => {
 
   it.each(["", "abc", "-5", "100.01", "101", "12.345"])("rejects %j", (input) => expect(stagePercentToBps(input)).toBeNull());
 });
+

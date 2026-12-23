@@ -88,6 +88,7 @@ export function PipelinesView({ pipelines }: { pipelines: PipelineView[] }) {
     startMove(async () => {
       const res = await reorderStagesAction(pipeline.id, ids);
       if (res.ok) refocus.current = { stageId: stage.id, dir };
+      else router.refresh(); // the list may be stale (another admin changed the stages)
       finish(res, t("pipelines.stage.moved"));
     });
   }

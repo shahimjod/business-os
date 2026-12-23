@@ -554,7 +554,6 @@ export const en = {
   "pipelines.archived": "Pipeline archived",
   "pipelines.empty": "No pipelines yet",
   "pipelines.emptyBody": "Create a pipeline to start tracking deals.",
-  "pipelines.stages": "Stages",
   "pipelines.stagesEmpty": "This pipeline has no stages.",
   "pipelines.stage.add": "Add stage",
   "pipelines.stage.addTo": "Add stage to {name}",
@@ -578,7 +577,8 @@ export const en = {
   "pipelines.stage.saved": "Stage saved",
   "pipelines.stage.moved": "Stage order saved",
   "pipelines.stage.archived": "Stage archived",
-  "pipelines.limit": "You have reached the limit for this list.",
+  "errors.pipeline_limit": "You can have up to 20 active pipelines. Archive one first.",
+  "errors.stage_limit": "A pipeline can have up to 20 stages. Archive one first.",
   "errors.last_open_stage": "A pipeline needs at least one open stage.",
   "errors.pipeline_has_deals": "Move or close the deals in this pipeline first.",
 } as const satisfies Record<string, string | { one: string; other: string }>;

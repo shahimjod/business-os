@@ -1,22 +1,22 @@
 "use server";
-import { ConflictError, ValidationError } from "@orbit/core";
+import { ConflictError } from "@orbit/core";
 import { t } from "@orbit/core/i18n";
 import { addStage, archivePipeline, archiveStage, createPipeline, reorderStages, setDefaultPipeline, updateStage } from "@orbit/module-crm/service";
 import { done, runAction, type ActionResult } from "@/lib/action-result";
 import { getRequestContext } from "@/lib/request-context";
 import { stagePercentToBps } from "./helpers";
+import { serviceConflict } from "./service-errors";
 
 type StageKind = "open" | "won" | "lost";
 
-/** The service's custom validation issues (limits, stale order) become a toast with `code`'s errors.* message. */
-const toConflict = (code: string) => (e: unknown) => {
-  if (e instanceof ValidationError && e.issues.some((i) => i.code === "custom")) throw new ConflictError(code);
-  throw e;
+/** Rethrows the service error, relabelling known limit / stale-order issues as a conflict toast. */
+const rethrow = (e: unknown): never => {
+  throw serviceConflict(e);
 };
 
 export async function createPipelineAction(name: string): Promise<ActionResult> {
   const ctx = await getRequestContext();
-  return done(await runAction(() => createPipeline(ctx, { name }).catch(toConflict("pipeline_limit"))));
+  return done(await runAction(() => createPipeline(ctx, { name }).catch(rethrow)));
 }
 
 export async function setDefaultPipelineAction(id: string): Promise<ActionResult> {
@@ -46,7 +46,7 @@ export async function saveStageAction(f: { id?: string; pipelineId: string; name
     await runAction(() =>
       f.id
         ? updateStage(ctx, { id: f.id, name: f.name, probabilityBps })
-        : addStage(ctx, { pipelineId: f.pipelineId, name: f.name, probabilityBps, kind: f.kind }).catch(toConflict("stage_limit")),
+        : addStage(ctx, { pipelineId: f.pipelineId, name: f.name, probabilityBps, kind: f.kind }).catch(rethrow),
     ),
   );
 }
@@ -54,7 +54,7 @@ export async function saveStageAction(f: { id?: string; pipelineId: string; name
 /** `ids` is the pipeline's full new stage order. */
 export async function reorderStagesAction(pipelineId: string, ids: string[]): Promise<ActionResult> {
   const ctx = await getRequestContext();
-  return done(await runAction(() => reorderStages(ctx, { pipelineId, ids }).catch(toConflict("conflict"))));
+  return done(await runAction(() => reorderStages(ctx, { pipelineId, ids }).catch(rethrow)));
 }
 
 export async function archiveStageAction(id: string): Promise<ActionResult> {
