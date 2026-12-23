@@ -7,6 +7,7 @@
     "./service": "./src/service.ts",
     "./events": "./src/events.ts",
     "./figures": "./src/figures.ts",
+    "./search": "./src/search.ts",
     "./timeline": "./src/timeline.ts"
   },
   "scripts": {
