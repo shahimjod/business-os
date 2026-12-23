@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Command as Cmdk } from "cmdk";
 import type { SearchHit } from "@orbit/module-crm/search";
@@ -22,11 +22,12 @@ export function CommandPalette({ open, onOpenChange, commands }: { open: boolean
   const { hits, loading } = useRecordSearch(open ? query : "");
   // Controlled so the first record hit can be selected when results arrive: cmdk only auto-selects on query change, when no hit is mounted yet.
   const [selected, setSelected] = useState("");
-  useEffect(() => {
+  const [seenHits, setSeenHits] = useState(hits);
+  if (seenHits !== hits) {
+    setSeenHits(hits);
     const first = hits[0];
-    if (!first) return;
-    setSelected((cur) => (cur === "" || (cur.startsWith("record:") && !hits.some((h) => "record:" + h.id === cur)) ? "record:" + first.id : cur));
-  }, [hits]);
+    if (first && (selected === "" || (selected.startsWith("record:") && !hits.some((h) => "record:" + h.id === selected)))) setSelected("record:" + first.id);
+  }
   return (
     <Dialog
       open={open}
