@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, ilike, isNull, sql, type SQL } from "drizzle-orm";
-import { deals, memberships, pipelines, pipelineStages, tenantCurrencies, tenants } from "@orbit/db";
+import { deals, pipelines, pipelineStages, tenantCurrencies, tenants } from "@orbit/db";
 import {
   can,
   ConflictError,
@@ -34,7 +34,7 @@ import {
   type CrmDealEvent,
   type CrmDealStageChanged,
 } from "./events";
-import { actor, ensureDefaultPipeline, invalid } from "./internal";
+import { actor, assertActiveMember, ensureDefaultPipeline, invalid, ownerRuleViolation } from "./internal";
 import { loadStages, type PipelineView, type StageKind, type StageView } from "./pipelines-read";
 
 export * from "./deal-schemas";
@@ -83,17 +83,6 @@ async function resolveCurrency(tx: AppTx, ctx: RequestContext, code: string | un
     : [];
   if (!ok) throw invalid("currency", "currency not enabled for this organization");
   return ok.code;
-}
-
-/** owner_id references user(id) only: the owner must be an active member of this tenant (RLS-scoped memberships). */
-async function assertActiveMember(tx: AppTx, ownerId: string): Promise<void> {
-  const [m] = await tx
-    .select({ id: memberships.id })
-    .from(memberships)
-    .where(and(eq(memberships.userId, ownerId), eq(memberships.status, "active")))
-    // shortcut: changing a record owned by A to owner C while removeMember(A to C) runs can deadlock (40P01; one aborts, no damage), retry on 40P01 if it shows up in logs.
-    .for("share"); // waits for a concurrent removeMember of this user (it locks the membership for update)
-  if (!m) throw invalid("ownerId", "not an active member of this organization");
 }
 
 async function assertLinks(tx: AppTx, ctx: RequestContext, l: { companyId?: string | null | undefined; personId?: string | null | undefined }) {
@@ -339,14 +328,6 @@ export const createDeal = defineMutation({
   },
 });
 
-/** Why this update scope may not hand deals to ownerId, or null when it may (directory ownerRuleViolation). */
-const ownerRuleViolation = (ctx: RequestContext, scope: Scope, ownerId: string): string | null =>
-  scope === "own"
-    ? "crm.deal.update with scope team or all (change owner)"
-    : scope === "team" && ![ctx.userId, ...ctx.teamUserIds].includes(ownerId)
-      ? "crm.deal.update with scope all (owner outside your teams)"
-      : null;
-
 /** Fields and owner only; never stage or status (those go through applyStage). */
 export const updateDeal = defineMutation({
   name: "crm.deal.update",
@@ -364,7 +345,7 @@ export const updateDeal = defineMutation({
     const changed = Object.keys(patch);
     if (!changed.length) return before;
     if (patch.ownerId !== undefined) {
-      const violation = ownerRuleViolation(ctx, scope, patch.ownerId);
+      const violation = ownerRuleViolation(ctx, scope, patch.ownerId, "crm.deal.update");
       if (violation) throw new ForbiddenError(violation);
       await assertActiveMember(tx, patch.ownerId);
     }
