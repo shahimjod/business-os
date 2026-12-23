@@ -116,7 +116,7 @@ If a lane slips, cut in this order: B2-3 first, then the import page, then W3. N
   - The list calls use `{ q, limit: 5 }`. Deals also use `status: "any"`. `archived` stays at its default (false).
 - `// shortcut: ilike via the list queries, not Postgres full-text (spec:119); swap to an FTS index after Friday, same signature.`
 
-- [ ] **Step 1: Write the failing int tests** in `packages/modules/crm/test/search.int.test.ts`. Use `startEnv`, `mk`, `addMember` and `asTenant` from `./helpers`. Seed through the services (`createCompany`, `createPerson`, `createDeal`).
+- [x] **Step 1: Write the failing int tests** in `packages/modules/crm/test/search.int.test.ts`. Use `startEnv`, `mk`, `addMember` and `asTenant` from `./helpers`. Seed through the services (`createCompany`, `createPerson`, `createDeal`).
   - `finds companies, people and deals by name`: seed company "Acme Corp", person "Ada Acme", deal "Acme renewal". `searchRecords(owner, { q: "acme" })` returns kinds `["company","person","deal"]` in that order. The company hit has `href === "/directory/companies/" + id`.
   - `escapes like wildcards`: seed companies "50% Off" and "500 Labs". `q: "50%"` returns exactly one hit, label `"50% Off"`.
   - `respects read scope`:
@@ -129,23 +129,23 @@ If a lane slips, cut in this order: B2-3 first, then the import page, then W3. N
     - An archived company "Acme Old" is absent.
     - A won deal "Acme won" and a lost deal "Acme lost" are present.
   - `caps five per kind`: seed 7 companies "Acme 1".."Acme 7". The search returns exactly 5 company hits.
-- [ ] **Step 2: Run** `pnpm vitest run --project int packages/modules/crm/test/search.int.test.ts`. Expected: FAIL (`Cannot find module '../src/search'`).
-- [ ] **Step 3: Implement `searchRecords`** in `search.ts`.
+- [x] **Step 2: Run** `pnpm vitest run --project int packages/modules/crm/test/search.int.test.ts`. Expected: FAIL (`Cannot find module '../src/search'`).
+- [x] **Step 3: Implement `searchRecords`** in `search.ts`.
   - Parse with `searchRecordsInput`.
   - For each kind, skip the call when `can(ctx.grants, "<module>.<kind>.read")` is null. The permissions are `directory.company.read`, `directory.person.read` and `crm.deal.read`.
   - Run the three list queries with `Promise.all` and map them to `SearchHit`.
   - Add the `exports` entry.
-- [ ] **Step 4: Run** the int test again. Expected: PASS (6 tests).
-- [ ] **Step 5: Write the failing unit test** `use-record-search.test.ts`, with `searchRecordsAction` mocked via `vi.mock`.
+- [x] **Step 4: Run** the int test again. Expected: PASS (6 tests).
+- [x] **Step 5: Write the failing unit test** `use-record-search.test.ts`, with `searchRecordsAction` mocked via `vi.mock`.
   - `does not search under 2 characters`: `"a"` makes no call.
   - `debounces 200 ms`: typing `"ac"` then `"acm"` within 200 ms makes 1 call, with `"acm"`.
   - `drops stale responses`: the response for `"ac"` resolves after the one for `"acme"`. `hits` equal the `"acme"` response.
   Run `pnpm vitest run --project unit apps/web/src/components/shell/use-record-search.test.ts`. Expected: FAIL.
-- [ ] **Step 6: Implement `searchRecordsAction` and `useRecordSearch`.**
+- [x] **Step 6: Implement `searchRecordsAction` and `useRecordSearch`.**
   - The action returns `[]` when `searchRecordsInput.safeParse` fails.
   - The hook uses a 200 ms debounce. A request counter in a `useRef` ignores responses that are not the latest.
   - Run the unit test. Expected: PASS.
-- [ ] **Step 7: Wire the palette.**
+- [x] **Step 7: Wire the palette.**
   - In `command-palette.tsx`, keep the `Cmdk.Input` value in state and pass it to `useRecordSearch`.
   - Under the commands, render one `Cmdk.Group` per kind with hits. The headings are `palette.group.companies`, `palette.group.people` and `palette.group.deals`.
   - Each `Cmdk.Item` gets `value={"record:" + hit.id}` and `forceMount`, because cmdk must not filter server results. `onSelect` closes the palette and calls `router.push(hit.href)`.
@@ -160,7 +160,7 @@ If a lane slips, cut in this order: B2-3 first, then the import page, then W3. N
     "palette.searching": "Searching…",
     ```
   - Change `palette.label` from "Search commands" to "Search commands and records". Then grep e2e and unit specs for the old label and update them.
-- [ ] **Step 8: Write the e2e** `apps/web/e2e/record-search.spec.ts`. Copy the sign-up and `addCompany` helpers from `directory-companies.spec.ts`.
+- [x] **Step 8: Write the e2e** `apps/web/e2e/record-search.spec.ts`. Copy the sign-up and `addCompany` helpers from `directory-companies.spec.ts`.
   - `⌘K finds a company and opens it`:
     1. Add company "Zephyr Labs" and press `Control+K`.
     2. Type "zeph". `getByRole("option", { name: /Zephyr Labs/ })` becomes visible.
@@ -170,8 +170,8 @@ If a lane slips, cut in this order: B2-3 first, then the import page, then W3. N
     1. Type "z".
     2. No `option` whose name contains "Zephyr" is visible.
   Run `pnpm e2e -- record-search`. Expected: PASS.
-- [ ] **Step 9: Full checks.** Run `pnpm vitest run --project unit`, `pnpm vitest run --project int`, `pnpm lint` and `pnpm typecheck`. Expected: all pass, 0 errors.
-- [ ] **Step 10: Commit and push** branch `feature/crm-record-search`:
+- [x] **Step 9: Full checks.** Run `pnpm vitest run --project unit`, `pnpm vitest run --project int`, `pnpm lint` and `pnpm typecheck`. Expected: all pass, 0 errors.
+- [x] **Step 10: Commit and push** branch `feature/crm-record-search`:
   ```bash
   git add packages/modules/crm/src/search.ts packages/modules/crm/package.json packages/modules/crm/test/search.int.test.ts apps/web/src/components/shell/record-search-action.ts apps/web/src/components/shell/use-record-search.ts apps/web/src/components/shell/use-record-search.test.ts apps/web/src/components/shell/command-palette.tsx packages/core/src/i18n/en.ts apps/web/e2e/record-search.spec.ts
   git commit -m "feat(crm): ⌘K record search across companies, people and deals"

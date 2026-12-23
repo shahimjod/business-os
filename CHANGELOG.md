@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- CRM Tasks and Notes: notes and tasks on company, person and deal records (Notes and Tasks sections, shown in the record timeline), tasks calendar `/crm/tasks/calendar` (month and week), Home "My open tasks" card, My tasks list `/crm/tasks` (filters, done checkbox, edit and archive, Load more); notes and tasks service in `@orbit/module-crm`; unified record timeline (audit + activities); CRM Overview activity count = notes + tasks; demo seed adds 30 notes and 24 tasks (PRs #114, #115, #117, #119, #121, #122, #123).
+- ⌘K record search: the command palette finds companies, people and deals by name and opens the record on Enter (PR #118).
+- Plan for the Friday 2026-12-25 manager demo (`docs/superpowers/plans/2026-12-23-crm-friday-finish.md`, PR #116).
 - Pipeline and stage settings page `/settings/pipelines`: create, make default and archive pipelines; add, edit, reorder and archive stages (PR #107).
 - CRM activities foundation for notes and tasks: migration 0020 extends kernel `activities`, `crm.note.*` / `crm.task.*` permissions, events; removing a member also reassigns their activities (PR #110).
 - `GET /api/health` (database ping, uncached) on develop (PR #105, from Razeen’s #88).
