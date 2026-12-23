@@ -121,8 +121,9 @@ describe("updateTask / archiveTask", () => {
       ...m1,
       grants: [...m1.grants.filter((g) => g.permission !== "directory.company.read"), { permission: "directory.company.read", scope: "own" }],
     };
-    for (const p of [setTaskDone(narrowed, { id: t.id, done: true }), archiveTask(narrowed, { id: t.id }), updateTask(narrowed, { id: t.id, title: "x" })]) {
-      const e = await p.catch((x: unknown) => x);
+    // one at a time: starting all three at once leaves the later rejections unhandled while the first is awaited
+    for (const call of [() => setTaskDone(narrowed, { id: t.id, done: true }), () => archiveTask(narrowed, { id: t.id }), () => updateTask(narrowed, { id: t.id, title: "x" })]) {
+      const e = await call().catch((x: unknown) => x);
       expect(e).toBeInstanceOf(NotFoundError);
       expect((e as Error).message).toBe("task");
     }
