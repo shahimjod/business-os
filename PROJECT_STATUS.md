@@ -48,11 +48,12 @@ _2026-12-19:_ pre-staging integration (`chore/pre-staging`: #3 rate limiting, #4
 
 ## Resume checkpoint — 2026-12-23
 
-- Merged today: #95 (docs fixes), #97 (spec drift report + manager summary), #98 (`@orbit/core/contact` subpath), #99 (worker logs dropped outbox events), #100 (exact custom-field money format), #101 (member removal reassigns records; kernel `auditMany`).
+- Merged today: #95 (docs fixes), #97 (spec drift report + manager summary), #98 (`@orbit/core/contact` subpath), #99 (worker logs dropped outbox events), #100 (exact custom-field money format), #101 (member removal reassigns records; kernel `auditMany`). Later: #104 (main reverted to v0.1.0), #105 (health check on develop), #96, #93, #106, #107 (pipeline settings), #108 (Tasks/Notes plan), #110 (Tasks/Notes foundation, migration 0020), #112 (flaky e2e).
+- Decisions: Tasks/Notes stored in kernel `activities`; `crm.note.*`/`crm.task.*` permissions; dashboard activity count = notes + tasks (DECISIONS 2026-12-23).
 - Decision: org may write `owner_id` on companies/people/deals in `removeMember` (DECISIONS 2026-12-23).
-- Open for the user: IDN domains question; billing provider; staging timing (manager summary).
-- Next for the orchestrator: B2-2/B2-3 after Ashiq's #78/#79; plan the Phase 1 gaps from the drift report (Tasks/Notes first); BUG-004.
-- Waiting on juniors: Hinan #37 → #74 → #75; Ashiq `fix/contact-helper-minors`, #76–#79; Razeen #88 fixes → #36 → #17.
+- Open for the user: billing provider; staging timing (manager summary). Who merged #88 into main from the Technical Lead account is unknown.
+- Next for the orchestrator: Tasks/Notes T2/T2b, T3, T4 (running), then W1, W2, T9, W3, T8; B2-2/B2-3 after Ashiq’s #79; BUG-004.
+- Waiting on juniors: Hinan #75 (e2e for /crm) and #37; Ashiq #109 and #111 fixes, then #79; Razeen #17 → #36.
 
 ## Resume checkpoint — 2026-12-22
 
