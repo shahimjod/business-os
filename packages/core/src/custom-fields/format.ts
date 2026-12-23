@@ -1,5 +1,4 @@
 import type { FieldDefinitionLike } from "./types";
-import { currencyExponent } from "../money/currencies";
 import { formatMoney } from "../money/money";
 
 type FormatOptions = {
@@ -23,7 +22,7 @@ function formatMoneyValue(
 
   if (
     typeof amount !== "string" ||
-    !/^-?\d+$/.test(amount) ||
+    !/^-?\d{1,18}$/.test(amount) || // same 18-digit cap as the validate.ts money schema
     typeof currency !== "string" ||
     !/^[A-Z]{3}$/.test(currency)
   ) {
@@ -31,7 +30,6 @@ function formatMoneyValue(
   }
 
   try {
-    currencyExponent(currency); // throws UnknownCurrencyError for unknown codes
     return formatMoney({ amount: BigInt(amount), currency }, locale);
   } catch {
     return EMPTY_VALUE;
