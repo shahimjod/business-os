@@ -115,6 +115,20 @@ describe("setTaskDone", () => {
 });
 
 describe("updateTask / archiveTask", () => {
+  it("a task whose subject the caller can no longer read cannot be changed: NotFoundError(task)", async () => {
+    const t = await task(m1); // company owned by the tenant owner
+    const narrowed: RequestContext = {
+      ...m1,
+      grants: [...m1.grants.filter((g) => g.permission !== "directory.company.read"), { permission: "directory.company.read", scope: "own" }],
+    };
+    for (const p of [setTaskDone(narrowed, { id: t.id, done: true }), archiveTask(narrowed, { id: t.id }), updateTask(narrowed, { id: t.id, title: "x" })]) {
+      const e = await p.catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(NotFoundError);
+      expect((e as Error).message).toBe("task");
+    }
+    expect(await actions(t.id)).toEqual(["task.created"]);
+  });
+
   it("update strips unknown keys (kind, subjectId)", async () => {
     const t = await task(m1);
     const other = await createDeal(m1, { name: "Other subject" });

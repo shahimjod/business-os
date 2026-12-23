@@ -1,11 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { dueDate, listTasksInput, noteText, subjectRef, taskCalendarInput, updateTaskInput } from "../src/activity-schemas";
+import { createTaskInput, dueDate, listTasksInput, noteText, subjectRef, taskCalendarInput, updateTaskInput } from "../src/activity-schemas";
 
 describe("noteText", () => {
   it.each(["", "   ", "x".repeat(10_001)])("rejects %#", (raw) => expect(noteText.safeParse(raw).success).toBe(false));
   it("accepts 10,000 chars and trims", () => {
     expect(noteText.safeParse("x".repeat(10_000)).success).toBe(true);
     expect(noteText.parse("  hi  ")).toBe("hi");
+  });
+});
+
+describe("control characters", () => {
+  it("note and task text reject control characters other than tab, newline and carriage return", () => {
+    const id = "0190a000-0000-7000-8000-000000000001";
+    const base = { subjectType: "company", subjectId: id, title: "T", dueDate: "2026-12-23" };
+    expect(noteText.safeParse("\u0001".repeat(10_000)).success).toBe(false);
+    expect(noteText.safeParse("a\u0000b").success).toBe(false);
+    expect(noteText.safeParse("a\u001fb").success).toBe(false);
+    expect(noteText.parse("line 1\n\tline 2\r\nend")).toBe("line 1\n\tline 2\r\nend");
+    expect(createTaskInput.safeParse({ ...base, text: "x\u0007" }).success).toBe(false);
+    expect(createTaskInput.safeParse({ ...base, text: "a\n\tb" }).success).toBe(true);
+    expect(updateTaskInput.safeParse({ id, text: "x\u000by" }).success).toBe(false); // mid-string: trim() would strip a trailing \v
   });
 });
 

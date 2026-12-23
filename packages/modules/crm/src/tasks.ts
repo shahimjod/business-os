@@ -1,6 +1,7 @@
 import { and, asc, count, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { activities, user } from "@orbit/db";
 import { can, defineMutation, defineQuery, ForbiddenError, ValidationError, withTenant, type AppTx, type RequestContext, type Scope } from "@orbit/core";
+import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import {
   createTaskInput,
@@ -52,10 +53,10 @@ const toTask = (ctx: RequestContext, row: Activity, ownerName: string | null, su
   canArchive: !row.archivedAt && covers(ctx, can(ctx.grants, "crm.task.archive"), row.ownerId),
 });
 
-async function writeTask(tx: AppTx, id: string, set: Partial<Activity>): Promise<Activity> {
+async function writeTask(tx: AppTx, id: string, set: PgUpdateSetSource<typeof activities>): Promise<Activity> {
   const [row] = await tx
     .update(activities)
-    .set({ ...set, updatedAt: new Date() })
+    .set({ ...set, updatedAt: sql`now()` })
     .where(eq(activities.id, id))
     .returning();
   return row!;
@@ -125,7 +126,9 @@ export const listTasks = defineQuery({
     const page = rows.slice(0, input.limit);
     const last = page.at(-1);
     return {
-      // shortcut: unreadable subjects are dropped after the page query, so a page may hold fewer than `limit` items; move to a SQL subject predicate once Directory exports one.
+      // shortcut: unreadable subjects are dropped after the page query, so a page may hold fewer than `limit` items and nextCursor
+      // may encode a dropped row's [dueDate, id] (it only positions the keyset; the row itself is never returned).
+      // Upgrade: a SQL subject predicate in the page query once Directory exports one.
       items: await readableTasks(tx, ctx, page, today),
       nextCursor: rows.length > input.limit && last ? encodeCursor(last.row.dueDate!, last.row.id) : null,
       today,
@@ -249,7 +252,7 @@ export const setTaskDone = defineMutation({
   run: async ({ tx, ctx, input, scope, emit, audit }): Promise<Task> => {
     const { row: before, subjectName } = await lockActivity(tx, ctx, scope, "task", input.id);
     if (input.done === (before.completedAt !== null)) return done(tx, ctx, before, subjectName);
-    const after = await writeTask(tx, before.id, { completedAt: input.done ? new Date() : null });
+    const after = await writeTask(tx, before.id, { completedAt: input.done ? sql`now()` : null });
     audit({ action: input.done ? "task.completed" : "task.reopened", entityType: "task", entityId: before.id, before, after });
     emit(input.done ? CRM_TASK_COMPLETED : CRM_TASK_REOPENED, activityEvent(ctx, after));
     return done(tx, ctx, after, subjectName);
@@ -262,7 +265,7 @@ export const archiveTask = defineMutation({
   input: idInput,
   run: async ({ tx, ctx, input, scope, emit, audit }): Promise<void> => {
     const { row: before } = await lockActivity(tx, ctx, scope, "task", input.id);
-    const after = await writeTask(tx, before.id, { archivedAt: new Date() });
+    const after = await writeTask(tx, before.id, { archivedAt: sql`now()` });
     audit({ action: "task.archived", entityType: "task", entityId: before.id, before, after });
     emit(CRM_TASK_ARCHIVED, activityEvent(ctx, after));
   },

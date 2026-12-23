@@ -130,7 +130,13 @@ describe("updateNote / archiveNote", () => {
   it("a note whose subject became unreadable cannot be changed: NotFoundError", async () => {
     const co = await createCompany(m2, { name: "Hidden later" });
     const n = await createNote(m1, { subjectType: "company", subjectId: co.id, text: "x" });
-    await expect(updateNote(withGrant(m1, "directory.company.read", "own"), { id: n.id, text: "y" })).rejects.toBeInstanceOf(NotFoundError);
+    const narrowed = withGrant(m1, "directory.company.read", "own");
+    // Same error as a missing note: the subject type is not revealed.
+    for (const p of [updateNote(narrowed, { id: n.id, text: "y" }), archiveNote(narrowed, { id: n.id })]) {
+      const e = await p.catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(NotFoundError);
+      expect((e as Error).message).toBe("note");
+    }
   });
 });
 

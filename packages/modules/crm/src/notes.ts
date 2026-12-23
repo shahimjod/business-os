@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { activities, user } from "@orbit/db";
 import { can, defineMutation, type AppTx, type RequestContext } from "@orbit/core";
 import { createNoteInput, idInput, updateNoteInput, type SubjectType } from "./activity-schemas";
@@ -104,7 +104,7 @@ export const updateNote = defineMutation({
     if (before.body.text === input.text) return toNote(ctx, before, await userName(tx, before.ownerId));
     const [after] = await tx
       .update(activities)
-      .set({ body: { text: input.text }, updatedAt: new Date() })
+      .set({ body: { text: input.text }, updatedAt: sql`now()` })
       .where(eq(activities.id, before.id))
       .returning();
     audit({ action: "note.updated", entityType: "note", entityId: before.id, before, after });
@@ -121,7 +121,7 @@ export const archiveNote = defineMutation({
     const { row: before } = await lockActivity(tx, ctx, scope, "note", input.id);
     const [after] = await tx
       .update(activities)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
+      .set({ archivedAt: sql`now()`, updatedAt: sql`now()` })
       .where(eq(activities.id, before.id))
       .returning();
     audit({ action: "note.archived", entityType: "note", entityId: before.id, before, after });

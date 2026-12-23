@@ -38,7 +38,7 @@ export async function assertSubject(tx: AppTx, ctx: RequestContext, ref: Subject
 
 /**
  * Load for write: the activity of this kind under the caller's scope, locked FOR UPDATE; out of scope looks the same as missing.
- * Then its subject must still be readable, and the row active. Returns the row and the subject name.
+ * Then its subject must still be readable (else the same NotFoundError(kind)), and the row active. Returns the row and the subject name.
  * Locks only the activity row; subject reads take no lock (removeMember locks subjects, then activities).
  */
 export async function lockActivity(
@@ -54,7 +54,9 @@ export async function lockActivity(
     .where(and(eq(activities.id, id), eq(activities.kind, kind), visibleActivities(ctx, scope)))
     .for("update");
   if (!row) throw new NotFoundError(kind);
-  const subjectName = await assertSubject(tx, ctx, row, "read");
+  // An unreadable subject looks the same as a missing activity: the subject type is not revealed.
+  const subjectName = (await subjectNames(tx, ctx, [row])).get(key(row.subjectType, row.subjectId));
+  if (subjectName === undefined) throw new NotFoundError(kind);
   if (row.archivedAt) throw new ConflictError("activity_archived");
   return { row, subjectName };
 }

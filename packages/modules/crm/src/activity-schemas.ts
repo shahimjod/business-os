@@ -4,7 +4,12 @@ export const SUBJECT_TYPES = ["company", "person", "deal"] as const;
 export type SubjectType = (typeof SUBJECT_TYPES)[number];
 
 export const subjectRef = z.object({ subjectType: z.enum(SUBJECT_TYPES), subjectId: z.uuid() });
-export const noteText = z.string().trim().min(1).max(10_000);
+// No C0 controls except \t \n \r: jsonb stores each as a 6-byte escape, so 10,000 of them break activities_body_chk (23514).
+// eslint-disable-next-line no-control-regex
+const NO_CONTROL = /^[^\x00-\x08\x0B\x0C\x0E-\x1F]*$/;
+const NO_CONTROL_MSG = "must not contain control characters";
+export const noteText = z.string().trim().min(1).max(10_000).regex(NO_CONTROL, NO_CONTROL_MSG);
+const taskText = z.string().trim().max(2000).regex(NO_CONTROL, NO_CONTROL_MSG);
 export const dueDate = z.iso.date().refine((d) => d >= "2000-01-01" && d <= "2100-12-31", "date must be between 2000-01-01 and 2100-12-31");
 
 const title = z.string().trim().min(1).max(200);
@@ -13,12 +18,12 @@ const owner = z.enum(["me", "team", "any"]).default("me");
 
 export const createNoteInput = subjectRef.extend({ text: noteText });
 export const updateNoteInput = z.object({ id: z.uuid(), text: noteText });
-export const createTaskInput = subjectRef.extend({ title, dueDate, text: z.string().trim().max(2000).optional(), ownerId: ownerId.optional() });
+export const createTaskInput = subjectRef.extend({ title, dueDate, text: taskText.optional(), ownerId: ownerId.optional() });
 export const updateTaskInput = z.object({
   id: z.uuid(),
   title: title.optional(),
   dueDate: dueDate.optional(),
-  text: z.string().trim().max(2000).nullable().optional(),
+  text: taskText.nullable().optional(),
   ownerId: ownerId.optional(),
 });
 export const setTaskDoneInput = z.object({ id: z.uuid(), done: z.boolean() });
