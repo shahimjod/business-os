@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { deals } from "@orbit/db";
-import { can, defineQuery, NotFoundError, readAuditTimeline, ValidationError, type RequestContext, type Timeline } from "@orbit/core";
+import { can, defineQuery, NotFoundError, readRecordTimeline, ValidationError, type RequestContext, type Timeline } from "@orbit/core";
 import { visible } from "@orbit/module-directory/service";
 import { z } from "zod";
 
@@ -18,7 +18,7 @@ const query = defineQuery({
       .from(deals)
       .where(and(eq(deals.id, input.dealId), visible(ctx, scope, deals.ownerId)));
     if (!d) throw new NotFoundError("deal"); // out of scope looks the same as missing
-    return readAuditTimeline(tx, ctx, { entityType: "deal", entityId: input.dealId, cursor: input.cursor });
+    return readRecordTimeline(tx, ctx, { entityType: "deal", entityId: input.dealId, cursor: input.cursor });
   },
 });
 
