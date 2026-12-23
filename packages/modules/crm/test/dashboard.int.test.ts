@@ -46,6 +46,20 @@ async function audit(ctx: RequestContext, entityType: string, entityId: string, 
   });
 }
 
+type ActRow = { kind: "note" | "task"; owner?: string; ago?: string; archived?: boolean; subjectType?: "company" | "person" | "deal" };
+
+/** Raw activities as orbit_app on one subject (default: a deal), created `ago` before now; satisfies the 0020 CHECKs. */
+async function activities(ctx: RequestContext, subjectId: string, rows: ActRow[]): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    for (const r of rows) {
+      const task = r.kind === "task";
+      await tx.execute(sql`insert into activities (id, tenant_id, created_at, subject_type, subject_id, kind, body, owner_id, title, due_date, archived_at)
+        values (gen_random_uuid(), ${ctx.tenantId}, now() - ${r.ago ?? "0 seconds"}::interval, ${r.subjectType ?? "deal"}, ${subjectId}, ${r.kind},
+          '{"text":"t"}'::jsonb, ${r.owner ?? OWNER}, ${task ? "Do it" : null}, ${task ? sql`current_date` : null}, ${r.archived ? sql`now()` : null})`);
+    }
+  });
+}
+
 async function freshTenant(name: string, members: string[] = []): Promise<RequestContext> {
   const { tenantId } = await createOrganization({ userId: OWNER, name });
   for (const m of members) await addMember(env.owner, tenantId, m);
@@ -150,7 +164,10 @@ describe("getCrmDashboard", () => {
     const ctx = await freshTenant("CRM D Scope", [M1, M2]);
     const m1Own: RequestContext = {
       ...mk(M1, ctx.tenantId, "member", [M2]), // shares a team with m2: still must not widen the own read scope
-      grants: [{ permission: "crm.deal.read", scope: "own" }],
+      grants: [
+        { permission: "crm.deal.read", scope: "own" },
+        { permission: "crm.note.read", scope: "all" },
+      ],
     };
     const p = await pipelineOf(ctx);
     const [m1Lead, , m1Won] = await insertDeals(ctx, p.id, [
@@ -163,9 +180,9 @@ describe("getCrmDashboard", () => {
       { owner: M2, stage: stage(p, "Lead"), amount: 2000n },
       { owner: M2, stage: stage(p, "Won"), amount: 3000n, status: "won", closedAt: now },
     ]);
-    await audit(ctx, "deal", m1Lead!, "0 seconds", 2);
-    await audit(ctx, "deal", m1Won!, "0 seconds", 1);
-    await audit(ctx, "deal", m2Lead!, "0 seconds", 4); // another member's deal: must not count
+    await activities(ctx, m1Lead!, [{ kind: "note", owner: M1 }, { kind: "note", owner: M2 }]);
+    await activities(ctx, m1Won!, [{ kind: "note", owner: M1 }]);
+    await activities(ctx, m2Lead!, [1, 2, 3, 4].map(() => ({ kind: "note" as const, owner: M2 }))); // another member's deal: must not count
     const d = await getCrmDashboard(m1Own, {});
     expect(d.byStage[0]).toMatchObject({ count: 2, totals: [{ currency: "USD", amount: 30n }] });
     expect(d.wonLost[5]).toMatchObject({ won: 1, wonTotals: [{ currency: "USD", amount: 30n }] });
@@ -173,21 +190,49 @@ describe("getCrmDashboard", () => {
     expect(d.activity.total).toBe(3);
   });
 
-  it("activity counts deal audit rows per week, excludes other pipelines and other entity types", async () => {
+  it("activity counts notes and tasks on visible deals of the pipeline per week; excludes other pipelines, archived activities, company subjects and audit rows", async () => {
     const ctx = await freshTenant("CRM D Activity");
     const p = await pipelineOf(ctx);
     const q = await createPipeline(ctx, { name: "Second pipeline" });
-    const [d1] = await insertDeals(ctx, p.id, [{ owner: OWNER, stage: stage(p, "Lead") }]);
+    const [d1, archivedDeal] = await insertDeals(ctx, p.id, [{ owner: OWNER, stage: stage(p, "Lead") }, { owner: OWNER, stage: stage(p, "Lead"), archived: true }]);
     const [d2] = await insertDeals(ctx, q.id, [{ owner: OWNER, stage: q.stages[0]!.id }]);
-    await audit(ctx, "deal", d1!, "0 seconds", 2);
-    await audit(ctx, "deal", d1!, "3 weeks", 1);
-    await audit(ctx, "company", d1!, "0 seconds", 5);
-    await audit(ctx, "deal", d2!, "0 seconds", 1);
+    await activities(ctx, d1!, [{ kind: "note" }, { kind: "task" }, { kind: "note", ago: "3 weeks" }, { kind: "note", ago: "9 weeks" }]);
+    await activities(ctx, d1!, [{ kind: "note", archived: true }, { kind: "task", archived: true }]);
+    await activities(ctx, archivedDeal!, [{ kind: "note" }]); // archived deals still count: the work happened
+    await activities(ctx, d1!, [{ kind: "note", subjectType: "company" }, { kind: "task", subjectType: "person" }]); // same id, not a deal
+    await activities(ctx, d2!, [{ kind: "note" }, { kind: "task" }]);
+    await audit(ctx, "deal", d1!, "0 seconds", 5);
     const d = await getCrmDashboard(ctx, {});
-    expect(d.activity.total).toBe(3);
     expect(d.activity.weeks).toHaveLength(8);
-    expect(d.activity.weeks[7]!.count).toBe(2);
+    expect(d.activity.weeks[7]!.count).toBe(3);
     expect(d.activity.weeks[4]!.count).toBe(1);
+    expect(d.activity.total).toBe(4);
+    expect((await getCrmDashboard(ctx, { pipelineId: q.id })).activity.total).toBe(2);
+  });
+
+  it("own-scope member counts only activities on own deals, within the kind read scopes", async () => {
+    const ctx = await freshTenant("CRM D Activity Own", [M1, M2]);
+    const p = await pipelineOf(ctx);
+    const [m1Deal] = await insertDeals(ctx, p.id, [{ owner: M1, stage: stage(p, "Lead") }]);
+    const [m2Deal] = await insertDeals(ctx, p.id, [{ owner: M2, stage: stage(p, "Lead") }]);
+    await activities(ctx, m1Deal!, [
+      { kind: "note", owner: M1 },
+      { kind: "note", owner: M2 }, // crm.note.read all: counts
+      { kind: "task", owner: M1 },
+      { kind: "task", owner: M2 }, // crm.task.read own: someone else's task does not count
+    ]);
+    await activities(ctx, m2Deal!, [{ kind: "note", owner: M1 }, { kind: "task", owner: M1 }]); // deal not visible: nothing counts
+    const m1: RequestContext = {
+      ...mk(M1, ctx.tenantId, "member", [M2]),
+      grants: [
+        { permission: "crm.deal.read", scope: "own" },
+        { permission: "crm.note.read", scope: "all" },
+        { permission: "crm.task.read", scope: "own" },
+      ],
+    };
+    expect((await getCrmDashboard(m1, {})).activity.total).toBe(3);
+    expect((await getCrmDashboard({ ...m1, grants: [{ permission: "crm.deal.read", scope: "own" }] }, {})).activity.total).toBe(0);
+    expect((await getCrmDashboard(ctx, {})).activity.total).toBe(6);
   });
 
   it("needs crm.deal.read; a viewer can read", async () => {

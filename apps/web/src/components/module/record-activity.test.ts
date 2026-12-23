@@ -8,6 +8,13 @@ it("describes company actions and falls back for unknown ones", () => {
   expect(describeAction("company", "nodot")).toBe("made a change");
 });
 
+it("activity rows (notes, tasks) use the generic sentence, never the record's own action", () => {
+  for (const entity of ["company", "person", "deal"] as const) {
+    for (const action of ["note.created", "task.created"]) expect(describeAction(entity, action)).toBe("made a change");
+  }
+  expect(describeAction("company", "note.created")).not.toBe("created this record");
+});
+
 it("describes person actions and falls back for unknown ones without raw codes", () => {
   expect(describeAction("person", "person.archived")).toBe("archived this person");
   expect(describeAction("person", "person.something_new")).toBe("made a change");
