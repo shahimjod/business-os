@@ -53,7 +53,7 @@ export const NOTES: DemoNote[] = [
   n("deal", 13, "admin", "Negotiation: they want the migration included in the price."),
   n("deal", 15, "owner", "Verbal yes. Contract goes out this week."),
   n("deal", 17, "owner", "Won. Kick-off scheduled with the onboarding team."),
-  n("deal", 20, "member", "Chose a competitor with an existing relationship. Revisit in six months."),
+  n("deal", 20, "member", "Chose a competitor with an existing relationship. Revisit next month."),
 ];
 
 export const TASKS: DemoTask[] = [
@@ -62,13 +62,13 @@ export const TASKS: DemoTask[] = [
   t("company", 2, "member", "Share API documentation", -8, { done: true }),
   t("person", 1, "admin", "Book discovery call", -7, { done: true }),
   t("person", 6, "member", "Send architecture overview", -5, { done: true }),
-  t("deal", 0, "owner", "Draft the first quote", -6, { done: true }),
+  t("deal", 0, "owner", "Qualify budget and timeline", -6, { done: true }),
   t("deal", 9, "owner", "Send proposal", -4, { done: true }),
   t("deal", 15, "admin", "Prepare contract draft", -3, { done: true, assignee: "owner" }),
   t("deal", 17, "owner", "Schedule kick-off", -2, { done: true }),
   // Overdue (4): open, due before today.
   t("company", 1, "admin", "Confirm audit dates", -6),
-  t("person", 3, "owner", "Reschedule call after leave", -4),
+  t("person", 3, "owner", "Confirm return date and reschedule call", -4),
   t("deal", 12, "owner", "Return the security questionnaire", -2),
   t("deal", 2, "member", "Confirm the starting group size", -1),
   // Open (12): today to +30.
