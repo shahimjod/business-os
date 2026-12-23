@@ -14,11 +14,12 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 let defaultDb: Db | undefined;
 
 /** One event per short transaction, claimed FOR UPDATE SKIP LOCKED so concurrent workers never double-run an event. */
-export async function dispatchBatch(opts: { limit?: number; db?: Db; handlerTimeoutMs?: number } = {}): Promise<{ processed: number; failed: number }> {
+export async function dispatchBatch(opts: { limit?: number; db?: Db; handlerTimeoutMs?: number } = {}): Promise<{ processed: number; failed: number; dropped: number }> {
   const db = opts.db ?? (defaultDb ??= workerDb());
   const limit = opts.limit ?? 50;
   let processed = 0;
   let failed = 0;
+  let dropped = 0;
   const timeoutMs = opts.handlerTimeoutMs ?? 30_000;
   while (processed + failed < limit) {
     const claimed = await db.transaction(async (tx) => {
@@ -47,12 +48,20 @@ export async function dispatchBatch(opts: { limit?: number; db?: Db; handlerTime
             availableAt: sql`now() + least(power(2, ${outboxEvents.attempts}), 3600) * interval '1 second'`,
           })
           .where(eq(outboxEvents.id, row.id));
+        if (row.attempts + 1 >= MAX_ATTEMPTS) {
+          // No payload: it may contain personal data.
+          console.error("outbox event dropped after max attempts", { id: row.id, type: row.type, tenantId: row.tenantId, lastError: msg });
+          return "dropped" as const;
+        }
         return "failed" as const;
       }
     });
     if (!claimed) break;
     if (claimed === "ok") processed++;
-    else failed++;
+    else {
+      failed++;
+      if (claimed === "dropped") dropped++;
+    }
   }
-  return { processed, failed };
+  return { processed, failed, dropped };
 }
