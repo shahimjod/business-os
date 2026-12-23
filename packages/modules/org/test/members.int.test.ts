@@ -563,10 +563,18 @@ describe("roles and removal", () => {
     const { token } = await inviteMember(b.ownerCtx, { email: (await owner.query(`select email from "user" where id = $1`, [m])).rows[0].email, roleId: b.role.member });
     await acceptInvitation(ctxOf(m, b.tenantId, []), { token });
     const inB = await ownedRecords(b.tenantId, m);
+    const [actB] = await withTenant(b.tenantId, (tx) =>
+      tx
+        .insert(activities)
+        .values({ tenantId: b.tenantId, subjectType: "company", subjectId: inB.companies[0]!, kind: "note", body: { text: "b" }, ownerId: m })
+        .returning({ id: activities.id }),
+    );
 
     await removeMember(a.ownerCtx, { userId: m, reassignToUserId: a.ownerId });
 
     expect(await ownersOf(b.tenantId, inB)).toEqual({ companies: [m, m], people: [m], deals: [m] });
+    const actOwner = await withTenant(b.tenantId, (tx) => tx.select({ o: activities.ownerId }).from(activities).where(eq(activities.id, actB!.id)));
+    expect(actOwner).toEqual([{ o: m }]);
   });
 
   it("listMembers only returns members of the current tenant", async () => {

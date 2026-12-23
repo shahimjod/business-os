@@ -97,4 +97,10 @@ describe("activities: grants and constraints (0020)", () => {
       { permission: "crm.task.read", scope: "all" },
     ]);
   });
+
+  it("member holds exactly 12 crm.* grants and viewer exactly 3 (a new crm permission must update this)", () => {
+    const crm = (role: "member" | "viewer") => defaultRoleGrants(role).filter((g) => g.permission.startsWith("crm."));
+    expect(crm("member")).toHaveLength(12); // deal, note, task: read all + create/update/archive own
+    expect(crm("viewer")).toHaveLength(3); // crm.deal.read, crm.note.read, crm.task.read
+  });
 });

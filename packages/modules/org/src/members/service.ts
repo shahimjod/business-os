@@ -442,19 +442,16 @@ export const removeMember = defineMutation({
       auditMany(rows.map((r) => ({ action: `${kind}.owner_changed`, entityType: kind, entityId: r.id, before: { ownerId: input.userId }, after: { ownerId: input.reassignToUserId } })));
       return rows.length;
     };
-    // Notes and tasks (kernel activities, archived included): audit action and entity type follow each row's kind.
+    const records = { companies: await reassign(companies, "company"), people: await reassign(people, "person"), deals: await reassign(deals, "deal") };
+    // Notes and tasks (kernel activities, archived included), after the subjects: lock order companies, people, deals, activities.
+    // Audit action and entity type follow each row's kind.
     const acts = await tx
       .update(activities)
       .set({ ownerId: input.reassignToUserId, updatedAt: sql`now()` })
       .where(eq(activities.ownerId, input.userId))
       .returning({ id: activities.id, kind: activities.kind });
     auditMany(acts.map((r) => ({ action: `${r.kind}.owner_changed`, entityType: r.kind, entityId: r.id, before: { ownerId: input.userId }, after: { ownerId: input.reassignToUserId } })));
-    const reassigned = {
-      companies: await reassign(companies, "company"),
-      people: await reassign(people, "person"),
-      deals: await reassign(deals, "deal"),
-      activities: acts.length,
-    };
+    const reassigned = { ...records, activities: acts.length };
     audit({ action: "member.records_reassigned", entityType: "membership", entityId: target.id, after: { toUserId: input.reassignToUserId, ...reassigned } });
 
     const event: OrgMemberRemoved = { userId: input.userId, membershipId: target.id, reassignToUserId: input.reassignToUserId, reassigned };
