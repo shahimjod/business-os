@@ -1,11 +1,14 @@
 # Project Status
 
-_Last updated: 2026-12-17 (Task 14 done)_
+_Last updated: 2026-12-22 (CRM Deals T1–T8 and dashboard query; QA agent; widgets/import plan; P0 csv and B2-1 merged; CRM Deals T1–T9 and #86 merged)_
 
-**Current phase:** 0A — Core platform skeleton
-**Branch:** `phase-0a-core-platform`
+**Current phase:** 1 — CRM (Directory done; CRM Deals T1–T9 merged; CRM widgets and CSV import/export plan approved). 0A done (`v0.1.0-phase0a`); 0B items run alongside
+**Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
+**GitHub:** https://github.com/shahimjod/business-os · board https://github.com/users/shahimjod/projects/1
 **Plan:** `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 **Execution mode:** hybrid orchestration (see CLAUDE.md): parallel engineer lanes in worktrees, independent reviewers, security review for auth/tenancy.
+**Staging (free, auto-deploy from develop):** setup guide `docs/deploy/STAGING_SETUP.md` (in progress)
+**Project report (for management):** `docs/team-reports/PROJECT_REPORT.md` · latest daily report `docs/team-reports/2026-12-19.md`
 **Detailed tracker:** `TASK_TRACKER.md` (lanes, rulings, deferred issues). **Architecture as built:** `docs/ARCHITECTURE.md`.
 
 ## Phase 0A tasks
@@ -33,13 +36,55 @@ _Last updated: 2026-12-17 (Task 14 done)_
 
 ## Next step
 
-Pre-merge fixes on `fix/phase0a-premerge` → security re-review → merge into `phase-0a-core-platform` → PR into `main` on GitHub (`shahimjod/business-os`) → first green CI run → merge, tag `v0.1.0-phase0a`, create `develop`. Team process: `docs/team/`, `AGENTS.md`.
+_2026-12-22:_ CRM Deals T1–T8 merged (PRs #62, #63, #65, #66, #67, #69, #71); T9 merged (PR #82). Follow-ups merged: #86 deal page shared activity, #89 QA CI step, #90 formatter negative zero, #91 deal field labels. QA agent merged (PR #64: `.claude/skills/orbit-qa`, `qa/`, QA journeys in CI); open QA bugs: BUG-002/003 fixed in PR #85 (merged), BUG-004 open (security, Technical Lead). PR #68 merged (Hinan, shared RecordActivity); PR #49 merged (Ashiq, custom field value formatter). New plan `docs/superpowers/plans/2026-12-22-crm-widgets-and-import.md` merged (PR #72). P0 merged (PR #80, `@orbit/module-directory/csv` with papaparse and import/export contract); B2-1 merged (PR #81, chunked Directory import/export backend); CRM dashboard query merged (PR #83). Open PRs: #82 (CRM Deals T9), #86 (deal record page uses shared RecordActivity), #87 (docs checkpoint). PR #84 (dev-watch) is closed — on hold after security review. Issues #73–#75 are Hinan's and #76–#79 are Ashiq's.
+
+_2026-12-19:_ pre-staging integration (`chore/pre-staging`: #3 rate limiting, #4 hardening, staging deploy files) → PR into `develop`. Staging server waits for the Technical Lead to create the Oracle/DuckDNS/Brevo accounts (`docs/deploy/STAGING_SETUP.md`), then GitHub secrets per `docs/deploy/RUNBOOK.md` and the first deploy. Then Directory D1–D3 (`docs/superpowers/plans/2026-12-19-directory.md`). Juniors: Hinan #16 (PR #23), Razeen #17 → #21, Ashiq #25.
 
 ## Known risks / follow-ups
 
 - OPEN PRODUCT QUESTION: Member and Viewer roles currently get `org.audit.read` (see full audit log incl. before/after values). Confirm or restrict to Admin/Owner.
 - OPEN PRODUCT QUESTION: duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm.
 - Better Auth / Next.js 16 APIs verified from installed packages (context7 needs `/mcp` auth for live docs).
+
+## Resume checkpoint — 2026-12-22
+
+- `develop` at the end of 2026-12-22 includes CRM Deals T1–T9 (#62–#71, #82), QA agent (#64), shared activity (#68, #86, #91), formatter (#49, #90), CSV contract P0 (#80), import/export backend B2-1 (#81), CRM dashboard query A1 (#83), contact helpers (#41), QA CI step (#89), checkpoints (#87, #92).
+- CI: the saved-views e2e flake (Radix Toast announcer duplicated the toast text) is fixed in #92.
+- Next for the orchestrator: B2-2 import page, actions and export route once Ashiq's B1-3 (#78) and B1-4 (#79) merge, with the constraints in TASK_TRACKER deferred (c)/(d); then B2-3 e2e. BUG-004 (cross-tenant record returns 200, not 404) is security and stays with the Technical Lead.
+- Waiting on juniors: Hinan #37 → #74 → #75; Ashiq #76–#79; Razeen #88 fixes → #36 → #17.
+- PR #41 post-merge review: keep as is; minor follow-ups listed in TASK_TRACKER.
+
+## Resume checkpoint — 2026-12-21
+
+- `develop` includes PR #55 (Directory screens) and PR #56 (speed fixes).
+- Background lanes: `views` (saved views, engineer resumed), `seed` (demo seed, test DB `orbit_test_seed`), Deals plan (architect, writes only the plan file), PR #49 review. When each reports: task review → fix loop → PR → CI → merge → docs.
+- Next wave after saved views merges: Deals backend (only migration lane, 0019), then web list/board/record lanes in their own worktrees.
+- Old worktrees `dir-c1..c4`, `dir-shell`, `perf`, `layouts`, `dirlist`, `figures`, `strip`, `timeline` are merged and can be removed.
+
+## Resume checkpoint — 2026-12-20
+
+- `develop` includes Directory backend (#29), design spec (#34), Hinan #16 (#23).
+- Running: custom-fields F1+F2 engineer lane (`feature/custom-fields-core`, test DB `orbit_test_cf`). When it reports: security review → fix loop → PR → full suite → docs → tell Razeen (#36) and later Hinan (#37) they can start.
+- Waiting on juniors: Hinan #31; Razeen PR #35 fixes + #17; Ashiq #25.
+- Staging server still postponed (accounts). Open product questions in `TASK_TRACKER.md`.
+
+## Resume checkpoint — end of 2026-12-19
+
+- `develop` = b30831d (PR #27: #3 rate limiting, #4 hardening, staging deploy files; migrations 0011, 0012). #3/#4 closed. Follow-ups #26.
+- Directory D1–D3 done (migrations 0013/0014, `@orbit/module-directory`), security-reviewed; merged via PR. Next: H1–H3 issues for Hinan (plan `docs/superpowers/plans/2026-12-19-directory.md`).
+- PR #23 (Hinan, #16): code approved on re-review; waiting for him to fill the PR description, then merge after CI.
+- Ashiq: #25 (no Docker on his PC — no-DB tasks only). Razeen: #17 then #21. #6 on hold.
+- Staging server postponed until the Technical Lead creates Oracle/DuckDNS/Brevo accounts; then GitHub secrets per `docs/deploy/RUNBOOK.md` and first deploy.
+- Old agent worktrees under `.claude/worktrees/` (lanes A/B, merged) can be removed with `git worktree remove`.
+
+## Resume checkpoint — end of 2026-12-17
+
+- `main` = `v0.1.0-phase0a` (PR #14). `develop` = default branch. Board: https://github.com/users/shahimjod/projects/1
+- Open PR #18 (team roster + approved ownership + this checkpoint + `docs/team-reports/2026-12-17.md`) — merge after CI green if not already merged.
+- Team (2026-12-18): Ashiq assigned #6, Razeen assigned #17; personal setup + task guides posted on each issue. Hinan accepted the invitation and is assigned #16 (verified 2026-12-18). All four members have repository access.
+- Next for the Technical Lead: write plans for Directory (#13), notifications/files (#10), audit viewer + custom-field UI (#12) so juniors can start main work; answer open product questions (TASK_TRACKER.md).
+- Before any deployment: #3 (rate limiting) and #4 (hardening).
+- Local leftovers safe to delete: `D:/claude projects/business-os-wt/` (old worktree folders, not registered).
 
 ## Session notes — 2026-12-17
 

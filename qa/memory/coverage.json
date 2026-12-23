@@ -1,0 +1,18 @@
+{
+  "updated": "2026-12-21",
+  "legend": "journey = saved regression journey; explored = checked by hand this run, no journey yet; todo = not checked",
+  "modules": {
+    "auth": { "login": "journey", "bad-credentials": "journey", "logout": "journey", "protected-redirect": "journey", "reset-password": "todo", "session-expiry": "todo" },
+    "tenancy": { "cross-tenant-record-url": "journey", "org-switcher": "todo" },
+    "home": { "figures": "explored", "activity-feed": "explored (BUG-003)", "checklist": "explored" },
+    "directory.companies": {
+      "list": "journey", "search": "journey", "filters": "explored", "create": "journey", "validation": "journey",
+      "read": "journey", "update": "journey", "archive-restore": "journey", "bulk-actions": "todo", "saved-views": "todo"
+    },
+    "directory.people": { "list": "todo", "create": "todo", "update": "todo", "archive": "todo", "link-company": "todo" },
+    "roles": { "viewer-companies": "journey", "member": "todo", "admin": "todo", "server-side-403": "todo" },
+    "crm.deals": { "board": "blocked (BUG-001, lane in progress)" },
+    "settings": { "organization": "explored", "members-invite": "todo", "teams": "todo", "tax-rates": "todo", "currencies": "todo" },
+    "visual": { "login": "journey" }
+  }
+}

@@ -10,7 +10,7 @@ main        released, reviewed code only (Technical Lead merges from develop)
      ├─ chore/<topic>, docs/<topic>
 ```
 
-- Until Phase 0A is merged, the integration branch is `phase-0a-core-platform`; `develop` is created from `main` right after.
+- `develop` is the GitHub default branch, so new PRs target it automatically. Phase 0A is on `main` as `v0.1.0-phase0a`.
 - Never push directly to `main` or `develop`. The current GitHub plan cannot enforce this, so it is a team rule; a direct push is reverted.
 - One issue → one branch → one PR. Keep PRs small (≤ ~400 changed lines excluding generated files) where possible.
 

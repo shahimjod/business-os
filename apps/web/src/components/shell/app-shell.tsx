@@ -8,7 +8,6 @@ import { switchOrgAction } from "@/app/(app)/actions";
 import { authClient } from "@/lib/auth-client";
 import { CommandPalette } from "./command-palette";
 import { registerCommand, useCommands, visibleCommands, type Command } from "./command-registry";
-import { ModuleRail } from "./module-rail";
 import { settingsNav } from "./nav-registry";
 import { OrgSwitcher, type OrgOption } from "./org-switcher";
 import { Sidebar } from "./sidebar";
@@ -93,18 +92,16 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
       <a href="#main" className="sr-only rounded-(--radius-sm) bg-surface-1 px-3 py-2 text-sm focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50">
         {t("shell.skip")}
       </a>
-      <ModuleRail allowed={allowed} className="hidden md:block" />
-      <Sidebar allowed={allowed} className="hidden md:block" />
+      <Sidebar allowed={allowed} className="hidden lg:block" />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface-1 px-3">
           <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-            <Button variant="ghost" size="icon" aria-label={t("shell.openNav")} className="md:hidden" onClick={() => setDrawerOpen(true)}>
+            <Button variant="ghost" size="icon" aria-label={t("shell.openNav")} className="lg:hidden" onClick={() => setDrawerOpen(true)}>
               <Menu aria-hidden className="size-4" />
             </Button>
-            <SheetContent side="left" closeLabel={t("common.close")} aria-describedby={undefined} className="max-w-72 gap-2 p-4">
+            <SheetContent side="left" closeLabel={t("common.close")} aria-describedby={undefined} className="max-w-72 gap-0 p-4">
               <SheetTitle>{t("shell.navTitle")}</SheetTitle>
-              <ModuleRail allowed={allowed} variant="drawer" onNavigate={() => setDrawerOpen(false)} />
-              <Sidebar allowed={allowed} onNavigate={() => setDrawerOpen(false)} className="w-auto border-0 border-t bg-transparent px-0" />
+              <Sidebar allowed={allowed} onNavigate={() => setDrawerOpen(false)} className="w-auto border-0 bg-transparent px-0" />
             </SheetContent>
           </Sheet>
           <OrgSwitcher orgs={orgs} activeTenantId={activeTenantId} />

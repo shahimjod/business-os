@@ -1,6 +1,6 @@
 # Task Tracker
 
-_Last updated: 2026-12-17 (final review done; pre-merge fixes in progress; team process set up)_
+_Last updated: 2026-12-22 (CRM Deals T1–T9; QA agent; widgets/import plan; P0 csv and B2-1 merged; dashboard query merged; T9, #86 and DeepSeek batch 3 merged)_
 
 Legend: **done** · **in progress** · **review** · **pending** · **blocked**.
 Lane = parallel work stream (each parallel lane runs in its own git worktree with its own test database).
@@ -26,7 +26,36 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | 13 | Settings screens and e2e isolation | done | D | engineer (opus) | reviewer, security-reviewer (1 re-review), qa-engineer | b6997ee, 8673793, QA 077da54 | 9, 10, 12 |
 | 14 | CI and developer docs | done | E | engineer | reviewer | 7ec8149, e9a4359, 86fa008, e703638, f7c611c | all |
 | — | Final whole-branch review | done (changes requested) | E | — | security-reviewer + reviewer (opus) | final-review.md, final-security-review.md | 1–14 |
-| — | Pre-merge fixes (sec I-1, quality I-1, sec M-1 migration 0010, quality M-1/M-2) | in progress | F (`fix/phase0a-premerge`) | engineer (opus) | security-reviewer | | final review |
+| — | Pre-merge fixes (sec I-1, quality I-1, sec M-1 migration 0010, quality M-1/M-2) | done | F (`fix/phase0a-premerge`) | engineer (opus) | security-reviewer (approved, 3 Minor → #3, #4) | f17166f, c0a5f96, 7abc869, d355266, merge d700a69 | final review |
+| — | Merge to main | done | — | — | Technical Lead (delegated) | PR #14 ee8ce79, tag v0.1.0-phase0a | all |
+
+## Current work (2026-12-22)
+
+Goal set by the Technical Lead: a pitchable app as soon as possible (partial is fine), without lowering the phase. Phase 1 (CRM) stays the target.
+
+| Lane | Task | Owner | State | Notes |
+|---|---|---|---|---|
+| — | CRM Deals T1–T8 | orchestrator | done | PRs #62, #63, #65, #66, #67, #69, #71 merged; migration 0019, `@orbit/module-crm`, deals list/record/new-deal dialog, kanban board, Home open-deals figure, e2e |
+| S | CRM Deals T9: demo seed deals | orchestrator | done | PR #82 merged: 23 demo deals; rerun guard allows extra deals |
+| QA | QA agent | orchestrator | done | PR #64 merged: `.claude/skills/orbit-qa`, `qa/` folder, QA journeys in CI, first QA run |
+| — | Open QA bugs | — | open | BUG-002 and BUG-003 fixed in PR #85 (merged); BUG-004 open (security, Technical Lead) |
+| — | Shared RecordActivity (#57) | Hinan | done | PR #68 merged (company and person record pages) |
+| — | Deal record page uses shared RecordActivity (#70) | orchestrator | done | PR #86 merged; PR #91 adds labels for every audited deal field |
+| — | Custom field value formatter (#43) | Ashiq | done | PR #49 merged |
+| plan | CRM widgets and import/export plan | architect-researcher | done | PR #72 merged: `docs/superpowers/plans/2026-12-22-crm-widgets-and-import.md` with approved decisions |
+| P0 | Directory csv subpath + papaparse + import/export contract | orchestrator | done | PR #80 merged (`@orbit/module-directory/csv` client-safe subpath) |
+| B2-1 | Directory import/export backend | Technical Lead | done | PR #81 merged (chunked import mutations with scoped dedupe, export audit) |
+| — | CRM dashboard query | Hinan | done | PR #83 merged (stage, won/lost, owner, activity per currency and scope) |
+| — | Contact helpers (#25) | Ashiq | merged, post-merge review | PR #41 merged by its author on 2026-12-22 while changes were still requested (CI green). Process breach: juniors do not merge to `develop`. Post-merge review: keep as is (all requested changes made, 54 unit tests pass, no Critical/Important). Minor follow-ups for Ashiq: BOM in `contact/index.ts`; `normalizePhone` keeps the trunk 0 (`+44 (0) 20…` → `+4402…`); `normalizeEmail` accepts `a..b@x.com` and rejects IDN domains; `www.com` → null; add a `./contact` subpath before the first client use |
+| — | Junior issues | Hinan / Ashiq / Razeen | assigned (open) | Hinan #37 then #74, #75 (#73 done via #83); Ashiq #76–#79; Razeen #88 (health check, replaces #35), #36, #17 |
+
+Also merged 2026-12-22: #87 (docs checkpoint), #89 (QA step timeout + report upload on failure), #90 (no negative zero in money custom fields; BOM stripped). Open: #88 (razrug, health check; changes requested: rebase on develop, add test; replaces #35). PR #84 (dev-watch agent) is closed — workflow on hold, see deferred issues.
+
+Developers (GitHub, 2026-12-22):
+- Hinan: #73 done (PR #83). Next #37 (custom fields on Directory screens), then #74 (CRM Overview page) and #75 (its e2e). Unassigned from #70 (done by PR #86).
+- Ashiq: #43 done (PR #49); #25 merged by himself (PR #41, see above). Next #76 → #77 → #78 → #79 (no Docker needed).
+- Razeen: PR #88 (health check) changes requested: rebase on `develop` (branch is old and touches 12 docs files), add an int test, check `/api/health` is public; then close #35. Then #36 and #17.
+- Technical Lead / orchestrator: B2-2 and B2-3 after #78 and #79 merge; BUG-004 (security).
 
 ## Current work (2026-12-17)
 
@@ -34,6 +63,45 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 - Final reviews: quality (0 Critical / 4 Important / 8 Minor) and security (0 / 2 / 6) — both "not ready to merge".
 - Pre-merge fix branch `fix/phase0a-premerge` in progress (see row F).
 - GitHub: private repo `shahimjod/business-os` created; `main` = docs root commit 7f59610 until Phase 0A merges via PR; teammates invited (write). Team process docs in `docs/team/` + `AGENTS.md`.
+
+## Current work (2026-12-21)
+
+Goal set by the Technical Lead: a pitchable app as soon as possible (partial is fine), without lowering the phase. Phase 1 (CRM) stays the target.
+
+| Lane | Task | Owner | State | Notes |
+|---|---|---|---|---|
+| — | Directory screens (Group C) | orchestrator | done | PR #55 merged (squash 53ab063); sidebar keyboard e2e updated for the Directory row |
+| — | Speed fixes | orchestrator | done | PR #56 merged: People list company names in one query (was one getCompany per company), record pages load members/people/activity in parallel, `loading.tsx` skeletons on the four Directory routes |
+| 3 | Saved views (Group D) Tasks 6–8 | engineer (sonnet) | in review (PR #61) | migration 0018; task, security and fix-round reviews approved; e2e `directory-views.spec.ts` first runs in CI |
+| seed | Demo tenant seed (#6) | engineer (sonnet) | done (task + security review approved) | worktree `seed`, `pnpm db:seed:demo`, demo org with 4 role users, teams, ~30 companies / ~80 people, `docs/demo/walkthrough.md`; no migration |
+| plan | CRM Deals plan (pipelines, stages, deals, kanban, record page) | architect-researcher (opus) | done (PR #59; A1–A4 approved) | `docs/superpowers/plans/2026-12-21-crm-deals.md`; backend lane (migration 0019) starts after saved views merges |
+| review | PR #49 (Ashiq, #43 formatter) | reviewer (sonnet) | in progress | first review |
+
+Developers (GitHub, 2026-12-21):
+- Hinan: #31–#33 closed as completed by #55 (comment on each). Assigned #57 (shared record activity list, new, Phase 1) and keeps #37 (custom fields on Directory screens, now unblocked; formatter from #43 when PR #49 merges).
+- Razeen: PR #35 (#21) changes requested since 2026-12-19, CI red; nudged. Then #17, then #36.
+- Ashiq: PR #41 (#25) changes requested since 2026-12-19; nudged. PR #49 (#43) under review.
+- GitHub milestones added for Phases 2–11 (roadmap unchanged).
+
+Follow-ups still open: Combobox server search (company picker capped at 100/20); unshare a removed/demoted admin's shared views (security L2); user deletion blocked by `companies.owner_id`/`people.owner_id` no-action FKs; sidebar "Clear filters" keeps the search text. Done today: people list N+1 (PR #56); record-activity dedupe moved to Hinan (#57).
+
+## Current work (2026-12-20)
+
+- UI direction "unslop" approved (DECISIONS 2026-12-20): labeled 232px sidebar replaces the rail; Home first, then Directory screens. Spec merged (PR #42); mockup `docs/design/orbit-ui-mockup-v2.html`. Home + shell merged (PR #45, e2e green in CI). Custom fields backend merged (PR #44). Backend (plan `docs/superpowers/plans/2026-12-20-home-figures-and-timeline.md`): #39 figures/counts done (task + security review approve), PR open; #40 activity timeline merged (PR #48). Home figures strip merged (PR #50). Module pages design approved (PR #52; plan `docs/superpowers/plans/2026-12-20-module-pages.md`): Group A layouts merged (PR #53); Group B Directory backend merged (PR #54); Group C Directory screens built by the orchestrator per user instruction 2026-12-20 ("dont wait for hinan you build them"), lanes C0–C4 each task-reviewed, 4 e2e green (branch `feature/directory-screens`); Hinan's #31–#33 stay assigned to him until the user decides. Group D saved views: Tasks 6–7 task + security reviews approve; fix round in progress (cascade test, cap advisory lock, 23514 mapping); Task 8 menu next. Follow-ups: dedupe the two `record-activity.tsx` renderers; Combobox server search (people/person company picker capped at 100/20); people list company names N+1 → one batch query; unshare a removed/demoted admin's shared views (security L2); user deletion blocked by `companies.owner_id`/`people.owner_id` no-action FKs. Sidebar counts and the record timeline UI wait for Hinan’s Directory screens (#31–#33). Deferred: custom roles must grant `org.audit.values` explicitly, not via wildcards. Hinan resumed #31 (adds a Directory group to `navRegistry`). Ashiq: PR #41 changes requested, then #43. Razeen: PR #35 changes requested, then #17, then #36.
+- Custom fields F1+F2 done (security review approve after 1 Important + 4 Minor fixed, re-review approve); merged via PR. #36 (Razeen) and #43 (Ashiq) unblocked on the backend side.
+
+- Directory: backend merged (#29, migrations 0013/0014); web dependency (#30); design spec + mockup `docs/design/directory-screens.md` (#34, adds `DataTable` `footer`). Screens #31 → #32 → #33 assigned to Hinan.
+- Custom fields (#12 part 1): plan `docs/superpowers/plans/2026-12-20-custom-fields.md`. F1+F2 backend in progress (engineer opus, worktree, branch `feature/custom-fields-core`, migration 0015 — the only migration lane this wave). F3 settings UI #36 (Razeen, after #17 and PR #35). F4 Directory custom fields #37 (Hinan, after #33 and F2).
+- Juniors: Hinan #16 done (PR #23 merged), now #31. Razeen PR #35 (#21) changes requested (build fails on `runtime` export, tests/timeout missing); #17 still open. Ashiq #25 in progress.
+- Remaining in #12: audit-log viewer (waits on the Member/Viewer access question below), tenant export/delete, FX job.
+
+## Earlier (2026-12-19)
+
+- Pre-staging integration `chore/pre-staging`: lane A `fix/security-pre-staging` (#3 rate limiting, #4 hardening; migrations 0011, 0012) and lane B `chore/staging-deploy` (image, compose, Caddy, deploy workflow, CI SHA pinning). Both security-reviewed; fix rounds done. Follow-ups: #26 (per-account limits, token-free invite URLs).
+- Staging server: postponed by the Technical Lead until the Oracle/DuckDNS/Brevo accounts exist (`docs/deploy/STAGING_SETUP.md`).
+- Juniors: Hinan #16 (PR #23, changes requested), Razeen #17 then #21, Ashiq #25 (no Docker on his machine — no-DB tasks only). #6 demo seed on hold.
+- Directory plan merged (`docs/superpowers/plans/2026-12-19-directory.md`); D1–D3 done (engineer opus; security review approve, 5 Minor fixed: composite tenant FK, scoped peopleCount/companyName/company links, customFields cap). Next: H1–H3 issues for Hinan.
+- PR #27 merged (b30831d): #3 and #4 closed. PR #23 (Hinan): code approved, PR description pending.
 
 ## Blocked
 
@@ -92,6 +160,17 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 
 
 ## Deferred issues (minor; triaged in the final branch review)
+- Saved views (PR #61, security review minors): no admin moderation of shared views (a removed/demoted sharer's shared views stay visible and only the owner can rename/delete); shared view names can mimic built-in or colleagues' names; column choice is not saved into a view (spec §5.1 says it is) — stays per browser. Archived built-in uses `archived=true` (plan said `archived=1`; `parseView` accepts true/false).
+- CRM Deals / Directory import (deferred 2026-12-22): a DB trigger making `pipeline_stages.kind` immutable; locale-aware decimal-comma money parsing; a service-side `canArchive` flag for deals; B2-1's inline dedupe helpers to be replaced after B1-2 merges.
+- Directory import / export follow-ups (2026-12-22):
+  - (a) import audit/outbox writes are one INSERT per row; batch them in the kernel (Technical Lead);
+  - (b) check with EXPLAIN that the people email dedupe uses the index under RLS;
+  - (c) B2-2 must call `recordCompanyExport` / `recordPersonExport` only inside the export route with the real streamed row count, and add a per-user rate limit on the import action;
+  - (d) show a clear message when a tenant has required custom fields that block import;
+  - (e) PR #84 dev-watch workflow dropped (PR closed, branch deleted, 2026-12-22): the Technical Lead no longer needs it.
+- Activity history (2026-12-22): custom field changes show "Unknown field" on company, person and deal timelines (`customFields.<key>` has no label); map them to the field definition label.
+- Process (2026-12-22): `develop` has no enforced review rule, so a junior could merge his own PR (#41). GitHub Free private repos cannot enforce branch protection; rule stays by agreement until the repo plan changes.
+- Old worktrees under `.claude/worktrees/` (crm-a, crm-b, crm-n, crm-w1, crm-w2, crm-w3, crm-e, crm-s, docs-wi, review-49, m86) are merged and can be removed; test DBs `orbit_test_crmw1` / `orbit_test_crmw3` may need `owner orbit_owner`.
 
 | Task | Issue |
 |---|---|
@@ -166,7 +245,7 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 | 9 | concurrent accept of two sibling invites by same user can deadlock (40P01 → 500) |
 | 0009 | deterministic tax-create race test can pass via pre-check if B is slower than the 300ms sleep; poll pg_stat_activity for a Lock wait before release |
 | 0009 | restore/rename and team race tests do not force the race (loser may fail at pre-check); reuse gated-tx pattern |
-| 0009 | stale "shortcut: app-level check only" comment at members/service.ts:416 |
+| 0009 | ~~stale "shortcut: app-level check only" comment~~ — fixed in d355266 |
 | QA-B | prettier not installed; ESLint covers src only (tests never linted) — Task 14 |
 | QA-B | packages/ui has no component tests (contrast/focus/page-range only) — cover via Task 12 e2e + axe |
 | QA-B | deleteTeam / setTeamMembers lack Member/Viewer Forbidden tests (share org.team.manage with createTeam) |

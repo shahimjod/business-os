@@ -78,6 +78,69 @@
       "when": 1797506360653,
       "tag": "0010_tenants_no_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797656242774,
+      "tag": "0011_rate_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797656250087,
+      "tag": "0012_worker_no_auth_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797661225200,
+      "tag": "0013_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797661254605,
+      "tag": "0014_directory_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797665057799,
+      "tag": "0015_custom_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797676783411,
+      "tag": "0016_audit_entity_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797759568730,
+      "tag": "0017_directory_sort_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797764845457,
+      "tag": "0018_saved_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797839181980,
+      "tag": "0019_crm_deals",
+      "breakpoints": true
     }
   ]
 }

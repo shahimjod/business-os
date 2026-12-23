@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { amountSchema, currencySchema, updateDealInput } from "../src/deal-schemas";
+
+describe("amountSchema", () => {
+  it.each([
+    ["0", 0n],
+    ["125000", 125000n],
+    [125000n, 125000n],
+    ["999999999999999", 999999999999999n],
+  ])("accepts %s", (raw, want) => expect(amountSchema.parse(raw)).toBe(want));
+
+  it.each(["-5", "1.5", "1.234", "1e5", " ", "", "1000000000000000", "0012345678901234", -1n, 10n ** 15n, 5])("rejects %s", (raw) =>
+    expect(amountSchema.safeParse(raw).success).toBe(false),
+  );
+});
+
+describe("deal inputs", () => {
+  it("currency trims and uppercases; rejects non-codes", () => {
+    expect(currencySchema.parse(" usd ")).toBe("USD");
+    expect(currencySchema.safeParse("US").success).toBe(false);
+  });
+
+  it("update strips stageId and status", () => {
+    const r = updateDealInput.parse({ id: "0190b3a8-7f6e-7c3a-9a0b-1c2d3e4f5a6b", stageId: "x", status: "won", name: " N " });
+    expect(r).toEqual({ id: "0190b3a8-7f6e-7c3a-9a0b-1c2d3e4f5a6b", name: "N" });
+  });
+});

@@ -1,0 +1,730 @@
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { companies, memberships, people, tenantCurrencies } from "@orbit/db";
+import {
+  can,
+  ConflictError,
+  defineMutation,
+  defineQuery,
+  ForbiddenError,
+  NotFoundError,
+  scopeFilter,
+  ValidationError,
+  type AppTx,
+  type AuditEntry,
+  type RequestContext,
+  type Scope,
+} from "@orbit/core";
+import { buildCustomFieldsSchema, loadFieldDefinitions } from "@orbit/core/custom-fields";
+import { z } from "zod";
+import {
+  DIRECTORY_COMPANY_ARCHIVED,
+  DIRECTORY_COMPANY_CREATED,
+  DIRECTORY_COMPANY_RESTORED,
+  DIRECTORY_COMPANY_UPDATED,
+  DIRECTORY_PERSON_ARCHIVED,
+  DIRECTORY_PERSON_CREATED,
+  DIRECTORY_PERSON_RESTORED,
+  DIRECTORY_PERSON_UPDATED,
+} from "./events";
+import {
+  bulkIdsInput,
+  bulkSetOwnerInput,
+  CUSTOM_FIELDS_MAX,
+  createCompanyInput,
+  createPersonInput,
+  idInput,
+  jsonLength,
+  listCompaniesInput,
+  listPeopleInput,
+  setOwnerInput,
+  updateCompanyInput,
+  updatePersonInput,
+} from "./schemas";
+import {
+  importCompaniesInput,
+  importPeopleInput,
+  IMPORT_LIMITS,
+  type ImportChunkResult,
+  type ImportCompanyRow,
+  type ImportPersonRow,
+} from "./csv/contract";
+import { companyViewQuery, personViewQuery, type CompanyViewQuery, type PersonViewQuery } from "./view-schema";
+
+export * from "./schemas";
+export * from "./view-schema";
+
+export type Company = typeof companies.$inferSelect;
+export type Person = typeof people.$inferSelect;
+
+const invalid = (path: string, message: string) => new ValidationError([{ code: "custom", path: [path], message, input: undefined }]);
+
+const actor = (ctx: RequestContext): string => {
+  if (!ctx.userId) throw new ForbiddenError("directory: a signed-in user is required");
+  return ctx.userId;
+};
+
+/** Row filter for a grant scope; a context without a user matches nothing below scope "all". */
+export const visible = (ctx: RequestContext, scope: Scope, ownerColumn: AnyPgColumn): SQL | undefined =>
+  scope === "all" ? undefined : ctx.userId ? scopeFilter({ userId: ctx.userId, teamUserIds: ctx.teamUserIds }, scope, ownerColumn) : sql`false`;
+
+const defined = <T extends object>(o: T): Partial<T> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
+
+const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+
+type Sort = "name" | "created";
+type Dir = "asc" | "desc";
+const cursorShape = z.tuple([z.enum(["name", "created"]), z.enum(["asc", "desc"]), z.string(), z.uuid()]);
+const encodeCursor = (sort: Sort, dir: Dir, key: string, id: string) => Buffer.from(JSON.stringify([sort, dir, key, id])).toString("base64url");
+/** [keyValue, id]; a cursor from another sort or direction is invalid, never reinterpreted. */
+function decodeCursor(cursor: string, sort: Sort, dir: Dir): [string, string] {
+  try {
+    const r = cursorShape.safeParse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
+    if (r.success && r.data[0] === sort && r.data[1] === dir && (sort === "name" || z.iso.datetime().safeParse(r.data[2]).success)) {
+      return [r.data[2], r.data[3]];
+    }
+  } catch {
+    // fall through
+  }
+  throw invalid("cursor", "invalid cursor");
+}
+
+const CREATED_SINCE = {
+  "7d": sql`now() - interval '7 days'`,
+  "30d": sql`now() - interval '30 days'`,
+  year: sql`date_trunc('year', now())`,
+};
+
+type ListInput = {
+  owner: "any" | "me" | "team";
+  created: "any" | "7d" | "30d" | "year";
+  archived: boolean;
+  sort: Sort;
+  dir: Dir;
+  cursor?: string | undefined;
+  limit: number;
+};
+
+/**
+ * One keyset page over (name_key | created_at, id), matching the (tenant_id, key, id) indexes.
+ * Filters only narrow `visible(...)`: the owner filter is ANDed with the read scope, never an alternative to it.
+ * `canChange`: the row is active, the caller holds directory.<kind>.update and its scope covers the row's owner.
+ */
+async function listPage<T extends typeof companies | typeof people>(
+  tx: AppTx,
+  ctx: RequestContext,
+  scope: Scope,
+  table: T,
+  kind: "company" | "person",
+  input: ListInput,
+  extra: Array<SQL | undefined>,
+) {
+  const t = table as typeof companies; // same shared columns; see lifecycle()
+  const after = input.cursor ? decodeCursor(input.cursor, input.sort, input.dir) : undefined;
+  const byName = input.sort === "name";
+  const key = byName ? t.nameKey : t.createdAt;
+  // Full microsecond precision (as timeline.ts): a millisecond Date would skip rows within the same millisecond.
+  const keyText = byName ? sql<string>`${t.nameKey}` : sql<string>`to_char(${t.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+  const order = input.dir === "asc" ? asc : desc;
+  const rows = await tx
+    .select({ row: t, k: keyText })
+    .from(t)
+    .where(
+      and(
+        visible(ctx, scope, t.ownerId),
+        input.owner === "any" ? undefined : visible(ctx, input.owner === "me" ? "own" : "team", t.ownerId),
+        input.archived ? undefined : isNull(t.archivedAt),
+        input.created === "any" ? undefined : gte(t.createdAt, CREATED_SINCE[input.created]),
+        ...extra,
+        after
+          ? sql`(${key}, ${t.id}) ${sql.raw(input.dir === "asc" ? ">" : "<")} (${byName ? sql`${after[0]}` : sql`${after[0]}::timestamptz`}, ${after[1]}::uuid)`
+          : undefined,
+      ),
+    )
+    .orderBy(order(key), order(t.id))
+    .limit(input.limit + 1);
+  const updateScope = can(ctx.grants, `directory.${kind}.update`);
+  const mayChange = (ownerId: string) =>
+    !!updateScope && (updateScope === "all" || ownerId === ctx.userId || (updateScope === "team" && ctx.teamUserIds.includes(ownerId)));
+  const page = rows.slice(0, input.limit);
+  const last = page.at(-1);
+  return {
+    items: page.map((r) => ({
+      ...(r.row as T["$inferSelect"]),
+      /** May update this row's fields: active, and the update scope covers its owner. Owner change and archive check their own permissions. */
+      canChange: !r.row.archivedAt && mayChange(r.row.ownerId),
+    })),
+    nextCursor: rows.length > input.limit && last ? encodeCursor(input.sort, input.dir, last.k, last.row.id) : null,
+  };
+}
+
+/** Name of a company the caller may read (RLS + company read scope), else null. */
+async function readableCompany(tx: AppTx, ctx: RequestContext, companyId: string): Promise<{ name: string } | null> {
+  const scope = can(ctx.grants, "directory.company.read");
+  if (!scope) return null;
+  const [c] = await tx
+    .select({ name: companies.name })
+    .from(companies)
+    .where(and(eq(companies.id, companyId), visible(ctx, scope, companies.ownerId)));
+  return c ?? null;
+}
+
+/** Names of the companies among ids the caller may read (RLS + company read scope), in the caller's transaction. */
+export async function readableCompanyNames(tx: AppTx, ctx: RequestContext, ids: string[]): Promise<Map<string, string>> {
+  const scope = can(ctx.grants, "directory.company.read");
+  if (!scope || !ids.length) return new Map();
+  const rows = await tx
+    .select({ id: companies.id, name: companies.name })
+    .from(companies)
+    .where(and(inArray(companies.id, [...new Set(ids)]), visible(ctx, scope, companies.ownerId)));
+  return new Map(rows.map((c) => [c.id, c.name]));
+}
+
+/** Display names ("first last") of the people among ids the caller may read (RLS + person read scope). */
+export async function readablePersonNames(tx: AppTx, ctx: RequestContext, ids: string[]): Promise<Map<string, string>> {
+  const scope = can(ctx.grants, "directory.person.read");
+  if (!scope || !ids.length) return new Map();
+  const rows = await tx
+    .select({ id: people.id, name: sql<string>`trim(${people.firstName} || ' ' || coalesce(${people.lastName}, ''))` })
+    .from(people)
+    .where(and(inArray(people.id, [...new Set(ids)]), visible(ctx, scope, people.ownerId)));
+  return new Map(rows.map((p) => [p.id, p.name]));
+}
+
+/**
+ * Other modules link records only to companies/people the caller can read: else ValidationError on `<kind>Id` ("unknown <kind>").
+ * The composite FK is the cross-tenant backstop.
+ */
+export async function assertReadable(tx: AppTx, ctx: RequestContext, kind: "company" | "person", id: string): Promise<void> {
+  const names = kind === "company" ? await readableCompanyNames(tx, ctx, [id]) : await readablePersonNames(tx, ctx, [id]);
+  if (!names.has(id)) throw invalid(`${kind}Id`, `unknown ${kind}`);
+}
+
+/** A person may only link to a company the caller can read; the composite FK (0013) is the cross-tenant backstop. */
+async function assertLinkableCompany(tx: AppTx, ctx: RequestContext, companyId: string | null | undefined): Promise<void> {
+  if (companyId) await assertReadable(tx, ctx, "company", companyId);
+}
+
+/**
+ * Validates customFields against the tenant's definitions (RLS-scoped) in the caller's transaction.
+ * create: the full object (required fields enforced). update: merges the sent keys into `current`, null clears;
+ * returns undefined when nothing was sent. Stored keys without a definition are dropped; the merged result is size-capped.
+ */
+async function resolveCustomFields(
+  tx: AppTx,
+  objectType: "company" | "person",
+  sent: Record<string, unknown> | undefined,
+  current?: Record<string, unknown>,
+): Promise<Record<string, unknown> | undefined> {
+  if (current && sent === undefined) return undefined;
+  const defs = await loadFieldDefinitions(tx, objectType);
+  const currencies = defs.some((d) => d.type === "money")
+    ? (await tx.select({ code: tenantCurrencies.code }).from(tenantCurrencies).where(eq(tenantCurrencies.enabled, true))).map((c) => c.code)
+    : [];
+  const r = buildCustomFieldsSchema(defs, { mode: current ? "update" : "create", currencies, current }).safeParse(sent ?? {});
+  if (!r.success) throw new ValidationError(r.error.issues.map((i) => ({ ...i, path: ["customFields", ...i.path] })));
+  const keys = new Set(defs.map((d) => d.key)); // archived included: their stored values are kept
+  const merged = Object.fromEntries(Object.entries({ ...current, ...r.data }).filter(([k, v]) => v !== null && keys.has(k)));
+  if ((jsonLength(merged) ?? Infinity) > CUSTOM_FIELDS_MAX) throw invalid("customFields", `custom fields must be at most ${CUSTOM_FIELDS_MAX} characters of JSON`);
+  return merged;
+}
+
+type Effects = { emit: (type: string, payload: unknown) => void; audit: (e: AuditEntry) => void };
+/** Bulk actions are partial-success. `skipped` never says why, so ids the caller cannot see are not revealed. */
+export type BulkResult = { changed: string[]; skipped: number };
+
+/** archive / restore / set owner / scoped load, single and bulk: identical for companies and people. */
+function lifecycle<T extends typeof companies | typeof people>(
+  table: T,
+  kind: "company" | "person",
+  ev: { updated: string; archived: string; restored: string },
+) {
+  type Row = T["$inferSelect"];
+  const idKey = kind === "company" ? "companyId" : "personId";
+  const perm = (a: string) => `directory.${kind}.${a}`;
+  const load = async (tx: AppTx, ctx: RequestContext, scope: Scope, id: string): Promise<Row> => {
+    const [row] = await tx.select().from(table as typeof companies).where(and(eq(table.id, id), visible(ctx, scope, table.ownerId)));
+    if (!row) throw new NotFoundError(kind); // out of scope looks the same as missing: no existence leak
+    return row as Row;
+  };
+  /** Rows among ids the scope may touch, locked; id order keeps lock order stable between concurrent batches. */
+  const lockVisible = async (tx: AppTx, ctx: RequestContext, scope: Scope, ids: string[]): Promise<Row[]> =>
+    (await tx
+      .select()
+      .from(table as typeof companies)
+      .where(and(inArray(table.id, ids), visible(ctx, scope, table.ownerId)))
+      .orderBy(table.id)
+      .for("update")) as Row[];
+  const write = async (tx: AppTx, id: string, set: Record<string, unknown>): Promise<Row> => {
+    const [row] = await tx
+      .update(table as typeof companies)
+      .set({ ...set, updatedAt: new Date() })
+      .where(eq(table.id, id))
+      .returning();
+    return row as Row;
+  };
+
+  const applyArchive = async (tx: AppTx, ctx: RequestContext, fx: Effects, before: Row, archive: boolean): Promise<Row> => {
+    const after = await write(tx, before.id, { archivedAt: archive ? new Date() : null });
+    fx.audit({ action: `${kind}.${archive ? "archived" : "restored"}`, entityType: kind, entityId: before.id, before, after });
+    fx.emit(archive ? ev.archived : ev.restored, { tenantId: ctx.tenantId, [idKey]: before.id });
+    return after;
+  };
+  const setArchived = (archive: boolean) =>
+    defineMutation({
+      name: `directory.${archive ? "archive" : "restore"}.${kind}`,
+      permission: perm("archive"),
+      input: idInput,
+      run: async ({ tx, ctx, input, scope, ...fx }) => {
+        const before = await load(tx, ctx, scope, input.id);
+        if (archive === !!before.archivedAt) throw new ConflictError(archive ? "archived" : "not_archived");
+        return applyArchive(tx, ctx, fx, before, archive);
+      },
+    });
+  const bulkSetArchived = (archive: boolean) =>
+    defineMutation({
+      name: `directory.bulk${archive ? "Archive" : "Restore"}.${kind}`,
+      permission: perm("archive"),
+      input: bulkIdsInput,
+      run: async ({ tx, ctx, input, scope, ...fx }): Promise<BulkResult> => {
+        const ids = [...new Set(input.ids)];
+        const changed: string[] = [];
+        for (const before of await lockVisible(tx, ctx, scope, ids)) {
+          if (archive === !!before.archivedAt) continue; // already in the target state
+          await applyArchive(tx, ctx, fx, before, archive);
+          changed.push(before.id);
+        }
+        return { changed, skipped: ids.length - changed.length };
+      },
+    });
+
+  /** Why this update scope may not hand records to ownerId, or null when it may. */
+  const ownerRuleViolation = (ctx: RequestContext, scope: Scope, ownerId: string): string | null =>
+    scope === "own"
+      ? `${perm("update")} with scope team or all (change owner)`
+      : scope === "team" && ![ctx.userId, ...ctx.teamUserIds].includes(ownerId)
+        ? `${perm("update")} with scope all (owner outside your teams)`
+        : null;
+  const assertActiveMember = async (tx: AppTx, ownerId: string) => {
+    const [m] = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .where(and(eq(memberships.userId, ownerId), eq(memberships.status, "active")));
+    if (!m) throw invalid("ownerId", "not an active member of this organization");
+  };
+  const applyOwner = async (tx: AppTx, ctx: RequestContext, fx: Effects, before: Row, ownerId: string): Promise<Row> => {
+    const after = await write(tx, before.id, { ownerId });
+    fx.audit({ action: `${kind}.owner_changed`, entityType: kind, entityId: before.id, before, after });
+    fx.emit(ev.updated, { tenantId: ctx.tenantId, [idKey]: before.id, changed: ["ownerId"] });
+    return after;
+  };
+  const setOwner = defineMutation({
+    name: `directory.setOwner.${kind}`,
+    permission: perm("update"),
+    input: setOwnerInput,
+    run: async ({ tx, ctx, input, scope, ...fx }) => {
+      const violation = ownerRuleViolation(ctx, scope, input.ownerId);
+      if (violation) throw new ForbiddenError(violation);
+      const before = await load(tx, ctx, scope, input.id);
+      if (before.archivedAt) throw new ConflictError("archived");
+      await assertActiveMember(tx, input.ownerId);
+      if (before.ownerId === input.ownerId) return before;
+      return applyOwner(tx, ctx, fx, before, input.ownerId);
+    },
+  });
+  const bulkSetOwner = defineMutation({
+    name: `directory.bulkSetOwner.${kind}`,
+    permission: perm("update"),
+    input: bulkSetOwnerInput,
+    run: async ({ tx, ctx, input, scope, ...fx }): Promise<BulkResult> => {
+      // Depends on caller and new owner only, never on the ids: throwing reveals nothing about the records.
+      const violation = ownerRuleViolation(ctx, scope, input.ownerId);
+      if (violation) throw new ForbiddenError(violation);
+      const ids = [...new Set(input.ids)];
+      await assertActiveMember(tx, input.ownerId);
+      const changed: string[] = [];
+      for (const before of await lockVisible(tx, ctx, scope, ids)) {
+        if (before.archivedAt || before.ownerId === input.ownerId) continue;
+        await applyOwner(tx, ctx, fx, before, input.ownerId);
+        changed.push(before.id);
+      }
+      return { changed, skipped: ids.length - changed.length };
+    },
+  });
+  return {
+    load,
+    write,
+    archive: setArchived(true),
+    restore: setArchived(false),
+    setOwner,
+    bulkArchive: bulkSetArchived(true),
+    bulkRestore: bulkSetArchived(false),
+    bulkSetOwner,
+  };
+}
+
+const company = lifecycle(companies, "company", {
+  updated: DIRECTORY_COMPANY_UPDATED,
+  archived: DIRECTORY_COMPANY_ARCHIVED,
+  restored: DIRECTORY_COMPANY_RESTORED,
+});
+const person = lifecycle(people, "person", {
+  updated: DIRECTORY_PERSON_UPDATED,
+  archived: DIRECTORY_PERSON_ARCHIVED,
+  restored: DIRECTORY_PERSON_RESTORED,
+});
+
+// ---------- companies ----------
+
+export const listCompanies = defineQuery({
+  name: "directory.listCompanies",
+  permission: "directory.company.read",
+  input: listCompaniesInput,
+  run: async ({ tx, ctx, input, scope }) => {
+    const q = input.q ? likePattern(input.q) : undefined;
+    return listPage(tx, ctx, scope, companies, "company", input, [
+      q ? or(ilike(companies.name, q), ilike(companies.domain, q)) : undefined,
+      input.industry ? eq(companies.industry, input.industry) : undefined,
+    ]);
+  },
+});
+
+const industriesQuery = defineQuery({
+  name: "directory.listIndustries",
+  permission: "directory.company.read",
+  input: z.object({}),
+  run: async ({ tx, ctx, scope }) =>
+    (
+      await tx
+        .selectDistinct({ v: companies.industry })
+        .from(companies)
+        .where(and(visible(ctx, scope, companies.ownerId), isNotNull(companies.industry)))
+        .orderBy(companies.industry)
+        .limit(200)
+    ).map((r) => r.v as string),
+});
+
+/** Distinct industries of the companies the caller may read, sorted, at most 200 (the list's industry filter). */
+export const listIndustries = (ctx: RequestContext): Promise<string[]> => industriesQuery(ctx, {});
+
+export const getCompany = defineQuery({
+  name: "directory.getCompany",
+  permission: "directory.company.read",
+  input: idInput,
+  run: async ({ tx, ctx, input, scope }) => {
+    const row = await company.load(tx, ctx, scope, input.id);
+    // Active people the caller may read; null without directory.person.read.
+    const personScope = can(ctx.grants, "directory.person.read");
+    if (!personScope) return { ...row, peopleCount: null };
+    const [c] = await tx
+      .select({ n: count() })
+      .from(people)
+      .where(and(eq(people.companyId, input.id), isNull(people.archivedAt), visible(ctx, personScope, people.ownerId)));
+    return { ...row, peopleCount: c?.n ?? 0 };
+  },
+});
+
+export const createCompany = defineMutation({
+  name: "directory.createCompany",
+  permission: "directory.company.create",
+  input: createCompanyInput,
+  run: async ({ tx, ctx, input, emit, audit }) => {
+    const customFields = await resolveCustomFields(tx, "company", input.customFields);
+    const [row] = await tx
+      .insert(companies)
+      .values({ ...input, customFields, tenantId: ctx.tenantId, ownerId: actor(ctx) })
+      .returning();
+    audit({ action: "company.created", entityType: "company", entityId: row!.id, after: row });
+    emit(DIRECTORY_COMPANY_CREATED, { tenantId: ctx.tenantId, companyId: row!.id });
+    return row!;
+  },
+});
+
+export const updateCompany = defineMutation({
+  name: "directory.updateCompany",
+  permission: "directory.company.update",
+  input: updateCompanyInput,
+  run: async ({ tx, ctx, input, scope, emit, audit }) => {
+    const { id, ...rest } = input;
+    const before = await company.load(tx, ctx, scope, id);
+    if (before.archivedAt) throw new ConflictError("archived");
+    const patch = defined(rest);
+    const changed = Object.keys(patch);
+    if (!changed.length) return before;
+    patch.customFields = await resolveCustomFields(tx, "company", patch.customFields, before.customFields as Record<string, unknown>);
+    const after = await company.write(tx, id, defined(patch));
+    audit({ action: "company.updated", entityType: "company", entityId: id, before, after });
+    emit(DIRECTORY_COMPANY_UPDATED, { tenantId: ctx.tenantId, companyId: id, changed });
+    return after;
+  },
+});
+
+export const archiveCompany = company.archive;
+export const restoreCompany = company.restore;
+/** Requires directory.company.update with scope all, or team when the new owner is the caller or a teammate. */
+export const setCompanyOwner = company.setOwner;
+/** Bulk (max 100 ids, one transaction): the single-record rules per row; rows that cannot change are counted in `skipped`. */
+export const bulkArchiveCompanies = company.bulkArchive;
+export const bulkRestoreCompanies = company.bulkRestore;
+export const bulkSetCompanyOwner = company.bulkSetOwner;
+
+// ---------- people ----------
+
+export const listPeople = defineQuery({
+  name: "directory.listPeople",
+  permission: "directory.person.read",
+  input: listPeopleInput,
+  run: async ({ tx, ctx, input, scope }) => {
+    const q = input.q ? likePattern(input.q) : undefined;
+    const page = await listPage(tx, ctx, scope, people, "person", input, [
+      input.company ? eq(people.companyId, input.company) : undefined,
+      q ? or(ilike(sql`${people.firstName} || ' ' || coalesce(${people.lastName}, '')`, q), ilike(people.email, q)) : undefined,
+    ]);
+    // One query for the page's company names, same rule as readableCompany (getPerson).
+    const nameOf = await readableCompanyNames(tx, ctx, page.items.flatMap((p) => (p.companyId ? [p.companyId] : [])));
+    return { ...page, items: page.items.map((p) => ({ ...p, companyName: (p.companyId && nameOf.get(p.companyId)) || null })) };
+  },
+});
+
+export const getPerson = defineQuery({
+  name: "directory.getPerson",
+  permission: "directory.person.read",
+  input: idInput,
+  run: async ({ tx, ctx, input, scope }) => {
+    const row = await person.load(tx, ctx, scope, input.id);
+    const c = row.companyId ? await readableCompany(tx, ctx, row.companyId) : null;
+    return { ...row, companyName: c?.name ?? null };
+  },
+});
+
+export const createPerson = defineMutation({
+  name: "directory.createPerson",
+  permission: "directory.person.create",
+  input: createPersonInput,
+  run: async ({ tx, ctx, input, emit, audit }) => {
+    await assertLinkableCompany(tx, ctx, input.companyId);
+    const customFields = await resolveCustomFields(tx, "person", input.customFields);
+    const [row] = await tx
+      .insert(people)
+      .values({ ...input, customFields, tenantId: ctx.tenantId, ownerId: actor(ctx) })
+      .returning();
+    audit({ action: "person.created", entityType: "person", entityId: row!.id, after: row });
+    emit(DIRECTORY_PERSON_CREATED, { tenantId: ctx.tenantId, personId: row!.id });
+    return row!;
+  },
+});
+
+export const updatePerson = defineMutation({
+  name: "directory.updatePerson",
+  permission: "directory.person.update",
+  input: updatePersonInput,
+  run: async ({ tx, ctx, input, scope, emit, audit }) => {
+    const { id, ...rest } = input;
+    const before = await person.load(tx, ctx, scope, id);
+    if (before.archivedAt) throw new ConflictError("archived");
+    const patch = defined(rest);
+    const changed = Object.keys(patch);
+    if (!changed.length) return before;
+    await assertLinkableCompany(tx, ctx, patch.companyId);
+    patch.customFields = await resolveCustomFields(tx, "person", patch.customFields, before.customFields as Record<string, unknown>);
+    const after = await person.write(tx, id, defined(patch));
+    audit({ action: "person.updated", entityType: "person", entityId: id, before, after });
+    emit(DIRECTORY_PERSON_UPDATED, { tenantId: ctx.tenantId, personId: id, changed });
+    return after;
+  },
+});
+
+export const archivePerson = person.archive;
+export const restorePerson = person.restore;
+/** Requires directory.person.update with scope all, or team when the new owner is the caller or a teammate. */
+export const setPersonOwner = person.setOwner;
+export const bulkArchivePeople = person.bulkArchive;
+export const bulkRestorePeople = person.bulkRestore;
+export const bulkSetPersonOwner = person.bulkSetOwner;
+
+// ---------- import / export ----------
+
+/** In-file dedupe on a row key: keeps the first row per key; rows without a key are always kept. */
+function dropInFileDuplicates<T extends { row: number }>(
+  rows: T[],
+  keyOf: (row: T) => string | null,
+): { unique: T[]; duplicateRows: number[] } {
+  const seen = new Set<string>();
+  const unique: T[] = [];
+  const duplicateRows: number[] = [];
+  for (const row of rows) {
+    const key = keyOf(row);
+    if (key !== null && seen.has(key)) {
+      duplicateRows.push(row.row);
+      continue;
+    }
+    if (key !== null) seen.add(key);
+    unique.push(row);
+  }
+  return { unique, duplicateRows };
+}
+
+/** One chunk of companies: validation, required custom fields, scoped dedupe, one insert, one audit/event per row. */
+export const importCompanies: (ctx: RequestContext, input: z.input<typeof importCompaniesInput>) => Promise<ImportChunkResult> =
+  defineMutation({
+    name: "directory.importCompanies",
+    permission: "directory.company.create",
+    input: importCompaniesInput,
+    run: async ({ tx, ctx, input, audit, emit }): Promise<ImportChunkResult> => {
+      const customFields = (await resolveCustomFields(tx, "company", {})) ?? {};
+      const { unique, duplicateRows } = dropInFileDuplicates(input.rows, (r) => r.domain ?? null);
+      const keys = [...new Set(unique.flatMap((r) => (r.domain ? [r.domain] : [])))];
+      const readScope = can(ctx.grants, "directory.company.read");
+      const existing =
+        readScope && keys.length
+          ? await tx
+              .select({ domain: companies.domain })
+              .from(companies)
+              .where(and(inArray(companies.domain, keys), visible(ctx, readScope, companies.ownerId)))
+          : [];
+      const existingDomains = new Set(existing.flatMap((r) => (r.domain ? [r.domain] : [])));
+      const toCreate: ImportCompanyRow[] = [];
+      for (const row of unique) {
+        if (row.domain && existingDomains.has(row.domain)) duplicateRows.push(row.row);
+        else toCreate.push(row);
+      }
+      const ownerId = actor(ctx);
+      let created = 0;
+      if (toCreate.length) {
+        const values = toCreate.map((r) => ({
+          name: r.name,
+          domain: r.domain,
+          website: r.website,
+          phone: r.phone,
+          industry: r.industry,
+          address: r.address,
+          customFields,
+          tenantId: ctx.tenantId,
+          ownerId,
+        }));
+        const inserted = await tx.insert(companies).values(values).returning();
+        created = inserted.length;
+        for (const row of inserted) {
+          audit({ action: "company.created", entityType: "company", entityId: row.id, after: row });
+          emit(DIRECTORY_COMPANY_CREATED, { tenantId: ctx.tenantId, companyId: row.id });
+        }
+      }
+      duplicateRows.sort((a, b) => a - b);
+      return { created, duplicateRows, unlinkedRows: [] };
+    },
+  });
+
+/** One chunk of people: validation, required custom fields, scoped dedupe, domain links, one insert, one audit/event per row. */
+export const importPeople: (ctx: RequestContext, input: z.input<typeof importPeopleInput>) => Promise<ImportChunkResult> =
+  defineMutation({
+    name: "directory.importPeople",
+    permission: "directory.person.create",
+    input: importPeopleInput,
+    run: async ({ tx, ctx, input, audit, emit }): Promise<ImportChunkResult> => {
+      const customFields = (await resolveCustomFields(tx, "person", {})) ?? {};
+      const { unique, duplicateRows } = dropInFileDuplicates(input.rows, (r) => r.email ?? null);
+      const emailKeys = [...new Set(unique.flatMap((r) => (r.email ? [r.email] : [])))];
+      const readScope = can(ctx.grants, "directory.person.read");
+      const existing =
+        readScope && emailKeys.length
+          ? await tx
+              .select({ email: sql<string>`lower(${people.email})` })
+              .from(people)
+              .where(and(inArray(sql<string>`lower(${people.email})`, emailKeys), visible(ctx, readScope, people.ownerId)))
+          : [];
+      const existingEmails = new Set(existing.map((r) => r.email));
+      const candidates: ImportPersonRow[] = [];
+      for (const row of unique) {
+        if (row.email && existingEmails.has(row.email)) duplicateRows.push(row.row);
+        else candidates.push(row);
+      }
+      const domains = [...new Set(candidates.flatMap((r) => (r.companyDomain ? [r.companyDomain] : [])))];
+      const companyReadScope = can(ctx.grants, "directory.company.read");
+      const domainRows =
+        companyReadScope && domains.length
+          ? await tx
+              .select({ id: companies.id, domain: companies.domain })
+              .from(companies)
+              .where(
+                and(
+                  inArray(companies.domain, domains),
+                  isNull(companies.archivedAt),
+                  visible(ctx, companyReadScope, companies.ownerId),
+                ),
+              )
+              .orderBy(asc(companies.createdAt), asc(companies.id))
+          : [];
+      const companyIdByDomain = new Map<string, string>();
+      for (const c of domainRows) {
+        if (c.domain && !companyIdByDomain.has(c.domain)) companyIdByDomain.set(c.domain, c.id);
+      }
+      const unlinkedRows: number[] = [];
+      const ownerId = actor(ctx);
+      const values = candidates.map((r) => {
+        const companyId = r.companyDomain ? (companyIdByDomain.get(r.companyDomain) ?? null) : null;
+        if (r.companyDomain && !companyId) unlinkedRows.push(r.row);
+        return {
+          firstName: r.firstName,
+          lastName: r.lastName,
+          email: r.email,
+          phone: r.phone,
+          jobTitle: r.jobTitle,
+          companyId,
+          customFields,
+          tenantId: ctx.tenantId,
+          ownerId,
+        };
+      });
+      let created = 0;
+      if (values.length) {
+        const inserted = await tx.insert(people).values(values).returning();
+        created = inserted.length;
+        for (const row of inserted) {
+          audit({ action: "person.created", entityType: "person", entityId: row.id, after: row });
+          emit(DIRECTORY_PERSON_CREATED, { tenantId: ctx.tenantId, personId: row.id });
+        }
+      }
+      duplicateRows.sort((a, b) => a - b);
+      unlinkedRows.sort((a, b) => a - b);
+      return { created, duplicateRows, unlinkedRows };
+    },
+  });
+
+const recordCompanyExportInput = z.object({
+  count: z.number().int().min(0).max(IMPORT_LIMITS.maxExportRows),
+  view: companyViewQuery,
+});
+const recordPersonExportInput = z.object({
+  count: z.number().int().min(0).max(IMPORT_LIMITS.maxExportRows),
+  view: personViewQuery,
+});
+
+export const recordCompanyExport: (ctx: RequestContext, input: { count: number; view: CompanyViewQuery }) => Promise<void> =
+  defineMutation({
+    name: "directory.recordCompanyExport",
+    permission: "directory.company.read",
+    input: recordCompanyExportInput,
+    run: async ({ ctx, input, audit }) => {
+      audit({
+        action: "company.exported",
+        entityType: "tenant",
+        entityId: ctx.tenantId,
+        after: { count: input.count, view: input.view },
+      });
+    },
+  });
+
+export const recordPersonExport: (ctx: RequestContext, input: { count: number; view: PersonViewQuery }) => Promise<void> =
+  defineMutation({
+    name: "directory.recordPersonExport",
+    permission: "directory.person.read",
+    input: recordPersonExportInput,
+    run: async ({ ctx, input, audit }) => {
+      audit({
+        action: "person.exported",
+        entityType: "tenant",
+        entityId: ctx.tenantId,
+        after: { count: input.count, view: input.view },
+      });
+    },
+  });

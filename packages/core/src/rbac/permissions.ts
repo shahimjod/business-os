@@ -35,5 +35,23 @@ registerPermissions("org", [
   "org.team.manage",
   "org.tax.manage",
   "org.currency.manage",
+  "org.field.manage",
   "org.audit.read",
+  "org.audit.values", // audit before/after payloads; not .read and not member-writable, so only Owner/Admin (`*`) hold it by default
 ]);
+
+// Saved views: sharing a view with the tenant is not member-writable, so only Owner/Admin (`*`) hold it.
+registerPermissions("views", ["views.view.share"]);
+
+// Directory (companies, people) is core: shared by CRM, Finance, Support, Marketing, Projects.
+// Existing tenants got these grants via migration 0014_directory_grants.
+registerPermissions(
+  "directory",
+  ["directory.company.read", "directory.person.read"],
+  ["company", "person"].flatMap((r) => ["create", "update", "archive"].map((a) => `directory.${r}.${a}`)),
+);
+
+// CRM deals and pipelines. Registered here (not in the CRM package) so defaultRoleGrants() at signup sees them.
+// Pipelines are read with crm.deal.read; crm.pipeline.manage is not member-writable, so only Owner/Admin (`*`) hold it.
+// Existing tenants got member/viewer grants via migration 0019_crm_deals.
+registerPermissions("crm", ["crm.deal.read", "crm.pipeline.manage"], ["crm.deal.create", "crm.deal.update", "crm.deal.archive"]);

@@ -139,7 +139,7 @@ Direction "calm density" (details and rationale in companion doc §3):
 - Tokens (CSS variables) for color, spacing (4px grid), radius (6/8px), typography, shadows, motion; light + dark themes from the same tokens.
 - Neutral warm grays; single accent (indigo family, final value tuned during Phase 0 with contrast checks); semantic success/warning/danger/info.
 - Geist Sans (UI) + Geist Mono (numbers, IDs, tabular figures). Base UI text 14px.
-- App shell: left module rail, contextual sidebar, main canvas, optional right panel (record detail / AI assistant). Responsive: rail collapses to drawer on mobile.
+- App shell: one labeled sidebar (232px) with modules as groups (Home / Directory / Organization …, collapsible as modules grow), main canvas, optional right panel (record detail / AI assistant). Responsive: the sidebar collapses to a drawer on mobile. (Changed 2026-12-20 from rail + contextual sidebar; see DECISIONS.md.)
 - Core components: button, input, select, combobox, date picker, dialog, sheet, popover, dropdown, tabs, toast (with undo), data table (virtualized, inline edit, column config), kanban board (drag-drop, keyboard accessible), record page layout, timeline, empty states, skeletons, command palette (⌘K / Ctrl+K), charts.
 - Motion: 120–200ms ease-out; spring for panels and drag; `prefers-reduced-motion` honored.
 - Marketing site (public homepage, pricing, signup) shares tokens but is a separate route group in `apps/web`. Built in Phase 0 only to the extent signup needs (pricing page + auth pages); fuller marketing site later.
@@ -162,7 +162,7 @@ Detailed scope for Phases 0–1 (first build). Later phases get their own design
 - Objects: Companies, People (contacts), Deals, Pipelines + stages (multiple pipelines), Tasks, Notes. Custom fields on all.
 - Views: table, kanban (deals by stage, drag to move), calendar (tasks); saved/shared views; filters incl. custom fields.
 - Record pages: header with key fields, inline edit, unified timeline, related records, files.
-- Deal value in any currency; pipeline totals converted to tenant base currency.
+- Deal value in any currency; pipeline totals converted to tenant base currency. (2026-12-21: the first Deals slice shows totals per currency; conversion follows once an `fx_rates` source exists — DECISIONS A1.)
 - CSV import with column mapping + dedupe (by email/domain), export.
 - Duplicate detection and merge (people, companies).
 - Events: `crm.deal.created/stage_changed/won/lost`, `crm.person.created`, etc.
