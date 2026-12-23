@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Pipeline and stage settings page `/settings/pipelines`: create, make default and archive pipelines; add, edit, reorder and archive stages (PR #107).
+- CRM activities foundation for notes and tasks: migration 0020 extends kernel `activities`, `crm.note.*` / `crm.task.*` permissions, events; removing a member also reassigns their activities (PR #110).
+- `GET /api/health` (database ping, uncached) on develop (PR #105, from Razeen’s #88).
+- Directory CSV parse wrapper and column mapping with auto-suggest (PR #96, Ashiq); CRM Overview page `/crm` with four widgets (PR #93, Hinan).
 - `@orbit/core/contact` client-safe subpath for the contact helpers (PR #98).
 - Kernel `auditMany` on the mutation context: many audit rows in one insert, 1,000 per chunk (PR #101).
 - CRM Deals (Phase 1, T1–T8): `@orbit/module-crm` with `pipelines`, `pipeline_stages` and `deals` (migration 0019, forced RLS, composite tenant FKs, `crm.deal.*` / `crm.pipeline.manage` permissions); deal service (list, record, create, update, stage move with stale-move conflict, won/lost, archive/restore, timeline), pipeline management, board query with per-currency totals, deals list, deal record page, new-deal dialog, kanban board with drag and keyboard moves, Home "Open deals" figure, and e2e coverage (PRs #62, #63, #65, #66, #67, #69, #71). T9 demo seed deals (PR #82).
@@ -45,6 +49,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Migration 0010: app and worker roles can no longer DELETE tenants.
 
 ### Fixed
+- `main` restored to v0.1.0 after a mistaken merge of #88 (PR #104).
+- Directory CSV import writes audit rows in one insert per chunk (PR #106).
+- Flaky saved-views e2e toast assertion (PR #112).
 - Removing a member now reassigns their companies, people and deals to the chosen member, with one audit row per record (PR #101).
 - Custom-field money shows exact amounts above 2^53 minor units (bigint `formatMoney`); amounts over 18 digits show the empty value (PR #100).
 - The worker logs an outbox event once when it is dropped after 10 failed attempts (PR #99).

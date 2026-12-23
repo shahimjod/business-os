@@ -40,6 +40,12 @@ Swarm wave from the 2026-12-22 repo audit: four lanes in parallel worktrees, eac
 | C | Worker logs outbox events dropped after max attempts | engineer (sonnet) | done | PR #99 merged: one `console.error` without payload, `dispatchBatch` returns `dropped`. No index migration (needs approval) |
 | D | `@orbit/core/contact` subpath; directory schemas use core helpers | engineer (sonnet) | partly done | PR #98 merged: subpath + pin test. Schema switch held: core helpers accept `a..b@x.com` (no 254 cap) and IDN domains. Ashiq told on #76 |
 | — | Docs: #94 review fixes, spec drift report + manager summary | orchestrator | done | PRs #95, #97 (`docs/team-reports/2026-12-23_DRIFT_REPORT.md`, `…-drift-summary-for-manager.md`) |
+| — | main restored to v0.1.0 | orchestrator | done | #88 (Razeen, health check) targeted `main` and was squash-merged with most of develop; reverted by #104 (user choice, no force-push). Health check moved to develop in #105 (`await connection()` so it is not prerendered). Razeen told on #17 to target develop |
+| E | Pipeline and stage settings page `/settings/pipelines` | engineer (opus) | done | PR #107 merged after 3 fix rounds (missing limit messages; e2e Escape closed the toast, not the dialog; axe label-in-name on "Make default") |
+| F | Directory import writes audit rows with `auditMany` | engineer (sonnet) | done | PR #106 merged (one insert per chunk; emit still per row: no outbox batch helper) |
+| — | Junior PRs | orchestrator | — | #96 (Ashiq B1-1) and #93 (Hinan A2 /crm Overview) merged with notes; #109 (Ashiq B1-2) and #111 (Ashiq B1-3) changes requested (chunkRows O(n²); test gaps) |
+| — | Flaky saved-views e2e | orchestrator | done | PR #112: the Radix toast announcer matched the same text; exact match |
+| TN | CRM Tasks and Notes (plan `2026-12-23-crm-tasks-notes.md`, approved; DECISIONS 2026-12-23) | orchestrator + engineers | in progress | #108 plan. T1 #110 merged (migration 0020, `crm.note.*`/`crm.task.*`, removeMember reassigns activities; security review approve). T2+T2b, T3, T4 running; then W1, W2, T9, W3, T8 |
 
 ## Current work (2026-12-22)
 
@@ -178,6 +184,9 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
   - (b) #101: `updateDeal`/`setOwner` naming a member who is being removed can deadlock (40P01, one side aborts, no data damage); marked `shortcut:`, retry if it shows up in logs. A viewer can be chosen as reassign target (can read, cannot edit).
   - (c) Directory schemas switch to the core contact helpers after Ashiq's `fix/contact-helper-minors` (IDN domains accepted as punycode, user 2026-12-23); update `contact-schemas.test.ts` rows in the same change.
   - (d) Drift report findings (spec vs code) not yet planned: Tasks/Notes + calendar, custom fields on deals, custom-field filters + GIN index, pipeline/stage settings UI, duplicate merge, ⌘K record search, public API.
+  - (f) PR #107: `service-errors.test.ts` hardcodes the service message strings; export them from `pipelines.ts` so a text change fails a test. No rename-pipeline UI yet.
+  - (g) CSV export (#111): a leading space before a formula character and full-width ＝＋－＠ are not guarded (not in the plan; OWASP lists them).
+  - (h) Other e2e specs may still close dialogs with Escape while a toast is open; prefer the Close button.
   - (e) Worktrees from this wave: `.claude/worktrees/agent-*` (lanes A–D) can be removed with the older list below; test DBs `orbit_test_reassign`, `orbit_test_outbox`, `orbit_test_contact`. Item (a) of the 2026-12-22 import follow-ups (batch audit writes) can now use `auditMany`.
 - Saved views (PR #61, security review minors): no admin moderation of shared views (a removed/demoted sharer's shared views stay visible and only the owner can rename/delete); shared view names can mimic built-in or colleagues' names; column choice is not saved into a view (spec §5.1 says it is) — stays per browser. Archived built-in uses `archived=true` (plan said `archived=1`; `parseView` accepts true/false).
 - CRM Deals / Directory import (deferred 2026-12-22): a DB trigger making `pipeline_stages.kind` immutable; locale-aware decimal-comma money parsing; a service-side `canArchive` flag for deals; B2-1's inline dedupe helpers to be replaced after B1-2 merges.
