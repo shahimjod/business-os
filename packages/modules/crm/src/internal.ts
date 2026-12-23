@@ -1,5 +1,5 @@
-import { and, isNull, sql, type SQL } from "drizzle-orm";
-import { deals, pipelines, pipelineStages } from "@orbit/db";
+import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
+import { activities, deals, memberships, pipelines, pipelineStages, tenants, user } from "@orbit/db";
 import { ForbiddenError, ValidationError, writeAudit, type AppTx, type RequestContext, type Scope } from "@orbit/core";
 import { visible as directoryVisible } from "@orbit/module-directory/service";
 export const DEFAULT_PIPELINE = {
@@ -48,6 +48,49 @@ export async function ensureDefaultPipeline(tx: AppTx, ctx: RequestContext): Pro
 /** Directory's scope predicate on deals.owner_id. */
 export const visibleDeals = (ctx: RequestContext, scope: Scope): SQL | undefined => directoryVisible(ctx, scope, deals.ownerId);
 
+/** The same scope predicate on activities.owner_id (note author / task assignee). */
+export const visibleActivities = (ctx: RequestContext, scope: Scope): SQL | undefined => directoryVisible(ctx, scope, activities.ownerId);
+
 /** Read scope ANDed with the owner filter (which only narrows, never widens) and active rows. */
 export const dealReadFilter = (ctx: RequestContext, scope: Scope, owner: "any" | "me" | "team"): SQL | undefined =>
   and(visibleDeals(ctx, scope), owner === "any" ? undefined : visibleDeals(ctx, owner === "me" ? "own" : "team"), isNull(deals.archivedAt));
+
+/** owner_id references user(id) only: the owner must be an active member of this tenant (RLS-scoped memberships). */
+export async function assertActiveMember(tx: AppTx, ownerId: string): Promise<void> {
+  const [m] = await tx
+    .select({ id: memberships.id })
+    .from(memberships)
+    .where(and(eq(memberships.userId, ownerId), eq(memberships.status, "active")))
+    // shortcut: changing a record owned by A to owner C while removeMember(A to C) runs can deadlock (40P01; one aborts, no damage), retry on 40P01 if it shows up in logs.
+    .for("share"); // waits for a concurrent removeMember of this user (it locks the membership for update)
+  if (!m) throw invalid("ownerId", "not an active member of this organization");
+}
+
+/** Why `scope` of `permission` may not hand records to ownerId, or null when it may (directory ownerRuleViolation). */
+export const ownerRuleViolation = (ctx: RequestContext, scope: Scope, ownerId: string, permission: string): string | null =>
+  scope === "own"
+    ? `${permission} with scope team or all (change owner)`
+    : scope === "team" && ![ctx.userId, ...ctx.teamUserIds].includes(ownerId)
+      ? `${permission} with scope all (owner outside your teams)`
+      : null;
+
+/** The scope (null: no grant) covers a row owned by ownerId. Same rule as `visible`, for one row in memory. */
+export const covers = (ctx: RequestContext, scope: Scope | null, ownerId: string): boolean =>
+  !!scope && (scope === "all" || (!!ctx.userId && (ownerId === ctx.userId || (scope === "team" && ctx.teamUserIds.includes(ownerId)))));
+
+/** Today in the tenant time zone, from the database clock (as the dashboard), as YYYY-MM-DD. */
+export async function tenantToday(tx: AppTx, ctx: RequestContext): Promise<string> {
+  // tenants has no RLS: always filter by id.
+  const [r] = await tx
+    .select({ today: sql<string>`(now() at time zone ${tenants.timeZone})::date::text` })
+    .from(tenants)
+    .where(eq(tenants.id, ctx.tenantId));
+  if (!r) throw new ForbiddenError("crm: unknown tenant");
+  return r.today;
+}
+
+/** Display name of a user (owner names on notes/tasks), as readAuditTimeline joins user.name. */
+export async function userName(tx: AppTx, userId: string): Promise<string | null> {
+  const [u] = await tx.select({ name: user.name }).from(user).where(eq(user.id, userId));
+  return u?.name ?? null;
+}
