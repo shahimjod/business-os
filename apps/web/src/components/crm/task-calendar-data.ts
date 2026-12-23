@@ -12,4 +12,5 @@ export function groupByDay<T extends { dueDate: string }>(items: T[]): Map<strin
 }
 
 /** taskCalendarInput accepts due dates in 2000-01-01..2100-12-31 only. */
-export const inBounds = (from: string, to: string) => from >= "2000-01-01" && to <= "2100-12-31";
+const ok = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= "2000-01-01" && d <= "2100-12-31";
+export const inBounds = (from: string, to: string) => ok(from) && ok(to);

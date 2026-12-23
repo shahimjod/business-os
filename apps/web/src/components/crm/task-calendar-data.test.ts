@@ -19,5 +19,9 @@ describe("inBounds", () => {
     expect(inBounds("2026-11-30", "2027-01-10")).toBe(true);
     expect(inBounds("1999-11-29", "2000-01-09")).toBe(false);
     expect(inBounds("2100-11-30", "2101-01-09")).toBe(false);
+    expect(inBounds("2000-01-01", "2100-12-31")).toBe(true);
+    expect(inBounds("1999-12-31", "2000-01-01")).toBe(false);
+    expect(inBounds("2100-12-31", "2101-01-01")).toBe(false);
+    expect(inBounds("9999-12-27", "+010000-01-06")).toBe(false);
   });
 });
