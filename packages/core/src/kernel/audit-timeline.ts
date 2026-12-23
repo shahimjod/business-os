@@ -1,21 +1,38 @@
-import { and, desc, eq, sql } from "drizzle-orm";
-import { auditLog, user } from "@orbit/db";
+import { and, desc, eq, isNull, sql, type SQL } from "drizzle-orm";
+import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { activities, auditLog, user } from "@orbit/db";
 import { z } from "zod";
 import { can } from "../rbac/can";
 import type { AppTx } from "../tenancy/with-tenant";
+import { activityReadFilter, type ActivityKind } from "./activity-kinds";
 import type { RequestContext } from "./context";
 import { ValidationError } from "./errors";
 
+/** One record timeline entry: an audit row or an activity (note/task). Flat and additive so audit-only consumers keep working. */
 export type TimelineItem = {
   id: string;
+  source: "audit" | "activity";
+  /** Activity rows: "note.created" | "task.created". */
   action: string;
   actorName: string | null;
-  via: string;
   createdAt: Date;
+  /** [] for activity rows. */
   changedFields: string[];
-  /** Present only with org.audit.values. */
+  /** Audit rows only. */
+  via?: string;
+  /** Audit rows only, and only with org.audit.values. */
   before?: unknown;
   after?: unknown;
+  /** Activity rows only. */
+  activity?: {
+    kind: ActivityKind;
+    text: string | null;
+    title: string | null;
+    dueDate: string | null;
+    completedAt: Date | null;
+    ownerId: string;
+    ownerName: string | null;
+  };
 };
 export type Timeline = { items: TimelineItem[]; nextCursor: string | null };
 
@@ -47,7 +64,7 @@ export function changedFields(before: unknown, after: unknown): string[] {
 }
 
 // Full microsecond precision: a millisecond Date in the cursor would skip rows within the same millisecond.
-const createdAtKey = sql<string>`to_char(${auditLog.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+const createdAtKey = (col: AnyPgColumn) => sql<string>`to_char(${col} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 const encodeCursor = (createdAt: string, id: string) => Buffer.from(JSON.stringify([createdAt, id])).toString("base64url");
 function decodeCursor(cursor: string): [string, string] {
   try {
@@ -59,51 +76,123 @@ function decodeCursor(cursor: string): [string, string] {
   throw new ValidationError([{ code: "custom", path: ["cursor"], message: "invalid cursor", input: undefined }]);
 }
 
+const ownerUser = alias(user, "owner_user");
+const olderThan = (createdAt: AnyPgColumn, id: AnyPgColumn, after: [string, string] | undefined): SQL | undefined =>
+  after ? sql`(${createdAt}, ${id}) < (${after[0]}::timestamptz, ${after[1]}::uuid)` : undefined;
+
 /**
- * One keyset page (newest first) of an entity's audit rows. The caller must check record read access first:
- * this reads audit_log under RLS only. before/after are included only with org.audit.values.
+ * One keyset page (newest first) of a record's audit rows merged with its activities (UNION ALL, one cursor `[createdAt µs, id]`,
+ * the same format audit-only pages used). The caller must check record read access first. Both branches read under RLS and
+ * filter on tenant_id; activities are non-archived rows whose kind and owner the caller's crm.<kind>.read scope covers.
+ * before/after appear only on audit rows and only with org.audit.values.
  */
-export async function readAuditTimeline(
+export async function readRecordTimeline(
   tx: AppTx,
   ctx: RequestContext,
   entity: { entityType: string; entityId: string; cursor?: string | undefined },
 ): Promise<Timeline> {
   const after = entity.cursor ? decodeCursor(entity.cursor) : undefined;
-  const rows = await tx
+  // Each branch is ordered and limited on its own (tenant, type, id, created_at desc, id desc) index before the merge.
+  const audits = tx
     .select({
       id: auditLog.id,
+      source: sql<"audit" | "activity">`'audit'::text`,
       action: auditLog.action,
       actorName: user.name,
-      via: auditLog.via,
+      via: sql<string | null>`${auditLog.via}`,
       createdAt: auditLog.createdAt,
-      key: createdAtKey,
+      key: createdAtKey(auditLog.createdAt),
       before: auditLog.before,
       after: auditLog.after,
+      kind: sql<ActivityKind | null>`null::text`,
+      text: sql<string | null>`null::text`,
+      title: sql<string | null>`null::text`,
+      dueDate: sql<string | null>`null::text`,
+      completedAt: sql<Date | null>`null::timestamptz`.mapWith(activities.completedAt),
+      ownerId: sql<string | null>`null::text`,
+      ownerName: sql<string | null>`null::text`,
     })
     .from(auditLog)
     .leftJoin(user, eq(user.id, auditLog.actorUserId))
     .where(
       and(
+        eq(auditLog.tenantId, ctx.tenantId),
         eq(auditLog.entityType, entity.entityType),
         eq(auditLog.entityId, entity.entityId),
-        after ? sql`(${auditLog.createdAt}, ${auditLog.id}) < (${after[0]}::timestamptz, ${after[1]}::uuid)` : undefined,
+        olderThan(auditLog.createdAt, auditLog.id, after),
       ),
     )
     .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
     .limit(PAGE + 1);
+  const acts = tx
+    .select({
+      id: activities.id,
+      source: sql<"audit" | "activity">`'activity'::text`,
+      action: sql<string>`${activities.kind} || '.created'`,
+      actorName: user.name,
+      via: sql<string | null>`null::text`,
+      createdAt: activities.createdAt,
+      key: createdAtKey(activities.createdAt),
+      before: sql<unknown>`null::jsonb`,
+      after: sql<unknown>`null::jsonb`,
+      kind: sql<ActivityKind | null>`${activities.kind}`,
+      text: sql<string | null>`${activities.body}->>'text'`,
+      title: sql<string | null>`${activities.title}`,
+      dueDate: sql<string | null>`${activities.dueDate}::text`,
+      completedAt: sql<Date | null>`${activities.completedAt}`.mapWith(activities.completedAt),
+      ownerId: sql<string | null>`${activities.ownerId}`,
+      ownerName: sql<string | null>`${ownerUser.name}`,
+    })
+    .from(activities)
+    .leftJoin(user, eq(user.id, activities.actorUserId))
+    .leftJoin(ownerUser, eq(ownerUser.id, activities.ownerId))
+    .where(
+      and(
+        eq(activities.tenantId, ctx.tenantId),
+        sql`${activities.subjectType} = ${entity.entityType}`,
+        eq(activities.subjectId, entity.entityId),
+        isNull(activities.archivedAt),
+        activityReadFilter(ctx),
+        olderThan(activities.createdAt, activities.id, after),
+      ),
+    )
+    .orderBy(desc(activities.createdAt), desc(activities.id))
+    .limit(PAGE + 1);
+  const rows = await audits.unionAll(acts).orderBy(desc(auditLog.createdAt), desc(auditLog.id)).limit(PAGE + 1);
   const values = !!can(ctx.grants, "org.audit.values");
   const page = rows.slice(0, PAGE);
   const last = page.at(-1);
   return {
-    items: page.map(({ id, action, actorName, via, createdAt, before, after }) => ({
-      id,
-      action,
-      actorName,
-      via,
-      createdAt,
-      changedFields: changedFields(before, after),
-      ...(values ? { before, after } : {}),
-    })),
+    items: page.map((r): TimelineItem =>
+      r.source === "audit"
+        ? {
+            id: r.id,
+            source: "audit",
+            action: r.action,
+            actorName: r.actorName,
+            via: r.via!,
+            createdAt: r.createdAt,
+            changedFields: changedFields(r.before, r.after),
+            ...(values ? { before: r.before, after: r.after } : {}),
+          }
+        : {
+            id: r.id,
+            source: "activity",
+            action: r.action,
+            actorName: r.actorName,
+            createdAt: r.createdAt,
+            changedFields: [],
+            activity: {
+              kind: r.kind!,
+              text: r.text,
+              title: r.title,
+              dueDate: r.dueDate,
+              completedAt: r.completedAt,
+              ownerId: r.ownerId!,
+              ownerName: r.ownerName,
+            },
+          },
+    ),
     nextCursor: rows.length > PAGE && last ? encodeCursor(last.key, last.id) : null,
   };
 }

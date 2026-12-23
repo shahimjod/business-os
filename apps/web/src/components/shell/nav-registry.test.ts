@@ -81,6 +81,23 @@ it("Overview is active only on /crm", () => {
     expect(currentLink(deals, "/directory/companies")).toBeNull();
   });
 
+  it("Tasks is visible with crm.task.read", () => {
+    const crm = visibleNav(["crm.task.read"]).find((g) => g.id === "crm")!;
+    expect(crm.items.find((i) => i.id === "tasks")).toMatchObject({ label: "nav.tasks", href: "/crm/tasks", activePrefix: "/crm/tasks" });
+    expect(SHELL_PERMISSIONS).toContain("crm.task.read");
+  });
+
+  it("Tasks is hidden without it", () => {
+    const crm = visibleNav(["crm.deal.read"]).find((g) => g.id === "crm")!;
+    expect(crm.items.map((i) => i.id)).not.toContain("tasks");
+  });
+
+  it("currentLink is parent on /crm/tasks/calendar", () => {
+    const tasks = navRegistry.find((g) => g.id === "crm")!.items.find((i) => i.id === "tasks")!;
+    expect(currentLink(tasks, "/crm/tasks/calendar")).toBe("parent");
+    expect(currentLink(tasks, "/crm/deals")).toBeNull();
+  });
+
   it("marks the matching sub-page current, else the parent while inside its section", () => {
     const settings = navRegistry.find((g) => g.id === "organization")!.items[0]!;
     expect(currentLink(settings, "/")).toBeNull();

@@ -3,6 +3,7 @@ import {
   Handshake,
   Home,
   LayoutDashboard,
+  ListTodo,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -58,6 +59,14 @@ export const navRegistry: NavGroup[] = [
       icon: Handshake,
       permission: "crm.deal.read",
       activePrefix: "/crm/deals",
+    },
+    {
+      id: "tasks",
+      label: "nav.tasks",
+      href: "/crm/tasks",
+      icon: ListTodo,
+      permission: "crm.task.read",
+      activePrefix: "/crm/tasks",
     },
   ],
 },
