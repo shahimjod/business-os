@@ -1,0 +1,15 @@
+import { describe, expect, it } from "vitest";
+import { groupByDay, taskHref } from "./task-calendar-data";
+
+describe("task calendar data", () => {
+  it("links to the subject record tasks section", () => {
+    expect(taskHref({ subjectType: "company", subjectId: "a" })).toBe("/directory/companies/a#tasks");
+    expect(taskHref({ subjectType: "person", subjectId: "b" })).toBe("/directory/people/b#tasks");
+    expect(taskHref({ subjectType: "deal", subjectId: "c" })).toBe("/crm/deals/c#tasks");
+  });
+  it("groups tasks by due date keeping order", () => {
+    const m = groupByDay([{ dueDate: "2026-12-01", id: "1" }, { dueDate: "2026-12-02", id: "2" }, { dueDate: "2026-12-01", id: "3" }]);
+    expect(m.get("2026-12-01")?.map((x) => x.id)).toEqual(["1", "3"]);
+    expect(m.get("2026-12-02")).toHaveLength(1);
+  });
+});

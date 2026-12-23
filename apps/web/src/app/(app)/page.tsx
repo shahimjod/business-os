@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { CheckCircle2, Circle } from "lucide-react";
 import { t } from "@orbit/core/i18n";
+import { ForbiddenError } from "@orbit/core";
+import { listTasks } from "@orbit/module-crm/service";
+import { taskHref } from "@/components/crm/task-calendar-data";
 import { Avatar, AvatarFallback, EmptyState, focusRing } from "@orbit/ui";
 import { describeHomeActivity } from "@/components/module/record-activity";
 import { getDealFigures } from "@orbit/module-crm/figures";
@@ -15,11 +18,15 @@ export const instant = false;
 
 export default async function HomePage() {
   const ctx = await getRequestContext();
-  const [{ org, activity, done }, dir, members, deals] = await Promise.all([
+  const [{ org, activity, done }, dir, members, deals, tasks] = await Promise.all([
     getHomeData(ctx),
     getDirectoryFigures(ctx),
     getMemberFigures(ctx),
     getDealFigures(ctx),
+    listTasks(ctx, { owner: "me", status: "open", limit: 5 }).catch((e) => {
+      if (e instanceof ForbiddenError) return null; // no crm.task.read: card hidden
+      throw e;
+    }),
   ]);
   const numFmt = new Intl.NumberFormat("en-GB");
   const figures = [
@@ -84,6 +91,37 @@ export default async function HomePage() {
               })}
             </dl>
           </div>
+        )}
+
+        {tasks && (
+          <section aria-labelledby="tasks-heading" className="rounded-(--radius-md) border border-border bg-surface-1 lg:col-span-2">
+            <h2 id="tasks-heading" className="flex h-11 items-center px-4 text-sm font-medium">
+              {t("home.tasks")}
+            </h2>
+            {tasks.items.length ? (
+              <ul>
+                {tasks.items.map((x) => (
+                  <li key={x.id} className="flex min-h-11 flex-wrap items-center gap-x-3 border-t border-border px-4 py-2 text-sm">
+                    <Link href={taskHref(x)} className={`orbit-transition min-w-0 truncate hover:underline ${focusRing}`}>
+                      {x.title}
+                    </Link>
+                    <span className="min-w-0 truncate text-text-muted">{x.subjectName}</span>
+                    <span className="ml-auto flex shrink-0 items-center gap-2 text-xs tabular-nums">
+                      {x.overdue && <span className="font-medium text-danger">{t("crm.task.overdue")}</span>}
+                      <time dateTime={x.dueDate} className="text-text-muted">
+                        {dateFmt.format(Date.parse(x.dueDate))}
+                      </time>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="border-t border-border px-4 py-3 text-sm text-text-muted">{t("home.tasks.empty")}</p>
+            )}
+            <Link href="/crm/tasks" className={`orbit-transition flex h-10 items-center border-t border-border px-4 text-sm hover:bg-surface-2 ${focusRing}`}>
+              {t("home.tasks.viewAll")}
+            </Link>
+          </section>
         )}
 
         <section
