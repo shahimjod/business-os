@@ -1,0 +1,120 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectNoSeriousA11yViolations } from "./helpers/a11y";
+import { signUpAndLogIn } from "./helpers/auth";
+
+// Tenant default time zone is UTC, so expected dates are computed in UTC, never in runner-local time.
+const utcDay = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+
+async function addTask(page: Page, title: string, due: string) {
+  await page.getByRole("button", { name: "New task", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "New task" });
+  await dialog.getByLabel("Title", { exact: true }).fill(title);
+  await dialog.getByLabel("Due date", { exact: true }).fill(due);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("list", { name: "Tasks", exact: true }).getByText(title, { exact: true })).toBeVisible();
+}
+
+test("tasks and notes: add on records, complete, calendar, home, a11y", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 }); // md+ so the month table renders
+  await signUpAndLogIn(page, "TasksNotes");
+  const today = utcDay(0);
+  const soon = utcDay(3);
+  const timeline = page.getByRole("list", { name: "Activity history" });
+
+  // 1. Company "Globex": sections rail, note, timeline.
+  await page.goto("/directory/companies");
+  await page.getByRole("button", { name: "New company" }).click();
+  const create = page.getByRole("dialog", { name: "New company" });
+  await create.getByLabel("Name").fill("Globex");
+  await create.getByRole("button", { name: /^(Save|Create)/ }).click();
+  await page.getByRole("link", { name: "Globex", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Globex", level: 1 })).toBeVisible();
+  const companyUrl = page.url();
+  const rail = page.getByRole("navigation", { name: "Sections" });
+  await expect(rail.getByRole("link", { name: /^Notes/ })).toBeVisible();
+  await expect(rail.getByRole("link", { name: /^Tasks/ })).toBeVisible();
+
+  await page.getByLabel("Note", { exact: true }).fill("Called, wants a demo");
+  await page.getByRole("button", { name: "Add note", exact: true }).click();
+  const notes = page.getByRole("list", { name: "Notes", exact: true });
+  await expect(notes.getByText("Called, wants a demo", { exact: true })).toBeVisible();
+  await expect(timeline).toContainText("added a note");
+  await expectNoSeriousA11yViolations(page);
+
+  // 2. Task due today; the rail count becomes 1.
+  await addTask(page, "Send proposal", today);
+  await expect(rail.getByRole("link", { name: /^Tasks\s*1$/ })).toBeVisible();
+  await expect(timeline).toContainText("created a task");
+  await expectNoSeriousA11yViolations(page);
+
+  // 3. Deal "Globex renewal" with a task due in 3 days.
+  await page.goto("/crm/deals?new=1");
+  const dealDialog = page.getByRole("dialog", { name: "New deal" });
+  await dealDialog.getByLabel("Name", { exact: true }).fill("Globex renewal");
+  await dealDialog.getByRole("button", { name: "Create deal", exact: true }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "Globex renewal", level: 1 })).toBeVisible();
+  await addTask(page, "Follow up", soon);
+
+  // 4. My tasks: both listed, soonest first; completing removes it from open and shows under done.
+  await page.goto("/crm/tasks");
+  const rows = page.getByRole("table").getByRole("row");
+  await expect(rows.nth(1)).toContainText("Send proposal");
+  await expect(rows.nth(2)).toContainText("Follow up");
+  await page.getByRole("checkbox", { name: "Mark Send proposal done" }).check();
+  await expect(page.getByRole("table").getByText("Send proposal", { exact: true })).toBeHidden();
+  await expect(page.getByRole("table").getByText("Follow up", { exact: true })).toBeVisible();
+  await page.goto("/crm/tasks?status=done");
+  await expect(page.getByRole("table").getByText("Send proposal", { exact: true })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+
+  // 5. Calendar: month caption, task cell, today marker; week view with keyboard paging.
+  await page.goto("/crm/tasks/calendar");
+  const monthName = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" }).format(Date.parse(today));
+  await expect(page.getByRole("table", { name: `Tasks due in ${monthName}` })).toBeVisible();
+  await expect(page.locator('td[aria-current="date"]')).toHaveCount(1);
+  await expect(page.locator('td[aria-current="date"] time')).toHaveAttribute("datetime", today);
+  if (soon.slice(0, 7) !== today.slice(0, 7)) await page.getByRole("link", { name: "Next month", exact: true }).click();
+  const cell = page.locator("td").filter({ has: page.locator(`time[datetime="${soon}"]`) });
+  await expect(cell.getByRole("link", { name: "Follow up", exact: true })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+
+  await page.getByRole("link", { name: "Week", exact: true }).click();
+  await expect(page).toHaveURL(/view=week/);
+  await expect(page.locator('h2[aria-current="date"] time')).toHaveAttribute("datetime", today);
+  const weekDay = (u: string) => page.locator(`time[datetime="${u}"]`);
+  await expect(weekDay(today)).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  await page.getByRole("link", { name: "Next week", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`day=${utcDay(7)}`));
+  await expect(weekDay(utcDay(7))).toBeVisible();
+  await page.getByRole("link", { name: "Previous week", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`day=${today}`));
+  await expect(weekDay(today)).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+
+  // 6. Home card: only the open task.
+  await page.goto("/");
+  const card = page.getByRole("region", { name: "My open tasks" });
+  await expect(card.getByRole("link", { name: "Follow up", exact: true })).toBeVisible();
+  await expect(card.getByText("Send proposal")).toHaveCount(0);
+
+  // 7. Edit the note (timeline still shows it once), then archive it.
+  await page.goto(companyUrl);
+  await expect(page.getByRole("heading", { name: "Globex", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Edit note", exact: true }).click();
+  await page.getByLabel("Edit note", { exact: true }).fill("Called, booked a demo");
+  await page.getByRole("button", { name: "Save note", exact: true }).click();
+  await expect(notes.getByText("Called, booked a demo", { exact: true })).toBeVisible();
+  await expect(timeline.getByText("added a note")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Archive note", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "Archive this note?" });
+  await confirm.getByRole("button", { name: "Archive note", exact: true }).click();
+  await expect(page.getByText("Called, booked a demo")).toHaveCount(0);
+  await expect(page.getByText("No notes yet")).toBeVisible();
+  await expect(timeline.getByText("added a note")).toHaveCount(0);
+});
