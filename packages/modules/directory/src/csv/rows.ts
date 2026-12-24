@@ -1,4 +1,3 @@
-
 import {
   COMPANY_FIELDS,
   IMPORT_LIMITS,
@@ -286,6 +285,7 @@ export function dedupeKey(
  * Removes duplicate records within the imported file.
  * The first occurrence is retained. Rows without a key are retained.
  */
+// Same key rule as dropInFileDuplicates in ../service.ts; keep them in sync.
 export function dropInFileDuplicates<T extends ImportRow>(
   kind: ImportKind,
   rows: T[],
@@ -337,43 +337,27 @@ export function chunkRows<T>(
 ): T[][] {
   const chunks: T[][] = [];
   let current: T[] = [];
+  let currentBytes = 0;
 
   const encoder = new TextEncoder();
 
-  const getByteLength = (items: T[]): number =>
-    encoder.encode(JSON.stringify(items)).length;
-
   for (const row of rows) {
-    const singleRow = [row];
-    const singleRowBytes = getByteLength(singleRow);
-
-    if (current.length === 0) {
-      if (singleRowBytes > limits.bytes) {
-        chunks.push(singleRow);
-      } else {
-        current = singleRow;
-      }
-
-      continue;
-    }
-
-    const candidate = [...current, row];
+    const rowBytes = encoder.encode(JSON.stringify(row)).length;
+    // Chunk bytes = "[" and "]" + row bytes + one comma between rows.
+    let nextBytes =
+      current.length === 0 ? 2 + rowBytes : currentBytes + 1 + rowBytes;
 
     if (
-      candidate.length > limits.rows ||
-      getByteLength(candidate) > limits.bytes
+      current.length > 0 &&
+      (current.length >= limits.rows || nextBytes > limits.bytes)
     ) {
       chunks.push(current);
-
-      if (singleRowBytes > limits.bytes) {
-        chunks.push(singleRow);
-        current = [];
-      } else {
-        current = singleRow;
-      }
-    } else {
-      current = candidate;
+      current = [];
+      nextBytes = 2 + rowBytes;
     }
+
+    current.push(row);
+    currentBytes = nextBytes;
   }
 
   if (current.length > 0) {
