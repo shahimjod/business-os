@@ -1,12 +1,12 @@
-import { desc, eq, inArray } from "drizzle-orm";
-import { auditLog, tenants, user } from "@orbit/db";
+import { and, desc, eq } from "drizzle-orm";
+import { auditLog, invitations, taxRates, tenants, user } from "@orbit/db";
 import { can, withTenant, type RequestContext } from "@orbit/core";
 import type { MessageKey } from "@orbit/core/i18n";
 
 export const CHECKLIST = [
-  { key: "profile", action: "tenant.updated", href: "/settings/organization" },
-  { key: "invite", action: "member.invited", href: "/settings/members" },
-  { key: "taxRate", action: "tax_rate.created", href: "/settings/tax-rates" },
+  { key: "profile", href: "/settings/organization" },
+  { key: "invite", href: "/settings/members" },
+  { key: "taxRate", href: "/settings/tax-rates" },
 ] as const;
 
 /** Week-over-week delta line for a figure; `n` is the absolute change. */
@@ -42,12 +42,16 @@ export function getHomeData(ctx: RequestContext): Promise<HomeData> {
           .leftJoin(user, eq(user.id, auditLog.actorUserId))
           .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
           .limit(20);
-    const seen = await tx
-      .selectDistinct({ action: auditLog.action })
+    // Invitations and tax rates are never deleted (revoked or archived), so any row means the step is done.
+    // The profile has no table of its own: read only the audit rows about the organization itself.
+    const profile = await tx
+      .select({ id: auditLog.id })
       .from(auditLog)
-      .where(inArray(auditLog.action, CHECKLIST.map((c) => c.action)));
-    const actions = new Set(seen.map((s) => s.action));
-    const done = Object.fromEntries(CHECKLIST.map((c) => [c.key, actions.has(c.action)])) as HomeData["done"];
+      .where(and(eq(auditLog.entityType, "tenant"), eq(auditLog.entityId, ctx.tenantId), eq(auditLog.action, "tenant.updated")))
+      .limit(1);
+    const invite = await tx.select({ id: invitations.id }).from(invitations).limit(1);
+    const taxRate = await tx.select({ id: taxRates.id }).from(taxRates).limit(1);
+    const done = { profile: profile.length > 0, invite: invite.length > 0, taxRate: taxRate.length > 0 };
     return { org: org!, activity, done };
   });
 }
