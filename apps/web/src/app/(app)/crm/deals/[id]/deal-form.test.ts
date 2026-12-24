@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diffDeal, type DealValues } from "./deal-form";
+import { diffDeal, withDealCurrency, type DealValues } from "./deal-form";
 
 const base: DealValues = { name: "Pilot", amount: 10000n, currency: "USD", expectedCloseDate: "2027-01-01", companyId: "c1", personId: null };
 
@@ -19,5 +19,12 @@ describe("diffDeal", () => {
   it("always sends amount and currency together, since the page may not know a teammate changed one", () => {
     expect(diffDeal(base, { ...base, amount: 4321n })).toEqual({ amount: 4321n, currency: "USD" });
     expect(diffDeal(base, { ...base, currency: "EUR" })).toEqual({ amount: 10000n, currency: "EUR" });
+  });
+});
+
+describe("withDealCurrency", () => {
+  it("adds the deal's own currency when the enabled list no longer has it, once", () => {
+    expect(withDealCurrency(["USD"], "JPY")).toEqual(["USD", "JPY"]);
+    expect(withDealCurrency(["USD", "JPY"], "JPY")).toEqual(["USD", "JPY"]);
   });
 });

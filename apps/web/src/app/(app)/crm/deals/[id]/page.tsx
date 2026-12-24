@@ -17,6 +17,7 @@ import { guardPage } from "@/lib/settings-guard";
 import { loadCurrencies } from "../load";
 import { DealActions } from "./deal-actions";
 import { DealDetails } from "./deal-details";
+import { withDealCurrency } from "./deal-form";
 
 export const instant = false;
 
@@ -92,7 +93,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
               }}
               stages={stages}
               ownerName={ownerName}
-              currencies={currencies.codes}
+              currencies={withDealCurrency(currencies.codes, deal.currency)}
               canEdit={deal.canChange && !archived}
             />
           ),
