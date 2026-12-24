@@ -48,7 +48,7 @@ export const NOTES: DemoNote[] = [
   n("deal", 6, "owner", "Pilot site chosen: the Boston depot."),
   n("deal", 9, "owner", "Proposal sent. Two stakeholders still to sign off."),
   n("deal", 10, "admin", "Discount of 5% offered for a two-year commitment."),
-  n("deal", 12, "owner", "Pricing agreed in principle; waiting on the legal review."),
+  n("deal", 12, "owner", "Proposal sent to their CFO; waiting on feedback before we discuss terms."),
   n("deal", 12, "owner", "Procurement asked for a security questionnaire."),
   n("deal", 13, "admin", "Negotiation: they want the migration included in the price."),
   n("deal", 15, "owner", "Verbal yes. Contract goes out this week."),

@@ -73,7 +73,7 @@ export function personAt(i: number) {
     lastName: last,
     email: `${first}.${last}${i}@${domain}`.toLowerCase(),
     phone: `+1 555 01${String(i).padStart(2, "0")}`,
-    jobTitle: TITLES[i % TITLES.length]!,
+    jobTitle: TITLES[(i + 3 * Math.floor(i / COMPANIES.length)) % TITLES.length]!,
     companyIdx,
   };
 }

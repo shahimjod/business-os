@@ -8,7 +8,7 @@ import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEALS } from "./deals-data";
 import { ARCHIVED_COMPANIES, ARCHIVED_PEOPLE, COMPANIES, DEMO_ORG, DEMO_TZ, DEMO_USERS, PEOPLE_COUNT, personAt } from "./data";
-import { assertDevOnly, seedDemo } from "./seed-demo";
+import { assertCurrenciesSeeded, assertDevOnly, seedDemo } from "./seed-demo";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
 
@@ -215,6 +215,62 @@ describe("demo seed", { timeout: 60_000 }, () => {
     });
     await expect(seedDemo(owner, { password: PW })).rejects.toThrow(/partial seed/);
     expect((await seedDemo(owner, { password: PW, reset: true })).created).toBe(true);
+  });
+
+  it("backdates history: spread created times, mixed recent feed, consistent audit, closed deals over several months", async () => {
+    const t = (await demoTenant())!;
+    await withTenant(t.id, async (tx) => {
+      const days = (await tx.execute<{ d: number }>(sql`select extract(epoch from now() - created_at)::float8 / 86400 as d from companies`)).rows.map((r) => r.d);
+      expect(Math.max(...days) - Math.min(...days)).toBeGreaterThan(7);
+      const recent = days.filter((d) => d <= 7).length;
+      expect(recent).toBeGreaterThan(0);
+      expect(recent).toBeLessThan(days.length);
+
+      const latest = (await tx.execute<{ action: string }>(sql`select action from audit_log order by created_at desc, id desc limit 10`)).rows;
+      expect(new Set(latest.map((r) => r.action)).size).toBeGreaterThanOrEqual(3);
+
+      const bad = await tx.execute(sql`
+        select 1 from audit_log a
+        left join (
+          select id, created_at, 'company' as t from companies union all select id, created_at, 'person' from people
+          union all select id, created_at, 'deal' from deals
+          union all select id, created_at, kind from activities
+        ) e on e.id = a.entity_id and e.t = a.entity_type
+        where a.created_at > now() or (e.id is not null and a.created_at < e.created_at)`);
+      expect(bad.rows).toHaveLength(0);
+      const act = await tx.execute(sql`select 1 from activities a join (
+          select id, created_at from companies union all select id, created_at from people union all select id, created_at from deals
+        ) s on s.id = a.subject_id where a.created_at < s.created_at or a.created_at > now() or a.completed_at < a.created_at`);
+      expect(act.rows).toHaveLength(0);
+
+      const months = (await tx.execute<{ m: string }>(sql`select distinct to_char(closed_at at time zone ${DEMO_TZ}::text, 'YYYY-MM') as m from deals where status in ('won','lost')`)).rows;
+      expect(months.length).toBeGreaterThanOrEqual(3);
+      const recentDeals = await tx.execute(sql`select 1 from deals where archived_at is null and created_at > now() - interval '7 days'`);
+      expect(recentDeals.rows.length).toBeGreaterThan(0);
+      // A record never predates what it links to: deal after its company and person, person after their company.
+      const early = await tx.execute(sql`
+        select 1 from deals d join companies c on c.id = d.company_id join people p on p.id = d.person_id
+        where d.created_at < c.created_at or d.created_at < p.created_at
+        union all select 1 from people p join companies c on c.id = p.company_id where p.created_at < c.created_at`);
+      expect(early.rows).toHaveLength(0);
+      const noFuture = await tx.execute(sql`select 1 from deals where closed_at > now() or closed_at < created_at`);
+      expect(noFuture.rows).toHaveLength(0);
+    });
+  });
+
+  it("gives people at one company different job titles", () => {
+    const byCompany = new Map<number, string[]>();
+    for (let i = 0; i < PEOPLE_COUNT; i++) {
+      const p = personAt(i);
+      if (p.companyIdx !== null) byCompany.set(p.companyIdx, [...(byCompany.get(p.companyIdx) ?? []), p.jobTitle]);
+    }
+    for (const titles of byCompany.values()) expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  it("preflight names the fix when currencies are missing", async () => {
+    const empty = { execute: async () => ({ rows: [] }) } as unknown as Db;
+    await expect(assertCurrenciesSeeded(empty)).rejects.toThrow("Run `pnpm db:seed` first: currencies are missing.");
+    await expect(assertCurrenciesSeeded(owner)).resolves.toBeUndefined();
   });
 
   it("rejects a DEMO_PASSWORD shorter than the auth minimum", async () => {

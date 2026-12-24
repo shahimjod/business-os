@@ -32,6 +32,7 @@ import {
 } from "./data";
 import { NOTES, TASKS } from "./activities-data";
 import { DEALS } from "./deals-data";
+import { backdateDemo } from "./backdate";
 
 const EMAILS = DEMO_USERS.map((u) => u.email);
 
@@ -73,6 +74,12 @@ export async function resetDemo(owner: Db): Promise<void> {
   await owner.delete(user).where(inArray(user.email, EMAILS));
 }
 
+/** Fails early with a clear message when `pnpm db:seed` has not loaded the global currency list. */
+export async function assertCurrenciesSeeded(db: Pick<Db, "execute">): Promise<void> {
+  const r = await db.execute(sql`select 1 from currencies limit 1`);
+  if (!r.rows.length) throw new Error("Run `pnpm db:seed` first: currencies are missing.");
+}
+
 export type SeedResult = { created: boolean; tenantId?: string; password?: string };
 
 /**
@@ -83,6 +90,7 @@ export async function seedDemo(owner: Db, opts: { password?: string; reset?: boo
   if (opts.password !== undefined && opts.password.length < MIN_PASSWORD_LENGTH) {
     throw new Error(`DEMO_PASSWORD must be at least ${MIN_PASSWORD_LENGTH} characters`);
   }
+  await assertCurrenciesSeeded(owner);
   if (opts.reset) await resetDemo(owner);
   const existing = await owner.select({ id: user.id }).from(user).where(inArray(user.email, [DEMO_USERS[0].email]));
   if (existing.length) {
@@ -183,7 +191,9 @@ export async function seedDemo(owner: Db, opts: { password?: string; reset?: boo
   const today = (await withTenant(tenantId, (tx) => tx.execute<{ d: string }>(sql`select (now() at time zone ${DEMO_TZ})::date::text as d`))).rows[0]!.d;
   const dueOn = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
   const subjectId = (s: "company" | "person" | "deal", i: number) => (s === "company" ? companyIds : s === "person" ? peopleIds : dealIds)[i]!;
-  for (const x of NOTES) await createNote(ctx[x.author], { subjectType: x.subject, subjectId: subjectId(x.subject, x.index), text: x.text });
+  const noteIds: string[] = [];
+  const taskIds: string[] = [];
+  for (const x of NOTES) noteIds.push((await createNote(ctx[x.author], { subjectType: x.subject, subjectId: subjectId(x.subject, x.index), text: x.text })).id);
   for (const x of TASKS) {
     const task = await createTask(ctx[x.author], {
       subjectType: x.subject,
@@ -192,9 +202,11 @@ export async function seedDemo(owner: Db, opts: { password?: string; reset?: boo
       dueDate: dueOn(x.dueInDays),
       ownerId: x.assignee ? ids[x.assignee] : undefined,
     });
+    taskIds.push(task.id);
     // Completing needs update scope over the assignee, so complete as the assignee.
     if (x.done) await setTaskDone(ctx[x.assignee ?? x.author], { id: task.id, done: true });
   }
 
+  await backdateDemo(owner, tenantId, { companies: companyIds, people: peopleIds, deals: dealIds, notes: noteIds, tasks: taskIds });
   return { created: true, tenantId, password: generated ? password : undefined };
 }
