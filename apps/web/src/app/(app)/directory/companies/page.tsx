@@ -1,6 +1,8 @@
 import { can } from "@orbit/core";
 import { t } from "@orbit/core/i18n";
 import { companyViewQuery, listCompanies, listIndustries } from "@orbit/module-directory/service";
+import { loadCustomFields } from "@/components/custom-fields/load";
+import { NO_CUSTOM_FIELDS } from "@/components/custom-fields/values";
 import { DirectoryTabs } from "@/components/directory/directory-tabs";
 import { parseView } from "@/components/directory/parse-view";
 import { memberNameMap } from "@/components/directory/members";
@@ -16,12 +18,13 @@ export const instant = false;
 export default async function CompaniesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, can: allowed } = await guardPage("directory.company.read");
   const view = parseView(companyViewQuery, await searchParams);
-  const [page, industries, members, menu] = await Promise.all([
+  const [page, industries, members, menu, customFields] = await Promise.all([
     listCompanies(ctx, view),
     listIndustries(ctx),
     // Without org.member.read the owner list is empty; owner names then fall back to a dash.
     loadMemberOptions(ctx).catch(() => []),
     loadMenuViews(ctx, "directory.company", companyViewQuery.parse({})),
+    allowed("directory.company.create") ? loadCustomFields(ctx, "company") : NO_CUSTOM_FIELDS,
   ]);
   const updateScope = can(ctx.grants, "directory.company.update");
   return (
@@ -40,6 +43,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
         names={Object.fromEntries(memberNameMap(members))}
         me={ctx.userId ?? null}
         ownerOptions={can(ctx.grants, "directory.company.read") === "own" ? ["any", "me"] : ["any", "me", "team"]}
+        customFields={customFields}
         canCreate={!!allowed("directory.company.create")}
         canArchive={!!allowed("directory.company.archive")}
         canAssign={updateScope === "all" || updateScope === "team"}

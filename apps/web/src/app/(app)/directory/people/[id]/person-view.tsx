@@ -4,6 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
 import { Button, Combobox, type ComboboxOption, FormField, Input, focusRing } from "@orbit/ui";
+import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
+import { CustomFieldValues } from "@/components/custom-fields/custom-field-value";
+import type { RecordCustomFields } from "@/components/custom-fields/load";
+import { customFieldErrorKeys, diffCustomFields, unreadableInputs } from "@/components/custom-fields/values";
 import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { useToast } from "@/components/toaster";
@@ -55,7 +59,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /** Overview details card; the Edit form swaps in when the user may update an active person. */
-export function PersonDetails({ person, ownerName, owners, canEdit }: { person: PersonData; ownerName: string | null; owners: MemberOption[]; canEdit: boolean }) {
+export function PersonDetails({ person, custom, ownerName, owners, canEdit }: { person: PersonData; custom: RecordCustomFields; ownerName: string | null; owners: MemberOption[]; canEdit: boolean }) {
   const [editing, setEditing] = useState(false);
   return (
     <div>
@@ -69,32 +73,35 @@ export function PersonDetails({ person, ownerName, owners, canEdit }: { person: 
       </div>
       <div className="border-t border-border p-4">
         {editing ? (
-          <PersonForm person={person} owners={owners} onDone={() => setEditing(false)} />
+          <PersonForm person={person} custom={custom} owners={owners} onDone={() => setEditing(false)} />
         ) : (
-          <dl className="grid gap-4 sm:grid-cols-2">
-            <Row label={t("directory.field.firstName")}>{person.firstName}</Row>
-            <Row label={t("directory.field.lastName")}>{person.lastName || dash}</Row>
-            <Row label={t("directory.field.email")}>{person.email || dash}</Row>
-            <Row label={t("directory.field.phone")}>{person.phone || dash}</Row>
-            <Row label={t("directory.field.jobTitle")}>{person.jobTitle || dash}</Row>
-            <Row label={t("directory.field.company")}>
-              {person.companyId ? (
-                <Link href={`/directory/companies/${person.companyId}`} className={`text-accent-text underline ${focusRing}`}>
-                  {person.companyName ?? t("directory.person.openCompany")}
-                </Link>
-              ) : (
-                dash
-              )}
-            </Row>
-            <Row label={t("directory.field.owner")}>{ownerName ?? dash}</Row>
-          </dl>
+          <>
+            <dl className="grid gap-4 sm:grid-cols-2">
+              <Row label={t("directory.field.firstName")}>{person.firstName}</Row>
+              <Row label={t("directory.field.lastName")}>{person.lastName || dash}</Row>
+              <Row label={t("directory.field.email")}>{person.email || dash}</Row>
+              <Row label={t("directory.field.phone")}>{person.phone || dash}</Row>
+              <Row label={t("directory.field.jobTitle")}>{person.jobTitle || dash}</Row>
+              <Row label={t("directory.field.company")}>
+                {person.companyId ? (
+                  <Link href={`/directory/companies/${person.companyId}`} className={`text-accent-text underline ${focusRing}`}>
+                    {person.companyName ?? t("directory.person.openCompany")}
+                  </Link>
+                ) : (
+                  dash
+                )}
+              </Row>
+              <Row label={t("directory.field.owner")}>{ownerName ?? dash}</Row>
+            </dl>
+            <CustomFieldValues custom={custom} className="mt-4 [&>dl]:gap-4" />
+          </>
         )}
       </div>
     </div>
   );
 }
 
-function PersonForm({ person, owners, onDone }: { person: PersonData; owners: MemberOption[]; onDone: () => void }) {
+function PersonForm({ person, custom, owners, onDone }: { person: PersonData; custom: RecordCustomFields; owners: MemberOption[]; onDone: () => void }) {
   const router = useRouter();
   const toast = useToast();
   // What the form was opened with (or last saved): a later server refresh must not make untouched fields look edited.
@@ -107,6 +114,9 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
     companyId: person.companyId,
   }));
   const [v, setV] = useState(base);
+  // Custom fields follow the same rule, per field.
+  const [customBase, setCustomBase] = useState(custom.form);
+  const [customForm, setCustomForm] = useState(custom.form);
   const [company, setCompany] = useState<ComboboxOption | null>(
     person.companyId ? { value: person.companyId, label: person.companyName ?? person.companyId } : null,
   );
@@ -118,15 +128,21 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
 
   const set = (k: Exclude<keyof PersonFields, "companyId">) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
 
-  function submit(e: FormEvent) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const unreadable = unreadableInputs(e.currentTarget);
+    if (unreadable) return setErrors(unreadable);
     const next = { ...v, companyId: company?.value ?? null };
-    const changes = diffPerson(base, next);
+    const customFields = diffCustomFields(custom.fields, customBase, customForm);
+    const changes = { ...diffPerson(base, next), ...(Object.keys(customFields).length ? { customFields } : {}) };
     const owner = ownerChoice && ownerChoice !== person.ownerId ? ownerId : undefined;
     if (!Object.keys(changes).length && !owner) return onDone();
     start(async () => {
       const res = await savePersonAction(person.id, changes, owner);
-      if (res.saved) setBase(next);
+      if (res.saved) {
+        setBase(next);
+        setCustomBase(customForm);
+      }
       if (res.ok) {
         toast({ title: t("directory.person.saved") });
         onDone();
@@ -135,7 +151,7 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
       }
       setErrors(res.fieldErrors ?? {});
       router.refresh(); // any failed save may follow a partly saved update (e.g. owner step): show the saved state
-      const placed = [...Object.keys(next), ...(owners.length > 0 ? ["ownerId"] : [])];
+      const placed = [...Object.keys(next), ...(owners.length > 0 ? ["ownerId"] : []), ...customFieldErrorKeys(custom.fields)];
       if (res.toast || hasUnplacedError(res.fieldErrors, placed)) toast({ title: res.toast ?? t("errors.invalid"), tone: "danger" });
     });
   }
@@ -176,6 +192,14 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
       </FormField>
       {owners.length > 0 && (
         <OwnerSelect options={owners} value={ownerId} onChange={setOwnerChoice} label={t("directory.field.owner")} error={errors.ownerId} />
+      )}
+      {custom.fields.defs.length > 0 && (
+        <fieldset className="min-w-0 sm:col-span-2">
+          <legend className="mb-2 text-sm font-medium">{t("customFields.title")}</legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <CustomFieldInputs fields={custom.fields} form={customForm} base={customBase} errors={errors} onChange={setCustomForm} />
+          </div>
+        </fieldset>
       )}
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button type="button" variant="ghost" onClick={onDone}>

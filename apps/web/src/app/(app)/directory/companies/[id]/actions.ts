@@ -1,5 +1,6 @@
 "use server";
 import { archiveCompany, createPerson, restoreCompany, setCompanyOwner, updateCompany } from "@orbit/module-directory/service";
+import { byCustomField } from "@/components/custom-fields/errors";
 import { done, runAction, type ActionResult } from "@/lib/action-result";
 import { getRequestContext } from "@/lib/request-context";
 
@@ -10,7 +11,7 @@ export async function saveCompanyAction(id: string, fields: Record<string, unkno
   let saved = false;
   const r = await runAction(async () => {
     if (Object.keys(fields).length) {
-      await updateCompany(ctx, { ...fields, id });
+      await byCustomField(updateCompany(ctx, { ...fields, id }));
       saved = true;
     }
     if (ownerId) await setCompanyOwner(ctx, { id, ownerId });
@@ -28,13 +29,15 @@ export async function restoreCompanyAction(id: string): Promise<ActionResult> {
   return done(await runAction(() => restoreCompany(ctx, { id })));
 }
 
-export type NewPersonInput = { firstName: string; lastName: string; email: string; jobTitle: string; companyId: string };
+export type NewPersonInput = { firstName: string; lastName: string; email: string; jobTitle: string; companyId: string; customFields: Record<string, unknown> };
 
 export async function addPersonAction(f: NewPersonInput): Promise<ActionResult> {
   const ctx = await getRequestContext();
   return done(
     await runAction(() =>
-      createPerson(ctx, { firstName: f.firstName, lastName: f.lastName, email: f.email, jobTitle: f.jobTitle, companyId: f.companyId }),
+      byCustomField(
+        createPerson(ctx, { firstName: f.firstName, lastName: f.lastName, email: f.email, jobTitle: f.jobTitle, companyId: f.companyId, customFields: f.customFields }),
+      ),
     ),
   );
 }

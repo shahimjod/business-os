@@ -8,6 +8,8 @@ import {
   Badge, Button, DataTable, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FormField, Input, focusRing,
   type DataTableProps, type SortState,
 } from "@orbit/ui";
+import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
+import { createCustomFields, customFieldErrorKeys, customFieldRefused, unreadableInputs, type CustomFields, type CustomForm } from "@/components/custom-fields/values";
 import type { MenuView } from "@/components/module/views-menu";
 import { ColumnsMenu } from "@/components/directory/columns-menu";
 import { FilterPanel } from "@/components/directory/filter-panel";
@@ -22,6 +24,7 @@ import { useToast } from "@/components/toaster";
 import {
   bulkArchiveCompaniesAction, bulkRestoreCompaniesAction, bulkSetCompanyOwnerAction, createCompanyAction, loadMoreCompaniesAction,
 } from "./actions";
+import { hasUnplacedError } from "./[id]/company-form";
 import { DirectoryViewsMenu } from "../directory-views-menu";
 import type { CompanyRow, ListView } from "./rows";
 
@@ -44,6 +47,8 @@ export function CompaniesView(props: {
   names: Record<string, string>;
   me: string | null;
   ownerOptions: readonly ("any" | "me" | "team")[];
+  /** Company fields of the New company form. */
+  customFields: CustomFields;
   canCreate: boolean;
   canArchive: boolean;
   canAssign: boolean;
@@ -280,9 +285,10 @@ export function CompaniesView(props: {
       </ModuleListPage>
 
       <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent closeLabel={t("common.close")}>
+        <DialogContent closeLabel={t("common.close")} className={props.customFields.defs.length ? "max-h-[calc(100dvh-2rem)] overflow-y-auto" : undefined}>
           {creating && (
             <NewCompanyForm
+              customFields={props.customFields}
               members={props.members}
               me={props.me}
               canAssign={props.canAssign}
@@ -318,21 +324,27 @@ export function CompaniesView(props: {
   );
 }
 
-function NewCompanyForm(props: { members: MemberOption[]; me: string | null; canAssign: boolean; onDone(ownerError?: string): void }) {
+function NewCompanyForm(props: { customFields: CustomFields; members: MemberOption[]; me: string | null; canAssign: boolean; onDone(ownerError?: string): void }) {
   const [f, setF] = useState({ name: "", domain: "", website: "", phone: "", industry: "" });
+  const [custom, setCustom] = useState<CustomForm>({});
   const [owner, setOwner] = useState<string | null>(props.me);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
+  const router = useRouter();
   const toast = useToast();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
 
-  function submit(e: FormEvent) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const unreadable = unreadableInputs(e.currentTarget);
+    if (unreadable) return setErrors(unreadable);
     start(async () => {
-      const r = await createCompanyAction({ ...f, ownerId: props.canAssign ? owner : null });
+      const r = await createCompanyAction({ ...f, customFields: createCustomFields(props.customFields, custom), ownerId: props.canAssign ? owner : null });
       if (r.ok) return props.onDone(r.data.ownerError);
       setErrors(r.fieldErrors ?? {});
-      if (r.toast) toast({ title: r.toast, tone: "danger" });
+      if (customFieldRefused(r.fieldErrors)) router.refresh();
+      const placed = [...Object.keys(f), ...customFieldErrorKeys(props.customFields)];
+      if (r.toast || hasUnplacedError(r.fieldErrors, placed)) toast({ title: r.toast ?? t("errors.invalid"), tone: "danger" });
     });
   }
 
@@ -353,6 +365,7 @@ function NewCompanyForm(props: { members: MemberOption[]; me: string | null; can
       {field("phone", t("directory.field.phone"))}
       {field("industry", t("directory.field.industry"))}
       {props.canAssign && <OwnerSelect options={props.members} value={owner} onChange={setOwner} label={t("directory.field.owner")} />}
+      <CustomFieldInputs fields={props.customFields} form={custom} errors={errors} onChange={setCustom} />
       <DialogFooter>
         <Button type="submit" disabled={pending}>{t("common.save")}</Button>
       </DialogFooter>

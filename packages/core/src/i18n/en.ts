@@ -734,6 +734,13 @@ export const en = {
   "home.tasks.empty": "No open tasks",
   "home.tasks.viewAll": "View all tasks",
   "errors.activity_archived": "This item is archived and cannot be changed.",
+  "errors.custom_fields_too_large": "The custom fields are too large together. Shorten a long text.",
+  "customFields.title": "Custom fields",
+  "customFields.none": "None",
+  "customFields.currency": "{field} currency",
+  "customFields.timeZone": "Time zone: {zone}",
+  "customFields.archivedOption": "{option} (archived)",
+  "customFields.archivedOptionError": "This includes an archived option. Untick it to save.",
 } as const satisfies Record<string, string | { one: string; other: string }>;
 
 export type MessageKey = keyof typeof en;

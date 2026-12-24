@@ -1,0 +1,289 @@
+import path from "node:path";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { expectNoSeriousA11yViolations } from "./helpers/a11y";
+import { signUpAndLogIn } from "./helpers/auth";
+
+process.loadEnvFile(path.join(__dirname, "../../../.env"));
+// Behind UTC all year: a date read as an instant would show the day before.
+test.use({ timezoneId: "America/Los_Angeles" });
+
+type Def = { key: string; label: string; type: string; required?: boolean; help?: string; options?: string[] };
+type Tx = Parameters<Parameters<ReturnType<typeof drizzle>["transaction"]>[0]>[0];
+
+/** Runs `fn` in the user's organization as the app role, under its RLS context (never the owner role). */
+async function inTenant<T>(email: string, fn: (tx: Tx, tenantId: string) => Promise<T>): Promise<T> {
+  const db = drizzle({ connection: { connectionString: process.env.DATABASE_URL_APP, max: 1 } });
+  try {
+    return await db.transaction(async (tx) => {
+      const { rows } = await tx.execute<{ tenant_id: string }>(sql`select m.tenant_id from "user" u, user_memberships(u.id) m where u.email = ${email}`);
+      await tx.execute(sql`select set_config('app.tenant_id', ${rows[0]!.tenant_id}, true)`);
+      return fn(tx, rows[0]!.tenant_id);
+    });
+  } finally {
+    await db.$client.end();
+  }
+}
+
+/** The settings page for fields is a separate task, so definitions are written directly. */
+const define = (email: string, objectType: "company" | "person", defs: Def[]) =>
+  inTenant(email, async (tx, tenantId) => {
+    for (const [i, d] of defs.entries()) {
+      const options = d.options ? JSON.stringify({ options: d.options.map((o) => ({ value: o.toLowerCase(), label: o })) }) : null;
+      await tx.execute(sql`
+        insert into field_definitions (id, tenant_id, object_type, key, label, type, help_text, required, options, position)
+        values (${crypto.randomUUID()}, ${tenantId}, ${objectType}, ${d.key}, ${d.label}, ${d.type}, ${d.help ?? null}, ${d.required ?? false}, ${options}::jsonb, ${i})`);
+    }
+  });
+
+const storedCompany = (email: string) =>
+  inTenant(email, async (tx) => (await tx.execute<{ custom_fields: Record<string, unknown> }>(sql`select custom_fields from companies`)).rows[0]!.custom_fields);
+
+async function pick(scope: Page | Locator, page: Page, label: string, option: string) {
+  await scope.getByRole("combobox", { name: label, exact: true }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+}
+/** The value shown next to a label on the record page. Visible only: while a page streams in, a hidden copy exists for a moment. */
+const shown = (page: Page, label: string) => page.locator("dl > div").filter({ has: page.getByText(label, { exact: true }) }).locator("dd").filter({ visible: true });
+
+const saveDetails = async (page: Page, toast: string) => {
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  await expect(page.getByText(toast).first()).toBeVisible();
+};
+
+test("company custom fields: create, read, edit one without touching the others", async ({ page }) => {
+  const u = await signUpAndLogIn(page, "FieldsCo");
+  const name = `Acme ${Date.now()}`;
+
+  // Without definitions the dialog and the record page have no custom field parts.
+  await page.goto("/directory/companies");
+  await page.getByRole("button", { name: "New company" }).click();
+  const dialog = page.getByRole("dialog", { name: "New company" });
+  await expect(dialog.getByLabel("Industry")).toBeVisible();
+  await expect(dialog.getByLabel("Tier")).toHaveCount(0);
+
+  await define(u.email, "company", [
+    { key: "tier", label: "Tier", type: "select", required: true, help: "Set by the account manager", options: ["Gold", "Silver"] },
+    { key: "renewal", label: "Renewal", type: "date" },
+    { key: "seats", label: "Seats", type: "number" },
+    { key: "budget", label: "Budget", type: "money" },
+    { key: "kickoff", label: "Kickoff", type: "datetime" },
+    { key: "vip", label: "VIP", type: "boolean" },
+    { key: "regions", label: "Regions", type: "multi_select", options: ["North", "South", "East"] },
+    { key: "remarks", label: "Remarks", type: "long_text" },
+    { key: "billing", label: "Billing address", type: "email" },
+  ]);
+
+  // The open page does not know the required field yet: the refusal is visible and the field appears.
+  await dialog.getByLabel("Name").fill(name);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Check this value.").first()).toBeVisible();
+  await expect(dialog.getByText("Set by the account manager")).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  await dialog.getByLabel("Billing address").fill("nope");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText("This field is required.")).toBeVisible();
+  await expect(dialog.getByText("Enter a valid email address.")).toBeVisible();
+
+  await pick(dialog, page, "Tier", "Gold");
+  await dialog.getByLabel("Renewal").fill("2027-03-01");
+  await dialog.getByLabel("Seats").fill("25");
+  await dialog.getByLabel("Budget", { exact: true }).fill("1,250.50");
+  await dialog.getByLabel("Kickoff").fill("2027-01-05T09:30");
+  await dialog.getByLabel("VIP").check();
+  await dialog.getByRole("group", { name: "Regions" }).getByLabel("North").check();
+  await dialog.getByRole("group", { name: "Regions" }).getByLabel("South").check();
+  await dialog.getByLabel("Remarks").fill("First line\nSecond line");
+  await dialog.getByLabel("Billing address").fill("billing@acme.com");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole("link", { name }).click();
+  await expect(page.getByRole("heading", { name: "Custom fields" })).toBeVisible();
+  await expect(shown(page, "Tier")).toHaveText("Gold");
+  await expect(shown(page, "Renewal")).toHaveText("1 Mar 2027");
+  await expect(shown(page, "Seats")).toHaveText("25");
+  await expect(shown(page, "Budget")).toContainText("1,250.50");
+  await expect(shown(page, "Kickoff")).toHaveText("5 Jan 2027, 09:30");
+  await expect(shown(page, "VIP")).toHaveText("Yes");
+  await expect(shown(page, "Regions")).toHaveText("North, South");
+  await expect(shown(page, "Billing address")).toHaveText("billing@acme.com");
+  await expectNoSeriousA11yViolations(page);
+  const created = await storedCompany(u.email);
+  expect(created).toMatchObject({ tier: "gold", renewal: "2027-03-01", seats: 25, budget: { amount: "125050" }, vip: true, regions: ["north", "south"] });
+
+  // While the form is open a teammate changes the seats and an admin archives the stored option.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await inTenant(u.email, async (tx) => {
+    await tx.execute(sql`update companies set custom_fields = custom_fields || '{"seats": 99}'::jsonb`);
+    await tx.execute(sql`update field_definitions set options = jsonb_set(options, '{options,0,archived}', 'true') where key in ('tier', 'regions')`);
+  });
+  await expect(page.getByLabel("Renewal")).toHaveValue("2027-03-01");
+  // Only the main area scrolls: nothing in the form may stretch the document behind it.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBe(0);
+  await page.getByLabel("Renewal").fill("2027-04-01");
+  await expectNoSeriousA11yViolations(page);
+  await saveDetails(page, "Company saved");
+  await expect(shown(page, "Renewal")).toHaveText("1 Apr 2027");
+  await expect(shown(page, "Seats")).toHaveText("99");
+  expect(await storedCompany(u.email)).toEqual({ ...created, renewal: "2027-04-01", seats: 99 });
+
+  // The archived option is shown while stored; a changed list that still holds it is refused with a way out.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Tier" })).toHaveText("Gold (archived)");
+  const regions = page.getByRole("group", { name: "Regions" });
+  await regions.getByLabel("East").check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(regions.getByText("This includes an archived option. Untick it to save.")).toBeVisible();
+  await regions.getByLabel("North (archived)").uncheck();
+  await page.getByLabel("Remarks").fill("");
+  await saveDetails(page, "Company saved");
+  await expect(shown(page, "Tier")).toHaveText("Gold");
+  await expect(shown(page, "Regions")).toHaveText("South, East");
+  await expect(shown(page, "Remarks")).toHaveText("—");
+
+  // An archived field disappears, its value stays.
+  await inTenant(u.email, (tx) => tx.execute(sql`update field_definitions set archived_at = now() where key = 'renewal'`));
+  await page.reload();
+  await expect(shown(page, "Seats")).toHaveText("99");
+  await expect(page.getByText("Renewal", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Seats").fill("100");
+  await saveDetails(page, "Company saved");
+  expect(await storedCompany(u.email)).toMatchObject({ renewal: "2027-04-01", seats: 100, tier: "gold" });
+});
+
+test("an unfinished date is refused, not saved as empty", async ({ page }) => {
+  const u = await signUpAndLogIn(page, "FieldsDate");
+  await define(u.email, "company", [
+    { key: "kickoff", label: "Kickoff", type: "datetime" },
+    { key: "renewal", label: "Renewal", type: "date" },
+  ]);
+  const name = `Date Co ${Date.now()}`;
+  await page.goto("/directory/companies");
+  await page.getByRole("button", { name: "New company" }).click();
+  const dialog = page.getByRole("dialog", { name: "New company" });
+  await dialog.getByLabel("Name").fill(name);
+  // Real typing: the browser reports an unfinished date as an empty value.
+  await dialog.getByLabel("Kickoff").focus();
+  await page.keyboard.type("01192027");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText("Check this value.")).toBeVisible();
+  await dialog.getByLabel("Kickoff").fill("2027-01-19T09:30");
+  await dialog.getByLabel("Renewal").fill("2027-03-01");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("link", { name }).click();
+  await expect(shown(page, "Kickoff")).toHaveText("19 Jan 2027, 09:30");
+  const before = await storedCompany(u.email);
+
+  // Parts: month and day in the order of the locale, year, hour, minute, AM/PM.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Kickoff").focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Delete");
+  await page.getByLabel("Renewal").focus();
+  await page.keyboard.press("Delete"); // the day or the month, by locale
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator("form").getByText("Check this value.")).toHaveCount(2);
+  expect(await storedCompany(u.email)).toEqual(before);
+
+  // Emptying every part removes the value.
+  await page.getByLabel("Renewal").fill("2027-03-01");
+  await page.getByLabel("Kickoff").focus();
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press("Delete");
+    await page.keyboard.press("ArrowRight");
+  }
+  await saveDetails(page, "Company saved");
+  await expect(shown(page, "Kickoff")).toHaveText("—");
+  expect(await storedCompany(u.email)).toEqual({ renewal: "2027-03-01" });
+});
+
+test("a field archived while a form is open does not block saving", async ({ page }) => {
+  const u = await signUpAndLogIn(page, "FieldsArch");
+  await define(u.email, "company", [{ key: "vip", label: "VIP", type: "boolean" }]);
+  const archive = (archived: boolean) =>
+    inTenant(u.email, (tx) => tx.execute(sql`update field_definitions set archived_at = ${archived ? sql`now()` : sql`null`}`));
+  const name = `Arch Co ${Date.now()}`;
+
+  await page.goto("/directory/companies");
+  await page.getByRole("button", { name: "New company" }).click();
+  const dialog = page.getByRole("dialog", { name: "New company" });
+  await dialog.getByLabel("Name").fill(name);
+  await dialog.getByLabel("VIP").check();
+  await archive(true);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByLabel("VIP")).toHaveCount(0);
+  await expect(dialog.getByLabel("Name")).toHaveValue(name);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  await archive(false);
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const industry = page.locator("form").getByLabel("Industry"); // the hidden list page behind has an Industry filter
+  await industry.fill("Retail");
+  await page.getByLabel("VIP").check();
+  await archive(true);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByLabel("VIP")).toHaveCount(0);
+  await expect(industry).toHaveValue("Retail");
+  await saveDetails(page, "Company saved");
+  await expect(page.locator("dl").getByText("Retail")).toBeVisible();
+});
+
+test("person custom fields: both dialogs, the record page, and a viewer who only reads", async ({ page }) => {
+  const u = await signUpAndLogIn(page, "FieldsPe");
+  await define(u.email, "person", [
+    { key: "level", label: "Level", type: "select", required: true, options: ["Junior", "Senior"] },
+    { key: "birthday", label: "Birthday", type: "date" },
+  ]);
+
+  await page.goto("/directory/people");
+  await page.getByRole("button", { name: "New person" }).click();
+  const dialog = page.getByRole("dialog", { name: "New person" });
+  await dialog.getByLabel("First name").fill("Ada");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(dialog.getByText("This field is required.")).toBeVisible();
+  await pick(dialog, page, "Level", "Senior");
+  await dialog.getByLabel("Birthday").fill("1990-12-10");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("link", { name: /Ada/ }).click();
+  await expect(shown(page, "Level")).toHaveText("Senior");
+  await expect(shown(page, "Birthday")).toHaveText("10 Dec 1990");
+
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Birthday").fill("");
+  await expectNoSeriousA11yViolations(page);
+  await saveDetails(page, "Changes saved");
+  await expect(shown(page, "Birthday")).toHaveText("—");
+  await expect(shown(page, "Level")).toHaveText("Senior");
+  const personUrl = page.url();
+
+  // A company page adds people through its own dialog.
+  const company = `Beta ${Date.now()}`;
+  await page.goto("/directory/companies");
+  await page.getByRole("button", { name: "New company" }).click();
+  await page.getByRole("dialog").getByLabel("Name").fill(company);
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await page.getByRole("link", { name: company }).click();
+  await expect(page.getByRole("heading", { name: "Custom fields" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const add = page.getByRole("dialog", { name: "Add person" });
+  await add.getByLabel("First name").fill("Grace");
+  await add.getByRole("button", { name: "Save" }).click();
+  await expect(add.getByText("This field is required.")).toBeVisible();
+  await pick(add, page, "Level", "Junior");
+  await add.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("list", { name: "People at this company" })).toContainText("Grace");
+
+  await inTenant(u.email, (tx) => tx.execute(sql`update membership_roles set role_id = (select id from roles where key = 'viewer')`));
+  await page.goto(personUrl);
+  await expect(shown(page, "Level")).toHaveText("Senior");
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Level")).toHaveCount(0);
+});
