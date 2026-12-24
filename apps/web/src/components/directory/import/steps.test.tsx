@@ -49,6 +49,8 @@ describe("import steps", () => {
     expect(preview).toMatch(/<caption[^>]*>Problems/);
     expect(preview).toContain("Leeds");
     expect(preview).toContain("Import 1 row");
+    // A table that scrolls sideways must be reachable by keyboard.
+    expect(preview).toMatch(/role="region" aria-label="First rows" tabindex="0"/);
   });
 
   it("upload labels the file input and fills the error row", () => {

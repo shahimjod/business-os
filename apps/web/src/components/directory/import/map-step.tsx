@@ -40,9 +40,9 @@ export function MapStep({
   return (
     <div className="flex flex-col gap-4">
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-sm max-sm:block max-sm:[&_tbody]:block">
           <caption className="sr-only">{t("directory.import.map")}</caption>
-          <thead className="text-xs text-text-muted">
+          <thead className="text-xs text-text-muted max-sm:sr-only">
             <tr>
               <th scope="col" className="py-2 pr-4 font-medium">{t("directory.import.column")}</th>
               <th scope="col" className="py-2 pr-4 font-medium">{t("directory.import.example")}</th>
@@ -51,12 +51,12 @@ export function MapStep({
           </thead>
           <tbody>
             {csv.headers.map((header, index) => (
-              <tr key={index} className="border-t border-border">
-                <th scope="row" className="max-w-[24ch] truncate py-1.5 pr-4 font-normal">{header}</th>
-                <td className="max-w-[40ch] truncate py-1.5 pr-4 text-text-muted">
+              <tr key={index} className="border-t border-border max-sm:block max-sm:py-2">
+                <th scope="row" className="max-w-[24ch] truncate py-1.5 pr-4 font-normal max-sm:block max-sm:max-w-full max-sm:py-0">{header}</th>
+                <td className="max-w-[40ch] truncate py-1.5 pr-4 text-text-muted max-sm:block max-sm:max-w-[calc(100vw-3rem)] max-sm:py-1">
                   {csv.rows.slice(0, 3).find((row) => row[index]?.trim())?.[index]}
                 </td>
-                <td className="w-56 py-1.5">
+                <td className="w-56 py-1.5 max-sm:block max-sm:w-full max-sm:py-0">
                   <Select
                     value={mapping[index] ?? SKIP}
                     onValueChange={(v) => onColumn(index, v === SKIP ? null : (v as ImportField))}

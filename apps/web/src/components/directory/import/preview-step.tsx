@@ -2,7 +2,7 @@
 
 import { t } from "@orbit/core/i18n";
 import type { ColumnMapping, ImportField, ImportRow, RowIssue } from "@orbit/module-directory/csv";
-import { Button } from "@orbit/ui";
+import { Button, focusRing } from "@orbit/ui";
 import { fieldLabel } from "./map-step";
 
 /** The validated value of one mapped field; company address fields are nested on the row. */
@@ -66,7 +66,7 @@ export function PreviewStep({
         </table>
       )}
       {valid.length > 0 && (
-        <div className="overflow-x-auto">
+        <div role="region" aria-label={t("directory.import.sample")} tabIndex={0} className={`overflow-x-auto ${focusRing}`}>
           <table className="w-full text-left text-sm">
             <caption className="text-left text-sm font-medium">{t("directory.import.sample")}</caption>
             <thead className="text-xs text-text-muted">
