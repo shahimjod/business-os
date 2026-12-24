@@ -401,6 +401,7 @@ export const en = {
   "directory.import.next": "Next",
   "directory.import.backToList": "Back to list",
   "directory.import.leaveWarning": "Import in progress. Leave anyway?",
+  "directory.import.stillRunning": "An import is still running in this tab. Keep the tab open, and do not import the same file again until it has finished.",
   "directory.import.error.empty": "The file has no data rows.",
   "directory.import.error.tooLarge": "The file is larger than 5 MB.",
   "directory.import.error.tooManyRows": "The file has more than 10,000 rows. Split it and import each part.",
