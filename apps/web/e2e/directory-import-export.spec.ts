@@ -77,3 +77,17 @@ test("import people links company by domain", async ({ page }) => {
   // The record shows its company twice (header and details).
   await expect(page.getByRole("link", { name: "Acme" }).first()).toBeVisible();
 });
+
+test("list headers stay reachable at 375px", async ({ page }) => {
+  await signUpAndLogIn(page, "Narrow");
+  await page.goto("/directory/companies");
+  await addCompany(page, "A company with a rather long name Ltd", "a-rather-long-domain.example.com");
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  for (const [path, button] of [["companies", "New company"], ["people", "New person"]] as const) {
+    await page.goto(`/directory/${path}`);
+    await expect(page.getByRole("button", { name: button })).toBeInViewport({ ratio: 1 });
+    // The table may scroll inside its own box; the page's content area may not.
+    expect(await page.locator("main").evaluate((main) => main.scrollWidth - main.clientWidth)).toBe(0);
+  }
+});
