@@ -12,6 +12,8 @@ import {
   toRawRows,
   validateRows,
 } from "../src/csv/rows";
+import { toCsv } from "../src/csv/export-format";
+import { parseCsvText } from "../src/csv/parse";
 
 describe("toRawRows", () => {
   it("trims values and omits blank cells", () => {
@@ -253,5 +255,28 @@ describe("validateRows edge cases", () => {
     expect(result.issues).toEqual(
       Object.keys(values).map((field) => ({ row: 2, field, code: "invalid" })),
     );
+  });
+});
+
+describe("export formula guard on import", () => {
+  const phoneOf = (cell: string) =>
+    toRawRows({ headers: ["Phone"], rows: [[cell]] }, ["phone"])[0]?.values.phone;
+
+  it("drops the apostrophe only before a formula character", () => {
+    expect(phoneOf("'+1 555 0200")).toBe("+1 555 0200");
+    for (const start of ["=", "-", "@"]) expect(phoneOf(`'${start}x`)).toBe(`${start}x`);
+    expect(phoneOf("'\tx")).toBe("x");
+    expect(phoneOf("'Hello")).toBe("'Hello");
+    expect(phoneOf("O'Brien")).toBe("O'Brien");
+  });
+
+  it("round-trips an exported phone number", () => {
+    const text = toCsv(["First name", "Phone"], [["Ada", "+1 555 0200"]]);
+    expect(text).toContain("'+1 555 0200");
+    const parsed = parseCsvText(text);
+    if (!parsed.ok) throw new Error(parsed.code);
+    const { valid, issues } = validateRows("people", toRawRows(parsed.csv, ["firstName", "phone"]));
+    expect(issues).toEqual([]);
+    expect(valid[0]?.phone).toBe("+1 555 0200");
   });
 });
