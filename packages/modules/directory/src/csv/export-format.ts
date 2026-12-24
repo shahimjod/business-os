@@ -1,4 +1,3 @@
-
 import Papa from "papaparse";
 import type { MessageKey } from "@orbit/core/i18n";
 import type { ExportCompany, ExportPerson } from "./contract";
