@@ -198,3 +198,21 @@ describe("buildCustomFieldsSchema", () => {
     expect(r.success && r.data).toEqual({ t: "a" });
   });
 });
+
+describe("NUL characters", () => {
+  const options = { options: [{ value: "gold", label: "Gold" }] };
+  it.each([
+    ["text", "a\u0000b"],
+    ["long_text", "a\u0000b"],
+    ["email", "a\u0000b@x.com"],
+    ["url", "https://x.com/a\u0000b"],
+    ["phone", "1\u00002"],
+    ["select", "go\u0000ld"],
+    ["multi_select", ["go\u0000ld"]],
+  ] as const)("rejects a %s value with one", (type, value) => {
+    const schema = buildCustomFieldsSchema([def("f", type, { options })], { mode: "create", currencies: [] });
+    const r = schema.safeParse({ f: value });
+    expect(r.success).toBe(false);
+    expect(r.error!.issues[0]!.path[0]).toBe("f");
+  });
+});

@@ -70,6 +70,10 @@ describe("custom fields on companies and people", () => {
     expect((await getPerson(admin, { id: p.id })).customFields).toEqual({ nickname: "Annie", vip: false });
   });
 
+  it("rejects a NUL character in a value before it reaches jsonb", async () => {
+    expect(await errPaths(createCompany(admin, { name: "X", customFields: { contract_end: "2030-01-01", notes_a: "a\u0000b" } }))).toEqual(["customFields.notes_a"]);
+  });
+
   it("rejects unknown keys, wrong types, disabled currencies and missing required fields on the customFields path", async () => {
     expect(await errPaths(createCompany(admin, { name: "X", customFields: { contract_end: "2030-01-01", nope: 1 } }))).toEqual(["customFields.nope"]);
     expect(await errPaths(createCompany(admin, { name: "X", customFields: { contract_end: "tomorrow" } }))).toEqual(["customFields.contract_end"]);

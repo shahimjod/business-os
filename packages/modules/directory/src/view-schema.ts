@@ -1,8 +1,7 @@
+import { noNul } from "@orbit/core/contact";
 import { z } from "zod";
 
 /** Postgres text cannot hold a NUL byte: reject it here, or the query 500s. */
-const noNul = (s: string) => !s.includes("\u0000");
-
 /** Allowed list query keys: the list inputs, saved views (validated on write and read) and the URL parser all use these. */
 export const companyViewQuery = z.object({
   q: z.string().trim().max(200).refine(noNul).optional(),

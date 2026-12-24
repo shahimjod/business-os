@@ -1,6 +1,7 @@
 import { asc, count, eq, sql } from "drizzle-orm";
 import { fieldDefinitions } from "@orbit/db";
 import { z } from "zod";
+import { idInput, noNul } from "../contact/input";
 import type { RequestContext } from "../kernel/context";
 import { ConflictError, NotFoundError, ValidationError } from "../kernel/errors";
 import { defineMutation, defineQuery } from "../kernel/mutation";
@@ -24,8 +25,8 @@ const MAX_OPTIONS = 100;
 const invalid = (path: (string | number)[], message: string) => new ValidationError([{ code: "custom", path, message, input: undefined }]);
 
 const objectType = z.enum(FIELD_OBJECT_TYPES);
-const label = z.string().trim().min(1).max(100);
-const helpText = z.string().trim().max(500).nullable().optional();
+const label = z.string().trim().min(1).max(100).refine(noNul);
+const helpText = z.string().trim().max(500).refine(noNul).nullable().optional();
 const optionsInput = z.strictObject({
   options: z
     .array(z.strictObject({ value: z.string().optional(), label, archived: z.boolean().optional() }))
@@ -55,7 +56,6 @@ const updateInput = z.strictObject({
   options: optionsInput.optional(),
   position: z.number().int().min(0).max(10_000).optional(),
 });
-const idInput = z.object({ id: z.uuid() });
 const reorderInput = z.object({ objectType, ids: z.array(z.uuid()).max(MAX_ACTIVE) });
 
 export type CreateFieldDefinitionInput = z.input<typeof createInput>;

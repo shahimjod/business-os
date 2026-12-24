@@ -2,11 +2,17 @@ import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, 
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { companies, memberships, people, tenantCurrencies } from "@orbit/db";
 import {
+  actorFor,
   can,
   ConflictError,
+  decodeListCursor,
+  defined,
   defineMutation,
   defineQuery,
+  encodeListCursor,
   ForbiddenError,
+  invalid,
+  likePattern,
   NotFoundError,
   scopeFilter,
   ValidationError,
@@ -57,38 +63,14 @@ export * from "./view-schema";
 export type Company = typeof companies.$inferSelect;
 export type Person = typeof people.$inferSelect;
 
-const invalid = (path: string, message: string) => new ValidationError([{ code: "custom", path: [path], message, input: undefined }]);
-
-const actor = (ctx: RequestContext): string => {
-  if (!ctx.userId) throw new ForbiddenError("directory: a signed-in user is required");
-  return ctx.userId;
-};
+const actor = actorFor("directory");
 
 /** Row filter for a grant scope; a context without a user matches nothing below scope "all". */
 export const visible = (ctx: RequestContext, scope: Scope, ownerColumn: AnyPgColumn): SQL | undefined =>
   scope === "all" ? undefined : ctx.userId ? scopeFilter({ userId: ctx.userId, teamUserIds: ctx.teamUserIds }, scope, ownerColumn) : sql`false`;
 
-const defined = <T extends object>(o: T): Partial<T> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
-
-const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
-
 type Sort = "name" | "created";
 type Dir = "asc" | "desc";
-const cursorShape = z.tuple([z.enum(["name", "created"]), z.enum(["asc", "desc"]), z.string(), z.uuid()]);
-const encodeCursor = (sort: Sort, dir: Dir, key: string, id: string) => Buffer.from(JSON.stringify([sort, dir, key, id])).toString("base64url");
-/** [keyValue, id]; a cursor from another sort or direction is invalid, never reinterpreted. */
-function decodeCursor(cursor: string, sort: Sort, dir: Dir): [string, string] {
-  try {
-    const r = cursorShape.safeParse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
-    if (r.success && r.data[0] === sort && r.data[1] === dir && (sort === "name" || z.iso.datetime().safeParse(r.data[2]).success)) {
-      return [r.data[2], r.data[3]];
-    }
-  } catch {
-    // fall through
-  }
-  throw invalid("cursor", "invalid cursor");
-}
-
 const CREATED_SINCE = {
   "7d": sql`now() - interval '7 days'`,
   "30d": sql`now() - interval '30 days'`,
@@ -120,7 +102,7 @@ async function listPage<T extends typeof companies | typeof people>(
   extra: Array<SQL | undefined>,
 ) {
   const t = table as typeof companies; // same shared columns; see lifecycle()
-  const after = input.cursor ? decodeCursor(input.cursor, input.sort, input.dir) : undefined;
+  const after = input.cursor ? decodeListCursor(input.cursor, input.sort, input.dir) : undefined;
   const byName = input.sort === "name";
   const key = byName ? t.nameKey : t.createdAt;
   // Full microsecond precision (as timeline.ts): a millisecond Date would skip rows within the same millisecond.
@@ -154,7 +136,7 @@ async function listPage<T extends typeof companies | typeof people>(
       /** May update this row's fields: active, and the update scope covers its owner. Owner change and archive check their own permissions. */
       canChange: !r.row.archivedAt && mayChange(r.row.ownerId),
     })),
-    nextCursor: rows.length > input.limit && last ? encodeCursor(input.sort, input.dir, last.k, last.row.id) : null,
+    nextCursor: rows.length > input.limit && last ? encodeListCursor(input.sort, input.dir, last.k, last.row.id) : null,
   };
 }
 

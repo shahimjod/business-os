@@ -1,3 +1,4 @@
+import { noNul, opt } from "@orbit/core/contact";
 import { z } from "zod";
 import { dealViewQuery } from "./view-schema";
 
@@ -11,10 +12,7 @@ export const amountSchema = z
 
 export const currencySchema = z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, "ISO 4217 currency code");
 
-/** Optional nullable field: blank strings become null, undefined means "leave unchanged" on update. */
-const opt = <T extends z.ZodType>(s: T) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), s.nullable().optional());
-
-const name = z.string().trim().min(1).max(200);
+const name = z.string().trim().min(1).max(200).refine(noNul);
 const links = {
   companyId: opt(z.uuid()),
   personId: opt(z.uuid()),
@@ -37,10 +35,10 @@ export const updateDealInput = z.object({
   amount: amountSchema.optional(),
   currency: currencySchema.optional(),
   ...links,
-  ownerId: z.string().trim().min(1).max(200).optional(),
+  ownerId: z.string().trim().min(1).max(200).refine(noNul).optional(),
 });
 
-const lostReason = z.string().trim().max(500).optional();
+const lostReason = z.string().trim().max(500).refine(noNul).optional();
 export const moveStageInput = z.object({ id: z.uuid(), toStageId: z.uuid(), expectedStageId: z.uuid(), lostReason });
 export const closeDealInput = z.object({ id: z.uuid(), expectedStageId: z.uuid(), lostReason });
 export const dealIdInput = z.object({ id: z.uuid() });

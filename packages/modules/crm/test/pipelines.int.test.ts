@@ -371,3 +371,12 @@ describe("side effects", () => {
     expect(ev.rows[0].payload).toEqual({ tenantId: ctx.tenantId, pipelineId: p.id, action: "created" });
   });
 });
+
+describe("NUL characters", () => {
+  it("are rejected in pipeline and stage names", async () => {
+    const ctx = await freshTenant();
+    await expect(createPipeline(ctx, { name: "a\u0000b" })).rejects.toBeInstanceOf(ValidationError);
+    const p = await createPipeline(ctx, { name: "Nul stages" });
+    await expect(addStage(ctx, { pipelineId: p.id, name: "a\u0000b", probabilityBps: 0, kind: "open" })).rejects.toBeInstanceOf(ValidationError);
+  });
+});

@@ -1,16 +1,17 @@
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
+import { noNul } from "../contact/input";
 import type { FieldDefinitionLike } from "./types";
 
 /** Blank strings and empty arrays mean "no value". */
 const blankToNull = (s: z.ZodType) =>
   z.preprocess((v) => ((typeof v === "string" && v.trim() === "") || (Array.isArray(v) && v.length === 0) ? null : v), s.nullable());
 
-const text = (max: number) => z.string().trim().max(max);
+const text = (max: number) => z.string().trim().max(max).refine(noNul);
 
 // TODO(#25): use the @orbit/core contact helpers for email/url/phone once they land.
 const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
-const url = z.string().trim().pipe(z.url({ protocol: /^https?$/ }).max(2048));
+const url = z.string().trim().pipe(z.url({ protocol: /^https?$/ }).max(2048).refine(noNul));
 const phone = z.string().trim().max(50).regex(/^\+?[0-9][0-9 ().-]*$/, "invalid phone");
 
 function valueSchema(def: FieldDefinitionLike, currencies: readonly string[]): z.ZodType {

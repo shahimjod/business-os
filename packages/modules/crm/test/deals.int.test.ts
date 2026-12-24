@@ -206,6 +206,49 @@ describe("fix round 1", () => {
     expect((await listDeals(me, { q: "Linked-hidden" })).items[0]).toMatchObject({ companyId: null, companyName: null, personId: null });
     expect(await getDeal(owner, { id: d.id })).toMatchObject({ companyId: co.id, companyName: "Hidden Co", personId: pe.id });
   });
+  it("editing the amount of a deal whose currency was disabled later still works; switching to a disabled one does not", async () => {
+    await rows(owner.tenantId, "insert into tenant_currencies (id, tenant_id, code) values (gen_random_uuid(), $1, 'JPY')", [owner.tenantId]);
+    const d = await createDeal(m1, { name: "Yen", currency: "JPY", amount: 100n });
+    await rows(owner.tenantId, "update tenant_currencies set enabled = false where code = 'JPY'", []);
+    expect(await updateDeal(m1, { id: d.id, amount: 200n, currency: "jpy" })).toMatchObject({ amount: 200n, currency: "JPY" });
+    const other = await createDeal(m1, { name: "Dollar" });
+    await expectInvalid(updateDeal(m1, { id: other.id, amount: 1n, currency: "JPY" }), "currency");
+    // nothing but the stored currency: a no-op, no audit row
+    await updateDeal(m1, { id: d.id, currency: "JPY" });
+    expect(await rows(owner.tenantId, "select action from audit_log where entity_id = $1", [d.id])).toHaveLength(2);
+  });
+  it("changing the owner locks the new owner's membership before the deal, so it cannot deadlock with removeMember", async () => {
+    const d = await createDeal(m1, { name: "Lock order" });
+    // The blocker takes removeMember's locks in removeMember's order: the membership first, the record second.
+    const blocker = await env.owner.connect();
+    try {
+      await blocker.query("begin");
+      await blocker.query("select set_config('app.tenant_id', $1, true)", [owner.tenantId]);
+      await blocker.query("select id from memberships where user_id = 'crm-d-m2' for update");
+      const pid = (await blocker.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
+      const set = updateDeal(owner, { id: d.id, ownerId: "crm-d-m2" }).then(
+        (r) => r.ownerId,
+        (e: unknown) => e,
+      );
+      await expect
+        .poll(async () => (await env.owner.query("select 1 from pg_stat_activity where $1 = any(pg_blocking_pids(pid))", [pid])).rowCount)
+        .toBe(1);
+      // Deadlocks here if updateDeal already holds the deal.
+      await blocker.query("update deals set updated_at = now() where id = $1", [d.id]);
+      await blocker.query("commit");
+      expect(await set).toBe("crm-d-m2");
+    } finally {
+      await blocker.query("rollback");
+      blocker.release();
+    }
+  });
+});
+
+describe("NUL characters", () => {
+  it("a crafted name cursor is an invalid cursor", async () => {
+    const cursor = Buffer.from(JSON.stringify(["name", "asc", "a\u0000b", "0190f100-0000-7000-8000-00000000000a"])).toString("base64url");
+    await expectInvalid(listDeals(m1, { sort: "name", dir: "asc", cursor }), "cursor");
+  });
 });
 
 describe("restore", () => {

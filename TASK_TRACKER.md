@@ -38,7 +38,7 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | AUD-A | Repo audit, backend fixes | engineer (sonnet), security-reviewer (opus) | done | PR #129: row lock on company and person updates, outbox rows inserted in chunks, NUL byte in list search, 10 s database connection timeout, audit IP from `TRUSTED_IP_HEADER`, Caddyfile checked and applied on deploy |
 | AUD-B | Repo audit, pickers and forms | engineer (sonnet) | done | PR #131: company and person pickers search on the server, the person, company and deal forms send only what the user changed, the owner error is shown, a failed picker search shows an error; the deals e2e no longer depends on timing, one `initials` helper |
 | F2 | Full regression and demo walk-through | qa-engineer (sonnet) | done | On the code of `develop` after PR #131: unit 575, integration 466, build, e2e 28 on the production build; demo script 12 of 12 steps, no blocking bug, 4 visible ones |
-| POL | Fixes for those 4 bugs | engineer (sonnet) | in progress | Phone numbers from an export keep an apostrophe on import; Home activity does not say what changed; raw date on the deal page; misleading text in an empty Tasks panel |
+| POL | Fixes for those 4 bugs | engineer (sonnet) | done | PR #134: CSV import removes the apostrophe the export guard adds; Home activity names the kind of record; deal close date shown like the other pages; "No open tasks" text |
 
 ## Current work (2026-12-23)
 
@@ -58,6 +58,7 @@ Swarm wave from the 2026-12-22 repo audit: four lanes in parallel worktrees, eac
 | — | Flaky saved-views e2e | orchestrator | done | PR #112: the Radix toast announcer matched the same text; exact match |
 | TN | CRM Tasks and Notes (plan `2026-12-23-crm-tasks-notes.md`, approved; DECISIONS 2026-12-23) | orchestrator + engineers | done | #108 plan. T1 #110 merged (migration 0020, `crm.note.*`/`crm.task.*`, removeMember reassigns activities; security review approve). Merged: T2+T2b #114, T3 #115 (service; security review approve), T4 #117 (unified record timeline, dashboard activity = notes + tasks), W2 #119 (tasks calendar, Home "My open tasks" card), W1 #121 (record page Notes/Tasks sections), T9 #122 (demo notes and tasks), W3 #123 (My tasks list). #120 fixed an unhandled-rejection flake in the T3 int test. T8 #125 (e2e for notes, tasks, calendar and the Home card, with axe) |
 | FRI | Friday 2026-12-25 manager demo: finish the CRM (plan `2026-12-23-crm-friday-finish.md`) | orchestrator + engineers | in progress | F1 ⌘K record search merged (#118, 3 fix rounds). Tasks/Notes and CSV export/import are merged. Left: F2 QA gate, demo script, dry run; code freeze Fri 12:00. Finance/ZATCA stays Phase 2 (user 2026-12-23) |
+| P1R | Rest of Phase 1 (plan `2026-12-24-phase-1-remainder.md`, approved 2026-12-24) | orchestrator + engineers | in progress | First, from existing issues and the deferred list: deal and CSV follow-ups, #36 (from Razeen) and #37 (from Hinan), moved by Technical Lead decision 2026-12-24. Item 5 (Home query) started. Then filters, limits (migration 0021), custom fields on deals, duplicate merge (0022). Search (0023) is not approved: measure first |
 
 ## Current work (2026-12-22)
 
@@ -203,7 +204,7 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
   - Deals: an amount edited while a teammate changes the currency, with no page refresh in between, is stored under the new currency. Fix: always send amount and currency together, and drop an unchanged currency in `updateDeal`.
   - Directory: an address is saved as one object, so two people editing different address lines at the same time overwrite each other (last save wins).
   - Tests: `auth.int.test.ts` "revokes every existing session of the user" can exceed the 5 s timeout on a busy machine.
-  - Home activity does not show the name of the changed record (names need permission checks); a long title in the deal timeline is cut off; the CRM Overview writes "2 Nov" where other pages write "Nov 2".
+  - Home activity does not show the name of the changed record (names need permission checks), and still says "made a change" for saved views and custom fields; a task is "added" on Home but "created" in a record's timeline; a long title in the deal timeline is cut off; the CRM Overview writes "2 Nov" where other pages write "Nov 2".
   - Open question for the Technical Lead: should reassigning a task require team or all scope on `crm.task.create`?
 - Wave 2026-12-23:
   - (a) #99 minors: the "dropped" log runs inside the transaction (a failed commit could log twice); no test that attempt 8→9 does not log.

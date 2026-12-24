@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { deals, pipelines, pipelineStages } from "@orbit/db";
 import { ConflictError, defineMutation, NotFoundError, type AppTx, type AuditEntry, type RequestContext } from "@orbit/core";
+import { idInput, noNul } from "@orbit/core/contact";
 import { z } from "zod";
 import { CRM_PIPELINE_CHANGED } from "./events";
 import { DEFAULT_PIPELINE, ensureDefaultPipeline, invalid } from "./internal";
@@ -10,13 +11,12 @@ const MAX_PIPELINES = 20;
 const MAX_STAGES = 20;
 const PERMISSION = "crm.pipeline.manage";
 
-const pipelineName = z.string().trim().min(1).max(80);
+const pipelineName = z.string().trim().min(1).max(80).refine(noNul);
 const stageInput = z.object({
-  name: z.string().trim().min(1).max(60),
+  name: z.string().trim().min(1).max(60).refine(noNul),
   probabilityBps: z.number().int().min(0).max(10000),
   kind: z.enum(["open", "won", "lost"]),
 });
-const idInput = z.object({ id: z.uuid() });
 
 type Pipeline = typeof pipelines.$inferSelect;
 type Stage = typeof pipelineStages.$inferSelect;

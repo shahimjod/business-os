@@ -42,6 +42,7 @@ Do this 30 minutes early.
    ```
 
    The third row repeats the second on purpose. Use this file once per reset: run the demo seed with `--reset` again after a rehearsal.
+6. Close every other terminal, test run and AI agent session that uses this project. A demo reset from another window signs you out in the middle of the demo, and a second `pnpm dev` does not start while the first one runs.
 
 ## The demo
 
@@ -55,7 +56,7 @@ Do this 30 minutes early.
 | 6 | Open a deal, **New task**, save, tick it as done. It leaves the open list and stays in the timeline as Done | "Work stays attached to the deal." |
 | 7 | **CRM > Tasks**, first **Calendar**, then **List** | "The same tasks by day, and as my own list." |
 | 8 | Press **Ctrl+K**, type `Quartz`, press Enter | "Any company, person or deal is a few keys away." |
-| 9 | **Directory > Companies**, then **Export** | "Customers can take their data out at any time. Each export is recorded." |
+| 9 | **Directory > Companies**, then **Export** | "Customers can take their data out at any time. Each export is recorded." If you open the file: phone numbers start with an apostrophe on purpose. It stops a spreadsheet from running a cell as a formula, and the import removes it. |
 | 10 | **Settings > Pipelines** | "Each customer sets up their own sales stages, without a developer." |
 | 11 | **Directory > Companies**, then **Import**: choose the CSV file, check the matched columns and the preview, import | "Moving from a spreadsheet is a few clicks. Orbit found the repeated row and skips it." Stay on the page until it says the import is finished. |
 | 12 | Sign out (icon at the top right), sign in as `demo-viewer@orbit.local`, open **Directory > Companies** | "A viewer can look but not change anything. Every customer's data is also separated inside the database itself." |
