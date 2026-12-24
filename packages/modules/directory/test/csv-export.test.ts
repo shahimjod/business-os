@@ -1,11 +1,25 @@
 import { describe, expect, it } from "vitest";
+import { en, t } from "@orbit/core/i18n";
 import {
+  COMPANY_EXPORT_HEADER_KEYS,
+  PERSON_EXPORT_HEADER_KEYS,
   companyCsvRow,
+  personCsvRow,
   toCsv,
 } from "../src/csv/export-format";
 import { parseCsvText } from "../src/csv/parse";
 import { suggestMapping } from "../src/csv/mapping";
-import type { ExportCompany } from "../src/csv/contract";
+import type { ExportCompany, ExportPerson } from "../src/csv/contract";
+
+const parse = (text: string) => {
+  const parsed = parseCsvText(text);
+
+  if (!parsed.ok) {
+    throw new Error(`CSV parsing failed: ${parsed.code}`);
+  }
+
+  return parsed.csv;
+};
 
 describe("CSV export formatting", () => {
   it("exports plain values with CRLF line endings", () => {
@@ -32,28 +46,20 @@ describe("CSV export formatting", () => {
   });
 
   it.each(["=1+1", "+44 20", "-5", "@SUM(A1)", "\tx", "\rx"])(
-  "guards formula-leading value %j",
-  (value) => {
-    const result = toCsv(["Value"], [[value]]);
-    const parsed = parseCsvText(result);
-
-    expect(parsed.ok).toBe(true);
-
-    if (!parsed.ok) {
-      throw new Error(`CSV parsing failed: ${parsed.code}`);
-    }
-
-    expect(parsed.csv.rows[0][0]).toBe(`'${value}`);
-  },
-);
+    "guards formula-leading value %j",
+    (value) => {
+      expect(parse(toCsv(["Value"], [[value]])).rows[0]?.[0]).toBe(`'${value}`);
+    },
+  );
 
   it("guards formula-leading values even when they contain newlines", () => {
-    const result = toCsv(
-      ["Value"],
-      [['=HYPERLINK("http://x")\nok']],
-    );
+    const value = '=HYPERLINK("http://x")\nok';
 
-    expect(result).toContain("'=HYPERLINK");
+    expect(parse(toCsv(["Value"], [[value]])).rows).toEqual([[`'${value}`]]);
+  });
+
+  it.each(["a-b", "x@y.com", " =1"])("does not prefix safe value %j", (value) => {
+    expect(parse(toCsv(["Value"], [[value]])).rows).toEqual([[value]]);
   });
 
   it("leaves safe text untouched", () => {
@@ -110,21 +116,7 @@ describe("CSV export formatting", () => {
       createdAt: new Date("2026-12-05T23:00:00Z"),
     };
 
-    const headers = [
-      "Name",
-      "Domain",
-      "Website",
-      "Phone",
-      "Industry",
-      "Address Line 1",
-      "Address Line 2",
-      "City",
-      "Region",
-      "Postal Code",
-      "Country",
-      "Owner",
-      "Created",
-    ];
+    const headers = COMPANY_EXPORT_HEADER_KEYS.map((k) => t(k));
 
     const csvText = toCsv(headers, [companyCsvRow(company)]);
     const parsed = parseCsvText(csvText);
@@ -155,5 +147,44 @@ describe("CSV export formatting", () => {
       null,
       null,
     ]);
+  });
+
+  it("formats person fields in the order of the person headers", () => {
+    const person: ExportPerson = {
+      firstName: "Ann",
+      lastName: "Lee",
+      email: "ann@x.com",
+      phone: "12345",
+      jobTitle: "CTO",
+      companyName: "Acme",
+      ownerName: "Ashik",
+      createdAt: new Date("2026-12-05T23:00:00Z"),
+    };
+    const row = personCsvRow(person);
+
+    expect(
+      Object.fromEntries(
+        PERSON_EXPORT_HEADER_KEYS.map((key, index) => [key, row[index]]),
+      ),
+    ).toEqual({
+      "directory.field.firstName": "Ann",
+      "directory.field.lastName": "Lee",
+      "directory.field.email": "ann@x.com",
+      "directory.field.phone": "12345",
+      "directory.field.jobTitle": "CTO",
+      "directory.field.company": "Acme",
+      "directory.field.owner": "Ashik",
+      "directory.field.created": "2026-12-05",
+    });
+    expect(row).toHaveLength(PERSON_EXPORT_HEADER_KEYS.length);
+  });
+
+  it("uses only header keys that exist in the English catalog", () => {
+    const missing = [
+      ...COMPANY_EXPORT_HEADER_KEYS,
+      ...PERSON_EXPORT_HEADER_KEYS,
+    ].filter((key) => !(key in en));
+
+    expect(missing).toEqual([]);
   });
 });
