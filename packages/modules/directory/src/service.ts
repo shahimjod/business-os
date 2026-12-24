@@ -242,8 +242,10 @@ function lifecycle<T extends typeof companies | typeof people>(
   type Row = T["$inferSelect"];
   const idKey = kind === "company" ? "companyId" : "personId";
   const perm = (a: string) => `directory.${kind}.${a}`;
-  const load = async (tx: AppTx, ctx: RequestContext, scope: Scope, id: string): Promise<Row> => {
-    const [row] = await tx.select().from(table as typeof companies).where(and(eq(table.id, id), visible(ctx, scope, table.ownerId)));
+  /** lock: every write loads FOR UPDATE, so a read-merge-write (customFields) cannot lose a concurrent one. */
+  const load = async (tx: AppTx, ctx: RequestContext, scope: Scope, id: string, lock = false): Promise<Row> => {
+    const q = tx.select().from(table as typeof companies).where(and(eq(table.id, id), visible(ctx, scope, table.ownerId)));
+    const [row] = lock ? await q.for("update") : await q;
     if (!row) throw new NotFoundError(kind); // out of scope looks the same as missing: no existence leak
     return row as Row;
   };
@@ -276,7 +278,7 @@ function lifecycle<T extends typeof companies | typeof people>(
       permission: perm("archive"),
       input: idInput,
       run: async ({ tx, ctx, input, scope, ...fx }) => {
-        const before = await load(tx, ctx, scope, input.id);
+        const before = await load(tx, ctx, scope, input.id, true);
         if (archive === !!before.archivedAt) throw new ConflictError(archive ? "archived" : "not_archived");
         return applyArchive(tx, ctx, fx, before, archive);
       },
@@ -327,9 +329,9 @@ function lifecycle<T extends typeof companies | typeof people>(
     run: async ({ tx, ctx, input, scope, ...fx }) => {
       const violation = ownerRuleViolation(ctx, scope, input.ownerId);
       if (violation) throw new ForbiddenError(violation);
-      const before = await load(tx, ctx, scope, input.id);
+      await assertActiveMember(tx, input.ownerId); // before the row lock: removeMember locks memberships first
+      const before = await load(tx, ctx, scope, input.id, true);
       if (before.archivedAt) throw new ConflictError("archived");
-      await assertActiveMember(tx, input.ownerId);
       if (before.ownerId === input.ownerId) return before;
       return applyOwner(tx, ctx, fx, before, input.ownerId);
     },
@@ -448,7 +450,7 @@ export const updateCompany = defineMutation({
   input: updateCompanyInput,
   run: async ({ tx, ctx, input, scope, emit, audit }) => {
     const { id, ...rest } = input;
-    const before = await company.load(tx, ctx, scope, id);
+    const before = await company.load(tx, ctx, scope, id, true);
     if (before.archivedAt) throw new ConflictError("archived");
     const patch = defined(rest);
     const changed = Object.keys(patch);
@@ -522,7 +524,7 @@ export const updatePerson = defineMutation({
   input: updatePersonInput,
   run: async ({ tx, ctx, input, scope, emit, audit }) => {
     const { id, ...rest } = input;
-    const before = await person.load(tx, ctx, scope, id);
+    const before = await person.load(tx, ctx, scope, id, true);
     if (before.archivedAt) throw new ConflictError("archived");
     const patch = defined(rest);
     const changed = Object.keys(patch);

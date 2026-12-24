@@ -19,6 +19,8 @@ import {
   createPerson,
   getCompany,
   getPerson,
+  restoreCompany,
+  restorePerson,
 } from "../src/service";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
@@ -179,5 +181,18 @@ describe("bulk set owner", () => {
     const p = await createPerson(m1, { firstName: "Bulkowner" });
     expect(await bulkSetPersonOwner(admin, { ids: [p.id], ownerId: "bk-m2" })).toEqual({ changed: [p.id], skipped: 0 });
     expect((await getPerson(admin, { id: p.id })).ownerId).toBe("bk-m2");
+  });
+
+
+  it("concurrent single archive and restore: exactly one wins each time", async () => {
+    const c = await createCompany(admin, { name: "Race Co" });
+    const p = await createPerson(admin, { firstName: "Race" });
+    for (let i = 0; i < 5; i++) {
+      for (const run of [archiveCompany, restoreCompany, archivePerson, restorePerson]) {
+        const id = run === archiveCompany || run === restoreCompany ? c.id : p.id;
+        const r = await Promise.allSettled([run(admin, { id }), run(admin, { id })]);
+        expect(r.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+      }
+    }
   });
 });
