@@ -4,7 +4,7 @@ import { Skeleton } from "@orbit/ui";
 /** Shown by a route's loading.tsx while a ModuleListPage loads; same outer frame, so nothing jumps. */
 export function ListPageSkeleton() {
   return (
-    <div role="status" aria-label={t("common.loading")} className="mx-auto flex max-w-7xl flex-col gap-4">
+    <div role="status" aria-label={t("common.loading")} className="mx-auto flex max-w-7xl flex-col gap-4 max-lg:w-full">
       <Skeleton className="h-7 w-40" />
       <Skeleton className="h-9 w-full max-w-sm" />
       <div className="flex items-start gap-4">
