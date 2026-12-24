@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { en, t } from "@orbit/core/i18n";
 import {
+  COMPANY_EXPORT_HEADER_KEYS,
+  PERSON_EXPORT_HEADER_KEYS,
   companyCsvRow,
+  personCsvRow,
   toCsv,
 } from "../src/csv/export-format";
 import { parseCsvText } from "../src/csv/parse";
 import { suggestMapping } from "../src/csv/mapping";
-import type { ExportCompany } from "../src/csv/contract";
+import type {
+  ExportCompany,
+  ExportPerson,
+} from "../src/csv/contract";
 
 describe("CSV export formatting", () => {
   it("exports plain values with CRLF line endings", () => {
@@ -32,8 +39,23 @@ describe("CSV export formatting", () => {
   });
 
   it.each(["=1+1", "+44 20", "-5", "@SUM(A1)", "\tx", "\rx"])(
-  "guards formula-leading value %j",
-  (value) => {
+    "guards formula-leading value %j",
+    (value) => {
+      const result = toCsv(["Value"], [[value]]);
+      const parsed = parseCsvText(result);
+
+      expect(parsed.ok).toBe(true);
+
+      if (!parsed.ok) {
+        throw new Error(`CSV parsing failed: ${parsed.code}`);
+      }
+
+      expect(parsed.csv.rows[0][0]).toBe(`'${value}`);
+    },
+  );
+
+  it("guards formula-leading values even when they contain newlines", () => {
+    const value = '=HYPERLINK("http://x")\nok';
     const result = toCsv(["Value"], [[value]]);
     const parsed = parseCsvText(result);
 
@@ -44,17 +66,23 @@ describe("CSV export formatting", () => {
     }
 
     expect(parsed.csv.rows[0][0]).toBe(`'${value}`);
-  },
-);
-
-  it("guards formula-leading values even when they contain newlines", () => {
-    const result = toCsv(
-      ["Value"],
-      [['=HYPERLINK("http://x")\nok']],
-    );
-
-    expect(result).toContain("'=HYPERLINK");
   });
+
+  it.each(["a-b", "x@y.com", " =1"])(
+    "leaves safe value %j untouched",
+    (value) => {
+      const result = toCsv(["Value"], [[value]]);
+      const parsed = parseCsvText(result);
+
+      expect(parsed.ok).toBe(true);
+
+      if (!parsed.ok) {
+        throw new Error(`CSV parsing failed: ${parsed.code}`);
+      }
+
+      expect(parsed.csv.rows[0][0]).toBe(value);
+    },
+  );
 
   it("leaves safe text untouched", () => {
     expect(toCsv(["A", "B"], [["Acme", "a=b"]])).toBe(
@@ -98,6 +126,45 @@ describe("CSV export formatting", () => {
     ]);
   });
 
+  it("formats person fields in the order defined by the export headers", () => {
+  const person: ExportPerson = {
+    firstName: "John",
+    lastName: "Smith",
+    email: "john@example.com",
+    phone: "+123456789",
+    jobTitle: "Software Engineer",
+    companyName: "Acme",
+    ownerName: "Ashik",
+    createdAt: new Date("2026-12-05T23:00:00Z"),
+  };
+
+  expect(PERSON_EXPORT_HEADER_KEYS).toEqual([
+    "directory.field.firstName",
+    "directory.field.lastName",
+    "directory.field.email",
+    "directory.field.phone",
+    "directory.field.jobTitle",
+    "directory.field.company",
+    "directory.field.owner",
+    "directory.field.created",
+  ]);
+
+  const headers = PERSON_EXPORT_HEADER_KEYS.map((key) => t(key));
+
+  expect(personCsvRow(person)).toEqual([
+    "John",
+    "Smith",
+    "john@example.com",
+    "+123456789",
+    "Software Engineer",
+    "Acme",
+    "Ashik",
+    "2026-12-05",
+  ]);
+
+  expect(personCsvRow(person)).toHaveLength(headers.length);
+});
+
   it("round-trips company values and maps the exported headers", () => {
     const company: ExportCompany = {
       name: 'Acme, "The" Ltd',
@@ -110,21 +177,7 @@ describe("CSV export formatting", () => {
       createdAt: new Date("2026-12-05T23:00:00Z"),
     };
 
-    const headers = [
-      "Name",
-      "Domain",
-      "Website",
-      "Phone",
-      "Industry",
-      "Address Line 1",
-      "Address Line 2",
-      "City",
-      "Region",
-      "Postal Code",
-      "Country",
-      "Owner",
-      "Created",
-    ];
+    const headers = COMPANY_EXPORT_HEADER_KEYS.map((key) => t(key));
 
     const csvText = toCsv(headers, [companyCsvRow(company)]);
     const parsed = parseCsvText(csvText);
@@ -155,5 +208,14 @@ describe("CSV export formatting", () => {
       null,
       null,
     ]);
+  });
+
+  it("defines every company and person export header key in the English catalog", () => {
+    for (const key of [
+      ...COMPANY_EXPORT_HEADER_KEYS,
+      ...PERSON_EXPORT_HEADER_KEYS,
+    ]) {
+      expect(en[key], `Missing English translation for ${key}`).toBeDefined();
+    }
   });
 });
