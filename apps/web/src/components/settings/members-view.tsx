@@ -38,7 +38,7 @@ type Column = DataTableProps<MemberRowView>["columns"][number];
 
 const PAGE_SIZE = 25;
 const PATH = "/settings/members";
-const dateFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
+const dateFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }); // fixed zone: SSR and client must agree
 
 type Props = {
   meId: string;

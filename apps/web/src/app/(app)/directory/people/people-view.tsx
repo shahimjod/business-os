@@ -65,6 +65,8 @@ type Column = DataTableProps<Item>["columns"][number];
 const OPTIONAL = ["email", "jobTitle", "company", "owner", "created"] as const;
 const DEFAULT_COLUMNS = ["email", "jobTitle", "company", "owner"] as const;
 const LIST = "/directory/people";
+// fixed locale and zone: SSR and client must agree
+const DATE = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const displayName = (p: Item) => [p.lastName, p.firstName].filter(Boolean).join(", ");
 const dash = <span className="text-text-muted">—</span>;
 
@@ -243,7 +245,7 @@ export function PeopleView(props: {
             id: "created",
             header: t("directory.field.created"),
             accessorFn: (p: Item) => p.createdAt,
-            cell: ({ row }) => <span className="tabular-nums">{new Date(row.original.createdAt).toISOString().slice(0, 10)}</span>,
+            cell: ({ row }) => <span className="tabular-nums">{DATE.format(new Date(row.original.createdAt))}</span>,
           } satisfies Column,
         ]
       : []),

@@ -61,6 +61,16 @@ test("deals: create, move by drag and by keyboard, won, a11y", async ({ page }) 
   await expect(page.getByRole("table").getByRole("link", { name: "Acme renewal", exact: true })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
 
+  // Hydration guard: list and board must render without server/client mismatches.
+  const hydration: string[] = [];
+  page.on("pageerror", (e) => hydration.push(e.message));
+  page.on("console", (m) => m.type() === "error" && hydration.push(m.text()));
+  for (const url of ["/crm/deals", "/crm/deals/board"]) {
+    await page.goto(url);
+    await page.waitForLoadState("networkidle");
+  }
+  expect(hydration.filter((m) => /hydrat/i.test(m))).toEqual([]);
+
   // 7. Home: no open deals remain.
   await page.goto("/");
   const cell = page

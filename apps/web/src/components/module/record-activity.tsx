@@ -153,7 +153,7 @@ export function RecordActivity({ items, entity, now = new Date() }: { items: Act
               </p>
             </div>
             {act && <ActivityDetail a={act} />}
-            {i.changedFields.length > 0 && (
+            {i.changedFields.length > 0 && !i.action.endsWith(".created") && (
               <p className="text-text-muted">
                 {entity === "company"
                   ? t("directory.company.activityChanged", { fields })

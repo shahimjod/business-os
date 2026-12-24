@@ -10,7 +10,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { archiveNoteAction, createNoteAction, updateNoteAction } from "@/app/(app)/crm/tasks/actions";
 import { textareaClass } from "./task-dialog";
 
-const absolute = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+const absolute = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }); // fixed zone: SSR and client must agree
 
 /** Runs a note action: field error inline, anything else as a toast; refreshes the page after every result. */
 function useNoteAction() {
