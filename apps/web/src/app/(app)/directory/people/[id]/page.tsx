@@ -7,7 +7,7 @@ import { getCompany, getPerson } from "@orbit/module-directory/service";
 import { getRecordTimeline } from "@orbit/module-directory/timeline";
 import { Avatar, AvatarFallback, Badge, EmptyState, focusRing } from "@orbit/ui";
 import { ModuleRecordPage } from "@/components/module/record-page";
-import { initials } from "@/lib/home";
+import { initials } from "@orbit/core/contact";
 import { memberNameMap } from "@/components/directory/members";
 import { loadMemberOptions } from "@/lib/directory";
 import { guardPage } from "@/lib/settings-guard";

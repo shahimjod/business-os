@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { can as scopeOf, ForbiddenError, NotFoundError, ValidationError } from "@orbit/core";
+import { initials } from "@orbit/core/contact";
 import { t } from "@orbit/core/i18n";
 import { getRecordActivities } from "@orbit/module-crm/service";
 import { getCompany, listPeople } from "@orbit/module-directory/service";
@@ -18,14 +19,6 @@ import { RecordActivity } from "@/components/module/record-activity";
 import { RecordNotes } from "@/components/crm/record-notes";
 import { RecordTasks } from "@/components/crm/record-tasks";
 export const instant = false;
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
 
 /** Company record: details, people and activity. Missing, out-of-scope and malformed ids all 404. */
 export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {

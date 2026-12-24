@@ -1,14 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDelta, initials } from "./home";
-
-describe("initials", () => {
-  it("takes the first letters of the first and last words", () => {
-    expect(initials("Ada Lovelace")).toBe("AL");
-    expect(initials("  sara  van der khan ")).toBe("SK");
-    expect(initials("Someone")).toBe("S");
-    expect(initials("")).toBe("?");
-  });
-});
+import { formatDelta } from "./home";
 
 describe("formatDelta", () => {
   it("up, down (absolute n), same", () => {
