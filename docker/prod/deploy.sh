@@ -30,4 +30,6 @@ DC="docker compose -f compose.staging.yml --env-file .env"
 $DC pull web worker migrate caddy postgres
 $DC run --rm migrate
 $DC up -d web worker caddy
+# The mv above gave the Caddyfile a new inode; a running caddy still mounts the old one and `up -d` ignores content changes.
+$DC up -d --force-recreate --no-deps caddy
 docker image prune -f >/dev/null
