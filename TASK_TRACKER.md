@@ -38,7 +38,7 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | AUD-A | Repo audit, backend fixes | engineer (sonnet), security-reviewer (opus) | done | PR #129: row lock on company and person updates, outbox rows inserted in chunks, NUL byte in list search, 10 s database connection timeout, audit IP from `TRUSTED_IP_HEADER`, Caddyfile checked and applied on deploy |
 | AUD-B | Repo audit, pickers and forms | engineer (sonnet) | done | PR #131: company and person pickers search on the server, the person, company and deal forms send only what the user changed, the owner error is shown, a failed picker search shows an error; the deals e2e no longer depends on timing, one `initials` helper |
 | F2 | Full regression and demo walk-through | qa-engineer (sonnet) | done | On the code of `develop` after PR #131: unit 575, integration 466, build, e2e 28 on the production build; demo script 12 of 12 steps, no blocking bug, 4 visible ones |
-| POL | Fixes for those 4 bugs | engineer (sonnet) | in progress | Phone numbers from an export keep an apostrophe on import; Home activity does not say what changed; raw date on the deal page; misleading text in an empty Tasks panel |
+| POL | Fixes for those 4 bugs | engineer (sonnet) | done | PR #134: CSV import removes the apostrophe the export guard adds; Home activity names the kind of record; deal close date shown like the other pages; "No open tasks" text |
 
 ## Current work (2026-12-23)
 
@@ -203,7 +203,7 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
   - Deals: an amount edited while a teammate changes the currency, with no page refresh in between, is stored under the new currency. Fix: always send amount and currency together, and drop an unchanged currency in `updateDeal`.
   - Directory: an address is saved as one object, so two people editing different address lines at the same time overwrite each other (last save wins).
   - Tests: `auth.int.test.ts` "revokes every existing session of the user" can exceed the 5 s timeout on a busy machine.
-  - Home activity does not show the name of the changed record (names need permission checks); a long title in the deal timeline is cut off; the CRM Overview writes "2 Nov" where other pages write "Nov 2".
+  - Home activity does not show the name of the changed record (names need permission checks), and still says "made a change" for saved views and custom fields; a task is "added" on Home but "created" in a record's timeline; a long title in the deal timeline is cut off; the CRM Overview writes "2 Nov" where other pages write "Nov 2".
   - Open question for the Technical Lead: should reassigning a task require team or all scope on `crm.task.create`?
 - Wave 2026-12-23:
   - (a) #99 minors: the "dropped" log runs inside the transaction (a failed commit could log twice); no test that attempt 8→9 does not log.

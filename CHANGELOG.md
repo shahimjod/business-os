@@ -55,6 +55,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Migration 0010: app and worker roles can no longer DELETE tenants.
 
 ### Fixed
+- A phone number exported to CSV imports back unchanged; Home activity says what kind of record changed; the deal page shows the close date like the other pages; a record with only finished tasks says "No open tasks" (PR #134).
 - Two people saving different custom fields on the same company or person at the same time no longer lose a value (PR #129).
 - Company and person pickers find every record, not only the first ones loaded; saving a person sends only the changed fields; an owner error is shown on the form (PR #131).
 - A NUL character in a list search or in record text no longer gives an error page (PRs #129, #130); a very long domain can no longer block the server (PR #130).
