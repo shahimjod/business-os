@@ -25,14 +25,20 @@ export const REQUIRED_FIELDS: Record<ImportKind, readonly ImportField[]> = { com
 export type ColumnMapping = (ImportField | null)[];
 
 /** Header row + data rows as raw strings (no typing, no trimming). */
-export type ParsedCsv = { headers: string[]; rows: string[][] };
+export type ParsedCsv = {
+  headers: string[];
+  rows: string[][];
+  /** The spreadsheet row of each entry in `rows`; absent when the file has no blank line before the last one. */
+  rowNumbers?: number[];
+};
 export type ParseErrorCode = "empty" | "tooLarge" | "tooManyRows" | "tooManyColumns" | "malformed" | "unreadable";
 export type ParseOutcome = { ok: true; csv: ParsedCsv } | { ok: false; code: ParseErrorCode; row?: number };
 
-/** One mapped data row. `row` = 1-based line in the file (header = 1, first data row = 2). Blank cells omitted. */
+/** One mapped data row. `row` = its row in a spreadsheet: 1-based, blank lines counted. Blank cells omitted. */
 export type RawImportRow = { row: number; values: Partial<Record<ImportField, string>> };
 
-const rowNo = z.number().int().min(2).max(IMPORT_LIMITS.maxRows + 1);
+// Blank lines count, so a row number can pass maxRows; no file has more lines than bytes.
+const rowNo = z.number().int().min(2).max(IMPORT_LIMITS.maxFileBytes + 1);
 // Strict: untrusted server-action input must reject unknown keys (e.g. ownerId/tenantId/companyId) instead of stripping them.
 export const importCompanyRow = z.strictObject({
   ...createCompanyInput.omit({ customFields: true }).shape,

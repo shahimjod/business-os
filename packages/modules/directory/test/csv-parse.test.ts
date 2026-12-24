@@ -1,6 +1,8 @@
 ﻿
 import { describe, expect, it } from "vitest";
 import { parseCsvFile, parseCsvText } from "../src/csv/parse";
+import { importCompaniesInput } from "../src/csv/contract";
+import { toRawRows } from "../src/csv/rows";
 
 describe("parseCsvText", () => {
   it("parses quoted commas, doubled quotes and embedded newlines", () => {
@@ -31,7 +33,7 @@ describe("parseCsvText", () => {
   it("skips blank lines", () => {
     expect(parseCsvText("Name\n\n  \nA\n")).toEqual({
       ok: true,
-      csv: { headers: ["Name"], rows: [["A"]] },
+      csv: { headers: ["Name"], rows: [["A"]], rowNumbers: [4] },
     });
   });
 
@@ -96,5 +98,27 @@ describe("unreadable file", () => {
   it("is not reported as malformed CSV", async () => {
     const file = { size: 1, text: () => Promise.reject(new Error("NotReadableError")) } as unknown as Blob;
     expect(await parseCsvFile(file)).toEqual({ ok: false, code: "unreadable" });
+  });
+});
+
+describe("row numbers with blank lines", () => {
+  it("counts every line of the file, as a spreadsheet does", () => {
+    const parsed = parseCsvText("\nName;Note\n\nA;\"two\nlines\"\n;\nB;x\n");
+    if (!parsed.ok) throw new Error(parsed.code);
+    expect(parsed.csv.rows).toEqual([["A", "two\nlines"], ["B", "x"]]);
+    expect(toRawRows(parsed.csv, ["name", null]).map((r) => r.row)).toEqual([4, 6]);
+  });
+
+  it("keeps every data row when blank lines push the file past the row limit", () => {
+    const parsed = parseCsvText(`Name\n${"\n".repeat(20)}${Array.from({ length: 10_000 }, (_, i) => `A${i}`).join("\n")}`);
+    if (!parsed.ok) throw new Error(parsed.code);
+    expect(parsed.csv.rows).toHaveLength(10_000);
+    const last = toRawRows(parsed.csv, ["name"]).at(-1)!;
+    expect(last.row).toBe(10_021);
+    expect(importCompaniesInput.safeParse({ rows: [{ name: "A", row: last.row }] }).success).toBe(true);
+  });
+
+  it("names the line of a broken quote after blank lines", () => {
+    expect(parseCsvText('Name\n\n\n"unterminated')).toEqual({ ok: false, code: "malformed", row: 4 });
   });
 });
