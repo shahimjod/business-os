@@ -1,0 +1,104 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { MapStep } from "./map-step";
+import { PreviewStep } from "./preview-step";
+import { ImportProgress, ResultStep } from "./result-step";
+import { onlyLatest, UploadStep } from "./upload-step";
+import { doneTitle, ImportWizard } from "./import-wizard";
+
+const totals = { created: 3, duplicates: 1, inFileDuplicates: 1, invalid: 1, unlinked: 2 };
+const noop = () => {};
+
+const upload = renderToStaticMarkup(<UploadStep error={{ code: "malformed" }} backHref="/directory/people" onParsed={noop} />);
+const map = renderToStaticMarkup(
+  <MapStep
+    kind="people"
+    csv={{ headers: ["Name", "Email"], rows: [["", "a@b.co"], ["Ann", ""]] }}
+    mapping={[null, "email"]}
+    onColumn={noop}
+    onBack={noop}
+    onNext={noop}
+  />,
+);
+const preview = renderToStaticMarkup(
+  <PreviewStep
+    mapping={["name", "city", null]}
+    valid={[{ row: 2, name: "Acme", address: { city: "Leeds" } }]}
+    issues={[{ row: 3, field: "name", code: "required" }]}
+    inFileDuplicateRows={[4]}
+    onBack={noop}
+    onStart={noop}
+  />,
+);
+const progress = renderToStaticMarkup(<ImportProgress done={1000} total={2500} />);
+const failed = renderToStaticMarkup(<ResultStep totals={totals} failure="No permission" backHref="/directory/people" />);
+const wizard = renderToStaticMarkup(
+  <ImportWizard kind="companies" backHref="/directory/companies" importChunk={() => Promise.reject(new Error("unused"))} />,
+);
+
+describe("import steps", () => {
+  it("map labels one Select per CSV column and blocks Next on problems", () => {
+    expect(map).toContain('aria-label="Import Name as"');
+    expect(map).toContain('aria-label="Import Email as"');
+    expect(map).toContain("Choose a column for: First name");
+    expect(map).toMatch(/<button[^>]*disabled=""[^>]*>Next/);
+  });
+
+  it("preview shows the figures, issues and sample values", () => {
+    expect(preview).toContain("Ready to import");
+    expect(preview).toMatch(/<caption[^>]*>Problems/);
+    expect(preview).toContain("Leeds");
+    expect(preview).toContain("Import 1 row");
+    // A table that scrolls sideways must be reachable by keyboard.
+    expect(preview).toMatch(/role="region" aria-label="First rows" tabindex="0"/);
+  });
+
+  it("upload labels the file input and fills the error row", () => {
+    expect(upload).toContain("CSV file");
+    expect(upload).toContain("near row 1.");
+    // Server HTML: a file picked before the scripts load would be ignored, so the input starts disabled.
+    expect(upload).toMatch(/<input[^>]*type="file"[^>]*disabled=""/);
+  });
+
+  it("result with failure alerts and keeps the committed totals", () => {
+    expect(failed).toContain('role="alert"');
+    expect(failed).toContain("Some rows may already be saved. Check the list before you import this file again.");
+    expect(failed).toContain("No permission");
+    expect(failed).toContain("3 records created");
+  });
+
+  it("a failed import is titled as stopped, not finished", () => {
+    expect(doneTitle(undefined)).toBe("directory.import.done");
+    expect(doneTitle("No permission")).toBe("directory.import.stopped");
+  });
+
+  it("map keeps table roles and shows a label when rows stack", () => {
+    for (const role of ["table", "rowgroup", "row", "columnheader", "rowheader", "cell"]) expect(map).toContain(`role="${role}"`);
+    expect(map).toMatch(/<span aria-hidden="true" class="[^"]*sm:hidden[^"]*">Import as<\/span>/);
+  });
+
+  it("progress is announced", () => {
+    expect(progress).toContain('role="status"');
+    expect(progress).toContain("Imported 1000 of 2500 rows");
+  });
+
+  it("wizard starts on upload with its step count", () => {
+    expect(wizard).toContain("Import companies");
+    expect(wizard).toContain("Step 1 of 4");
+  });
+
+  it("only the latest picked file reaches onParsed", async () => {
+    const seen: string[] = [];
+    const latest = { current: 0 };
+    let finishA: (v: string) => void = () => {};
+    const a = onlyLatest(latest, new Promise<string>((r) => (finishA = r)), (v) => seen.push(v));
+    const b = onlyLatest(latest, Promise.resolve("B"), (v) => seen.push(v));
+    finishA("A");
+    await Promise.all([a, b]);
+    expect(seen).toEqual(["B"]);
+  });
+
+  it("no step renders undefined", () => {
+    for (const html of [upload, map, preview, progress, failed, wizard]) expect(html).not.toContain("undefined");
+  });
+});

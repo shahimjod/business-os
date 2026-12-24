@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
+import { Download, Upload } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { Download } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import {
   Badge, Button, DataTable, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FormField, Input, focusRing,
@@ -211,13 +211,23 @@ export function CompaniesView(props: {
       <ModuleListPage
         title={props.title}
         secondaryActions={
-          // A plain anchor: a Link would prefetch the route, and every request writes an audit entry.
-          <Button variant="secondary" asChild>
-            <a href={`/directory/companies/export?${toSearchParams(view, DEFAULT_VIEW)}`} download>
-              <Download aria-hidden="true" className="size-4" />
-              {t("directory.export")}
-            </a>
-          </Button>
+          <>
+            {props.canCreate ? (
+              <Button variant="secondary" asChild>
+                <Link href="/directory/import/companies">
+                  <Upload aria-hidden className="size-4" />
+                  {t("directory.import")}
+                </Link>
+              </Button>
+            ) : null}
+            {/* A plain anchor: a Link would prefetch the route, and every request writes an audit entry. */}
+            <Button variant="secondary" asChild>
+              <a href={`/directory/companies/export?${toSearchParams(view, DEFAULT_VIEW)}`} download>
+                <Download aria-hidden="true" className="size-4" />
+                {t("directory.export")}
+              </a>
+            </Button>
+          </>
         }
         primaryAction={props.canCreate ? <Button onClick={() => setCreating(true)}>{t("directory.newCompany")}</Button> : undefined}
         viewsMenu={<DirectoryViewsMenu module="companies" views={props.savedViews} currentQuery={toSearchParams(view, DEFAULT_VIEW)} canShare={props.canShareViews} scope={props.viewsScope} />}

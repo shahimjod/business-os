@@ -1,0 +1,115 @@
+import { readFile } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
+import { expectNoSeriousA11yViolations } from "./helpers/a11y";
+import { signUpAndLogIn } from "./helpers/auth";
+
+async function addCompany(page: Page, name: string, domain: string) {
+  await page.getByRole("button", { name: "New company" }).click();
+  const dialog = page.getByRole("dialog", { name: "New company" });
+  await dialog.getByLabel("Name").fill(name);
+  await dialog.getByLabel("Domain").fill(domain);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+}
+
+/** Uploads on the import page. The input is disabled until the page can react to it. */
+async function upload(page: Page, csv: string) {
+  const input = page.getByLabel("CSV file");
+  await expect(input).toBeEnabled();
+  await input.setInputFiles({ name: "import.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(page.getByRole("heading", { name: "Match columns" })).toBeVisible();
+}
+
+/** The number under a preview figure. */
+const figure = (page: Page, label: string) => page.locator("dt", { hasText: label }).locator("+ dd");
+
+test("import companies: map, preview, import, list, a11y", async ({ page }) => {
+  await signUpAndLogIn(page, "ImportCompanies");
+  await page.goto("/directory/companies");
+  await addCompany(page, "Existing", "existing.example.com");
+
+  await page.getByRole("link", { name: "Import", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Import companies", level: 1 })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  await upload(
+    page,
+    "Company,Domain\nAcme,acme.example.com\nDup,existing.example.com\n,nobody.example.com\n=Evil,evil.example.com\n",
+  );
+  await expect(page.getByRole("combobox", { name: "Import Company as" })).toHaveText("Name");
+  await expectNoSeriousA11yViolations(page);
+
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(figure(page, "Ready to import")).toHaveText("3");
+  await expect(figure(page, "Rows with errors")).toHaveText("1");
+  await expectNoSeriousA11yViolations(page);
+
+  await page.getByRole("button", { name: "Import 3 rows" }).click();
+  await expect(page.getByRole("heading", { name: "Import finished" })).toBeVisible();
+  await expect(page.getByText("2 records created")).toBeVisible();
+  await expect(page.getByText("1 already existed (skipped)")).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+
+  await page.getByRole("link", { name: "Back to list" }).click();
+  const table = page.getByRole("table", { name: "Companies" });
+  await expect(table.getByRole("link", { name: "Acme" })).toBeVisible();
+  await expect(table.getByRole("link", { name: "=Evil" })).toBeVisible();
+
+  // Next keeps the left page alive: a second import must start empty, not on the old result.
+  await page.getByRole("link", { name: "Import", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Upload a file" })).toBeVisible();
+  await expect(page.getByLabel("CSV file")).toBeEnabled();
+});
+
+test("export companies guards formulas", async ({ page }) => {
+  await signUpAndLogIn(page, "ExportCompanies");
+  await page.goto("/directory/companies");
+  await addCompany(page, "=Evil", "evil.example.com");
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Export" }).click(),
+  ]);
+  const content = await readFile(await download.path(), "utf8");
+  expect(content.startsWith("\uFEFF")).toBe(true);
+  const [header, ...rows] = content.slice(1).split(/\r?\n/);
+  expect(header).toMatch(/^Name,Domain,/);
+  expect(rows.filter((row) => row.startsWith(`"'=Evil",`))).toHaveLength(1); // an escaped cell is also quoted
+});
+
+test("import people links company by domain", async ({ page }) => {
+  await signUpAndLogIn(page, "ImportPeople");
+  await page.goto("/directory/companies");
+  await addCompany(page, "Acme", "acme.example.com");
+
+  await page.goto("/directory/people");
+  await page.getByRole("link", { name: "Import", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Import people", level: 1 })).toBeVisible();
+  await upload(
+    page,
+    "First name,Email,Company domain\nAnn,ann@acme.example.com,acme.example.com\nBob,bob@x.example.com,unknown.example.com\n",
+  );
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Import 2 rows" }).click();
+  await expect(page.getByText("2 records created")).toBeVisible();
+  await expect(page.getByText("1 person not linked: company domain not found")).toBeVisible();
+
+  await page.getByRole("link", { name: "Back to list" }).click();
+  await page.getByRole("table", { name: "People" }).getByRole("link", { name: "Ann" }).click();
+  await expect(page.getByRole("heading", { name: "Ann", level: 1 })).toBeVisible();
+  // The record shows its company twice (header and details).
+  await expect(page.getByRole("link", { name: "Acme" }).first()).toBeVisible();
+});
+
+test("list headers stay reachable at 375px", async ({ page }) => {
+  await signUpAndLogIn(page, "Narrow");
+  await page.goto("/directory/companies");
+  await addCompany(page, "A company with a rather long name Ltd", "a-rather-long-domain.example.com");
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  for (const [path, button] of [["companies", "New company"], ["people", "New person"]] as const) {
+    await page.goto(`/directory/${path}`);
+    await expect(page.getByRole("button", { name: button })).toBeInViewport({ ratio: 1 });
+    // The table may scroll inside its own box; the page's content area may not.
+    expect(await page.locator("main").evaluate((main) => main.scrollWidth - main.clientWidth)).toBe(0);
+  }
+});

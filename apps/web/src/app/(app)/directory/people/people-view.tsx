@@ -2,7 +2,7 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, Plus, X } from "lucide-react";
+import { Download, Plus, Upload, X } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import {
   Badge,
@@ -258,13 +258,23 @@ export function PeopleView(props: {
         title={t("directory.people")}
         viewsMenu={<DirectoryViewsMenu module="people" views={props.savedViews} currentQuery={toSearchParams(view, props.defaults)} canShare={props.canShareViews} scope={props.viewsScope} />}
         secondaryActions={
-          // A plain anchor: a Link would prefetch the route, and every request writes an audit entry.
-          <Button variant="secondary" asChild>
-            <a href={`${LIST}/export?${toSearchParams(view, props.defaults)}`} download>
-              <Download aria-hidden="true" className="size-4" />
-              {t("directory.export")}
-            </a>
-          </Button>
+          <>
+            {props.canCreate ? (
+              <Button variant="secondary" asChild>
+                <Link href="/directory/import/people">
+                  <Upload aria-hidden className="size-4" />
+                  {t("directory.import")}
+                </Link>
+              </Button>
+            ) : null}
+            {/* A plain anchor: a Link would prefetch the route, and every request writes an audit entry. */}
+            <Button variant="secondary" asChild>
+              <a href={`${LIST}/export?${toSearchParams(view, props.defaults)}`} download>
+                <Download aria-hidden="true" className="size-4" />
+                {t("directory.export")}
+              </a>
+            </Button>
+          </>
         }
         primaryAction={
           props.canCreate ? (
