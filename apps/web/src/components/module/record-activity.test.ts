@@ -128,3 +128,10 @@ it("builds up to two initials for the avatar", () => {
   expect(initials("Mary Jane Watson")).toBe("MJ");
   expect(initials("   ")).toBe("?");
 });
+it("create rows list no changed fields; update rows still do", () => {
+  const row = (action: string): ActivityItem => ({ id: "x", action, actorName: "Ada", createdAt: new Date("2026-12-23T11:00:00Z"), changedFields: ["name", "domain"] });
+  for (const [entity, created, updated] of [["company", "company.created", "company.updated"], ["person", "person.created", "person.updated"], ["deal", "deal.created", "deal.updated"]] as const) {
+    expect(text(render([row(created)], entity))).not.toContain("Changed");
+    expect(text(render([row(updated)], entity))).toContain("Changed");
+  }
+});

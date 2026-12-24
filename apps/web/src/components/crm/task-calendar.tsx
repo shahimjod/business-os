@@ -12,6 +12,10 @@ const WEEKDAYS = [
 ] as const;
 const dayFmt = new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 export const monthFmt = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
+const rangeFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
+
+/** "2026-12-21","2026-12-27" -> "Dec 21 – 27, 2026". */
+export const weekRangeLabel = (from: string, to: string): string => rangeFmt.formatRange(Date.parse(from), Date.parse(to));
 const link = `orbit-transition rounded-(--radius-sm) hover:underline ${focusRing}`;
 
 function TaskLink({ task }: { task: CalTask }) {

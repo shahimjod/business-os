@@ -42,7 +42,8 @@ type Column = DataTableProps<Item>["columns"][number];
 
 const LIST = "/crm/deals";
 const ANY = "__any";
-const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+// fixed locale and zone: SSR and client must agree
+const DATE = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const dash = <span className="text-text-muted">—</span>;
 const STATUSES: readonly Status[] = ["any", "open", "won", "lost"];
 
@@ -134,7 +135,7 @@ export function DealsView(props: {
       id: "expectedClose",
       enableSorting: false,
       header: t("crm.deal.field.expectedCloseDate"),
-      cell: ({ row }) => (row.original.expectedCloseDate ? <span className="tabular-nums">{row.original.expectedCloseDate}</span> : dash),
+      cell: ({ row }) => (row.original.expectedCloseDate ? <span className="tabular-nums">{DATE.format(Date.parse(row.original.expectedCloseDate))}</span> : dash),
     },
     {
       id: "created",
