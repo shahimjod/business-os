@@ -1,0 +1,99 @@
+"use client";
+
+import { t } from "@orbit/core/i18n";
+import type { ColumnMapping, ImportField, ImportRow, RowIssue } from "@orbit/module-directory/csv";
+import { Button, focusRing } from "@orbit/ui";
+import { fieldLabel } from "./map-step";
+
+/** The validated value of one mapped field; company address fields are nested on the row. */
+function cell(row: ImportRow, field: ImportField): string {
+  const values = { ...row, ...("address" in row ? row.address : undefined) } as Record<string, unknown>;
+  const key = field === "addressLine1" ? "line1" : field === "addressLine2" ? "line2" : field;
+  return String(values[key] ?? "");
+}
+
+export function PreviewStep({
+  mapping,
+  valid,
+  issues,
+  inFileDuplicateRows,
+  onBack,
+  onStart,
+}: {
+  mapping: ColumnMapping;
+  valid: ImportRow[];
+  issues: RowIssue[];
+  inFileDuplicateRows: number[];
+  onBack: () => void;
+  onStart: () => void;
+}) {
+  const fields = mapping.filter((f): f is ImportField => f !== null);
+  const figures = [
+    ["directory.import.ready", valid.length],
+    ["directory.import.withErrors", new Set(issues.map((i) => i.row)).size],
+    ["directory.import.inFileDuplicates", inFileDuplicateRows.length],
+  ] as const;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <dl className="flex flex-wrap gap-6">
+        {figures.map(([label, count]) => (
+          <div key={label} className="flex flex-col">
+            <dt className="text-xs text-text-muted">{t(label)}</dt>
+            <dd className="text-xl font-semibold tabular-nums">{count}</dd>
+          </div>
+        ))}
+      </dl>
+      {issues.length > 0 && (
+        <table className="w-full text-left text-sm">
+          <caption className="text-left text-sm font-medium">{t("directory.import.issues")}</caption>
+          <thead className="text-xs text-text-muted">
+            <tr>
+              <th scope="col" className="py-2 pr-4 font-medium">{t("directory.import.issue.row")}</th>
+              <th scope="col" className="py-2 pr-4 font-medium">{t("directory.import.issue.field")}</th>
+              <th scope="col" className="py-2 font-medium">{t("directory.import.issue.problem")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {issues.slice(0, 50).map((issue) => (
+              <tr key={`${issue.row}-${issue.field}`} className="border-t border-border">
+                <td className="py-1.5 pr-4 tabular-nums">{issue.row}</td>
+                <td className="py-1.5 pr-4">{fieldLabel(issue.field)}</td>
+                <td className="py-1.5">{t(`directory.import.issue.${issue.code}`)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {valid.length > 0 && (
+        <div role="region" aria-label={t("directory.import.sample")} tabIndex={0} className={`overflow-x-auto ${focusRing}`}>
+          <table className="w-full text-left text-sm">
+            <caption className="text-left text-sm font-medium">{t("directory.import.sample")}</caption>
+            <thead className="text-xs text-text-muted">
+              <tr>
+                {fields.map((f) => (
+                  <th key={f} scope="col" className="py-2 pr-4 font-medium">{fieldLabel(f)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {valid.slice(0, 10).map((row) => (
+                <tr key={row.row} className="border-t border-border">
+                  {fields.map((f) => (
+                    <td key={f} className="max-w-[40ch] truncate py-1.5 pr-4">{cell(row, f)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="flex gap-2">
+        <Button type="button" variant="secondary" onClick={onBack}>{t("directory.import.back")}</Button>
+        <Button type="button" disabled={valid.length === 0} onClick={onStart}>
+          {t("directory.import.start", { count: valid.length })}
+        </Button>
+      </div>
+    </div>
+  );
+}

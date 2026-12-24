@@ -132,4 +132,22 @@ describe("custom fields on companies and people", () => {
     expect((await createCompany(other, { name: "B Co", customFields: { region: "EU" } })).customFields).toEqual({ region: "EU" });
     expect(await errPaths(createCompany(other, { name: "B Co", customFields: { tier: "gold" } }))).toEqual(["customFields.tier"]);
   });
+
+  it("concurrent updates of different custom fields keep both values", async () => {
+    const c = await createCompany(admin, { name: "Race", customFields: { contract_end: "2030-01-01" } });
+    const p = await createPerson(admin, { firstName: "Race", customFields: { vip: false } });
+    for (let i = 0; i < 10; i++) {
+      await Promise.all([
+        updateCompany(admin, { id: c.id, customFields: { notes_a: `a${i}` } }),
+        updateCompany(admin, { id: c.id, customFields: { notes_b: `b${i}` } }),
+      ]);
+      expect((await getCompany(admin, { id: c.id })).customFields).toMatchObject({ notes_a: `a${i}`, notes_b: `b${i}` });
+      const vip = i % 2 === 0;
+      await Promise.all([
+        updatePerson(admin, { id: p.id, customFields: { nickname: `n${i}` } }),
+        updatePerson(admin, { id: p.id, customFields: { vip } }),
+      ]);
+      expect((await getPerson(admin, { id: p.id })).customFields).toEqual({ nickname: `n${i}`, vip });
+    }
+  });
 });

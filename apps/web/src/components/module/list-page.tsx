@@ -28,7 +28,7 @@ export function ModuleListPage(props: {
   const { selection, filters } = props;
   const selecting = !!selection && selection.count > 0;
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-4">
+    <div className="mx-auto flex max-w-7xl flex-col gap-4 max-lg:w-full">
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-xl font-semibold">{props.title}</h1>
         {props.secondaryActions}
@@ -92,7 +92,7 @@ export function ModuleListPage(props: {
             {filters}
           </aside>
         )}
-        <div className="min-w-0 flex-1">{props.children}</div>
+        <div className="min-w-0 flex-1 max-lg:overflow-x-auto">{props.children}</div>
       </div>
     </div>
   );

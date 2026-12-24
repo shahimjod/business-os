@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { and, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { cache } from "react";
@@ -5,7 +6,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { memberships, membershipRoles, rolePermissions, session, teamMembers } from "@orbit/db";
 import { withoutTenant, withTenant, type RequestContext, type Scope } from "@orbit/core";
-import { auth } from "./auth";
+import { auth, TRUSTED_IP_HEADER } from "./auth";
 
 const peers = alias(teamMembers, "peers");
 
@@ -23,6 +24,7 @@ export const getRequestContext = cache(async (): Promise<RequestContext> => {
   const s = await auth.api.getSession({ headers: h });
   if (!s) redirect("/login");
   const userId = s.user.id;
+  const ip = h.get(TRUSTED_IP_HEADER)?.trim();
 
   // Cross-tenant lookup goes through the SECURITY DEFINER function, never owner credentials.
   const active = await getActiveTenantIds(userId);
@@ -57,7 +59,7 @@ export const getRequestContext = cache(async (): Promise<RequestContext> => {
     grants,
     teamUserIds,
     via: "ui",
-    ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? undefined,
+    ip: ip && isIP(ip) ? ip : undefined, // a list is not an address: never guess which entry is real
     userAgent: h.get("user-agent") ?? undefined,
   };
 });
