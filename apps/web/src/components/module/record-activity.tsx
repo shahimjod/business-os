@@ -85,15 +85,10 @@ export function describeAction(entity: ActivityEntity, action: string): string {
   return isKey(k) ? t(k) : t("directory.person.action.other");
 }
 
-/** Complete Home feed sentence: org activity keys first, then the shared record-activity sentences. */
+/** Complete Home feed sentence; an action without its own `activity.*` string reads "made a change". */
 export function describeHomeActivity(actor: string, action: string): string {
   const key = `activity.${action}`;
-  if (isKey(key)) return t(key, { actor });
-  const entity = action.split(".")[0];
-  if (entity === "company" || entity === "person") {
-    return t("activity.by", { actor, action: describeAction(entity, action) });
-  }
-  return t("activity.other", { actor });
+  return isKey(key) ? t(key, { actor }) : t("activity.other", { actor });
 }
 
 /** Activity sentence: "Ada added a note" / "Ada created a task". */

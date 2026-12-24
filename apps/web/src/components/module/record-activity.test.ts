@@ -73,8 +73,6 @@ it("labels known fields and falls back for unknown fields without raw keys", () 
 
 it("describes Home feed actions using existing sentences and generic fallbacks", () => {
   expect(describeHomeActivity("Olivia Owner", "team.created")).toBe("Olivia Owner created a team");
-  expect(describeHomeActivity("Olivia Owner", "person.archived")).toBe("Olivia Owner archived this person");
-  expect(describeHomeActivity("Olivia Owner", "company.created")).toBe("Olivia Owner created this record");
   expect(describeHomeActivity("Olivia Owner", "person.something_new")).toBe("Olivia Owner made a change");
   expect(describeHomeActivity("Olivia Owner", "weird.action")).toBe("Olivia Owner made a change");
   expect(describeHomeActivity("Olivia Owner", "nodot")).toBe("Olivia Owner made a change");
@@ -127,5 +125,49 @@ it("create rows list no changed fields; update rows still do", () => {
   for (const [entity, created, updated] of [["company", "company.created", "company.updated"], ["person", "person.created", "person.updated"], ["deal", "deal.created", "deal.updated"]] as const) {
     expect(text(render([row(created)], entity))).not.toContain("Changed");
     expect(text(render([row(updated)], entity))).toContain("Changed");
+  }
+});
+
+it("names the kind of record for every CRM and directory action on Home", () => {
+  const expected: Record<string, string> = {
+    "company.created": "created a company",
+    "company.updated": "updated a company",
+    "company.archived": "archived a company",
+    "company.restored": "restored a company",
+    "company.owner_changed": "changed a company's owner",
+    "person.created": "added a person",
+    "person.updated": "updated a person",
+    "person.archived": "archived a person",
+    "person.restored": "restored a person",
+    "person.owner_changed": "changed a person's owner",
+    "deal.created": "created a deal",
+    "deal.updated": "updated a deal",
+    "deal.stage_changed": "moved a deal to another stage",
+    "deal.won": "marked a deal as won",
+    "deal.lost": "marked a deal as lost",
+    "deal.archived": "archived a deal",
+    "deal.restored": "restored a deal",
+    "deal.owner_changed": "changed a deal's owner",
+    "note.created": "added a note",
+    "note.updated": "edited a note",
+    "note.archived": "archived a note",
+    "task.created": "added a task",
+    "task.updated": "updated a task",
+    "task.completed": "completed a task",
+    "task.reopened": "reopened a task",
+    "task.archived": "archived a task",
+    "task.owner_changed": "reassigned a task",
+    "pipeline.seeded": "set up the default pipeline",
+    "pipeline.created": "created a pipeline",
+    "pipeline.renamed": "renamed a pipeline",
+    "pipeline.default_set": "changed the default pipeline",
+    "pipeline.archived": "archived a pipeline",
+    "stage.added": "added a pipeline stage",
+    "stage.updated": "updated a pipeline stage",
+    "stage.reordered": "reordered pipeline stages",
+    "stage.archived": "archived a pipeline stage",
+  };
+  for (const [action, sentence] of Object.entries(expected)) {
+    expect(describeHomeActivity("Ada", action), action).toBe(`Ada ${sentence}`);
   }
 });
