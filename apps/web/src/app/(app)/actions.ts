@@ -1,4 +1,5 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { switchOrganization } from "@orbit/module-org/service";
@@ -11,5 +12,6 @@ export async function switchOrgAction(tenantId: string): Promise<void> {
   const s = await auth.api.getSession({ headers: await headers() });
   if (!s) redirect("/login");
   await switchOrganization(ctx, { tenantId, sessionId: s.session.id });
+  revalidatePath("/", "layout"); // the browser keeps the shared layout and visited pages otherwise
   redirect("/");
 }
