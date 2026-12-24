@@ -38,6 +38,10 @@ describe("initials", () => {
     expect(initials("   ")).toBe("?");
   });
 
+  it("uses the first two words, not the last", () => {
+    expect(initials("Sara van der Khan")).toBe("SV");
+  });
+
   it("uses at most two initials", () => {
     expect(initials("Ada Byron Lovelace")).toBe("AB");
   });

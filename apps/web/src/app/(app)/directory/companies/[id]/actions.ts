@@ -4,14 +4,18 @@ import { done, runAction, type ActionResult } from "@/lib/action-result";
 import { getRequestContext } from "@/lib/request-context";
 
 /** `fields` holds only changed company fields (see company-form.ts diffCompany); `ownerId` only when the owner changed. */
-export async function saveCompanyAction(id: string, fields: Record<string, unknown>, ownerId?: string): Promise<ActionResult> {
+/** `saved` tells the form the fields are stored even if the owner step then failed. */
+export async function saveCompanyAction(id: string, fields: Record<string, unknown>, ownerId?: string): Promise<ActionResult & { saved?: boolean }> {
   const ctx = await getRequestContext();
-  return done(
-    await runAction(async () => {
-      if (Object.keys(fields).length) await updateCompany(ctx, { ...fields, id });
-      if (ownerId) await setCompanyOwner(ctx, { id, ownerId });
-    }),
-  );
+  let saved = false;
+  const r = await runAction(async () => {
+    if (Object.keys(fields).length) {
+      await updateCompany(ctx, { ...fields, id });
+      saved = true;
+    }
+    if (ownerId) await setCompanyOwner(ctx, { id, ownerId });
+  });
+  return { ...done(r), saved };
 }
 
 export async function archiveCompanyAction(id: string): Promise<ActionResult> {

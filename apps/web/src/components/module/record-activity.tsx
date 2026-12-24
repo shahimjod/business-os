@@ -1,3 +1,4 @@
+import { initials } from "@orbit/core/contact";
 import { t, en, type MessageKey } from "@orbit/core/i18n";
 import { Avatar, AvatarFallback, Badge, EmptyState } from "@orbit/ui";
 import { relativeTime } from "./relative-time";
@@ -32,12 +33,6 @@ const dayFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "U
 
 /** "2026-12-24" -> "Dec 24, 2026". Date-only values parse as UTC, so format in UTC too. */
 export const formatDay = (day: string): string => dayFmt.format(new Date(day));
-
-/** Up to two initials for the avatar ("Ada Lovelace" -> "AL"). Local on purpose: @/lib/home pulls in the database driver. */
-export function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return parts.slice(0, 2).map((p) => p.charAt(0).toUpperCase()).join("") || "?";
-}
 
 const DEAL_FIELDS: Record<string, string> = {
   ownerId: "owner",

@@ -45,3 +45,7 @@ export function diffCompany(initial: CompanyForm, next: CompanyForm): Record<str
   }
   return out;
 }
+
+/** A field error the form cannot show next to a field must be reported another way (a toast). */
+export const hasUnplacedError = (errors: Record<string, string> | undefined, placed: readonly string[]) =>
+  Object.keys(errors ?? {}).some((k) => !placed.includes(k));

@@ -3,12 +3,13 @@ import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { t } from "@orbit/core/i18n";
-import { Button, Combobox, FormField, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@orbit/ui";
+import { Button, Combobox, type ComboboxOption, FormField, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@orbit/ui";
 import { formatAmount, fromMinor, toMinor } from "@/components/crm/money";
 import { useToast } from "@/components/toaster";
 import { searchCompaniesAction } from "../../../directory/people/actions";
 import { searchPeopleAction } from "../actions";
-import { moveStageAction, saveDealAction, type DealFields } from "./actions";
+import { moveStageAction, saveDealAction } from "./actions";
+import { diffDeal, type DealValues } from "./deal-form";
 
 type Link = { id: string | null; name: string | null };
 export type DealForm = {
@@ -21,12 +22,16 @@ export type DealForm = {
   company: Link;
   person: Link;
 };
-type Pick = { value: string; label: string };
+const valuesOf = (d: DealForm): DealValues => ({
+  name: d.name,
+  amount: d.amount,
+  currency: d.currency,
+  expectedCloseDate: d.expectedCloseDate ?? "",
+  companyId: d.company.id,
+  personId: d.person.id,
+});
 
-const merge = (rows: { id: string; name: string }[], cur: Link): Pick[] => {
-  const out = rows.map((r) => ({ value: r.id, label: r.name }));
-  return cur.id && !out.some((o) => o.value === cur.id) ? [{ value: cur.id, label: cur.name ?? cur.id }, ...out] : out;
-};
+const toOption = (l: Link): ComboboxOption | null => (l.id ? { value: l.id, label: l.name ?? l.id } : null);
 
 export function DealDetails(props: {
   deal: DealForm;
@@ -40,42 +45,34 @@ export function DealDetails(props: {
   const toast = useToast();
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
+  // What the form was opened with: a later server refresh must not make untouched fields look edited.
+  const [base, setBase] = useState(() => valuesOf(deal));
   const [name, setName] = useState(deal.name);
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState(deal.currency);
   const [close, setClose] = useState(deal.expectedCloseDate ?? "");
-  const [companyId, setCompanyId] = useState(deal.company.id);
-  const [personId, setPersonId] = useState(deal.person.id);
-  const [companies, setCompanies] = useState<Pick[]>([]);
-  const [people, setPeople] = useState<Pick[]>([]);
+  const [company, setCompany] = useState(toOption(deal.company));
+  const [person, setPerson] = useState(toOption(deal.person));
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   function begin() {
+    setBase(valuesOf(deal));
     setName(deal.name);
     setAmount(fromMinor(deal.amount, deal.currency));
     setCurrency(deal.currency);
     setClose(deal.expectedCloseDate ?? "");
-    setCompanyId(deal.company.id);
-    setPersonId(deal.person.id);
+    setCompany(toOption(deal.company));
+    setPerson(toOption(deal.person));
     setErrors({});
     setEditing(true);
-    // shortcut: first 100 companies and people, local filter; switch to Combobox server search
-    void searchCompaniesAction("").then((r) => setCompanies(merge(r, deal.company)));
-    void searchPeopleAction("").then((r) => setPeople(merge(r, deal.person)));
   }
 
   function submit(e: FormEvent) {
     e.preventDefault();
     const minor = toMinor(amount, currency);
     if (!minor.ok) return setErrors({ amount: t("errors.invalid") });
-    // Send only what changed. A link the reader could not see arrives as null and must never be echoed back (null unlinks).
-    const f: DealFields = {};
-    if (name !== deal.name) f.name = name;
-    if (minor.amount !== deal.amount) f.amount = minor.amount;
-    if (currency !== deal.currency) f.currency = currency;
-    if (close !== (deal.expectedCloseDate ?? "")) f.expectedCloseDate = close;
-    if (companyId !== deal.company.id) f.companyId = companyId;
-    if (personId !== deal.person.id) f.personId = personId;
+    const next = { name, amount: minor.amount, currency, expectedCloseDate: close, companyId: company?.value ?? null, personId: person?.value ?? null };
+    const f = diffDeal(base, next, deal);
     start(async () => {
       const r = Object.keys(f).length ? await saveDealAction(deal.id, f) : ({ ok: true, data: undefined } as const);
       if (r.ok) {
@@ -172,10 +169,10 @@ export function DealDetails(props: {
             {(p) => <Input {...p} type="date" className="tabular-nums" value={close} onChange={(e) => setClose(e.target.value)} />}
           </FormField>
           <FormField label={t("crm.deal.field.company")} error={errors.companyId}>
-            {(p) => <Combobox {...p} aria-label={t("crm.deal.field.company")} options={companies} value={companyId} onValueChange={setCompanyId} />}
+            {(p) => <Combobox {...p} aria-label={t("crm.deal.field.company")} options={company ? [company] : []} value={company?.value ?? null} onValueChange={(_, o) => setCompany(o)} onSearch={searchCompaniesAction} loadingText={t("common.loading")} errorText={t("auth.genericError")} />}
           </FormField>
           <FormField label={t("crm.deal.field.person")} error={errors.personId}>
-            {(p) => <Combobox {...p} aria-label={t("crm.deal.field.person")} options={people} value={personId} onValueChange={setPersonId} />}
+            {(p) => <Combobox {...p} aria-label={t("crm.deal.field.person")} options={person ? [person] : []} value={person?.value ?? null} onValueChange={(_, o) => setPerson(o)} onSearch={searchPeopleAction} loadingText={t("common.loading")} errorText={t("auth.genericError")} />}
           </FormField>
         </div>
         <div className="flex justify-end gap-2">

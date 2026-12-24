@@ -42,12 +42,11 @@ export async function bulkSetPersonOwnerAction(ids: string[], ownerId: string): 
   return runAction(() => bulkSetPersonOwner(ctx, { ids, ownerId }));
 }
 
-/** Companies for the picker; empty when the caller cannot read companies. */
-export async function searchCompaniesAction(q: string): Promise<{ id: string; name: string }[]> {
+/** Company picker search (name or domain); empty when the caller cannot read companies. */
+export async function searchCompaniesAction(q: string): Promise<{ value: string; label: string }[]> {
   const ctx = await getRequestContext();
-  // shortcut: first 100 companies, local filter; switch to Combobox server search
-  const r = await runAction(() => listCompanies(ctx, { q: q || undefined, limit: 100 }));
-  return r.ok ? r.data.items.map((c) => ({ id: c.id, name: c.name })) : [];
+  const r = await runAction(() => listCompanies(ctx, { q: q.trim() || undefined, limit: 20 }));
+  return r.ok ? r.data.items.map((c) => ({ value: c.id, label: c.name })) : [];
 }
 
 /** Next keyset page for the current URL view. */

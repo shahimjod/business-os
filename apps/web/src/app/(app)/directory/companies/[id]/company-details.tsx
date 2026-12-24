@@ -8,7 +8,7 @@ import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { useToast } from "@/components/toaster";
 import { saveCompanyAction } from "./actions";
-import { diffCompany, type CompanyForm } from "./company-form";
+import { diffCompany, hasUnplacedError, type CompanyForm } from "./company-form";
 
 type Props = {
   id: string;
@@ -36,32 +36,40 @@ export function CompanyDetails({ id, initial, ownerId, ownerName, ownerOptions, 
   const router = useRouter();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
+  // What the form was opened with (or last saved): a later server refresh must not make untouched fields look edited.
+  const [base, setBase] = useState(initial);
   const [form, setForm] = useState(initial);
-  const [owner, setOwner] = useState(ownerId);
+  // null = untouched: follows the server value, so a teammate's owner change is not reverted on Save.
+  const [ownerChoice, setOwnerChoice] = useState<string | null>(null);
+  const owner = ownerChoice ?? ownerId;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const set = (k: keyof CompanyForm) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   const cancel = () => {
-    setForm(initial);
-    setOwner(ownerId);
     setErrors({});
     setEditing(false);
   };
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    const changes = diffCompany(base, form);
+    const newOwner = ownerChoice && ownerChoice !== ownerId ? ownerChoice : undefined;
+    if (!Object.keys(changes).length && !newOwner) return setEditing(false);
     start(async () => {
-      const res = await saveCompanyAction(id, diffCompany(initial, form), owner !== ownerId ? owner : undefined);
+      const res = await saveCompanyAction(id, changes, newOwner);
+      if (res.saved) setBase(form);
+      // Also after a partial save, so the page shows the stored fields when the user cancels.
+      if (res.ok || res.saved) router.refresh();
       if (res.ok) {
         toast({ title: t("directory.company.saved") });
         setEditing(false);
         setErrors({});
-        router.refresh();
         return;
       }
       setErrors(res.fieldErrors ?? {});
-      if (res.toast) toast({ title: res.toast, tone: "danger" });
+      const placed = ["name", ...FIELDS, "address", ...(canAssign ? ["ownerId"] : [])];
+      if (res.toast || hasUnplacedError(res.fieldErrors, placed)) toast({ title: res.toast ?? t("errors.invalid"), tone: "danger" });
     });
   }
 
@@ -70,8 +78,9 @@ export function CompanyDetails({ id, initial, ownerId, ownerName, ownerOptions, 
       <h2 className="text-sm font-medium">{t("directory.company.details")}</h2>
       {canEdit && !editing && (
         <Button variant="secondary" size="sm" onClick={() => {
+            setBase(initial);
             setForm(initial);
-            setOwner(ownerId);
+            setOwnerChoice(null);
             setErrors({});
             setEditing(true);
           }}>
@@ -123,7 +132,7 @@ export function CompanyDetails({ id, initial, ownerId, ownerName, ownerOptions, 
           {canAssign ? (
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium">{t("directory.field.owner")}</span>
-              <OwnerSelect options={ownerOptions} value={owner} onChange={(v) => v && setOwner(v)} label={t("directory.field.owner")} />
+              <OwnerSelect options={ownerOptions} value={owner} onChange={(v) => v && setOwnerChoice(v)} label={t("directory.field.owner")} error={errors.ownerId} />
             </div>
           ) : (
             <div className="flex flex-col gap-1">
