@@ -26,6 +26,9 @@ const STEPS = {
   done: { number: 4, title: "directory.import.done" },
 } as const;
 
+export const doneTitle = (failure: string | undefined) =>
+  failure === undefined ? "directory.import.done" : "directory.import.stopped";
+
 export function ImportWizard({ kind, importChunk, backHref }: ImportWizardProps) {
   const [state, setState] = useState(() => initialImportState(kind));
   const dispatch = (action: ImportAction) => setState((s) => importReducer(s, action));
@@ -71,7 +74,8 @@ export function ImportWizard({ kind, importChunk, backHref }: ImportWizardProps)
     [kind],
   );
 
-  const { number, title } = STEPS[state.step];
+  const { number } = STEPS[state.step];
+  const title = state.step === "done" ? doneTitle(state.failure) : STEPS[state.step].title;
   const rowCount = (chunks: ImportRow[][]) => chunks.reduce((sum, c) => sum + c.length, 0);
 
   return (

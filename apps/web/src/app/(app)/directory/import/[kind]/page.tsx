@@ -3,6 +3,8 @@ import { ImportWizard } from "@/components/directory/import/import-wizard";
 import { guardPage } from "@/lib/settings-guard";
 import { importCompaniesChunkAction, importPeopleChunkAction } from "./actions";
 
+export const instant = false;
+
 const KINDS = {
   companies: { permission: "directory.company.create", importChunk: importCompaniesChunkAction },
   people: { permission: "directory.person.create", importChunk: importPeopleChunkAction },

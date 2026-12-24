@@ -101,16 +101,19 @@ describe("import chunk actions", () => {
     expect(await saved()).toEqual(before);
   });
 
+  const tooMany = (row: object) => Array.from({ length: 1001 }, (_, i) => ({ ...row, row: i + 2 }));
+
+  // Separate rows per kind, so the only thing wrong with them is the thing named.
   it.each([
-    ["not an array", "rows"],
-    ["missing", undefined],
-    ["more than 1,000 rows", Array.from({ length: 1001 }, (_, i) => ({ name: "A", firstName: "A", row: i + 2 }))],
-    ["an unknown key", [{ name: "A", firstName: "A", row: 2, ownerId: "someone" }]],
-  ])("returns a failed result and saves nothing when rows are %s", async (_label, rows) => {
+    ["not an array", "rows", "rows"],
+    ["missing", undefined, undefined],
+    ["more than 1,000 rows", tooMany({ name: "A" }), tooMany({ firstName: "A" })],
+    ["an unknown key", [{ name: "A", row: 2, ownerId: "x" }], [{ firstName: "A", row: 2, ownerId: "x" }]],
+  ])("returns a failed result and saves nothing when rows are %s", async (_label, companyRows, personRows) => {
     session.ctx = owner;
     const before = await saved();
-    expect(await importCompaniesRows(rows)).toMatchObject({ ok: false });
-    expect(await importPeopleRows(rows)).toMatchObject({ ok: false });
+    expect(await importCompaniesRows(companyRows)).toMatchObject({ ok: false });
+    expect(await importPeopleRows(personRows)).toMatchObject({ ok: false });
     expect(await saved()).toEqual(before);
   });
 

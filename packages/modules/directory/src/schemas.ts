@@ -7,8 +7,10 @@ import { companyViewQuery, personViewQuery } from "./view-schema";
 const opt = <T extends z.ZodType>(s: T) =>
   z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), s.nullable().optional());
 
-const name = z.string().trim().min(1).max(200);
-const text = (max: number) => z.string().trim().max(max);
+// Postgres rejects NUL (a UTF-16 file has them), and the failed query would log the row's values.
+const noNul = (v: string) => !v.includes("\u0000");
+const name = z.string().trim().min(1).max(200).refine(noNul);
+const text = (max: number) => z.string().trim().max(max).refine(noNul);
 
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
 
@@ -50,7 +52,7 @@ const customFields = z
 const companyFields = {
   name,
   domain: opt(domainSchema),
-  website: opt(z.url({ protocol: /^https?$/ }).max(2048)),
+  website: opt(z.url({ protocol: /^https?$/ }).max(2048).refine(noNul)),
   phone: opt(text(50)),
   industry: opt(text(100)),
   address: opt(addressSchema),

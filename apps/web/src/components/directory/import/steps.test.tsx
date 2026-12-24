@@ -4,7 +4,7 @@ import { MapStep } from "./map-step";
 import { PreviewStep } from "./preview-step";
 import { ImportProgress, ResultStep } from "./result-step";
 import { onlyLatest, UploadStep } from "./upload-step";
-import { ImportWizard } from "./import-wizard";
+import { doneTitle, ImportWizard } from "./import-wizard";
 
 const totals = { created: 3, duplicates: 1, inFileDuplicates: 1, invalid: 1, unlinked: 2 };
 const noop = () => {};
@@ -65,6 +65,16 @@ describe("import steps", () => {
     expect(failed).toContain("Some rows may already be saved. Check the list before you import this file again.");
     expect(failed).toContain("No permission");
     expect(failed).toContain("3 records created");
+  });
+
+  it("a failed import is titled as stopped, not finished", () => {
+    expect(doneTitle(undefined)).toBe("directory.import.done");
+    expect(doneTitle("No permission")).toBe("directory.import.stopped");
+  });
+
+  it("map keeps table roles and shows a label when rows stack", () => {
+    for (const role of ["table", "rowgroup", "row", "columnheader", "rowheader", "cell"]) expect(map).toContain(`role="${role}"`);
+    expect(map).toMatch(/<span aria-hidden="true" class="[^"]*sm:hidden[^"]*">Import as<\/span>/);
   });
 
   it("progress is announced", () => {

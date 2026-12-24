@@ -52,6 +52,14 @@ describe("importReducer", () => {
     expect(state.inFileDuplicateRows).toEqual([4]);
   });
 
+  it("reports a value with a NUL character (a UTF-16 file) as not valid", () => {
+    const state = run(
+      { type: "parsed", outcome: { ok: true, csv: { headers: ["First name"], rows: [["A\u0000nn"]] } } },
+      { type: "toPreview" },
+    );
+    expect(state).toMatchObject({ step: "preview", valid: [], issues: [{ row: 2, field: "firstName", code: "invalid" }] });
+  });
+
   it("start chunks 2500 valid rows into 3 chunks", () => {
     const state = run(many(2500), { type: "toPreview" }, { type: "start" });
     if (state.step !== "importing") throw new Error(state.step);

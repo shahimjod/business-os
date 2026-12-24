@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { domainSchema, emailSchema } from "../src/schemas";
+import { createCompanyInput, createPersonInput, domainSchema, emailSchema } from "../src/schemas";
 
 const out = (s: { safeParse: (v: unknown) => { success: boolean; data?: unknown } }, v: string) => {
   const r = s.safeParse(v);
@@ -33,4 +33,20 @@ describe("domainSchema input limit", () => {
   it("strips a path that contains a newline in one pass", () => {
     expect(out(domainSchema, "acme.com/a\nb")).toBe("acme.com");
   });
+});
+
+// Postgres rejects NUL, and the failed query would put customer data in the server log.
+describe("NUL characters", () => {
+  const nul = "A\u0000cme";
+  it.each([
+    ["company name", createCompanyInput, { name: nul }],
+    ["industry", createCompanyInput, { name: "A", industry: nul }],
+    ["phone", createCompanyInput, { name: "A", phone: nul }],
+    ["city", createCompanyInput, { name: "A", address: { city: nul } }],
+    ["website", createCompanyInput, { name: "A", website: `https://acme.com/${nul}` }],
+    ["first name", createPersonInput, { firstName: nul }],
+    ["last name", createPersonInput, { firstName: "A", lastName: nul }],
+    ["job title", createPersonInput, { firstName: "A", jobTitle: nul }],
+    ["email", createPersonInput, { firstName: "A", email: `${nul}@x.com` }],
+  ])("are refused in %s", (_field, schema, input) => expect(schema.safeParse(input).success).toBe(false));
 });
