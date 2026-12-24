@@ -179,13 +179,13 @@ test("an unfinished date is refused, not saved as empty", async ({ page }) => {
   await expect(shown(page, "Kickoff")).toHaveText("19 Jan 2027, 09:30");
   const before = await storedCompany(u.email);
 
-  // month, day, year, hour, minute, AM/PM
+  // Parts: month and day in the order of the locale, year, hour, minute, AM/PM.
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Kickoff").focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Delete");
   await page.getByLabel("Renewal").focus();
-  await page.keyboard.type("0231"); // 31 February
+  await page.keyboard.press("Delete"); // the day or the month, by locale
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator("form").getByText("Check this value.")).toHaveCount(2);
   expect(await storedCompany(u.email)).toEqual(before);
@@ -224,12 +224,13 @@ test("a field archived while a form is open does not block saving", async ({ pag
   await archive(false);
   await page.getByRole("link", { name }).click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByLabel("Industry").fill("Retail");
+  const industry = page.locator("form").getByLabel("Industry"); // the hidden list page behind has an Industry filter
+  await industry.fill("Retail");
   await page.getByLabel("VIP").check();
   await archive(true);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByLabel("VIP")).toHaveCount(0);
-  await expect(page.getByLabel("Industry")).toHaveValue("Retail");
+  await expect(industry).toHaveValue("Retail");
   await saveDetails(page, "Company saved");
   await expect(page.locator("dl").getByText("Retail")).toBeVisible();
 });
