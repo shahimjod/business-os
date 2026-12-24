@@ -1,7 +1,7 @@
 import { asc, count, eq, sql } from "drizzle-orm";
 import { fieldDefinitions } from "@orbit/db";
 import { z } from "zod";
-import { noNul } from "../contact/input";
+import { idInput, noNul } from "../contact/input";
 import type { RequestContext } from "../kernel/context";
 import { ConflictError, NotFoundError, ValidationError } from "../kernel/errors";
 import { defineMutation, defineQuery } from "../kernel/mutation";
@@ -56,7 +56,6 @@ const updateInput = z.strictObject({
   options: optionsInput.optional(),
   position: z.number().int().min(0).max(10_000).optional(),
 });
-const idInput = z.object({ id: z.uuid() });
 const reorderInput = z.object({ objectType, ids: z.array(z.uuid()).max(MAX_ACTIVE) });
 
 export type CreateFieldDefinitionInput = z.input<typeof createInput>;

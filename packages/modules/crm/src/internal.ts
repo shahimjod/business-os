@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { activities, deals, memberships, pipelines, pipelineStages, tenants, user } from "@orbit/db";
-import { ForbiddenError, ValidationError, writeAudit, type AppTx, type RequestContext, type Scope } from "@orbit/core";
+import { actorFor, ForbiddenError, invalid, ValidationError, writeAudit, type AppTx, type RequestContext, type Scope } from "@orbit/core";
 import { visible as directoryVisible } from "@orbit/module-directory/service";
 export const DEFAULT_PIPELINE = {
   name: "Sales",
@@ -14,13 +14,8 @@ export const DEFAULT_PIPELINE = {
   ],
 } as const;
 
-export const invalid = (path: string, message: string): ValidationError =>
-  new ValidationError([{ code: "custom", path: [path], message, input: undefined }]);
-
-export function actor(ctx: RequestContext): string {
-  if (!ctx.userId) throw new ForbiddenError("crm: a signed-in user is required");
-  return ctx.userId;
-}
+export { invalid };
+export const actor = actorFor("crm");
 
 /**
  * Idempotent: seeds the default pipeline + stages only for a tenant with no pipeline rows at all (archived included).

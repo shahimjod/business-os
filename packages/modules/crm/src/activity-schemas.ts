@@ -1,5 +1,5 @@
+import { idInput, noNul } from "@orbit/core/contact";
 import { z } from "zod";
-import { noNul } from "./view-schema";
 
 export const SUBJECT_TYPES = ["company", "person", "deal"] as const;
 export type SubjectType = (typeof SUBJECT_TYPES)[number];
@@ -28,7 +28,7 @@ export const updateTaskInput = z.object({
   ownerId: ownerId.optional(),
 });
 export const setTaskDoneInput = z.object({ id: z.uuid(), done: z.boolean() });
-export const idInput = z.object({ id: z.uuid() });
+export { idInput };
 export const listTasksInput = z.object({
   owner,
   status: z.enum(["open", "done", "any"]).default("open"),

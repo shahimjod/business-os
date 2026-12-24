@@ -5,7 +5,7 @@
   normalizePhone,
 } from "./normalize";
 
-export { noNul } from "./input";
+export { noNul, opt, idInput } from "./input";
 
 export { COUNTRIES, isCountryCode } from "./countries";
 

@@ -1,6 +1,7 @@
 import { and, asc, count, eq, or, sql, type SQL } from "drizzle-orm";
 import { savedViews } from "@orbit/db";
 import { can, ConflictError, defineMutation, defineQuery, ForbiddenError, NotFoundError, type RequestContext } from "@orbit/core";
+import { idInput, noNul } from "@orbit/core/contact";
 import { z } from "zod";
 import { companyViewQuery, personViewQuery, type CompanyViewQuery, type PersonViewQuery } from "./view-schema";
 
@@ -12,8 +13,7 @@ const SHARE = "views.view.share";
 const READ: Record<ViewModule, string> = { "directory.company": "directory.company.read", "directory.person": "directory.person.read" };
 const SCHEMA = { "directory.company": companyViewQuery, "directory.person": personViewQuery } as const;
 
-const name = z.string().trim().min(1).max(80).refine((s) => !s.includes("\u0000"));
-const idInput = z.object({ id: z.uuid() });
+const name = z.string().trim().min(1).max(80).refine(noNul);
 const moduleInput = z.object({ module: z.enum(["directory.company", "directory.person"]) });
 
 const me = (ctx: RequestContext): string => {

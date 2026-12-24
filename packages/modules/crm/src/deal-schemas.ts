@@ -1,5 +1,6 @@
+import { noNul, opt } from "@orbit/core/contact";
 import { z } from "zod";
-import { dealViewQuery, noNul } from "./view-schema";
+import { dealViewQuery } from "./view-schema";
 
 export const AMOUNT_MAX = 999_999_999_999_999n; // 10^15 - 1, matches deals_amount_chk
 
@@ -10,9 +11,6 @@ export const amountSchema = z
   .refine((v) => v >= 0n && v <= AMOUNT_MAX, "amount must be between 0 and 999999999999999");
 
 export const currencySchema = z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, "ISO 4217 currency code");
-
-/** Optional nullable field: blank strings become null, undefined means "leave unchanged" on update. */
-const opt = <T extends z.ZodType>(s: T) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), s.nullable().optional());
 
 const name = z.string().trim().min(1).max(200).refine(noNul);
 const links = {
