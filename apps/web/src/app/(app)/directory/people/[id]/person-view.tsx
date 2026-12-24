@@ -8,6 +8,7 @@ import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { useToast } from "@/components/toaster";
 import { archivePersonAction, restorePersonAction, savePersonAction } from "./actions";
+import { hasUnplacedError } from "../../companies/[id]/company-form";
 import { searchCompaniesAction } from "../actions";
 import { diffPerson, type PersonFields } from "./person-form";
 
@@ -134,7 +135,8 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
       }
       setErrors(res.fieldErrors ?? {});
       router.refresh(); // any failed save may follow a partly saved update (e.g. owner step): show the saved state
-      if (res.toast) toast({ title: res.toast, tone: "danger" });
+      const placed = [...Object.keys(next), ...(owners.length > 0 ? ["ownerId"] : [])];
+      if (res.toast || hasUnplacedError(res.fieldErrors, placed)) toast({ title: res.toast ?? t("errors.invalid"), tone: "danger" });
     });
   }
 
@@ -171,7 +173,7 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
         )}
       </FormField>
       {owners.length > 0 && (
-        <OwnerSelect options={owners} value={ownerId} onChange={setOwnerChoice} label={t("directory.field.owner")} />
+        <OwnerSelect options={owners} value={ownerId} onChange={setOwnerChoice} label={t("directory.field.owner")} error={errors.ownerId} />
       )}
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button type="button" variant="ghost" onClick={onDone}>

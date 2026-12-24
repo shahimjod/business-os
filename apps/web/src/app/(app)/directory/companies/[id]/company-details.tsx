@@ -8,7 +8,7 @@ import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { useToast } from "@/components/toaster";
 import { saveCompanyAction } from "./actions";
-import { diffCompany, type CompanyForm } from "./company-form";
+import { diffCompany, hasUnplacedError, type CompanyForm } from "./company-form";
 
 type Props = {
   id: string;
@@ -61,7 +61,8 @@ export function CompanyDetails({ id, initial, ownerId, ownerName, ownerOptions, 
         return;
       }
       setErrors(res.fieldErrors ?? {});
-      if (res.toast) toast({ title: res.toast, tone: "danger" });
+      const placed = ["name", ...FIELDS, "address", ...(canAssign ? ["ownerId"] : [])];
+      if (res.toast || hasUnplacedError(res.fieldErrors, placed)) toast({ title: res.toast ?? t("errors.invalid"), tone: "danger" });
     });
   }
 
@@ -123,7 +124,7 @@ export function CompanyDetails({ id, initial, ownerId, ownerName, ownerOptions, 
           {canAssign ? (
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium">{t("directory.field.owner")}</span>
-              <OwnerSelect options={ownerOptions} value={owner} onChange={(v) => v && setOwner(v)} label={t("directory.field.owner")} />
+              <OwnerSelect options={ownerOptions} value={owner} onChange={(v) => v && setOwner(v)} label={t("directory.field.owner")} error={errors.ownerId} />
             </div>
           ) : (
             <div className="flex flex-col gap-1">
