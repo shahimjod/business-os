@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { memberships, membershipRoles, rolePermissions, session, teamMembers } from "@orbit/db";
 import { withoutTenant, withTenant, type RequestContext, type Scope } from "@orbit/core";
-import { auth } from "./auth";
+import { auth, TRUSTED_IP_HEADER } from "./auth";
 
 const peers = alias(teamMembers, "peers");
 
@@ -57,7 +57,7 @@ export const getRequestContext = cache(async (): Promise<RequestContext> => {
     grants,
     teamUserIds,
     via: "ui",
-    ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? undefined,
+    ip: h.get(TRUSTED_IP_HEADER)?.split(",")[0]?.trim() || undefined,
     userAgent: h.get("user-agent") ?? undefined,
   };
 });
