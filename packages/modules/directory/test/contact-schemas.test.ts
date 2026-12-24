@@ -23,3 +23,14 @@ describe("domainSchema / emailSchema pinned outputs", () => {
     ["a..b@x.com", "INVALID"], // core normalizeEmail accepts this: blocks swap
   ])("email %j -> %j", (i, o) => expect(out(emailSchema, i)).toBe(o));
 });
+
+// The path-stripping regex is quadratic on long input with newlines, and runs before any permission check.
+describe("domainSchema input limit", () => {
+  it("refuses input over 2048 characters before the transform", () => {
+    const r = domainSchema.safeParse(`acme.com/${"x".repeat(2048)}`);
+    expect(r.error?.issues.map((i) => i.code)).toEqual(["too_big"]);
+  });
+  it("strips a path that contains a newline in one pass", () => {
+    expect(out(domainSchema, "acme.com/a\nb")).toBe("acme.com");
+  });
+});

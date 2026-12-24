@@ -17,7 +17,9 @@ export const domainSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .transform((s) => s.replace(/^[a-z][a-z0-9+.-]*:\/\//, "").replace(/[/?#].*$/, "").replace(/:\d+$/, "").replace(/^www\./, ""))
+  // Before the transform: the input is untrusted and reaches it before any permission check.
+  .max(2048)
+  .transform((s) => s.replace(/^[a-z][a-z0-9+.-]*:\/\//, "").replace(/[/?#].*$/s, "").replace(/:\d+$/, "").replace(/^www\./, ""))
   .pipe(z.string().regex(/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/, "invalid domain"));
 
 export const countrySchema = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, "ISO 3166-1 alpha-2 country code");
