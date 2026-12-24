@@ -1,4 +1,4 @@
-import { noNul, opt } from "@orbit/core/contact";
+import { hasRealYear, noNul, opt } from "@orbit/core/contact";
 import { z } from "zod";
 import { dealViewQuery } from "./view-schema";
 
@@ -16,7 +16,7 @@ const name = z.string().trim().min(1).max(200).refine(noNul);
 const links = {
   companyId: opt(z.uuid()),
   personId: opt(z.uuid()),
-  expectedCloseDate: opt(z.iso.date()),
+  expectedCloseDate: opt(z.iso.date().refine(hasRealYear)),
 };
 
 export const createDealInput = z.object({

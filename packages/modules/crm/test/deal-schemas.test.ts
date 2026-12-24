@@ -35,3 +35,8 @@ describe("NUL characters", () => {
     expect(closeDealInput.safeParse({ id, expectedStageId: id, lostReason: "a\u0000b" }).success).toBe(false);
   });
 });
+
+it("refuses a close date in year 0, which Postgres cannot store", () => {
+  expect(createDealInput.safeParse({ name: "a", expectedCloseDate: "0000-01-01" }).success).toBe(false);
+  expect(createDealInput.safeParse({ name: "a", expectedCloseDate: "2027-01-20" }).success).toBe(true);
+});

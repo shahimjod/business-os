@@ -4,6 +4,7 @@ import { can as scopeOf, ForbiddenError, NotFoundError, ValidationError } from "
 import { t, type MessageKey } from "@orbit/core/i18n";
 import { getDeal, getRecordActivities } from "@orbit/module-crm/service";
 import { getDealTimeline } from "@orbit/module-crm/timeline";
+import { getCompany, getPerson } from "@orbit/module-directory/service";
 import { Avatar, AvatarFallback, Badge, focusRing } from "@orbit/ui";
 import { formatAmount } from "@/components/crm/money";
 import { RecordNotes } from "@/components/crm/record-notes";
@@ -41,6 +42,11 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
       if (e instanceof NotFoundError) return null;
       throw e;
     }),
+  ]);
+  // A linked record keeps its name on the deal after it is archived, so it needs the mark here. Ids are null when unreadable.
+  const [companyArchived, personArchived] = await Promise.all([
+    deal.companyId ? getCompany(ctx, { id: deal.companyId }).then((c) => !!c.archivedAt) : false,
+    deal.personId ? getPerson(ctx, { id: deal.personId }).then((p) => !!p.archivedAt) : false,
   ]);
   const archived = !!deal.archivedAt;
   const taskScope = scopeOf(ctx.grants, "crm.task.create");
@@ -80,22 +86,30 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
           id: "overview",
           label: t("crm.deal.overview"),
           content: (
-            <DealDetails
-              deal={{
-                id,
-                name: deal.name,
-                amount: deal.amount,
-                currency: deal.currency,
-                expectedCloseDate: deal.expectedCloseDate,
-                stageId: deal.stageId,
-                company: { id: deal.companyId, name: deal.companyName },
-                person: { id: deal.personId, name: deal.personName },
-              }}
-              stages={stages}
-              ownerName={ownerName}
-              currencies={withDealCurrency(currencies.codes, deal.currency)}
-              canEdit={deal.canChange && !archived}
-            />
+            <>
+              <DealDetails
+                deal={{
+                  id,
+                  name: deal.name,
+                  amount: deal.amount,
+                  currency: deal.currency,
+                  expectedCloseDate: deal.expectedCloseDate,
+                  stageId: deal.stageId,
+                  company: { id: deal.companyId, name: deal.companyName },
+                  person: { id: deal.personId, name: deal.personName },
+                }}
+                stages={stages}
+                ownerName={ownerName}
+                currencies={withDealCurrency(currencies.codes, deal.currency)}
+                canEdit={deal.canChange && !archived}
+              />
+              {deal.status === "lost" && deal.lostReason && (
+                <dl className="border-t border-border px-4 py-3 text-sm">
+                  <dt className="text-text-muted">{t("crm.deal.field.lostReason")}</dt>
+                  <dd className="whitespace-pre-wrap break-words">{deal.lostReason}</dd>
+                </dl>
+              )}
+            </>
           ),
         },
         {
@@ -115,6 +129,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
                     ) : (
                       "—"
                     )}
+                    {companyArchived && <Badge className="ml-2">{t("directory.archived")}</Badge>}
                   </dd>
                 </div>
                 <div>
@@ -127,6 +142,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
                     ) : (
                       "—"
                     )}
+                    {personArchived && <Badge className="ml-2">{t("directory.archived")}</Badge>}
                   </dd>
                 </div>
               </dl>

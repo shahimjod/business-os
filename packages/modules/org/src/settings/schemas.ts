@@ -1,6 +1,7 @@
+import { noNul } from "@orbit/core/contact";
 import { z } from "zod";
 // Not imported from ../schemas: that file re-exports this one (circular).
-const orgNameSchema = z.string().trim().min(1).max(100);
+const orgNameSchema = z.string().trim().min(1).max(100).refine(noNul);
 
 const zones = new Set<string>(Intl.supportedValuesOf("timeZone"));
 const timeZone = z.string().refine((z) => z === "UTC" || zones.has(z), "unknown time zone");
@@ -18,13 +19,13 @@ export const setCurrencyEnabledInput = z.object({ code: currencyCode, enabled: z
 
 export const listTaxRatesInput = z.object({ includeArchived: z.boolean().optional() });
 
-const taxName = z.string().trim().min(1).max(100);
+const taxName = z.string().trim().min(1).max(100).refine(noNul);
 const taxFields = {
   name: taxName,
   rateBps: z.number().int().min(0).max(100000),
   inclusive: z.boolean(),
   compound: z.boolean(),
-  regionTag: z.string().trim().min(1).max(50).nullable().optional(),
+  regionTag: z.string().trim().min(1).max(50).refine(noNul).nullable().optional(),
   reverseCharge: z.boolean(),
 };
 // Compound inclusive taxes are unsupported by the tax engine (Task 4).

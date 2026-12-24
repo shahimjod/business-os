@@ -1,8 +1,16 @@
 import { fileURLToPath } from "node:url";
-import { appDb, type Db } from "@orbit/db";
-import type { Grant, RequestContext } from "@orbit/core";
+import { appDb, roles, taxRates, type Db } from "@orbit/db";
+import { withTenant, type Grant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
-import { createOrganization } from "@orbit/module-org/service";
+import {
+  archiveTaxRate,
+  createOrganization,
+  createTaxRate,
+  inviteMember,
+  revokeInvitation,
+  updateOrganization,
+} from "@orbit/module-org/service";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getHomeData } from "./home";
 
@@ -40,5 +48,37 @@ describe("getHomeData", () => {
     expect(data.activity).toBeNull();
     expect(data.done).toEqual({ profile: false, invite: false, taxRate: false });
     expect(data.org.name).toMatch(/^Org home-/);
+  });
+
+  it("ticks each step after its action, keeps it after revoke and archive, and ignores other tenants", async () => {
+    const ctx = await orgCtx([
+      { permission: "org.settings.update", scope: "all" },
+      { permission: "org.member.invite", scope: "all" },
+      { permission: "org.tax.manage", scope: "all" },
+    ]);
+    const other = await orgCtx([]);
+    // Home needs none of the permissions above.
+    const done = async (c: RequestContext) => (await getHomeData({ ...c, grants: [] })).done;
+
+    await updateOrganization(ctx, { name: "Renamed" });
+    expect(await done(ctx)).toEqual({ profile: true, invite: false, taxRate: false });
+
+    const [role] = await withTenant(ctx.tenantId, (tx) => tx.select({ id: roles.id }).from(roles).where(eq(roles.key, "member")));
+    const { invitationId } = await inviteMember(ctx, { email: `invitee-${ctx.userId}@x.com`, roleId: role!.id });
+    expect(await done(ctx)).toEqual({ profile: true, invite: true, taxRate: false });
+
+    const rate = await createTaxRate(ctx, { name: "VAT", rateBps: 500, inclusive: false, compound: false, reverseCharge: false });
+    expect(await done(ctx)).toEqual({ profile: true, invite: true, taxRate: true });
+
+    await revokeInvitation(ctx, { invitationId });
+    await archiveTaxRate(ctx, { id: rate.id });
+    expect(await done(ctx)).toEqual({ profile: true, invite: true, taxRate: true });
+    expect(await done(other)).toEqual({ profile: false, invite: false, taxRate: false });
+  });
+
+  it("reads the tax rate step from the table, not from the audit log", async () => {
+    const ctx = await orgCtx([]);
+    await withTenant(ctx.tenantId, (tx) => tx.insert(taxRates).values({ tenantId: ctx.tenantId, name: "Scripted", rateBps: 1 }));
+    expect((await getHomeData(ctx)).done.taxRate).toBe(true);
   });
 });
