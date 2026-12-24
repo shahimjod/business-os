@@ -1,13 +1,16 @@
 "use client";
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
-import { Button, Combobox, FormField, Input, focusRing } from "@orbit/ui";
+import { Button, Combobox, type ComboboxOption, FormField, Input, focusRing } from "@orbit/ui";
 import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { useToast } from "@/components/toaster";
-import { archivePersonAction, restorePersonAction, savePersonAction, searchCompaniesAction } from "./actions";
+import { archivePersonAction, restorePersonAction, savePersonAction } from "./actions";
+import { hasUnplacedError } from "../../companies/[id]/company-form";
+import { searchCompaniesAction } from "../actions";
+import { diffPerson, type PersonFields } from "./person-form";
 
 export type PersonData = {
   id: string;
@@ -94,42 +97,36 @@ export function PersonDetails({ person, ownerName, owners, canEdit }: { person: 
 function PersonForm({ person, owners, onDone }: { person: PersonData; owners: MemberOption[]; onDone: () => void }) {
   const router = useRouter();
   const toast = useToast();
-  const [v, setV] = useState({
+  // What the form was opened with (or last saved): a later server refresh must not make untouched fields look edited.
+  const [base, setBase] = useState<PersonFields>(() => ({
     firstName: person.firstName,
     lastName: person.lastName ?? "",
     email: person.email ?? "",
     phone: person.phone ?? "",
     jobTitle: person.jobTitle ?? "",
-  });
-  const [companyId, setCompanyId] = useState(person.companyId);
+    companyId: person.companyId,
+  }));
+  const [v, setV] = useState(base);
+  const [company, setCompany] = useState<ComboboxOption | null>(
+    person.companyId ? { value: person.companyId, label: person.companyName ?? person.companyId } : null,
+  );
   // null = untouched: follows the server value, so a refresh after a teammate's owner change is not reverted on Save.
   const [ownerChoice, setOwnerChoice] = useState<string | null>(null);
   const ownerId = ownerChoice ?? person.ownerId;
-  // The picker lists the first 20 companies plus the current one; shortcut: no server search while typing, upgrade when Combobox exposes onSearch.
-  const [companies, setCompanies] = useState<{ value: string; label: string }[]>(
-    person.companyId ? [{ value: person.companyId, label: person.companyName ?? person.companyId }] : [],
-  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
 
-  useEffect(() => {
-    void searchCompaniesAction("").then((r) => {
-      if (!r.ok) return;
-      setCompanies((cur) => [...cur, ...r.data.filter((c) => !cur.some((x) => x.value === c.id)).map((c) => ({ value: c.id, label: c.name }))]);
-    });
-  }, []);
-
-  const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
+  const set = (k: Exclude<keyof PersonFields, "companyId">) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    const next = { ...v, companyId: company?.value ?? null };
+    const changes = diffPerson(base, next);
+    const owner = ownerChoice && ownerChoice !== person.ownerId ? ownerId : undefined;
+    if (!Object.keys(changes).length && !owner) return onDone();
     start(async () => {
-      const res = await savePersonAction({
-        id: person.id,
-        ...v,
-        companyId,
-        ...(ownerChoice && ownerChoice !== person.ownerId ? { ownerId } : {}),
-      });
+      const res = await savePersonAction(person.id, changes, owner);
+      if (res.saved) setBase(next);
       if (res.ok) {
         toast({ title: t("directory.person.saved") });
         onDone();
@@ -138,7 +135,8 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
       }
       setErrors(res.fieldErrors ?? {});
       router.refresh(); // any failed save may follow a partly saved update (e.g. owner step): show the saved state
-      if (res.toast) toast({ title: res.toast, tone: "danger" });
+      const placed = [...Object.keys(next), ...(owners.length > 0 ? ["ownerId"] : [])];
+      if (res.toast || hasUnplacedError(res.fieldErrors, placed)) toast({ title: res.toast ?? t("errors.invalid"), tone: "danger" });
     });
   }
 
@@ -164,9 +162,12 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
           <Combobox
             {...p}
             aria-label={t("directory.field.company")}
-            options={companies}
-            value={companyId}
-            onValueChange={setCompanyId}
+            options={company ? [company] : []}
+            value={company?.value ?? null}
+            onValueChange={(_, o) => setCompany(o)}
+            onSearch={searchCompaniesAction}
+            loadingText={t("common.loading")}
+            errorText={t("auth.genericError")}
             placeholder={t("directory.person.companyPlaceholder")}
             searchPlaceholder={t("directory.person.companySearch")}
             emptyText={t("directory.person.companyEmpty")}
@@ -174,7 +175,7 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
         )}
       </FormField>
       {owners.length > 0 && (
-        <OwnerSelect options={owners} value={ownerId} onChange={setOwnerChoice} label={t("directory.field.owner")} />
+        <OwnerSelect options={owners} value={ownerId} onChange={setOwnerChoice} label={t("directory.field.owner")} error={errors.ownerId} />
       )}
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button type="button" variant="ghost" onClick={onDone}>

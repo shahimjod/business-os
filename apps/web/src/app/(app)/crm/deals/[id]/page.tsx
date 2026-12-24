@@ -12,7 +12,7 @@ import { memberNameMap } from "@/components/directory/members";
 import { RecordActivity } from "@/components/module/record-activity";
 import { ModuleRecordPage } from "@/components/module/record-page";
 import { loadMemberOptions } from "@/lib/directory";
-import { initials } from "@/lib/home";
+import { initials } from "@orbit/core/contact";
 import { guardPage } from "@/lib/settings-guard";
 import { loadCurrencies } from "../load";
 import { DealActions } from "./deal-actions";

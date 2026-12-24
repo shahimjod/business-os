@@ -33,12 +33,11 @@ export async function createDealAction(f: NewDealInput): Promise<ActionResult<{ 
   return r.ok ? { ok: true, data: { id: r.data.id } } : r;
 }
 
-/** People for the picker; empty when the caller cannot read people. */
-export async function searchPeopleAction(q: string): Promise<{ id: string; name: string }[]> {
+/** Person picker search (name or email); empty when the caller cannot read people. */
+export async function searchPeopleAction(q: string): Promise<{ value: string; label: string }[]> {
   const ctx = await getRequestContext();
-  // shortcut: first 100 people, local filter; switch to Combobox server search
-  const r = await runAction(() => listPeople(ctx, { q: q || undefined, limit: 100 }));
-  return r.ok ? r.data.items.map((p) => ({ id: p.id, name: [p.firstName, p.lastName].filter(Boolean).join(" ") })) : [];
+  const r = await runAction(() => listPeople(ctx, { q: q.trim() || undefined, limit: 20 }));
+  return r.ok ? r.data.items.map((p) => ({ value: p.id, label: [p.firstName, p.lastName].filter(Boolean).join(" ") })) : [];
 }
 
 /** Next keyset page for the current URL view. */

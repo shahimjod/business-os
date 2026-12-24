@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { describeAction, describeHomeActivity, fieldLabel, initials, RecordActivity, type ActivityEntity, type ActivityItem } from "./record-activity";
+import { describeAction, describeHomeActivity, fieldLabel, RecordActivity, type ActivityEntity, type ActivityItem } from "./record-activity";
 
 const now = new Date("2026-12-23T12:00:00Z");
 const render = (items: ActivityItem[], entity: ActivityEntity = "company") => renderToStaticMarkup(createElement(RecordActivity, { items, entity, now }));
@@ -122,12 +122,6 @@ it("every audited deal field maps to a label that is not 'Unknown field'", () =>
   }
 });
 
-it("builds up to two initials for the avatar", () => {
-  expect(initials("Ada Lovelace")).toBe("AL");
-  expect(initials("ada")).toBe("A");
-  expect(initials("Mary Jane Watson")).toBe("MJ");
-  expect(initials("   ")).toBe("?");
-});
 it("create rows list no changed fields; update rows still do", () => {
   const row = (action: string): ActivityItem => ({ id: "x", action, actorName: "Ada", createdAt: new Date("2026-12-23T11:00:00Z"), changedFields: ["name", "domain"] });
   for (const [entity, created, updated] of [["company", "company.created", "company.updated"], ["person", "person.created", "person.updated"], ["deal", "deal.created", "deal.updated"]] as const) {

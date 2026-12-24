@@ -44,15 +44,17 @@ test("deals: create, move by drag and by keyboard, won, a11y", async ({ page }) 
   const trigger = page.getByRole("button", { name: "Move to… Acme renewal", exact: true });
   await trigger.focus();
   await page.keyboard.press("Enter");
-  const won = page.getByRole("menuitem", { name: "Won", exact: true });
-  await expect(won).toBeVisible();
-  for (let i = 0; i < STAGES.length; i++) {
-    if (await won.evaluate((el) => el === document.activeElement)) break;
+  // Radix moves focus in a setTimeout: wait for each item, or a fast second press skips past Won.
+  // The menu leaves out the current stage, Qualified.
+  for (const s of ["Lead", "Proposal", "Negotiation"]) {
+    await expect(page.getByRole("menuitem", { name: s, exact: true })).toBeFocused();
     await page.keyboard.press("ArrowDown");
   }
-  await expect(won).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: "Won", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(column("Won").getByRole("article").filter({ hasText: "Acme renewal" })).toBeVisible();
+  // The card moves before the save finishes; the announcement comes after it, so the reload cannot cancel the save.
+  await expect(page.getByText("Acme renewal moved to Won", { exact: true })).toBeAttached();
   await page.reload();
   await expect(column("Won").getByRole("article").filter({ hasText: "Acme renewal" })).toBeVisible();
 

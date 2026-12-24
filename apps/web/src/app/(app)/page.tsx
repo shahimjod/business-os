@@ -9,7 +9,8 @@ import { describeHomeActivity } from "@/components/module/record-activity";
 import { getDealFigures } from "@orbit/module-crm/figures";
 import { getDirectoryFigures } from "@orbit/module-directory/figures";
 import { getMemberFigures } from "@orbit/module-org/member-figures";
-import { CHECKLIST, formatDelta, getHomeData, initials } from "@/lib/home";
+import { initials } from "@orbit/core/contact";
+import { CHECKLIST, formatDelta, getHomeData } from "@/lib/home";
 import { getRequestContext } from "@/lib/request-context";
 import { trialDaysLeft } from "@/lib/trial";
 
