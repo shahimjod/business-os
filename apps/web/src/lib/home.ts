@@ -44,6 +44,7 @@ export function getHomeData(ctx: RequestContext): Promise<HomeData> {
           .limit(20);
     // Invitations and tax rates are never deleted (revoked or archived), so any row means the step is done.
     // The profile has no table of its own: read only the audit rows about the organization itself.
+    // shortcut: also filters through exports and organization switches, add a partial index if Home gets slow.
     const profile = await tx
       .select({ id: auditLog.id })
       .from(auditLog)
