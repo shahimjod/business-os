@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./helpers/a11y";
 import { signUpAndLogIn } from "./helpers/auth";
@@ -52,6 +53,22 @@ test("import companies: map, preview, import, list, a11y", async ({ page }) => {
   const table = page.getByRole("table", { name: "Companies" });
   await expect(table.getByRole("link", { name: "Acme" })).toBeVisible();
   await expect(table.getByRole("link", { name: "=Evil" })).toBeVisible();
+});
+
+test("export companies guards formulas", async ({ page }) => {
+  await signUpAndLogIn(page, "ExportCompanies");
+  await page.goto("/directory/companies");
+  await addCompany(page, "=Evil", "evil.example.com");
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Export" }).click(),
+  ]);
+  const content = await readFile(await download.path(), "utf8");
+  expect(content.startsWith("\uFEFF")).toBe(true);
+  const [header, ...rows] = content.slice(1).split(/\r?\n/);
+  expect(header).toMatch(/^Name,Domain,/);
+  expect(rows.filter((row) => row.startsWith(`"'=Evil",`))).toHaveLength(1); // an escaped cell is also quoted
 });
 
 test("import people links company by domain", async ({ page }) => {
