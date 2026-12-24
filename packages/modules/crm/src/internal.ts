@@ -55,15 +55,24 @@ export const visibleActivities = (ctx: RequestContext, scope: Scope): SQL | unde
 export const dealReadFilter = (ctx: RequestContext, scope: Scope, owner: "any" | "me" | "team"): SQL | undefined =>
   and(visibleDeals(ctx, scope), owner === "any" ? undefined : visibleDeals(ctx, owner === "me" ? "own" : "team"), isNull(deals.archivedAt));
 
-/** owner_id references user(id) only: the owner must be an active member of this tenant (RLS-scoped memberships). */
-export async function assertActiveMember(tx: AppTx, ownerId: string): Promise<void> {
+/**
+ * Locks the membership and says whether it is active. Take it before any record lock: removeMember locks memberships first.
+ * It waits for a concurrent removeMember of this user (which locks the membership for update).
+ */
+export async function lockActiveMember(tx: AppTx, ownerId: string): Promise<boolean> {
   const [m] = await tx
     .select({ id: memberships.id })
     .from(memberships)
     .where(and(eq(memberships.userId, ownerId), eq(memberships.status, "active")))
-    // shortcut: changing a record owned by A to owner C while removeMember(A to C) runs can deadlock (40P01; one aborts, no damage), retry on 40P01 if it shows up in logs.
-    .for("share"); // waits for a concurrent removeMember of this user (it locks the membership for update)
-  if (!m) throw invalid("ownerId", "not an active member of this organization");
+    .for("share");
+  return !!m;
+}
+
+export const notActiveMember = (): ValidationError => invalid("ownerId", "not an active member of this organization");
+
+/** owner_id references user(id) only: the owner must be an active member of this tenant (RLS-scoped memberships). */
+export async function assertActiveMember(tx: AppTx, ownerId: string): Promise<void> {
+  if (!(await lockActiveMember(tx, ownerId))) throw notActiveMember();
 }
 
 /** Why `scope` of `permission` may not hand records to ownerId, or null when it may (directory ownerRuleViolation). */

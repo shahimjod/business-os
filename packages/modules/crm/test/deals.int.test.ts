@@ -217,6 +217,31 @@ describe("fix round 1", () => {
     await updateDeal(m1, { id: d.id, currency: "JPY" });
     expect(await rows(owner.tenantId, "select action from audit_log where entity_id = $1", [d.id])).toHaveLength(2);
   });
+  it("changing the owner locks the new owner's membership before the deal, so it cannot deadlock with removeMember", async () => {
+    const d = await createDeal(m1, { name: "Lock order" });
+    // The blocker takes removeMember's locks in removeMember's order: the membership first, the record second.
+    const blocker = await env.owner.connect();
+    try {
+      await blocker.query("begin");
+      await blocker.query("select set_config('app.tenant_id', $1, true)", [owner.tenantId]);
+      await blocker.query("select id from memberships where user_id = 'crm-d-m2' for update");
+      const pid = (await blocker.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
+      const set = updateDeal(owner, { id: d.id, ownerId: "crm-d-m2" }).then(
+        (r) => r.ownerId,
+        (e: unknown) => e,
+      );
+      await expect
+        .poll(async () => (await env.owner.query("select 1 from pg_stat_activity where $1 = any(pg_blocking_pids(pid))", [pid])).rowCount)
+        .toBe(1);
+      // Deadlocks here if updateDeal already holds the deal.
+      await blocker.query("update deals set updated_at = now() where id = $1", [d.id]);
+      await blocker.query("commit");
+      expect(await set).toBe("crm-d-m2");
+    } finally {
+      await blocker.query("rollback");
+      blocker.release();
+    }
+  });
 });
 
 describe("restore", () => {

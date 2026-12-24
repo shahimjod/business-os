@@ -34,7 +34,7 @@ import {
   type CrmDealEvent,
   type CrmDealStageChanged,
 } from "./events";
-import { actor, assertActiveMember, ensureDefaultPipeline, invalid, ownerRuleViolation } from "./internal";
+import { actor, assertActiveMember, ensureDefaultPipeline, invalid, lockActiveMember, notActiveMember, ownerRuleViolation } from "./internal";
 import { loadStages, type PipelineView, type StageKind, type StageView } from "./pipelines-read";
 
 export * from "./deal-schemas";
@@ -335,6 +335,8 @@ export const updateDeal = defineMutation({
   input: updateDealInput,
   run: async ({ tx, ctx, input, scope, emit, audit }): Promise<Deal> => {
     const { id, ...rest } = input;
+    // Membership before the deal: removeMember's lock order. Judged below, only if the owner really changes.
+    const newOwnerActive = input.ownerId !== undefined && (await lockActiveMember(tx, input.ownerId));
     const before = await loadDeal(tx, ctx, scope, id, true);
     if (before.archivedAt) throw new ConflictError("deal_archived");
     const patch = defined(rest);
@@ -349,7 +351,7 @@ export const updateDeal = defineMutation({
     if (patch.ownerId !== undefined) {
       const violation = ownerRuleViolation(ctx, scope, patch.ownerId, "crm.deal.update");
       if (violation) throw new ForbiddenError(violation);
-      await assertActiveMember(tx, patch.ownerId);
+      if (!newOwnerActive) throw notActiveMember();
     }
     if (patch.currency !== undefined) patch.currency = await resolveCurrency(tx, ctx, patch.currency);
     await assertLinks(tx, ctx, patch);
