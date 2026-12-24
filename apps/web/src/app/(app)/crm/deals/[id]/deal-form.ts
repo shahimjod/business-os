@@ -17,3 +17,6 @@ export function diffDeal(base: DealValues, next: DealValues): DealFields {
   }
   return f;
 }
+
+/** The currency options of the edit form: a deal may hold one that was disabled since, and it must stay visible. */
+export const withDealCurrency = (codes: string[], own: string): string[] => (codes.includes(own) ? codes : [...codes, own]);

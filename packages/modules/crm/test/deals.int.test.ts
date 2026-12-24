@@ -22,7 +22,7 @@ let viewer: RequestContext;
 let outsider: RequestContext;
 let sales: PipelineView;
 
-const USERS = ["crm-d-owner", "crm-d-m1", "crm-d-m2", "crm-d-viewer", "crm-d-out", "crm-d-c", "crm-d-eur"];
+const USERS = ["crm-d-owner", "crm-d-m1", "crm-d-m2", "crm-d-viewer", "crm-d-out", "crm-d-c", "crm-d-eur", "crm-d-gone"];
 
 /** Member whose read grants are narrowed to own scope. */
 const ownReads = (ctx: RequestContext): RequestContext => ({
@@ -237,6 +237,33 @@ describe("fix round 1", () => {
       await blocker.query("update deals set updated_at = now() where id = $1", [d.id]);
       await blocker.query("commit");
       expect(await set).toBe("crm-d-m2");
+    } finally {
+      await blocker.query("rollback");
+      blocker.release();
+    }
+  });
+  it("refuses a new owner who is removed while the change waits for the membership lock", async () => {
+    await addMember(env.owner, owner.tenantId, "crm-d-gone");
+    const d = await createDeal(m1, { name: "Removed meanwhile" });
+    const blocker = await env.owner.connect();
+    try {
+      await blocker.query("begin");
+      await blocker.query("select set_config('app.tenant_id', $1, true)", [owner.tenantId]);
+      await blocker.query("select id from memberships where user_id = 'crm-d-gone' for update");
+      const pid = (await blocker.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
+      const set = updateDeal(owner, { id: d.id, ownerId: "crm-d-gone" }).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      await expect
+        .poll(async () => (await env.owner.query("select 1 from pg_stat_activity where $1 = any(pg_blocking_pids(pid))", [pid])).rowCount)
+        .toBe(1);
+      await blocker.query("update memberships set status = 'removed' where user_id = 'crm-d-gone'");
+      await blocker.query("commit");
+      const e = await set;
+      expect(e).toBeInstanceOf(ValidationError);
+      expect(issuePath(e)).toBe("ownerId");
+      expect((await getDeal(owner, { id: d.id })).ownerId).toBe("crm-d-m1");
     } finally {
       await blocker.query("rollback");
       blocker.release();
