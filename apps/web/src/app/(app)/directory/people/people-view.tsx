@@ -2,7 +2,7 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, X } from "lucide-react";
+import { Plus, Upload, X } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import {
   Badge,
@@ -257,6 +257,16 @@ export function PeopleView(props: {
       <ModuleListPage
         title={t("directory.people")}
         viewsMenu={<DirectoryViewsMenu module="people" views={props.savedViews} currentQuery={toSearchParams(view, props.defaults)} canShare={props.canShareViews} scope={props.viewsScope} />}
+        secondaryActions={
+          props.canCreate ? (
+            <Button variant="secondary" asChild>
+              <Link href="/directory/import/people">
+                <Upload aria-hidden className="size-4" />
+                {t("directory.import")}
+              </Link>
+            </Button>
+          ) : undefined
+        }
         primaryAction={
           props.canCreate ? (
             <Button onClick={() => setCreating(true)}>

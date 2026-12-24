@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
+import { Upload } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
 import {
@@ -209,6 +210,16 @@ export function CompaniesView(props: {
     <>
       <ModuleListPage
         title={props.title}
+        secondaryActions={
+          props.canCreate ? (
+            <Button variant="secondary" asChild>
+              <Link href="/directory/import/companies">
+                <Upload aria-hidden className="size-4" />
+                {t("directory.import")}
+              </Link>
+            </Button>
+          ) : undefined
+        }
         primaryAction={props.canCreate ? <Button onClick={() => setCreating(true)}>{t("directory.newCompany")}</Button> : undefined}
         viewsMenu={<DirectoryViewsMenu module="companies" views={props.savedViews} currentQuery={toSearchParams(view, DEFAULT_VIEW)} canShare={props.canShareViews} scope={props.viewsScope} />}
         search={search}
