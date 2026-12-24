@@ -1,0 +1,48 @@
+"use client";
+
+import { useRef, type MouseEvent } from "react";
+import { Download } from "lucide-react";
+import { t } from "@orbit/core/i18n";
+import { IMPORT_LIMITS } from "@orbit/module-directory/csv";
+import { Button } from "@orbit/ui";
+import { useToast } from "@/components/toaster";
+import { fetchExport } from "./export-download";
+
+const count = new Intl.NumberFormat("en");
+
+function save(blob: Blob, filename: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+export function ExportButton({ href }: { href: string }) {
+  const toast = useToast();
+  // Every request writes an audit entry: a second click must not start a second export.
+  const busy = useRef(false);
+
+  async function download(event: MouseEvent) {
+    event.preventDefault();
+    if (busy.current) return;
+    busy.current = true;
+    const out = await fetchExport(href);
+    busy.current = false;
+    if (out.kind === "failed") return toast({ title: t("directory.export.failed"), tone: "danger" });
+    save(out.blob, out.filename);
+    if (out.total !== undefined) {
+      toast({ title: t("directory.export.truncated", { limit: count.format(IMPORT_LIMITS.maxExportRows), total: count.format(out.total) }) });
+    }
+  }
+
+  // A plain anchor, not a Link: a prefetch would export. It still works before the page is interactive.
+  return (
+    <Button variant="secondary" asChild>
+      <a href={href} download onClick={(event) => void download(event)}>
+        <Download aria-hidden="true" className="size-4" />
+        {t("directory.export")}
+      </a>
+    </Button>
+  );
+}

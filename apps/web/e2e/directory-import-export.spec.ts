@@ -113,3 +113,25 @@ test("list headers stay reachable at 375px", async ({ page }) => {
     expect(await page.locator("main").evaluate((main) => main.scrollWidth - main.clientWidth)).toBe(0);
   }
 });
+
+test("a cut export says how many rows the file leaves out", async ({ page }) => {
+  await signUpAndLogIn(page, "ExportCut");
+  await page.goto("/directory/companies");
+  // 10,001 rows are covered by the integration test; here only the notice is under test.
+  await page.route("**/directory/companies/export*", (route) =>
+    route.fulfill({
+      body: "Name\r\nAcme",
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": 'attachment; filename="companies.csv"',
+        "x-orbit-export-truncated": "1",
+        "x-orbit-export-total": "12345",
+      },
+    }),
+  );
+
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Export" }).click()]);
+
+  expect(download.suggestedFilename()).toBe("companies.csv");
+  await expect(page.getByText("The file has only the first 10,000 of 12,345 rows.").first()).toBeVisible();
+});
