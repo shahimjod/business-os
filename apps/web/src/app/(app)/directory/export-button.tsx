@@ -34,9 +34,7 @@ export function ExportButton({ href }: { href: string }) {
     }
     if (out.kind === "failed") return toast({ title: t("directory.export.failed"), tone: "danger" });
     save(out.blob, out.filename);
-    if (out.total !== undefined) {
-      toast({ title: t("directory.export.truncated", { limit: count.format(IMPORT_LIMITS.maxExportRows), total: count.format(out.total) }) });
-    }
+    if (out.truncated) toast({ title: t("directory.export.truncated", { limit: count.format(IMPORT_LIMITS.maxExportRows) }) });
   }
 
   // A plain anchor, not a Link: a prefetch would export. It still works before the page is interactive.

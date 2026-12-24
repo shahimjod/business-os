@@ -10,11 +10,11 @@ const csv = (headers: Record<string, string> = {}) =>
 describe("fetchExport", () => {
   it("returns the file under the server's name", async () => {
     const out = await answer(csv());
-    expect(out).toMatchObject({ kind: "file", filename: "companies-2026-12-24.csv", total: undefined });
+    expect(out).toMatchObject({ kind: "file", filename: "companies-2026-12-24.csv", truncated: false });
   });
 
-  it("reports the total of a cut export", async () => {
-    expect(await answer(csv({ "x-orbit-export-truncated": "1", "x-orbit-export-total": "12345" }))).toMatchObject({ total: 12345 });
+  it("says when the export was cut", async () => {
+    expect(await answer(csv({ "x-orbit-export-truncated": "1" }))).toMatchObject({ truncated: true });
   });
 
   it("reports a lost session", async () => {

@@ -311,7 +311,6 @@ describe("directory CSV export", () => {
     await insert(10_001, 10_001);
     const capped = await get("companies");
     expect(capped.headers.get("x-orbit-export-truncated")).toBe("1");
-    expect(capped.headers.get("x-orbit-export-total")).toBe("10001");
     const cappedNames = (await dataLines(capped)).map((l) => l.split(",")[0]);
     expect(cappedNames).toHaveLength(10_000);
     expect(new Set(cappedNames).size).toBe(10_000);

@@ -25,8 +25,7 @@ async function ownerNames(ctx: RequestContext) {
 }
 
 /**
- * Every page of a list query as CSV rows, up to the export cap, so full records are not kept. Past the cap,
- * rows are only counted: the user is told how many the file leaves out.
+ * Every page of a list query as CSV rows, up to the export cap, so full records are not kept.
  * null once the client has gone: a partial file must be neither sent nor audited.
  */
 async function allRows<T>(
@@ -36,17 +35,14 @@ async function allRows<T>(
 ) {
   const rows: (string | null)[][] = [];
   let cursor: string | undefined;
-  let total = 0;
-  // shortcut: a cut export pages to the end just to count; add a count query to the service if lists reach ~100k rows.
   do {
     if (signal.aborted) return null;
     const page = await list(cursor);
-    total += page.items.length;
-    rows.push(...page.items.slice(0, IMPORT_LIMITS.maxExportRows - rows.length).map(toRow));
+    rows.push(...page.items.map(toRow));
     cursor = page.nextCursor ?? undefined;
-  } while (cursor);
+  } while (cursor && rows.length < IMPORT_LIMITS.maxExportRows);
   if (signal.aborted) return null;
-  return { rows, total };
+  return { rows: rows.slice(0, IMPORT_LIMITS.maxExportRows), truncated: !!cursor || rows.length > IMPORT_LIMITS.maxExportRows };
 }
 
 /** 499 "client closed request": nobody is left to read it. */
@@ -69,13 +65,13 @@ async function admit(request: Request, permission: string) {
   return params ? { ctx, params } : new Response(null, { status: 400 });
 }
 
-function csvResponse(name: string, headerKeys: readonly MessageKey[], rows: (string | null)[][], total: number) {
+function csvResponse(name: string, headerKeys: readonly MessageKey[], rows: (string | null)[][], truncated: boolean) {
   return new Response("\uFEFF" + toCsv(headerKeys.map((k) => t(k)), rows), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${name}-${new Date().toISOString().slice(0, 10)}.csv"`,
       "Cache-Control": "no-store",
-      ...(total > rows.length && { "X-Orbit-Export-Truncated": "1", "X-Orbit-Export-Total": String(total) }),
+      ...(truncated && { "X-Orbit-Export-Truncated": "1" }),
     },
   });
 }
@@ -92,10 +88,10 @@ export async function exportCompanies(request: Request): Promise<Response> {
     (c) => companyCsvRow({ ...c, ownerName: owner(c.ownerId) }),
   );
   if (!result) return aborted();
-  const { rows, total } = result;
+  const { rows, truncated } = result;
   // Audit before the file leaves: if the write fails, the request fails.
   await recordCompanyExport(ctx, { count: rows.length, view });
-  return csvResponse("companies", COMPANY_EXPORT_HEADER_KEYS, rows, total);
+  return csvResponse("companies", COMPANY_EXPORT_HEADER_KEYS, rows, truncated);
 }
 
 export async function exportPeople(request: Request): Promise<Response> {
@@ -119,7 +115,7 @@ export async function exportPeople(request: Request): Promise<Response> {
     (p) => personCsvRow({ ...p, ownerName: owner(p.ownerId) }),
   );
   if (!result) return aborted();
-  const { rows, total } = result;
+  const { rows, truncated } = result;
   await recordPersonExport(ctx, { count: rows.length, view });
-  return csvResponse("people", PERSON_EXPORT_HEADER_KEYS, rows, total);
+  return csvResponse("people", PERSON_EXPORT_HEADER_KEYS, rows, truncated);
 }

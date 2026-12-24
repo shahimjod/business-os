@@ -312,7 +312,7 @@ export const en = {
   "activity.company.exported": "{actor} exported companies",
   "activity.person.exported": "{actor} exported people",
   "directory.export": "Export",
-  "directory.export.truncated": "The file has only the first {limit} of {total} rows. Filter the list to export the rest.",
+  "directory.export.truncated": "The file has only the first {limit} rows. Narrow the filters to export the rest.",
   "directory.export.failed": "The export failed. Try again.",
   "module.breadcrumb": "Breadcrumb",
   "module.sections": "Sections",
