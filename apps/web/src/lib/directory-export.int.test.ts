@@ -26,6 +26,10 @@ vi.mock("@orbit/module-directory/service", async (original) => {
       state.onPage?.();
       return page;
     },
+    recordPersonExport: async (...args: Parameters<typeof actual.recordPersonExport>) => {
+      if (state.auditFails) throw new Error("audit write failed");
+      return actual.recordPersonExport(...args);
+    },
     recordCompanyExport: async (...args: Parameters<typeof actual.recordCompanyExport>) => {
       if (state.auditFails) throw new Error("audit write failed");
       return actual.recordCompanyExport(...args);
@@ -285,6 +289,7 @@ describe("directory CSV export", () => {
     state.ctx = await tenant();
     state.auditFails = true;
     await expect(get("companies")).rejects.toThrow("audit write failed");
+    await expect(get("people")).rejects.toThrow("audit write failed");
   });
 
   it("stops at 10,000 rows and flags truncation only when more exist", async () => {
