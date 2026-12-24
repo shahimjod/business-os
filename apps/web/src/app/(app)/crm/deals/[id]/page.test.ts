@@ -5,6 +5,8 @@ import DealPage from "./page";
 
 const deal = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 
+const archivedAt = vi.hoisted(() => ({ company: null as Date | null, person: null as Date | null }));
+vi.mock("@orbit/module-directory/service", () => ({ getCompany: async () => ({ archivedAt: archivedAt.company }), getPerson: async () => ({ archivedAt: archivedAt.person }) }));
 vi.mock("next/navigation", () => ({ notFound: () => {} }));
 vi.mock("@orbit/module-crm/service", () => ({ getDeal: async () => deal.current, getRecordActivities: async () => null }));
 vi.mock("@orbit/module-crm/timeline", () => ({ getDealTimeline: async () => ({ items: [] }) }));
@@ -31,6 +33,7 @@ const render = async () => renderToStaticMarkup(createElement(Fragment, null, aw
 
 beforeEach(() => {
   deal.current = { ...base };
+  Object.assign(archivedAt, { company: null, person: null });
 });
 
 it("shows the lost reason of a lost deal as text, keeping its lines", async () => {
@@ -45,4 +48,13 @@ it("shows no lost reason block without a reason or on a deal that is not lost", 
   expect(await render()).not.toContain("Lost reason");
   Object.assign(deal.current, { status: "open", lostReason: "stale" });
   expect(await render()).not.toContain("stale");
+});
+
+it("marks an archived company and person, and only those", async () => {
+  Object.assign(deal.current, { companyId: "c", companyName: "Acme", personId: "p", personName: "Pat" });
+  expect(await render()).not.toContain("Archived");
+  archivedAt.company = new Date();
+  expect((await render()).match(/Archived/g)).toHaveLength(1);
+  archivedAt.person = new Date();
+  expect((await render()).match(/Archived/g)).toHaveLength(2);
 });
