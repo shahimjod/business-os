@@ -5,7 +5,7 @@ import { focusRing } from "@orbit/ui";
 import { getTaskCalendar } from "@orbit/module-crm/service";
 import { addDays, gridRange, parseDay, parseMonth, shiftMonth, weekDays } from "@/components/crm/calendar";
 import { inBounds } from "@/components/crm/task-calendar-data";
-import { monthFmt, TaskCalendar } from "@/components/crm/task-calendar";
+import { monthFmt, TaskCalendar, weekRangeLabel } from "@/components/crm/task-calendar";
 import { TaskTabs } from "@/components/crm/task-tabs";
 import { guardPage } from "@/lib/settings-guard";
 
@@ -49,7 +49,7 @@ export default async function TasksCalendarPage({ searchParams }: { searchParams
     return `/crm/tasks/calendar?${q}`;
   };
   const nav = `orbit-transition flex h-8 items-center rounded-(--radius-sm) border border-border px-3 text-sm hover:bg-surface-2 aria-[current=page]:bg-surface-2 aria-[current=page]:font-medium ${focusRing}`;
-  const title = view === "month" ? monthFmt.format(Date.parse(`${month}-01`)) : `${weekDays(day)[0]} – ${weekDays(day)[6]}`;
+  const title = view === "month" ? monthFmt.format(Date.parse(`${month}-01`)) : weekRangeLabel(weekDays(day)[0]!, weekDays(day)[6]!);
   const prev = view === "month" ? href({ month: shiftMonth(month, -1) }) : href({ day: addDays(day, -7) });
   const next = view === "month" ? href({ month: shiftMonth(month, 1) }) : href({ day: addDays(day, 7) });
   return (

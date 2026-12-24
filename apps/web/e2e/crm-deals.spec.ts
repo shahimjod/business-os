@@ -62,14 +62,25 @@ test("deals: create, move by drag and by keyboard, won, a11y", async ({ page }) 
   await expectNoSeriousA11yViolations(page);
 
   // Hydration guard: list and board must render without server/client mismatches.
+  // Another locale and zone than the server's, so locale-dependent formatting shows up.
+  const other = await page.context().browser()!.newContext({
+    baseURL: new URL(page.url()).origin,
+    locale: "en-GB",
+    timezoneId: "Asia/Kolkata",
+    storageState: await page.context().storageState(),
+  });
+  const guard = await other.newPage();
   const hydration: string[] = [];
-  page.on("pageerror", (e) => hydration.push(e.message));
-  page.on("console", (m) => m.type() === "error" && hydration.push(m.text()));
-  for (const url of ["/crm/deals", "/crm/deals/board"]) {
-    await page.goto(url);
-    await page.waitForLoadState("networkidle");
-  }
-  expect(hydration.filter((m) => /hydrat/i.test(m))).toEqual([]);
+  guard.on("pageerror", (e) => hydration.push(e.message));
+  guard.on("console", (m) => m.type() === "error" && hydration.push(m.text()));
+  await guard.goto("/crm/deals?status=won"); // the only deal is won: a row with date cells must render
+  await expect(guard.getByRole("table").getByRole("link", { name: "Acme renewal", exact: true })).toBeVisible();
+  await guard.waitForLoadState("networkidle");
+  await guard.goto("/crm/deals/board");
+  await guard.waitForLoadState("networkidle");
+  // The production build reports hydration mismatches as minified React errors.
+  expect(hydration.filter((m) => /hydrat|React error #(418|423|425)/i.test(m))).toEqual([]);
+  await other.close();
 
   // 7. Home: no open deals remain.
   await page.goto("/");
