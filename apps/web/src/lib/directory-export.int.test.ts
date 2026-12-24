@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { eq, sql } from "drizzle-orm";
-import { appDb, auditLog, type Db } from "@orbit/db";
+import { appDb, auditLog, memberships, type Db } from "@orbit/db";
 import { withTenant, type Grant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { createOrganization } from "@orbit/module-org/service";
@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { exportCompanies, exportPeople } from "./directory-export";
 
 // The session is the only thing faked: the request context is swapped per test, everything below it is real.
-const state = vi.hoisted(() => ({ ctx: undefined as unknown, auditFails: false }));
+const state = vi.hoisted(() => ({ ctx: undefined as unknown, auditFails: false, pages: 0, onPage: undefined as (() => void) | undefined }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("./auth", () => ({ auth: { api: { getSession: async () => null } } }));
 vi.mock("./request-context", async (original) => {
@@ -20,6 +20,12 @@ vi.mock("@orbit/module-directory/service", async (original) => {
   const actual = await original<typeof import("@orbit/module-directory/service")>();
   return {
     ...actual,
+    listCompanies: async (...args: Parameters<typeof actual.listCompanies>) => {
+      const page = await actual.listCompanies(...args);
+      state.pages++;
+      state.onPage?.();
+      return page;
+    },
     recordCompanyExport: async (...args: Parameters<typeof actual.recordCompanyExport>) => {
       if (state.auditFails) throw new Error("audit write failed");
       return actual.recordCompanyExport(...args);
@@ -44,6 +50,8 @@ afterAll(async () => {
 beforeEach(() => {
   state.ctx = undefined;
   state.auditFails = false;
+  state.pages = 0;
+  state.onPage = undefined;
 });
 
 const ALL: Grant[] = ["company", "person"].flatMap((k) =>
@@ -62,8 +70,8 @@ async function tenant(): Promise<RequestContext> {
   return { userId, tenantId, grants: [...ALL, { permission: "org.member.read", scope: "all" }], teamUserIds: [], via: "ui" };
 }
 
-const get = (kind: "companies" | "people", query = "") =>
-  (kind === "companies" ? exportCompanies : exportPeople)(new Request(`http://app.test/directory/${kind}/export?${query}`));
+const get = (kind: "companies" | "people", query = "", init?: RequestInit) =>
+  (kind === "companies" ? exportCompanies : exportPeople)(new Request(`http://app.test/directory/${kind}/export?${query}`, init));
 
 /** CSV body split into lines, BOM and header removed. */
 async function dataLines(res: Response): Promise<string[]> {
@@ -124,7 +132,6 @@ describe("directory CSV export", () => {
     for (const kind of ["companies", "people"] as const) {
       expect((await get(kind, "q=a%00b")).status).toBe(400);
     }
-    expect((await audits(ctx, "person.exported")).at(0)?.count).toBeTypeOf("number");
   });
 
   it("applies record scope and tenant isolation", async () => {
@@ -141,6 +148,117 @@ describe("directory CSV export", () => {
     state.ctx = ctx;
     expect((await (await get("companies")).text())).not.toContain("Foreign");
     expect(await dataLines(await get("people"))).toEqual([]);
+  });
+
+  it("writes exactly one person audit entry with the real count, also for an empty export", async () => {
+    const ctx = await tenant();
+    state.ctx = ctx;
+    await get("people");
+    expect((await audits(ctx, "person.exported")).map((a) => a.count)).toEqual([0]);
+
+    const other = await tenant();
+    for (const firstName of ["Ann", "Bob", "Cy"]) await createPerson(other, { firstName });
+    state.ctx = other;
+    await get("people");
+    expect((await audits(other, "person.exported")).map((a) => a.count)).toEqual([3]);
+  });
+
+  it("shows no other member's name to a caller without org.member.read", async () => {
+    const ctx = await tenant();
+    const mate = await newUser("Secret Mate");
+    await withTenant(ctx.tenantId, (tx) => tx.insert(memberships).values({ tenantId: ctx.tenantId, userId: mate }));
+    for (const who of [ctx, { ...ctx, userId: mate }]) {
+      await createCompany(who, { name: `Co of ${who.userId}` });
+      await createPerson(who, { firstName: "P" });
+    }
+    const files = async (grants: Grant[]) => {
+      state.ctx = { ...ctx, grants };
+      return (await (await get("companies")).text()) + (await (await get("people")).text());
+    };
+
+    expect(await files(ctx.grants)).toContain("Secret Mate"); // control: the name can appear
+    for (const scope of ["own", "all"] as const) {
+      const text = await files([
+        { permission: "directory.company.read", scope },
+        { permission: "directory.person.read", scope },
+      ]);
+      expect(text).not.toContain("Secret Mate");
+    }
+  });
+
+  it("pages people under own scope and leaves a hidden company's name empty", async () => {
+    const ctx = await tenant();
+    const mate = await newUser("Mate");
+    const hidden = await createCompany({ ...ctx, userId: mate }, { name: "Hidden Holdings" });
+    const insert = (owner: string, prefix: string, n: number) =>
+      withTenant(ctx.tenantId, (tx) =>
+        tx.execute(sql`insert into people (id, tenant_id, owner_id, first_name, company_id)
+          select gen_random_uuid(), ${ctx.tenantId}, ${owner}, ${prefix}::text || g, ${hidden.id}::uuid from generate_series(1, ${n}::int) g`),
+      );
+    await insert(ctx.userId!, "Own", 150);
+    await insert(mate, "Other", 5);
+    state.ctx = {
+      ...ctx,
+      grants: [
+        { permission: "directory.company.read", scope: "own" },
+        { permission: "directory.person.read", scope: "own" },
+      ],
+    };
+
+    const res = await get("people");
+    const lines = await dataLines(res);
+    const names = lines.map((l) => l.split(",")[0]!);
+    expect(new Set(names).size).toBe(150);
+    expect(names).toHaveLength(150);
+    expect(names.every((n) => n.startsWith("Own"))).toBe(true);
+    expect(lines.join()).not.toContain("Hidden Holdings");
+    expect((await audits(ctx, "person.exported")).map((a) => a.count)).toEqual([150]);
+  });
+
+  it("stops paging when the request is aborted: no file, no audit entry", async () => {
+    const ctx = await tenant();
+    await withTenant(ctx.tenantId, (tx) =>
+      tx.execute(sql`insert into companies (id, tenant_id, owner_id, name)
+        select gen_random_uuid(), ${ctx.tenantId}, ${ctx.userId}, 'Co ' || g from generate_series(1, 250) g`),
+    );
+    state.ctx = ctx;
+    for (const abortAtPage of [1, 3]) {
+      const abort = new AbortController();
+      state.pages = 0;
+      state.onPage = () => {
+        if (state.pages === abortAtPage) abort.abort();
+      };
+      const res = await get("companies", "", { signal: abort.signal });
+      expect(state.pages).toBe(abortAtPage);
+      expect(res.ok).toBe(false);
+      expect(await res.text()).toBe("");
+    }
+    expect(await audits(ctx, "company.exported")).toEqual([]);
+  });
+
+  it("refuses a cross-site request before reading anything; other and missing values work", async () => {
+    const headers = (site: string) => ({ headers: { "sec-fetch-site": site } });
+    // No session: a 403, not the login redirect, shows that nothing was looked up.
+    for (const kind of ["companies", "people"] as const) expect((await get(kind, "", headers("cross-site"))).status).toBe(403);
+    const ctx = await tenant();
+    state.ctx = ctx;
+    expect((await get("companies", "", headers("cross-site"))).status).toBe(403);
+    expect(state.pages).toBe(0);
+    expect(await audits(ctx, "company.exported")).toEqual([]);
+    for (const site of ["same-origin", "same-site", "none"]) expect((await get("companies", "", headers(site))).status).toBe(200);
+  });
+
+  it("answers HEAD without exporting or auditing", async () => {
+    const ctx = await tenant();
+    state.ctx = ctx;
+    for (const kind of ["companies", "people"] as const) {
+      const res = await get(kind, "", { method: "HEAD" });
+      expect(res.status).toBe(200);
+      expect(res.body).toBeNull();
+    }
+    expect(state.pages).toBe(0);
+    expect(await audits(ctx, "company.exported")).toEqual([]);
+    expect(await audits(ctx, "person.exported")).toEqual([]);
   });
 
   it("answers 403 without the read grant and writes nothing", async () => {
@@ -178,12 +296,16 @@ describe("directory CSV export", () => {
     await insert(1, 10_000);
     const full = await get("companies");
     expect(full.headers.get("x-orbit-export-truncated")).toBeNull();
-    expect((await dataLines(full)).length).toBe(10_000);
+    const names = (await dataLines(full)).map((l) => l.split(",")[0]);
+    expect(names).toHaveLength(10_000);
+    expect(new Set(names).size).toBe(10_000);
 
     await insert(10_001, 10_001);
     const capped = await get("companies");
     expect(capped.headers.get("x-orbit-export-truncated")).toBe("1");
-    expect((await dataLines(capped)).length).toBe(10_000);
+    const cappedNames = (await dataLines(capped)).map((l) => l.split(",")[0]);
+    expect(cappedNames).toHaveLength(10_000);
+    expect(new Set(cappedNames).size).toBe(10_000);
     expect((await audits(ctx, "company.exported")).map((a) => a.count)).toEqual([10_000, 10_000]);
   }, 60_000);
 });
