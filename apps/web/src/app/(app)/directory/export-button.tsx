@@ -29,6 +29,9 @@ export function ExportButton({ href }: { href: string }) {
     busy.current = true;
     const out = await fetchExport(href);
     busy.current = false;
+    if (out.kind === "signedOut") {
+      return window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+    }
     if (out.kind === "failed") return toast({ title: t("directory.export.failed"), tone: "danger" });
     save(out.blob, out.filename);
     if (out.total !== undefined) {

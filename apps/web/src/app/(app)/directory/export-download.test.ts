@@ -17,6 +17,10 @@ describe("fetchExport", () => {
     expect(await answer(csv({ "x-orbit-export-truncated": "1", "x-orbit-export-total": "12345" }))).toMatchObject({ total: 12345 });
   });
 
+  it("reports a lost session", async () => {
+    expect(await answer(new Response(null, { status: 401 }))).toEqual({ kind: "signedOut" });
+  });
+
   it("never hands over anything that is not a CSV answer", async () => {
     expect(await answer(new Response("<html>", { headers: { "content-type": "text/html" } }))).toEqual({ kind: "failed" });
     expect(await answer(new Response(null, { status: 500 }))).toEqual({ kind: "failed" });

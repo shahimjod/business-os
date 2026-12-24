@@ -135,3 +135,16 @@ test("a cut export says how many rows the file leaves out", async ({ page }) => 
   expect(download.suggestedFilename()).toBe("companies.csv");
   await expect(page.getByText("The file has only the first 10,000 of 12,345 rows.").first()).toBeVisible();
 });
+
+test("export after the session expired goes to the login page, not to a file", async ({ page }) => {
+  await signUpAndLogIn(page, "ExportExpired");
+  await page.goto("/directory/companies");
+  await page.context().clearCookies();
+  const downloads: string[] = [];
+  page.on("download", (d) => downloads.push(d.suggestedFilename()));
+
+  await page.getByRole("link", { name: "Export" }).click();
+
+  await expect(page).toHaveURL(/\/login\?next=%2Fdirectory%2Fcompanies$/);
+  expect(downloads).toEqual([]);
+});
