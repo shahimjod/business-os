@@ -59,11 +59,12 @@ export function CompanyDetails({ id, initial, ownerId, ownerName, ownerOptions, 
     start(async () => {
       const res = await saveCompanyAction(id, changes, newOwner);
       if (res.saved) setBase(form);
+      // Also after a partial save, so the page shows the stored fields when the user cancels.
+      if (res.ok || res.saved) router.refresh();
       if (res.ok) {
         toast({ title: t("directory.company.saved") });
         setEditing(false);
         setErrors({});
-        router.refresh();
         return;
       }
       setErrors(res.fieldErrors ?? {});

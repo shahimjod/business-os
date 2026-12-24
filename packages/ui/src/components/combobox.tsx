@@ -32,7 +32,7 @@ export function pickResult(o: ComboboxOption, value: string | null, { open, load
   // A second Enter can still reach the list while the popover closes.
   if (!open) return undefined;
   if (o.value !== value) return o;
-  // Before the answer arrives the chosen row is the only one, so Enter lands on it by accident.
+  // Without an answer (loading or failed) the chosen row is the only one, so Enter lands on it by accident.
   return loading ? undefined : null;
 }
 
@@ -141,7 +141,7 @@ export function Combobox({
                 keywords={[o.label]}
                 aria-checked={o.value === value}
                 onSelect={() => {
-                  const next = pickResult(o, value, { open, loading });
+                  const next = pickResult(o, value, { open, loading: loading || failed });
                   if (next === undefined) return;
                   onValueChange(next?.value ?? null, next);
                   toggle(false);
