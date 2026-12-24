@@ -342,6 +342,8 @@ export const updateDeal = defineMutation({
     if (patch.ownerId === before.ownerId) delete patch.ownerId;
     if (patch.companyId === before.companyId) delete patch.companyId;
     if (patch.personId === before.personId) delete patch.personId;
+    // The form sends it with every amount; unchanged, it must not be re-checked (it may be disabled by now).
+    if (patch.currency === before.currency) delete patch.currency;
     const changed = Object.keys(patch);
     if (!changed.length) return before;
     if (patch.ownerId !== undefined) {

@@ -206,6 +206,17 @@ describe("fix round 1", () => {
     expect((await listDeals(me, { q: "Linked-hidden" })).items[0]).toMatchObject({ companyId: null, companyName: null, personId: null });
     expect(await getDeal(owner, { id: d.id })).toMatchObject({ companyId: co.id, companyName: "Hidden Co", personId: pe.id });
   });
+  it("editing the amount of a deal whose currency was disabled later still works; switching to a disabled one does not", async () => {
+    await rows(owner.tenantId, "insert into tenant_currencies (id, tenant_id, code) values (gen_random_uuid(), $1, 'JPY')", [owner.tenantId]);
+    const d = await createDeal(m1, { name: "Yen", currency: "JPY", amount: 100n });
+    await rows(owner.tenantId, "update tenant_currencies set enabled = false where code = 'JPY'", []);
+    expect(await updateDeal(m1, { id: d.id, amount: 200n, currency: "jpy" })).toMatchObject({ amount: 200n, currency: "JPY" });
+    const other = await createDeal(m1, { name: "Dollar" });
+    await expectInvalid(updateDeal(m1, { id: other.id, amount: 1n, currency: "JPY" }), "currency");
+    // nothing but the stored currency: a no-op, no audit row
+    await updateDeal(m1, { id: d.id, currency: "JPY" });
+    expect(await rows(owner.tenantId, "select action from audit_log where entity_id = $1", [d.id])).toHaveLength(2);
+  });
 });
 
 describe("restore", () => {
