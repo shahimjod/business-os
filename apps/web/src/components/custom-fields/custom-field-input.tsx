@@ -4,7 +4,7 @@ import { t } from "@orbit/core/i18n";
 import { FormField, focusRing, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, type FieldControlProps } from "@orbit/ui";
 import { textareaClass } from "@/components/crm/task-dialog";
 import { CheckField } from "@/components/settings/check-field";
-import { inputOf, optionsFor, type CustomFieldDef, type CustomFields, type CustomForm, type FieldInput, type MoneyInput } from "./values";
+import { errorKey, inputOf, optionsFor, type CustomFieldDef, type CustomFields, type CustomForm, type FieldInput, type MoneyInput } from "./values";
 
 const NONE = "__none__"; // Radix items need a value; option values never start with "_"
 const INPUT_MODE = { number: "decimal", email: "email", url: "url", phone: "tel" } as const;
@@ -73,7 +73,7 @@ function Control({ p, def, fields, value, base, onChange }: Omit<Props, "error">
     }
     case "date":
     case "datetime":
-      return <Input {...p} type={def.type === "date" ? "date" : "datetime-local"} required={def.required} className="tabular-nums" value={value as string} onChange={(e) => onChange(e.target.value)} />;
+      return <Input {...p} name={errorKey(def)} type={def.type === "date" ? "date" : "datetime-local"} required={def.required} className="tabular-nums" value={value as string} onChange={(e) => onChange(e.target.value)} />;
     default:
       return (
         <Input
@@ -129,7 +129,7 @@ export function CustomFieldInputs({ fields, form, base = {}, errors, onChange }:
       fields={fields}
       value={inputOf(fields, form, d)}
       base={inputOf(fields, base, d)}
-      error={errors[`customFields.${d.key}`]}
+      error={errors[errorKey(d)]}
       onChange={(v) => onChange({ ...form, [d.key]: v })}
     />
   ));

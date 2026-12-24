@@ -1,5 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
 import {
   Button,
@@ -14,7 +15,7 @@ import {
   Input,
 } from "@orbit/ui";
 import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
-import { createCustomFields, customFieldErrorKeys, type CustomFields, type CustomForm } from "@/components/custom-fields/values";
+import { createCustomFields, customFieldErrorKeys, customFieldRefused, unreadableInputs, type CustomFields, type CustomForm } from "@/components/custom-fields/values";
 import { useToast } from "@/components/toaster";
 import { hasUnplacedError } from "../companies/[id]/company-form";
 import { createPersonAction, searchCompaniesAction } from "./actions";
@@ -28,6 +29,7 @@ export function NewPersonDialog(props: {
   customFields: CustomFields;
   onCreated(): void;
 }) {
+  const router = useRouter();
   const toast = useToast();
   const [f, setF] = useState(EMPTY);
   const preset = props.presetCompany ? { value: props.presetCompany.id, label: props.presetCompany.name } : null;
@@ -38,13 +40,16 @@ export function NewPersonDialog(props: {
 
   const set = (k: keyof typeof EMPTY) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
 
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const unreadable = unreadableInputs(e.currentTarget);
+    if (unreadable) return setErrors(unreadable);
     setBusy(true);
     const r = await createPersonAction({ ...f, companyId: company?.value ?? null, customFields: createCustomFields(props.customFields, custom) });
     setBusy(false);
     if (!r.ok) {
       setErrors(r.fieldErrors ?? {});
+      if (customFieldRefused(r.fieldErrors)) router.refresh();
       const placed = [...Object.keys(f), "companyId", ...customFieldErrorKeys(props.customFields)];
       if (r.toast || hasUnplacedError(r.fieldErrors, placed)) toast({ title: r.toast ?? t("errors.invalid"), tone: "danger" });
       return;

@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, FormField, Input } from "@orbit/ui";
 import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
-import { createCustomFields, customFieldErrorKeys, type CustomFields, type CustomForm } from "@/components/custom-fields/values";
+import { createCustomFields, customFieldErrorKeys, customFieldRefused, unreadableInputs, type CustomFields, type CustomForm } from "@/components/custom-fields/values";
 import { useToast } from "@/components/toaster";
 import { addPersonAction } from "./actions";
 import { hasUnplacedError } from "./company-form";
@@ -23,8 +23,10 @@ export function AddPerson({ companyId, companyName, customFields }: { companyId:
   const [pending, start] = useTransition();
   const set = (k: keyof typeof EMPTY) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
-  function submit(e: FormEvent) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const unreadable = unreadableInputs(e.currentTarget);
+    if (unreadable) return setErrors(unreadable);
     start(async () => {
       const res = await addPersonAction({ ...form, companyId, customFields: createCustomFields(customFields, custom) });
       if (res.ok) {
@@ -37,6 +39,7 @@ export function AddPerson({ companyId, companyName, customFields }: { companyId:
         return;
       }
       setErrors(res.fieldErrors ?? {});
+      if (customFieldRefused(res.fieldErrors)) router.refresh();
       const placed = [...Object.keys(form), ...customFieldErrorKeys(customFields)];
       if (res.toast || hasUnplacedError(res.fieldErrors, placed)) toast({ title: res.toast ?? t("errors.invalid"), tone: "danger" });
     });

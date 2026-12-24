@@ -1,3 +1,4 @@
+import { t } from "@orbit/core/i18n";
 import type { FieldDefinition } from "@orbit/core/custom-fields";
 import { fromMinor, toMinor } from "../crm/money";
 
@@ -111,4 +112,17 @@ export function createCustomFields(fields: CustomFields, form: CustomForm): Reco
 export const optionsFor = (def: CustomFieldDef, held: readonly string[]) => (def.options?.options ?? []).filter((o) => !o.archived || held.includes(o.value));
 
 /** Error keys that have an input to show at (see hasUnplacedError). */
-export const customFieldErrorKeys = (fields: CustomFields) => fields.defs.map((d) => `customFields.${d.key}`);
+export const customFieldErrorKeys = (fields: CustomFields) => fields.defs.map((d) => errorKey(d));
+export const errorKey = (def: CustomFieldDef) => `customFields.${def.key}`;
+
+/** A refused custom field can mean its definition changed since the page loaded: refresh to get the current ones. */
+export const customFieldRefused = (errors: Record<string, string> | undefined) => Object.keys(errors ?? {}).some((k) => k.startsWith("customFields."));
+
+/**
+ * Errors for half-typed or impossible dates, null when there are none. Check before every submit: the browser reports
+ * such an input as "", which would be sent as "clear this field". The inputs carry their error key as `name`.
+ */
+export function unreadableInputs(form: HTMLFormElement): Record<string, string> | null {
+  const bad = Array.from(form.elements).filter((e) => e instanceof HTMLInputElement && e.name.startsWith("customFields.") && e.validity.badInput);
+  return bad.length ? Object.fromEntries(bad.map((e) => [(e as HTMLInputElement).name, t("errors.invalid")])) : null;
+}

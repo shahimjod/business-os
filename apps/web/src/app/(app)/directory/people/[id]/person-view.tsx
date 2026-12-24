@@ -7,7 +7,7 @@ import { Button, Combobox, type ComboboxOption, FormField, Input, focusRing } fr
 import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
 import { CustomFieldValues } from "@/components/custom-fields/custom-field-value";
 import type { RecordCustomFields } from "@/components/custom-fields/load";
-import { customFieldErrorKeys, diffCustomFields } from "@/components/custom-fields/values";
+import { customFieldErrorKeys, diffCustomFields, unreadableInputs } from "@/components/custom-fields/values";
 import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { useToast } from "@/components/toaster";
@@ -128,8 +128,10 @@ function PersonForm({ person, custom, owners, onDone }: { person: PersonData; cu
 
   const set = (k: Exclude<keyof PersonFields, "companyId">) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
 
-  function submit(e: FormEvent) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const unreadable = unreadableInputs(e.currentTarget);
+    if (unreadable) return setErrors(unreadable);
     const next = { ...v, companyId: company?.value ?? null };
     const customFields = diffCustomFields(custom.fields, customBase, customForm);
     const changes = { ...diffPerson(base, next), ...(Object.keys(customFields).length ? { customFields } : {}) };

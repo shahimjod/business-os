@@ -9,7 +9,7 @@ import {
   type DataTableProps, type SortState,
 } from "@orbit/ui";
 import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
-import { createCustomFields, customFieldErrorKeys, type CustomFields, type CustomForm } from "@/components/custom-fields/values";
+import { createCustomFields, customFieldErrorKeys, customFieldRefused, unreadableInputs, type CustomFields, type CustomForm } from "@/components/custom-fields/values";
 import type { MenuView } from "@/components/module/views-menu";
 import { ColumnsMenu } from "@/components/directory/columns-menu";
 import { FilterPanel } from "@/components/directory/filter-panel";
@@ -330,15 +330,19 @@ function NewCompanyForm(props: { customFields: CustomFields; members: MemberOpti
   const [owner, setOwner] = useState<string | null>(props.me);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
+  const router = useRouter();
   const toast = useToast();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
 
-  function submit(e: FormEvent) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const unreadable = unreadableInputs(e.currentTarget);
+    if (unreadable) return setErrors(unreadable);
     start(async () => {
       const r = await createCompanyAction({ ...f, customFields: createCustomFields(props.customFields, custom), ownerId: props.canAssign ? owner : null });
       if (r.ok) return props.onDone(r.data.ownerError);
       setErrors(r.fieldErrors ?? {});
+      if (customFieldRefused(r.fieldErrors)) router.refresh();
       const placed = [...Object.keys(f), ...customFieldErrorKeys(props.customFields)];
       if (r.toast || hasUnplacedError(r.fieldErrors, placed)) toast({ title: r.toast ?? t("errors.invalid"), tone: "danger" });
     });

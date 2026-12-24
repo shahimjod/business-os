@@ -7,7 +7,7 @@ import { Button, FormField, Input } from "@orbit/ui";
 import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
 import { CustomFieldValues } from "@/components/custom-fields/custom-field-value";
 import type { RecordCustomFields } from "@/components/custom-fields/load";
-import { customFieldErrorKeys, diffCustomFields } from "@/components/custom-fields/values";
+import { customFieldErrorKeys, diffCustomFields, unreadableInputs } from "@/components/custom-fields/values";
 import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { useToast } from "@/components/toaster";
@@ -59,8 +59,10 @@ export function CompanyDetails({ id, initial, custom, ownerId, ownerName, ownerO
     setEditing(false);
   };
 
-  function submit(e: FormEvent) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const unreadable = unreadableInputs(e.currentTarget);
+    if (unreadable) return setErrors(unreadable);
     const changes = diffCompany(base, form);
     const customChanges = diffCustomFields(custom.fields, customBase, customForm);
     if (Object.keys(customChanges).length) changes.customFields = customChanges;
@@ -72,8 +74,8 @@ export function CompanyDetails({ id, initial, custom, ownerId, ownerName, ownerO
         setBase(form);
         setCustomBase(customForm);
       }
-      // Also after a partial save, so the page shows the stored fields when the user cancels.
-      if (res.ok || res.saved) router.refresh();
+      // Also after a failure: it may follow a partial save, or a field archived since the form opened. What the user typed stays.
+      router.refresh();
       if (res.ok) {
         toast({ title: t("directory.company.saved") });
         setEditing(false);
