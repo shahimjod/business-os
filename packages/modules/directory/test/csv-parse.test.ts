@@ -93,14 +93,14 @@ describe("parseCsvText", () => {
     expect(await parseCsvFile(file)).toEqual({ ok: false, code: "tooLarge" });
   });
 });
-
+
 describe("unreadable file", () => {
   it("is not reported as malformed CSV", async () => {
     const file = { size: 1, text: () => Promise.reject(new Error("NotReadableError")) } as unknown as Blob;
     expect(await parseCsvFile(file)).toEqual({ ok: false, code: "unreadable" });
   });
 });
-
+
 describe("row numbers with blank lines", () => {
   it("counts every line of the file, as a spreadsheet does", () => {
     const parsed = parseCsvText("\nName;Note\n\nA;\"two\nlines\"\n;\nB;x\n");
