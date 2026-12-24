@@ -154,12 +154,12 @@ export function NewDealDialog(props: {
           </div>
           <FormField label={t("crm.deal.field.company")} error={errors.companyId}>
             {(p) => (
-              <Combobox {...p} aria-label={t("crm.deal.field.company")} options={company ? [company] : []} value={company?.value ?? null} onValueChange={(_, o) => setCompany(o)} onSearch={searchCompaniesAction} />
+              <Combobox {...p} aria-label={t("crm.deal.field.company")} options={company ? [company] : []} value={company?.value ?? null} onValueChange={(_, o) => setCompany(o)} onSearch={searchCompaniesAction} loadingText={t("common.loading")} errorText={t("auth.genericError")} />
             )}
           </FormField>
           <FormField label={t("crm.deal.field.person")} error={errors.personId}>
             {(p) => (
-              <Combobox {...p} aria-label={t("crm.deal.field.person")} options={person ? [person] : []} value={person?.value ?? null} onValueChange={(_, o) => setPerson(o)} onSearch={searchPeopleAction} />
+              <Combobox {...p} aria-label={t("crm.deal.field.person")} options={person ? [person] : []} value={person?.value ?? null} onValueChange={(_, o) => setPerson(o)} onSearch={searchPeopleAction} loadingText={t("common.loading")} errorText={t("auth.genericError")} />
             )}
           </FormField>
           <FormField label={t("crm.deal.field.expectedCloseDate")} error={errors.expectedCloseDate}>

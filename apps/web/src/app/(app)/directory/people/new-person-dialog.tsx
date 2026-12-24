@@ -82,6 +82,8 @@ export function NewPersonDialog(props: {
                 value={company?.value ?? null}
                 onValueChange={(_, o) => setCompany(o)}
                 onSearch={searchCompaniesAction}
+                loadingText={t("common.loading")}
+                errorText={t("auth.genericError")}
                 placeholder={t("directory.people.company.none")}
                 searchPlaceholder={t("directory.people.company.search")}
                 emptyText={t("directory.people.company.empty")}

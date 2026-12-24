@@ -166,6 +166,8 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
             value={company?.value ?? null}
             onValueChange={(_, o) => setCompany(o)}
             onSearch={searchCompaniesAction}
+            loadingText={t("common.loading")}
+            errorText={t("auth.genericError")}
             placeholder={t("directory.person.companyPlaceholder")}
             searchPlaceholder={t("directory.person.companySearch")}
             emptyText={t("directory.person.companyEmpty")}
