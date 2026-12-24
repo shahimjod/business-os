@@ -29,6 +29,15 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | — | Pre-merge fixes (sec I-1, quality I-1, sec M-1 migration 0010, quality M-1/M-2) | done | F (`fix/phase0a-premerge`) | engineer (opus) | security-reviewer (approved, 3 Minor → #3, #4) | f17166f, c0a5f96, 7abc869, d355266, merge d700a69 | final review |
 | — | Merge to main | done | — | — | Technical Lead (delegated) | PR #14 ee8ce79, tag v0.1.0-phase0a | all |
 
+## Current work (2026-12-24)
+
+| Lane | Task | Owner | State | Notes |
+|---|---|---|---|---|
+| CSV | Directory CSV import and export | orchestrator + engineers | done | The Technical Lead decided on 2026-12-24 that the orchestrator finishes Ashiq's open CSV work. Merged: row validation #109 and export formatting #111 (both started by Ashiq), export buttons and route #128, import wizard and page #130 (closes #79). Security reviews approved |
+| F2e | Early browser pass before the demo | qa-engineer, then engineers | done | Two fix lanes merged: demo seed history #126; dates that do not change after loading #127 |
+| AUD-A | Repo audit, backend fixes | engineer (sonnet), security-reviewer (opus) | done | PR #129: row lock on company and person updates, outbox rows inserted in chunks, NUL byte in list search, 10 s database connection timeout, audit IP from `TRUSTED_IP_HEADER`, Caddyfile checked and applied on deploy |
+| AUD-B | Repo audit, pickers and forms | engineer (sonnet) | done | PR #131: company and person pickers search on the server, the person, company and deal forms send only what the user changed, the owner error is shown, a failed picker search shows an error; the deals e2e no longer depends on timing, one `initials` helper |
+
 ## Current work (2026-12-23)
 
 Swarm wave from the 2026-12-22 repo audit: four lanes in parallel worktrees, each reviewed, merged one at a time.
@@ -45,8 +54,8 @@ Swarm wave from the 2026-12-22 repo audit: four lanes in parallel worktrees, eac
 | F | Directory import writes audit rows with `auditMany` | engineer (sonnet) | done | PR #106 merged (one insert per chunk; emit still per row: no outbox batch helper) |
 | — | Junior PRs | orchestrator | — | #96 (Ashiq B1-1) and #93 (Hinan A2 /crm Overview) merged with notes; #109 (Ashiq B1-2) and #111 (Ashiq B1-3) changes requested (chunkRows O(n²); test gaps) |
 | — | Flaky saved-views e2e | orchestrator | done | PR #112: the Radix toast announcer matched the same text; exact match |
-| TN | CRM Tasks and Notes (plan `2026-12-23-crm-tasks-notes.md`, approved; DECISIONS 2026-12-23) | orchestrator + engineers | in progress | #108 plan. T1 #110 merged (migration 0020, `crm.note.*`/`crm.task.*`, removeMember reassigns activities; security review approve). Merged: T2+T2b #114, T3 #115 (service; security review approve), T4 #117 (unified record timeline, dashboard activity = notes + tasks), W2 #119 (tasks calendar, Home "My open tasks" card), W1 #121 (record page Notes/Tasks sections), T9 #122 (demo notes and tasks), W3 #123 (My tasks list). #120 fixed an unhandled-rejection flake in the T3 int test. T8 e2e running (qa-engineer) |
-| FRI | Friday 2026-12-25 manager demo: finish the CRM (plan `2026-12-23-crm-friday-finish.md`) | orchestrator + engineers | in progress | F1 ⌘K record search merged (#118, 3 fix rounds). Orders Tasks/Notes, CSV export/import (after Ashiq #111/#79), F2 QA gate + demo script; code freeze Fri 12:00. Finance/ZATCA stays Phase 2 (user 2026-12-23) |
+| TN | CRM Tasks and Notes (plan `2026-12-23-crm-tasks-notes.md`, approved; DECISIONS 2026-12-23) | orchestrator + engineers | done | #108 plan. T1 #110 merged (migration 0020, `crm.note.*`/`crm.task.*`, removeMember reassigns activities; security review approve). Merged: T2+T2b #114, T3 #115 (service; security review approve), T4 #117 (unified record timeline, dashboard activity = notes + tasks), W2 #119 (tasks calendar, Home "My open tasks" card), W1 #121 (record page Notes/Tasks sections), T9 #122 (demo notes and tasks), W3 #123 (My tasks list). #120 fixed an unhandled-rejection flake in the T3 int test. T8 #125 (e2e for notes, tasks, calendar and the Home card, with axe) |
+| FRI | Friday 2026-12-25 manager demo: finish the CRM (plan `2026-12-23-crm-friday-finish.md`) | orchestrator + engineers | in progress | F1 ⌘K record search merged (#118, 3 fix rounds). Tasks/Notes and CSV export/import are merged. Left: F2 QA gate, demo script, dry run; code freeze Fri 12:00. Finance/ZATCA stays Phase 2 (user 2026-12-23) |
 
 ## Current work (2026-12-22)
 
@@ -180,6 +189,19 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 
 
 ## Deferred issues (minor; triaged in the final branch review)
+- Wave 2026-12-24:
+  - **Before any internet-facing deployment:** a per-user rate limit for CSV import and export, and a cap on concurrent imports per user.
+  - **When staging exists:** an admin reinstalls `/opt/orbit/deploy.sh` by hand (`docs/deploy/RUNBOOK.md`); until then the Caddyfile fix from PR #129 has no effect.
+  - CSV import: no close warning once the user leaves the page while an import runs (add the `beforeunload` listener in `start()`, remove it in `finally`); if Next drops the hidden page, returning shows an empty upload step while the import still runs; an unreadable file is reported as malformed; blank lines shift the row numbers.
+  - CSV export: cut at 10,000 rows without a notice; an expired session probably downloads the login page; no failed-audit test for the people export.
+  - Privacy: erasing a person must also search the audit log's `after.view.q`, which stores the list search used for an export.
+  - Audit follow-ups: the crm and directory modules duplicate some helpers; the Home checklist scans the audit log (93–178 ms with 200,000 rows); the `Tabs` component in `packages/ui` is unused; finished outbox events are never deleted; the staging deploy does not wait for CI.
+  - `updateDeal` locks the deal before the membership, the reverse of `removeMember`; a rare deadlock aborts one side, no data damage.
+  - A crafted name-sort cursor or `setOwner` owner id with a NUL byte still reaches Postgres and gives a 500 page.
+  - Deals: an amount edited while a teammate changes the currency, with no page refresh in between, is stored under the new currency. Fix: always send amount and currency together, and drop an unchanged currency in `updateDeal`.
+  - Directory: an address is saved as one object, so two people editing different address lines at the same time overwrite each other (last save wins).
+  - Tests: `auth.int.test.ts` "revokes every existing session of the user" can exceed the 5 s timeout on a busy machine.
+  - Open question for the Technical Lead: should reassigning a task require team or all scope on `crm.task.create`?
 - Wave 2026-12-23:
   - (a) #99 minors: the "dropped" log runs inside the transaction (a failed commit could log twice); no test that attempt 8→9 does not log.
   - (b) #101: `updateDeal`/`setOwner` naming a member who is being removed can deadlock (40P01, one side aborts, no data damage); marked `shortcut:`, retry if it shows up in logs. A viewer can be chosen as reassign target (can read, cannot edit).

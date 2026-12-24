@@ -1,8 +1,8 @@
 # Project Status
 
-_Last updated: 2026-12-23 (CRM Tasks and Notes merged except e2e; ⌘K record search merged; Friday demo plan)_
+_Last updated: 2026-12-24 (CRM Tasks and Notes, CSV import/export and the repo audit fixes merged; final demo checks next)_
 
-**Current phase:** 1 — CRM (Directory done; CRM Deals T1–T9 merged; CRM widgets and CSV import/export plan approved). 0A done (`v0.1.0-phase0a`); 0B items run alongside
+**Current phase:** 1 — CRM (Directory done; CRM Deals T1–T9 merged; Tasks and Notes, CRM Overview and CSV import/export merged). 0A done (`v0.1.0-phase0a`); 0B items run alongside
 **Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
 **GitHub:** https://github.com/shahimjod/business-os · board https://github.com/users/shahimjod/projects/1
 **Plan:** `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
@@ -35,6 +35,8 @@ _Last updated: 2026-12-23 (CRM Tasks and Notes merged except e2e; ⌘K record se
 - None.
 
 ## Next step
+
+_2026-12-24:_ the features planned for the Friday 2026-12-25 manager demo are merged: Tasks and Notes (T1–T9), ⌘K record search, CSV export (#128) and import (#130). A repo audit found 14 issues. Fixes for 11 are merged (#129, #131, and the slow domain check in #130); 3 wait until after Friday (see "Wave 2026-12-24" in `TASK_TRACKER.md`). Left: full regression, demo data reset, QA journey, demo script (`docs/team-reports/2026-12-25-demo-script.md`, draft) and dry run; code freeze Friday 12:00 (`docs/superpowers/plans/2026-12-23-crm-friday-finish.md`, task F2). Nothing is deployed.
 
 _2026-12-22:_ CRM Deals T1–T8 merged (PRs #62, #63, #65, #66, #67, #69, #71); T9 merged (PR #82). Follow-ups merged: #86 deal page shared activity, #89 QA CI step, #90 formatter negative zero, #91 deal field labels. QA agent merged (PR #64: `.claude/skills/orbit-qa`, `qa/`, QA journeys in CI); open QA bugs: BUG-002/003 fixed in PR #85 (merged), BUG-004 open (security, Technical Lead). PR #68 merged (Hinan, shared RecordActivity); PR #49 merged (Ashiq, custom field value formatter). New plan `docs/superpowers/plans/2026-12-22-crm-widgets-and-import.md` merged (PR #72). P0 merged (PR #80, `@orbit/module-directory/csv` with papaparse and import/export contract); B2-1 merged (PR #81, chunked Directory import/export backend); CRM dashboard query merged (PR #83). Open PRs: #82 (CRM Deals T9), #86 (deal record page uses shared RecordActivity), #87 (docs checkpoint). PR #84 (dev-watch) is closed — on hold after security review. Issues #73–#75 are Hinan's and #76–#79 are Ashiq's.
 

@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Directory CSV import for companies and people: upload, match columns, preview with row errors and duplicates, import in chunks (PR #130; row validation PR #109).
+- Directory CSV export for companies and people with the current filters, protected against spreadsheet formula injection (PRs #111, #128).
+- e2e tests for notes, tasks, the calendar and the Home card, with accessibility checks (PR #125).
 - CRM Tasks and Notes: notes and tasks on company, person and deal records (Notes and Tasks sections, shown in the record timeline), tasks calendar `/crm/tasks/calendar` (month and week), Home "My open tasks" card, My tasks list `/crm/tasks` (filters, done checkbox, edit and archive, Load more); notes and tasks service in `@orbit/module-crm`; unified record timeline (audit + activities); CRM Overview activity count = notes + tasks; demo seed adds 30 notes and 24 tasks (PRs #114, #115, #117, #119, #121, #122, #123).
 - ⌘K record search: the command palette finds companies, people and deals by name and opens the record on Enter (PR #118).
 - Plan for the Friday 2026-12-25 manager demo (`docs/superpowers/plans/2026-12-23-crm-friday-finish.md`, PR #116).
@@ -52,6 +55,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Migration 0010: app and worker roles can no longer DELETE tenants.
 
 ### Fixed
+- Two people saving different custom fields on the same company or person at the same time no longer lose a value (PR #129).
+- Company and person pickers find every record, not only the first ones loaded; saving a person sends only the changed fields; an owner error is shown on the form (PR #131).
+- A NUL character in a list search or in record text no longer gives an error page (PRs #129, #130); a very long domain can no longer block the server (PR #130).
+- Database connections time out after 10 seconds instead of waiting forever; events are written in batches (PR #129).
+- Audit log entries take the IP address from the same trusted header as sign-in (PR #129).
+- The deploy script checks a changed Caddyfile and applies it (PR #129).
+- Dates no longer change after the page loads (PR #127); the demo data has a realistic history (PR #126).
 - `main` restored to v0.1.0 after a mistaken merge of #88 (PR #104).
 - Directory CSV import writes audit rows in one insert per chunk (PR #106).
 - Flaky saved-views e2e toast assertion (PR #112).
