@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ConflictError } from "@orbit/core";
+import { ConflictError, ValidationError } from "@orbit/core";
 import { setCompanyOwner, updateCompany } from "@orbit/module-directory/service";
 import { saveCompanyAction } from "./actions";
 
 vi.mock("@orbit/module-directory/service", () => ({ updateCompany: vi.fn(), setCompanyOwner: vi.fn() }));
 // The root vitest config has no "@/" alias, so each aliased import is pointed at its real file here.
 vi.mock("@/lib/action-result", () => import("../../../../../lib/action-result"));
+vi.mock("@/components/custom-fields/errors", () => import("../../../../../components/custom-fields/errors"));
 vi.mock("@/lib/request-context", () => ({ getRequestContext: vi.fn(async () => ({})) }));
 
 describe("saveCompanyAction", () => {
@@ -26,5 +27,10 @@ describe("saveCompanyAction", () => {
     await saveCompanyAction("c1", {}, "u2");
     expect(updateCompany).not.toHaveBeenCalled();
     expect(setCompanyOwner).toHaveBeenCalled();
+  });
+
+  it("reports a refused custom field at that field", async () => {
+    vi.mocked(updateCompany).mockRejectedValue(new ValidationError([{ code: "custom", path: ["customFields", "tier"], message: "required", input: undefined }]));
+    expect(await saveCompanyAction("c1", { customFields: { tier: null } })).toMatchObject({ ok: false, saved: false, fieldErrors: { "customFields.tier": "This field is required." } });
   });
 });

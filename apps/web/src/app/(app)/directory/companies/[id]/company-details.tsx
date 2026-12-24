@@ -4,6 +4,10 @@ import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { Button, FormField, Input } from "@orbit/ui";
+import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
+import { CustomFieldValues } from "@/components/custom-fields/custom-field-value";
+import type { RecordCustomFields } from "@/components/custom-fields/load";
+import { customFieldErrorKeys, diffCustomFields } from "@/components/custom-fields/values";
 import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { useToast } from "@/components/toaster";
@@ -13,6 +17,7 @@ import { diffCompany, hasUnplacedError, type CompanyForm } from "./company-form"
 type Props = {
   id: string;
   initial: CompanyForm;
+  custom: RecordCustomFields;
   ownerId: string;
   ownerName: string | null;
   ownerOptions: MemberOption[];
@@ -32,13 +37,16 @@ const ADDRESS_LABEL = {
   country: "directory.field.country",
 } as const;
 
-export function CompanyDetails({ id, initial, ownerId, ownerName, ownerOptions, canEdit, canAssign }: Props) {
+export function CompanyDetails({ id, initial, custom, ownerId, ownerName, ownerOptions, canEdit, canAssign }: Props) {
   const router = useRouter();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   // What the form was opened with (or last saved): a later server refresh must not make untouched fields look edited.
   const [base, setBase] = useState(initial);
   const [form, setForm] = useState(initial);
+  // Custom fields follow the same rule, per field.
+  const [customBase, setCustomBase] = useState(custom.form);
+  const [customForm, setCustomForm] = useState(custom.form);
   // null = untouched: follows the server value, so a teammate's owner change is not reverted on Save.
   const [ownerChoice, setOwnerChoice] = useState<string | null>(null);
   const owner = ownerChoice ?? ownerId;
@@ -54,11 +62,16 @@ export function CompanyDetails({ id, initial, ownerId, ownerName, ownerOptions, 
   function submit(e: FormEvent) {
     e.preventDefault();
     const changes = diffCompany(base, form);
+    const customChanges = diffCustomFields(custom.fields, customBase, customForm);
+    if (Object.keys(customChanges).length) changes.customFields = customChanges;
     const newOwner = ownerChoice && ownerChoice !== ownerId ? ownerChoice : undefined;
     if (!Object.keys(changes).length && !newOwner) return setEditing(false);
     start(async () => {
       const res = await saveCompanyAction(id, changes, newOwner);
-      if (res.saved) setBase(form);
+      if (res.saved) {
+        setBase(form);
+        setCustomBase(customForm);
+      }
       // Also after a partial save, so the page shows the stored fields when the user cancels.
       if (res.ok || res.saved) router.refresh();
       if (res.ok) {
@@ -68,7 +81,7 @@ export function CompanyDetails({ id, initial, ownerId, ownerName, ownerOptions, 
         return;
       }
       setErrors(res.fieldErrors ?? {});
-      const placed = ["name", ...FIELDS, "address", ...(canAssign ? ["ownerId"] : [])];
+      const placed = ["name", ...FIELDS, "address", ...(canAssign ? ["ownerId"] : []), ...customFieldErrorKeys(custom.fields)];
       if (res.toast || hasUnplacedError(res.fieldErrors, placed)) toast({ title: res.toast ?? t("errors.invalid"), tone: "danger" });
     });
   }
@@ -80,6 +93,8 @@ export function CompanyDetails({ id, initial, ownerId, ownerName, ownerOptions, 
         <Button variant="secondary" size="sm" onClick={() => {
             setBase(initial);
             setForm(initial);
+            setCustomBase(custom.form);
+            setCustomForm(custom.form);
             setOwnerChoice(null);
             setErrors({});
             setEditing(true);
@@ -112,6 +127,7 @@ export function CompanyDetails({ id, initial, ownerId, ownerName, ownerOptions, 
             </div>
           ))}
         </dl>
+        <CustomFieldValues custom={custom} className="px-4 pb-4" />
       </>
     );
   }
@@ -151,6 +167,14 @@ export function CompanyDetails({ id, initial, ownerId, ownerName, ownerOptions, 
             ))}
           </div>
         </fieldset>
+        {custom.fields.defs.length > 0 && (
+          <fieldset className="flex min-w-0 flex-col gap-1">
+            <legend className="mb-2 text-sm font-medium">{t("customFields.title")}</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <CustomFieldInputs fields={custom.fields} form={customForm} base={customBase} errors={errors} onChange={setCustomForm} />
+            </div>
+          </fieldset>
+        )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={cancel} disabled={pending}>
             {t("directory.company.cancel")}

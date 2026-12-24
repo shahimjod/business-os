@@ -8,6 +8,7 @@ import {
   personViewQuery,
   type BulkResult,
 } from "@orbit/module-directory/service";
+import { byCustomField } from "@/components/custom-fields/errors";
 import { runAction, type ActionResult } from "@/lib/action-result";
 import { getRequestContext } from "@/lib/request-context";
 import { loadPeoplePage } from "./load";
@@ -19,11 +20,12 @@ export type NewPersonInput = {
   phone: string;
   jobTitle: string;
   companyId: string | null;
+  customFields: Record<string, unknown>;
 };
 
 export async function createPersonAction(f: NewPersonInput): Promise<ActionResult<{ id: string }>> {
   const ctx = await getRequestContext();
-  const r = await runAction(() => createPerson(ctx, { ...f, companyId: f.companyId ?? undefined }));
+  const r = await runAction(() => byCustomField(createPerson(ctx, { ...f, companyId: f.companyId ?? undefined })));
   return r.ok ? { ok: true, data: { id: r.data.id } } : r;
 }
 

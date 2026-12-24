@@ -23,6 +23,7 @@ import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { toSearchParams } from "@/components/directory/parse-view";
 import { useColumns } from "@/components/directory/use-columns";
+import type { CustomFields } from "@/components/custom-fields/values";
 import type { MenuView } from "@/components/module/views-menu";
 import { DirectoryViewsMenu } from "../directory-views-menu";
 import { ModuleListPage } from "@/components/module/list-page";
@@ -81,6 +82,8 @@ export function PeopleView(props: {
   companyNames: Record<string, string>;
   members: MemberOption[];
   company: { id: string; name: string } | null;
+  /** Person fields of the New person form. */
+  customFields: CustomFields;
   canCreate: boolean;
   canArchive: boolean;
   canUpdate: boolean;
@@ -346,7 +349,7 @@ export function PeopleView(props: {
         />
       </ModuleListPage>
       {props.canCreate && (
-        <NewPersonDialog open={creating} onOpenChange={setCreating} presetCompany={props.company} onCreated={refresh} />
+        <NewPersonDialog open={creating} onOpenChange={setCreating} presetCompany={props.company} customFields={props.customFields} onCreated={refresh} />
       )}
       <Dialog open={ownerOpen} onOpenChange={setOwnerOpen}>
         <DialogContent closeLabel={t("common.close")}>

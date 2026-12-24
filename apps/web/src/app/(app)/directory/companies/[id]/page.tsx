@@ -7,6 +7,8 @@ import { getRecordActivities } from "@orbit/module-crm/service";
 import { getCompany, listPeople } from "@orbit/module-directory/service";
 import { getRecordTimeline } from "@orbit/module-directory/timeline";
 import { Avatar, AvatarFallback, Badge, focusRing } from "@orbit/ui";
+import { loadCustomFields, recordCustomFields } from "@/components/custom-fields/load";
+import { NO_CUSTOM_FIELDS } from "@/components/custom-fields/values";
 import { ModuleRecordPage } from "@/components/module/record-page";
 import { memberNameMap } from "@/components/directory/members";
 import { loadMemberOptions } from "@/lib/directory";
@@ -31,7 +33,9 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
 
   // Independent reads run together. Owner names need org.member.read; without it the page renders with no owner list.
   const subject = { subjectType: "company", subjectId: id } as const;
-  const [ownerOptions, peopleShown, timeline, acts] = await Promise.all([
+  const archived = !!company.archivedAt;
+  const canAddPerson = company.peopleCount !== null && can("directory.person.create") && !archived;
+  const [ownerOptions, peopleShown, timeline, acts, customFields, personFields] = await Promise.all([
     loadMemberOptions(ctx).catch(() => []),
     company.peopleCount === null ? [] : listPeople(ctx, { company: id, limit: 5 }).then((r) => r.items),
     getRecordTimeline(ctx, { entityType: "company", entityId: id }).catch((e: unknown) => {
@@ -42,9 +46,10 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
       if (e instanceof NotFoundError) return null;
       throw e;
     }),
+    loadCustomFields(ctx, "company"),
+    canAddPerson ? loadCustomFields(ctx, "person") : NO_CUSTOM_FIELDS,
   ]);
   const ownerName = memberNameMap(ownerOptions).get(company.ownerId) ?? null;
-  const archived = !!company.archivedAt;
   const updateScope = scopeOf(ctx.grants, "directory.company.update");
   const taskScope = scopeOf(ctx.grants, "crm.task.create");
 
@@ -68,6 +73,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
             <CompanyDetails
               id={id}
               initial={formFromRow(company)}
+              custom={recordCustomFields(customFields, company.customFields)}
               ownerId={company.ownerId}
               ownerName={ownerName}
               ownerOptions={ownerOptions}
@@ -88,7 +94,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                     <div className="flex h-11 items-center justify-between px-4">
                       <h2 className="text-sm font-medium">{t("directory.company.people")}</h2>
                       <div className="flex items-center gap-2">
-                        {can("directory.person.create") && !archived && <AddPerson companyId={id} companyName={company.name} />}
+                        {canAddPerson && <AddPerson companyId={id} companyName={company.name} customFields={personFields} />}
                         <Link
                           href={`/directory/people?company=${id}`}
                           className={`orbit-transition rounded-(--radius-sm) px-1 text-sm text-accent-text hover:underline ${focusRing}`}
