@@ -1,9 +1,10 @@
+import { noNul } from "@orbit/core/contact";
 import { z } from "zod";
 
-export const orgNameSchema = z.string().trim().min(1).max(100);
+export const orgNameSchema = z.string().trim().min(1).max(100).refine(noNul);
 
 export const createOrganizationInput = z.object({
-  userId: z.string().min(1),
+  userId: z.string().min(1).refine(noNul),
   name: orgNameSchema,
 });
 export type CreateOrganizationInput = z.input<typeof createOrganizationInput>;

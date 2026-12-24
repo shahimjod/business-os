@@ -191,7 +191,7 @@ describe("getRecordTimeline", () => {
   });
 
   it("rejects an invalid cursor and bad input with ValidationError", async () => {
-    for (const cursor of ["nope", Buffer.from('["x","y"]').toString("base64url"), Buffer.from("{}").toString("base64url")]) {
+    for (const cursor of ["nope", Buffer.from('["x","y"]').toString("base64url"), Buffer.from("{}").toString("base64url"), Buffer.from('["0000-01-01T00:00:00Z","0190f100-0000-7000-8000-00000000000a"]').toString("base64url")]) {
       await expect(getRecordTimeline(admin, { entityType: "person", entityId: pagedPerson, cursor })).rejects.toBeInstanceOf(ValidationError);
     }
     await expect(getRecordTimeline(admin, { entityType: "deal", entityId: pagedPerson })).rejects.toBeInstanceOf(ValidationError);

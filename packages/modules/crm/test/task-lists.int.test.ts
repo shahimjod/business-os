@@ -113,7 +113,7 @@ describe("listTasks", () => {
 
   it("garbage cursor is ValidationError on cursor", async () => {
     const me = member("crm-l-page");
-    for (const cursor of ["garbage", Buffer.from(JSON.stringify(["2026-13-01", "x"])).toString("base64url"), Buffer.from("[1]").toString("base64url")]) {
+    for (const cursor of ["garbage", Buffer.from(JSON.stringify(["2026-13-01", "x"])).toString("base64url"), Buffer.from("[1]").toString("base64url"), Buffer.from(JSON.stringify(["0000-01-01", "0190f100-0000-7000-8000-00000000000a"])).toString("base64url")]) {
       const e = await listTasks(me, { cursor }).catch((x: unknown) => x);
       expect(e).toBeInstanceOf(ValidationError);
       expect((e as ValidationError).issues[0]?.path[0]).toBe("cursor");

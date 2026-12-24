@@ -1,6 +1,6 @@
 // Server-side helpers shared by the module services.
 import { z } from "zod";
-import { noNul } from "../contact/input";
+import { hasRealYear, noNul } from "../contact/input";
 import type { RequestContext } from "./context";
 import { ForbiddenError, ValidationError } from "./errors";
 
@@ -31,7 +31,7 @@ export const encodeListCursor = (sort: Sort, dir: Dir, key: string, id: string) 
 export function decodeListCursor(cursor: string, sort: Sort, dir: Dir): [string, string] {
   try {
     const r = listCursorShape.safeParse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
-    if (r.success && r.data[0] === sort && r.data[1] === dir && (sort === "name" || z.iso.datetime().safeParse(r.data[2]).success)) {
+    if (r.success && r.data[0] === sort && r.data[1] === dir && (sort === "name" || z.iso.datetime().refine(hasRealYear).safeParse(r.data[2]).success)) {
       return [r.data[2], r.data[3]];
     }
   } catch {
