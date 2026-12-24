@@ -11,7 +11,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@orbit/ui";
-import { switchOrgAction } from "@/app/(app)/actions";
+import { switchOrg } from "./org-tabs";
 
 export type OrgOption = { tenantId: string; name: string };
 
@@ -30,7 +30,7 @@ export function OrgSwitcher({ orgs, activeTenantId }: { orgs: OrgOption[]; activ
         <DropdownMenuLabel>{t("shell.switchTo")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={activeTenantId}
-          onValueChange={(id) => id !== activeTenantId && start(() => switchOrgAction(id))}
+          onValueChange={(id) => id !== activeTenantId && start(() => switchOrg(id))}
         >
           {orgs.map((o) => (
             <DropdownMenuRadioItem key={o.tenantId} value={o.tenantId}>

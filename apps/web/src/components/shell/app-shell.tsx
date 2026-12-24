@@ -4,12 +4,12 @@ import { useRouter } from "next/navigation";
 import { LogOut, Menu, Search } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { applyTheme, Button, Sheet, SheetContent, SheetTitle, ThemeToggle, THEME_STORAGE_KEY } from "@orbit/ui";
-import { switchOrgAction } from "@/app/(app)/actions";
 import { authClient } from "@/lib/auth-client";
 import { CommandPalette } from "./command-palette";
 import { registerCommand, useCommands, visibleCommands, type Command } from "./command-registry";
 import { settingsNav } from "./nav-registry";
 import { OrgSwitcher, type OrgOption } from "./org-switcher";
+import { StaleOrgDialog, switchOrg, useStaleOrg } from "./org-tabs";
 import { Sidebar } from "./sidebar";
 
 export type AppShellProps = {
@@ -37,6 +37,7 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [themeKey, setThemeKey] = useState(0);
+  const stale = useStaleOrg(activeTenantId);
   const commands = visibleCommands(useCommands(), allowed);
   // Server render and hydration use the Ctrl hint; Apple platforms switch to ⌘ right after, without a mismatch.
   const apple = useSyncExternalStore(noSubscribe, isApple, () => false);
@@ -45,12 +46,12 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setPaletteOpen((o) => !o);
+        setPaletteOpen((o) => !o && !stale);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [stale]);
 
   useEffect(() => {
     const builtins: Command[] = [
@@ -65,7 +66,7 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
       { id: "team.create", label: t("palette.createTeam"), permission: "org.team.manage", perform: () => router.push("/settings/teams?create=1") },
       ...orgs
         .filter((o) => o.tenantId !== activeTenantId)
-        .map((o) => ({ id: `org:${o.tenantId}`, label: t("palette.switchOrg", { name: o.name }), perform: () => void switchOrgAction(o.tenantId) })),
+        .map((o) => ({ id: `org:${o.tenantId}`, label: t("palette.switchOrg", { name: o.name }), perform: () => void switchOrg(o.tenantId) })),
       {
         id: "theme.toggle",
         label: t("palette.toggleTheme"),
@@ -122,7 +123,8 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
         </main>
       </div>
       {panel && <aside className="hidden w-80 shrink-0 border-l border-border bg-surface-1 lg:block">{panel}</aside>}
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} commands={commands} />
+      <CommandPalette open={paletteOpen && !stale} onOpenChange={setPaletteOpen} commands={commands} />
+      <StaleOrgDialog open={stale} orgName={orgs.find((o) => o.tenantId === activeTenantId)?.name ?? ""} />
     </div>
   );
 }

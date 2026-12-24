@@ -30,12 +30,15 @@ export const getRequestContext = cache(async (): Promise<RequestContext> => {
   const active = await getActiveTenantIds(userId);
 
   // A stored tenant is honored only while the membership is still active.
-  let tenantId = s.session.activeTenantId as string | null | undefined;
+  const stored = s.session.activeTenantId as string | null | undefined;
+  let tenantId = stored;
   if (!tenantId || !active.includes(tenantId)) {
     tenantId = active[0];
     if (!tenantId) redirect("/no-organization");
     const id = tenantId;
     await withoutTenant((tx) => tx.update(session).set({ activeTenantId: id }).where(eq(session.id, s.session.id)));
+    // Removed from the organization the page shows: refuse this request and rebuild the shell (that page sends members to Home).
+    if (stored) redirect("/no-organization");
   }
 
   const { grants, teamUserIds } = await withTenant(tenantId, async (tx) => {
