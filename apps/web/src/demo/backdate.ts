@@ -7,8 +7,13 @@ import { TASKS, NOTES } from "./activities-data";
 const H = 3_600_000;
 const D = 24 * H;
 const SPAN_H = 56 * 24;
-/** Open deals created this week (DEALS index to hours ago), so Home's week-over-week delta is small but not zero. */
-const DEAL_PIN_H: Record<number, number> = { 1: 50, 4: 74, 8: 122 };
+/**
+ * Pinned create ages (DEALS index to hours ago). 1, 4, 8 are new this week, so Home's delta is small but not zero.
+ * 22 is archived: old enough that archiving comes later and that it precedes its expected close date.
+ */
+const DEAL_PIN_H: Record<number, number> = { 1: 50, 4: 74, 8: 122, 22: 14 * 24 };
+/** Same for COMPANIES: 29 is archived, so 28 is the newest company in the feed instead. */
+const COMPANY_PIN_H: Record<number, number> = { 28: 26, 29: 10 * 24 };
 const ENTITY_TYPES = ["company", "person", "deal", "note", "task"];
 
 export type SeededIds = { companies: string[]; people: string[]; deals: string[]; notes: string[]; tasks: string[] };
@@ -35,7 +40,7 @@ export async function backdateDemo(owner: Db, tenantId: string, ids: SeededIds):
     const spread = (n: number, i: number, baseH: number) => now - (baseH + (SPAN_H - baseH) * ((n - 1 - i) / (n - 1))) * H;
     const archiveAt = (c: number) => c + Math.max(0, hi - c) * 0.5;
 
-    const company: Times[] = ids.companies.map((_, i) => ({ c: spread(COMPANIES.length, i, 26) }));
+    const company: Times[] = ids.companies.map((_, i) => ({ c: i in COMPANY_PIN_H ? now - COMPANY_PIN_H[i]! * H : spread(COMPANIES.length, i, 26) }));
     // Company contacts and unlinked people are spread separately, so only a few of them count as new this week.
     const person: Times[] = ids.people.map((_, i) => ({
       c: i < UNLINKED_FROM ? spread(UNLINKED_FROM, i, 200) : spread(PEOPLE_COUNT - UNLINKED_FROM, i - UNLINKED_FROM, 14),
@@ -67,6 +72,9 @@ export async function backdateDemo(owner: Db, tenantId: string, ids: SeededIds):
       const c = i in TASK_CREATED_PIN_H ? now - TASK_CREATED_PIN_H[i]! * H : activityC(x.subject, x.index, i * 53 + 7);
       return { c, x: x.done ? (i in TASK_DONE_PIN_H ? now - TASK_DONE_PIN_H[i]! * H : c + Math.max(0, hi - c) * 0.5) : undefined };
     });
+
+    // The "Proposal sent" note (NOTES 22) follows the completion of the "Send proposal" task (TASKS 5).
+    note[22]!.c = task[5]!.x! + H;
 
     const rows = (list: Times[], idList: string[]) =>
       JSON.stringify(list.map((t, i) => ({ id: idList[i], c: iso(t.c), a: t.a === undefined ? null : iso(t.a), x: t.x === undefined ? null : iso(t.x) })));
@@ -107,8 +115,10 @@ export async function backdateDemo(owner: Db, tenantId: string, ids: SeededIds):
     });
     await tx.execute(sql`update audit_log t set created_at = v.c from jsonb_to_recordset(${JSON.stringify(auditRows)}::jsonb) as v(id uuid, c timestamptz)
       where t.id = v.id and t.tenant_id = ${tenantId}`);
-    // Setup rows (members, currencies, tax rates, teams) become the oldest history, order preserved.
-    await tx.execute(sql`update audit_log t set created_at = ${iso(now - 58 * D)}::timestamptz + r.rn * interval '1 second'
+    // The organisation was set up before anything in it: memberships, and the setup audit rows (order preserved).
+    const setup = iso(Math.min(...[...company, ...person, ...deal].map((t) => t.c)) - 2 * D);
+    await tx.execute(sql`update memberships set created_at = ${setup}::timestamptz where tenant_id = ${tenantId}`);
+    await tx.execute(sql`update audit_log t set created_at = ${setup}::timestamptz + r.rn * interval '1 second'
       from (select id, row_number() over (order by created_at, id) as rn from audit_log
             where tenant_id = ${tenantId} and entity_type not in (${sql.join(ENTITY_TYPES.map((e) => sql`${e}`), sql`, `)})) r
       where t.id = r.id and t.tenant_id = ${tenantId}`);

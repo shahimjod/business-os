@@ -182,9 +182,14 @@ describe("demo seed", { timeout: 60_000 }, () => {
       .returning();
     const { tenantId: otherTenant } = await createOrganization({ userId: other!.id, name: "Unrelated Inc" });
     const old = (await demoTenant())!;
+    const otherHistory = () =>
+      withTenant(otherTenant, async (tx) => (await tx.select({ id: auditLog.id, at: auditLog.createdAt }).from(auditLog).orderBy(auditLog.id)));
+    const untouched = await otherHistory();
+    expect(untouched.length).toBeGreaterThan(0);
 
     const r = await seedDemo(owner, { password: PW, reset: true });
     expect(r.created).toBe(true);
+    expect(await otherHistory()).toEqual(untouched);
     const fresh = (await demoTenant())!;
     expect(fresh.id).not.toBe(old.id);
     expect(await owner.select().from(tenants).where(eq(tenants.id, old.id))).toHaveLength(0);
@@ -256,6 +261,44 @@ describe("demo seed", { timeout: 60_000 }, () => {
       const noFuture = await tx.execute(sql`select 1 from deals where closed_at > now() or closed_at < created_at`);
       expect(noFuture.rows).toHaveLength(0);
     });
+  });
+
+  it("dates the organisation setup before its oldest record", async () => {
+    const t = (await demoTenant())!;
+    const bad = await withTenant(t.id, (tx) =>
+      tx.execute<{ ok: boolean }>(sql`
+        select (select max(created_at) from audit_log where entity_type not in ('company', 'person', 'deal', 'note', 'task'))
+          < (select min(created_at) from (select created_at from companies union all select created_at from people union all select created_at from deals) e) as ok`),
+    );
+    expect(bad.rows[0]!.ok).toBe(true);
+  });
+
+  it("shows no member as new this week", async () => {
+    const t = (await demoTenant())!;
+    const recent = await withTenant(t.id, (tx) => tx.execute(sql`select 1 from memberships where tenant_id = ${t.id} and created_at > now() - interval '7 days'`));
+    expect(recent.rows).toHaveLength(0);
+  });
+
+  it("archives records clearly after creating them, and creates them before their expected close date", async () => {
+    const t = (await demoTenant())!;
+    await withTenant(t.id, async (tx) => {
+      const instant = await tx.execute(sql`
+        select 1 from (select created_at, archived_at from companies union all select created_at, archived_at from people
+          union all select created_at, archived_at from deals) e where archived_at < created_at + interval '1 day'`);
+      expect(instant.rows).toHaveLength(0);
+      const late = await tx.execute(sql`select 1 from deals where archived_at is not null and created_at::date >= expected_close_date`);
+      expect(late.rows).toHaveLength(0);
+    });
+  });
+
+  it("dates the 'Proposal sent' note after the proposal was sent", async () => {
+    const t = (await demoTenant())!;
+    const r = await withTenant(t.id, (tx) =>
+      tx.execute<{ ok: boolean }>(sql`
+        select n.created_at > k.completed_at as ok from activities n join activities k on k.subject_id = n.subject_id
+        where n.body->>'text' like 'Proposal sent.%' and k.title = 'Send proposal'`),
+    );
+    expect(r.rows).toEqual([{ ok: true }]);
   });
 
   it("gives people at one company different job titles", () => {

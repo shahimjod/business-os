@@ -207,6 +207,11 @@ export async function seedDemo(owner: Db, opts: { password?: string; reset?: boo
     if (x.done) await setTaskDone(ctx[x.assignee ?? x.author], { id: task.id, done: true });
   }
 
-  await backdateDemo(owner, tenantId, { companies: companyIds, people: peopleIds, deals: dealIds, notes: noteIds, tasks: taskIds });
+  try {
+    await backdateDemo(owner, tenantId, { companies: companyIds, people: peopleIds, deals: dealIds, notes: noteIds, tasks: taskIds });
+  } catch (cause) {
+    // The tenant already exists, so a plain re-run would report success with undated data.
+    throw new Error("demo seed: backdating history failed; re-run with --reset", { cause });
+  }
   return { created: true, tenantId, password: generated ? password : undefined };
 }
