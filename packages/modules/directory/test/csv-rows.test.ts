@@ -1,5 +1,4 @@
-
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type {
   ColumnMapping,
   ParsedCsv,
@@ -180,5 +179,79 @@ describe("chunkRows", () => {
     const chunks = chunkRows(rows, { rows: 1000, bytes: 800_000 });
 
     expect(chunks).toEqual([[rows[0]], [rows[1]]]);
+  });
+});
+
+describe("chunkRows boundaries", () => {
+  const byteLength = (value: unknown) =>
+    new TextEncoder().encode(JSON.stringify(value)).length;
+  const rows = [{ v: "é" }, { v: "日本" }, { v: "é日本" }];
+
+  it("returns no chunks for empty input", () => {
+    expect(chunkRows([])).toEqual([]);
+  });
+
+  it("counts UTF-8 bytes, not string length", () => {
+    const chunks = chunkRows(rows, {
+      rows: 1000,
+      bytes: JSON.stringify(rows).length,
+    });
+
+    expect(chunks).toEqual([[rows[0], rows[1]], [rows[2]]]);
+  });
+
+  it("gives one chunk for exactly limits.rows rows", () => {
+    expect(chunkRows(rows, { rows: 3, bytes: 800_000 })).toEqual([rows]);
+  });
+
+  it("gives one chunk for exactly limits.bytes bytes, two for one less", () => {
+    const bytes = byteLength(rows);
+
+    expect(chunkRows(rows, { rows: 1000, bytes })).toEqual([rows]);
+    expect(chunkRows(rows, { rows: 1000, bytes: bytes - 1 })).toEqual([
+      [rows[0], rows[1]],
+      [rows[2]],
+    ]);
+  });
+
+  it("serialises each row once, not the growing chunk", () => {
+    const spy = vi.spyOn(JSON, "stringify");
+
+    try {
+      chunkRows(rows);
+      expect(spy.mock.calls.map(([value]) => value)).toEqual(rows);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("validateRows edge cases", () => {
+  it("returns nothing for empty input", () => {
+    expect(validateRows("companies", [])).toEqual({ valid: [], issues: [] });
+    expect(validateRows("people", [])).toEqual({ valid: [], issues: [] });
+  });
+
+  it("reports every issue of a row where every field is invalid", () => {
+    const values = {
+      name: "x".repeat(201),
+      domain: "not a domain",
+      website: "nope",
+      phone: "1".repeat(51),
+      industry: "x".repeat(101),
+      addressLine1: "x".repeat(201),
+      addressLine2: "x".repeat(201),
+      city: "x".repeat(101),
+      region: "x".repeat(101),
+      postalCode: "1".repeat(21),
+      country: "Germany",
+    };
+
+    const result = validateRows("companies", [{ row: 2, values }]);
+
+    expect(result.valid).toEqual([]);
+    expect(result.issues).toEqual(
+      Object.keys(values).map((field) => ({ row: 2, field, code: "invalid" })),
+    );
   });
 });
