@@ -1,0 +1,116 @@
+// Relative imports only: the integration test loads this file and vitest has no "@/" alias.
+import { can, ForbiddenError, NotFoundError, type RequestContext } from "@orbit/core";
+import { t, type MessageKey } from "@orbit/core/i18n";
+import {
+  COMPANY_EXPORT_HEADER_KEYS, companyCsvRow, IMPORT_LIMITS, PERSON_EXPORT_HEADER_KEYS, personCsvRow, toCsv,
+} from "@orbit/module-directory/csv";
+import {
+  companyViewQuery, getCompany, listCompanies, listPeople, personViewQuery, recordCompanyExport, recordPersonExport,
+} from "@orbit/module-directory/service";
+import { parseView } from "../components/directory/parse-view";
+import { loadMemberOptions } from "./directory";
+import { getRequestContext } from "./request-context";
+
+/** The query string as the list page sees it (first value wins); null for a NUL byte, which Postgres rejects. */
+function searchRecord(request: Request): Record<string, string> | null {
+  const entries = [...new URL(request.url).searchParams];
+  if (entries.some(([, v]) => v.includes("\0"))) return null;
+  return Object.fromEntries(entries.reverse());
+}
+
+/** Owner id to name, as on the list; unknown owners export as an empty cell. */
+async function ownerNames(ctx: RequestContext) {
+  const names = new Map((await loadMemberOptions(ctx)).map((m) => [m.id, m.name]));
+  return (ownerId: string | null) => (ownerId && names.get(ownerId)) || null;
+}
+
+/**
+ * Every page of a list query as CSV rows, up to the export cap, so full records are not kept.
+ * null once the client has gone: a partial file must be neither sent nor audited.
+ */
+async function allRows<T>(
+  signal: AbortSignal,
+  list: (cursor?: string) => Promise<{ items: T[]; nextCursor: string | null }>,
+  toRow: (item: T) => (string | null)[],
+) {
+  const rows: (string | null)[][] = [];
+  let cursor: string | undefined;
+  do {
+    if (signal.aborted) return null;
+    const page = await list(cursor);
+    rows.push(...page.items.map(toRow));
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor && rows.length < IMPORT_LIMITS.maxExportRows);
+  if (signal.aborted) return null;
+  return { rows: rows.slice(0, IMPORT_LIMITS.maxExportRows), truncated: !!cursor || rows.length > IMPORT_LIMITS.maxExportRows };
+}
+
+/** 499 "client closed request": nobody is left to read it. */
+const aborted = () => new Response(null, { status: 499 });
+
+/** The caller and query of a request that may export, or the response that ends it. */
+async function admit(request: Request, permission: string) {
+  // Another site must not be able to start a download (and its audit entry). Older clients send no header.
+  if (request.headers.get("sec-fetch-site") === "cross-site") return new Response(null, { status: 403 });
+  const ctx = await getRequestContext();
+  if (!can(ctx.grants, permission)) return new Response(null, { status: 403 });
+  // Next answers HEAD by running GET: no file is delivered, so nothing is exported or audited.
+  if (request.method === "HEAD") return new Response(null);
+  const params = searchRecord(request);
+  return params ? { ctx, params } : new Response(null, { status: 400 });
+}
+
+function csvResponse(name: string, headerKeys: readonly MessageKey[], rows: (string | null)[][], truncated: boolean) {
+  return new Response("\uFEFF" + toCsv(headerKeys.map((k) => t(k)), rows), {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${name}-${new Date().toISOString().slice(0, 10)}.csv"`,
+      "Cache-Control": "no-store",
+      ...(truncated && { "X-Orbit-Export-Truncated": "1" }),
+    },
+  });
+}
+
+export async function exportCompanies(request: Request): Promise<Response> {
+  const admitted = await admit(request, "directory.company.read");
+  if (admitted instanceof Response) return admitted;
+  const { ctx, params } = admitted;
+  const view = parseView(companyViewQuery, params);
+  const owner = await ownerNames(ctx);
+  const result = await allRows(
+    request.signal,
+    (cursor) => listCompanies(ctx, { ...view, limit: 100, cursor }),
+    (c) => companyCsvRow({ ...c, ownerName: owner(c.ownerId) }),
+  );
+  if (!result) return aborted();
+  const { rows, truncated } = result;
+  // Audit before the file leaves: if the write fails, the request fails.
+  await recordCompanyExport(ctx, { count: rows.length, view });
+  return csvResponse("companies", COMPANY_EXPORT_HEADER_KEYS, rows, truncated);
+}
+
+export async function exportPeople(request: Request): Promise<Response> {
+  const admitted = await admit(request, "directory.person.read");
+  if (admitted instanceof Response) return admitted;
+  const { ctx, params } = admitted;
+  const parsed = parseView(personViewQuery, params);
+  // As the people page: an unknown or unreadable company is no filter.
+  const known = parsed.company && (await getCompany(ctx, { id: parsed.company }).then(
+    () => true,
+    (e: unknown) => {
+      if (e instanceof NotFoundError || e instanceof ForbiddenError) return false;
+      throw e;
+    },
+  ));
+  const view = known ? parsed : { ...parsed, company: undefined };
+  const owner = await ownerNames(ctx);
+  const result = await allRows(
+    request.signal,
+    (cursor) => listPeople(ctx, { ...view, limit: 100, cursor }),
+    (p) => personCsvRow({ ...p, ownerName: owner(p.ownerId) }),
+  );
+  if (!result) return aborted();
+  const { rows, truncated } = result;
+  await recordPersonExport(ctx, { count: rows.length, view });
+  return csvResponse("people", PERSON_EXPORT_HEADER_KEYS, rows, truncated);
+}
