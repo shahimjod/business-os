@@ -5,6 +5,7 @@ import { Pencil } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { Button, Combobox, type ComboboxOption, FormField, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@orbit/ui";
 import { formatAmount, fromMinor, toMinor } from "@/components/crm/money";
+import { formatDay } from "@/components/module/record-activity";
 import { useToast } from "@/components/toaster";
 import { searchCompaniesAction } from "../../../directory/people/actions";
 import { searchPeopleAction } from "../actions";
@@ -122,7 +123,7 @@ export function DealDetails(props: {
       [t("crm.deal.field.name"), deal.name],
       [t("crm.deal.field.amount"), <span key="a" className="tabular-nums">{formatAmount(deal.amount, deal.currency)}</span>],
       [t("crm.deal.field.stage"), props.canEdit ? stageSelect : stageName],
-      [t("crm.deal.field.expectedCloseDate"), deal.expectedCloseDate ? <span key="c" className="tabular-nums">{deal.expectedCloseDate}</span> : null],
+      [t("crm.deal.field.expectedCloseDate"), deal.expectedCloseDate ? <span key="c" className="tabular-nums">{formatDay(deal.expectedCloseDate)}</span> : null],
       [t("crm.deal.field.owner"), props.ownerName],
     ];
     return (
