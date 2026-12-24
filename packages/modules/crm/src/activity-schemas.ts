@@ -1,3 +1,4 @@
+import { idInput, noNul } from "@orbit/core/contact";
 import { z } from "zod";
 
 export const SUBJECT_TYPES = ["company", "person", "deal"] as const;
@@ -12,8 +13,8 @@ export const noteText = z.string().trim().min(1).max(10_000).regex(NO_CONTROL, N
 const taskText = z.string().trim().max(2000).regex(NO_CONTROL, NO_CONTROL_MSG);
 export const dueDate = z.iso.date().refine((d) => d >= "2000-01-01" && d <= "2100-12-31", "date must be between 2000-01-01 and 2100-12-31");
 
-const title = z.string().trim().min(1).max(200);
-const ownerId = z.string().min(1).max(64);
+const title = z.string().trim().min(1).max(200).refine(noNul);
+const ownerId = z.string().min(1).max(64).refine(noNul);
 const owner = z.enum(["me", "team", "any"]).default("me");
 
 export const createNoteInput = subjectRef.extend({ text: noteText });
@@ -27,7 +28,7 @@ export const updateTaskInput = z.object({
   ownerId: ownerId.optional(),
 });
 export const setTaskDoneInput = z.object({ id: z.uuid(), done: z.boolean() });
-export const idInput = z.object({ id: z.uuid() });
+export { idInput };
 export const listTasksInput = z.object({
   owner,
   status: z.enum(["open", "done", "any"]).default("open"),

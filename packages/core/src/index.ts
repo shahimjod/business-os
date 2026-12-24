@@ -24,5 +24,6 @@ export { changedFields, readRecordTimeline, type Timeline, type TimelineItem } f
 export { ACTIVITY_READ, activityReadFilter, type ActivityKind } from "./kernel/activity-kinds";
 export type { RequestContext } from "./kernel/context";
 export { ForbiddenError, NotFoundError, ValidationError, ConflictError } from "./kernel/errors";
+export { actorFor, decodeListCursor, defined, encodeListCursor, invalid, likePattern } from "./kernel/helpers";
 export { t, en, type MessageKey } from "./i18n/t";
 export * from "./contact";

@@ -73,7 +73,7 @@ export function DealDetails(props: {
     const minor = toMinor(amount, currency);
     if (!minor.ok) return setErrors({ amount: t("errors.invalid") });
     const next = { name, amount: minor.amount, currency, expectedCloseDate: close, companyId: company?.value ?? null, personId: person?.value ?? null };
-    const f = diffDeal(base, next, deal);
+    const f = diffDeal(base, next);
     start(async () => {
       const r = Object.keys(f).length ? await saveDealAction(deal.id, f) : ({ ok: true, data: undefined } as const);
       if (r.ok) {

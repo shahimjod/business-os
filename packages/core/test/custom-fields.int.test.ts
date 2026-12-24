@@ -209,3 +209,12 @@ describe("field definitions", () => {
     expect((await restoreFieldDefinition(limitAdmin, { id: archived!.id })).archivedAt).toBeNull(); // restore does not change the total
   });
 });
+
+describe("NUL characters in a definition", () => {
+  it("are rejected in the label, help text and option labels", async () => {
+    const base = { objectType: "person", label: "Nul check", type: "text" } as const;
+    await rejects(createFieldDefinition(admin, { ...base, label: "a\u0000b" }), ValidationError, "label");
+    await rejects(createFieldDefinition(admin, { ...base, helpText: "a\u0000b" }), ValidationError, "helpText");
+    await rejects(createFieldDefinition(admin, { ...base, type: "select", options: { options: [{ label: "a\u0000b" }] } }), ValidationError, "options.options.0.label");
+  });
+});

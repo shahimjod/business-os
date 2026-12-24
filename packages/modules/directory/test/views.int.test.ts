@@ -54,6 +54,10 @@ afterAll(async () => {
 });
 
 describe("saved views", () => {
+  it("rejects a NUL character in the name", async () => {
+    await expect(createView(admin, { module: CO, name: "a\u0000b", query: {} })).rejects.toBeInstanceOf(ValidationError);
+  });
+
   it("member cannot create a shared view", async () => {
     await expect(createView(m1, { module: CO, name: "S", query: {}, shared: true })).rejects.toBeInstanceOf(ForbiddenError);
   });

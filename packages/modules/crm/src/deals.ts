@@ -3,9 +3,13 @@ import { deals, pipelines, pipelineStages, tenantCurrencies, tenants } from "@or
 import {
   can,
   ConflictError,
+  decodeListCursor,
+  defined,
   defineMutation,
   defineQuery,
+  encodeListCursor,
   ForbiddenError,
+  likePattern,
   NotFoundError,
   type AppTx,
   type AuditEntry,
@@ -13,7 +17,6 @@ import {
   type Scope,
 } from "@orbit/core";
 import { assertReadable, readableCompanyNames, readablePersonNames, visible } from "@orbit/module-directory/service";
-import { z } from "zod";
 import {
   closeDealInput,
   createDealInput,
@@ -34,7 +37,7 @@ import {
   type CrmDealEvent,
   type CrmDealStageChanged,
 } from "./events";
-import { actor, assertActiveMember, ensureDefaultPipeline, invalid, ownerRuleViolation } from "./internal";
+import { actor, assertActiveMember, ensureDefaultPipeline, invalid, lockActiveMember, notActiveMember, ownerRuleViolation } from "./internal";
 import { loadStages, type PipelineView, type StageKind, type StageView } from "./pipelines-read";
 
 export * from "./deal-schemas";
@@ -48,8 +51,6 @@ type Effects = { emit: (type: string, payload: unknown) => void; audit: (e: Audi
 
 const scoped = (ctx: RequestContext, scope: Scope) => visible(ctx, scope, deals.ownerId);
 
-const defined = <T extends object>(o: T): Partial<T> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
-const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
 
 /** May update this deal's fields: active, and the crm.deal.update scope covers its owner. */
 function mayChange(ctx: RequestContext, d: Pick<Deal, "ownerId" | "archivedAt">): boolean {
@@ -193,30 +194,13 @@ const hideUnreadable = (d: Pick<Deal, "companyId" | "personId">, companies: Map<
   personId: d.personId && persons.has(d.personId) ? d.personId : null,
 });
 
-type Sort = "name" | "created";
-type Dir = "asc" | "desc";
-const cursorShape = z.tuple([z.enum(["name", "created"]), z.enum(["asc", "desc"]), z.string(), z.uuid()]);
-const encodeCursor = (sort: Sort, dir: Dir, key: string, id: string) => Buffer.from(JSON.stringify([sort, dir, key, id])).toString("base64url");
-/** [keyValue, id]; a cursor from another sort or direction is invalid, never reinterpreted. */
-function decodeCursor(cursor: string, sort: Sort, dir: Dir): [string, string] {
-  try {
-    const r = cursorShape.safeParse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
-    if (r.success && r.data[0] === sort && r.data[1] === dir && (sort === "name" || z.iso.datetime().safeParse(r.data[2]).success)) {
-      return [r.data[2], r.data[3]];
-    }
-  } catch {
-    // fall through
-  }
-  throw invalid("cursor", "invalid cursor");
-}
-
 /** Keyset page over (name_key | created_at, id), as directory listPage. Filters only narrow the read scope. */
 export const listDeals = defineQuery({
   name: "crm.deal.list",
   permission: "crm.deal.read",
   input: listDealsInput,
   run: async ({ tx, ctx, input, scope }): Promise<{ items: DealRow[]; nextCursor: string | null }> => {
-    const after = input.cursor ? decodeCursor(input.cursor, input.sort, input.dir) : undefined;
+    const after = input.cursor ? decodeListCursor(input.cursor, input.sort, input.dir) : undefined;
     const byName = input.sort === "name";
     const key = byName ? deals.nameKey : deals.createdAt;
     // Full microsecond precision: a millisecond Date would skip rows within the same millisecond.
@@ -255,7 +239,7 @@ export const listDeals = defineQuery({
         companyName: (r.row.companyId && names.get(r.row.companyId)) || null,
         canChange: mayChange(ctx, r.row),
       })),
-      nextCursor: rows.length > input.limit && last ? encodeCursor(input.sort, input.dir, last.k, last.row.id) : null,
+      nextCursor: rows.length > input.limit && last ? encodeListCursor(input.sort, input.dir, last.k, last.row.id) : null,
     };
   },
 });
@@ -335,6 +319,8 @@ export const updateDeal = defineMutation({
   input: updateDealInput,
   run: async ({ tx, ctx, input, scope, emit, audit }): Promise<Deal> => {
     const { id, ...rest } = input;
+    // Membership before the deal: removeMember's lock order. Judged below, only if the owner really changes.
+    const newOwnerActive = input.ownerId !== undefined && (await lockActiveMember(tx, input.ownerId));
     const before = await loadDeal(tx, ctx, scope, id, true);
     if (before.archivedAt) throw new ConflictError("deal_archived");
     const patch = defined(rest);
@@ -342,12 +328,14 @@ export const updateDeal = defineMutation({
     if (patch.ownerId === before.ownerId) delete patch.ownerId;
     if (patch.companyId === before.companyId) delete patch.companyId;
     if (patch.personId === before.personId) delete patch.personId;
+    // The form sends it with every amount; unchanged, it must not be re-checked (it may be disabled by now).
+    if (patch.currency === before.currency) delete patch.currency;
     const changed = Object.keys(patch);
     if (!changed.length) return before;
     if (patch.ownerId !== undefined) {
       const violation = ownerRuleViolation(ctx, scope, patch.ownerId, "crm.deal.update");
       if (violation) throw new ForbiddenError(violation);
-      await assertActiveMember(tx, patch.ownerId);
+      if (!newOwnerActive) throw notActiveMember();
     }
     if (patch.currency !== undefined) patch.currency = await resolveCurrency(tx, ctx, patch.currency);
     await assertLinks(tx, ctx, patch);
