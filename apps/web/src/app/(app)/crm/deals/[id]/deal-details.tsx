@@ -8,7 +8,8 @@ import { formatAmount, fromMinor, toMinor } from "@/components/crm/money";
 import { useToast } from "@/components/toaster";
 import { searchCompaniesAction } from "../../../directory/people/actions";
 import { searchPeopleAction } from "../actions";
-import { moveStageAction, saveDealAction, type DealFields } from "./actions";
+import { moveStageAction, saveDealAction } from "./actions";
+import { diffDeal, type DealValues } from "./deal-form";
 
 type Link = { id: string | null; name: string | null };
 export type DealForm = {
@@ -21,6 +22,15 @@ export type DealForm = {
   company: Link;
   person: Link;
 };
+const valuesOf = (d: DealForm): DealValues => ({
+  name: d.name,
+  amount: d.amount,
+  currency: d.currency,
+  expectedCloseDate: d.expectedCloseDate ?? "",
+  companyId: d.company.id,
+  personId: d.person.id,
+});
+
 const toOption = (l: Link): ComboboxOption | null => (l.id ? { value: l.id, label: l.name ?? l.id } : null);
 
 export function DealDetails(props: {
@@ -35,6 +45,8 @@ export function DealDetails(props: {
   const toast = useToast();
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
+  // What the form was opened with: a later server refresh must not make untouched fields look edited.
+  const [base, setBase] = useState(() => valuesOf(deal));
   const [name, setName] = useState(deal.name);
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState(deal.currency);
@@ -44,6 +56,7 @@ export function DealDetails(props: {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   function begin() {
+    setBase(valuesOf(deal));
     setName(deal.name);
     setAmount(fromMinor(deal.amount, deal.currency));
     setCurrency(deal.currency);
@@ -58,16 +71,8 @@ export function DealDetails(props: {
     e.preventDefault();
     const minor = toMinor(amount, currency);
     if (!minor.ok) return setErrors({ amount: t("errors.invalid") });
-    // Send only what changed. A link the reader could not see arrives as null and must never be echoed back (null unlinks).
-    const f: DealFields = {};
-    if (name !== deal.name) f.name = name;
-    if (minor.amount !== deal.amount) f.amount = minor.amount;
-    if (currency !== deal.currency) f.currency = currency;
-    if (close !== (deal.expectedCloseDate ?? "")) f.expectedCloseDate = close;
-    const companyId = company?.value ?? null;
-    const personId = person?.value ?? null;
-    if (companyId !== deal.company.id) f.companyId = companyId;
-    if (personId !== deal.person.id) f.personId = personId;
+    const next = { name, amount: minor.amount, currency, expectedCloseDate: close, companyId: company?.value ?? null, personId: person?.value ?? null };
+    const f = diffDeal(base, next, deal);
     start(async () => {
       const r = Object.keys(f).length ? await saveDealAction(deal.id, f) : ({ ok: true, data: undefined } as const);
       if (r.ok) {
