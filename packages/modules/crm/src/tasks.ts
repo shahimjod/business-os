@@ -1,6 +1,7 @@
 import { and, asc, count, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { activities, user } from "@orbit/db";
 import { can, defineMutation, defineQuery, ForbiddenError, ValidationError, withTenant, type AppTx, type RequestContext, type Scope } from "@orbit/core";
+import { hasRealYear } from "@orbit/core/contact";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import {
@@ -84,7 +85,7 @@ async function readableTasks(tx: AppTx, ctx: RequestContext, rows: Array<{ row: 
   });
 }
 
-const cursorShape = z.tuple([z.iso.date(), z.uuid()]);
+const cursorShape = z.tuple([z.iso.date().refine(hasRealYear), z.uuid()]);
 const encodeCursor = (dueDate: string, id: string) => Buffer.from(JSON.stringify([dueDate, id])).toString("base64url");
 function decodeCursor(cursor: string): [string, string] {
   try {

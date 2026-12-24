@@ -2,6 +2,7 @@ import { and, desc, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { activities, auditLog, user } from "@orbit/db";
 import { z } from "zod";
+import { hasRealYear } from "../contact/input";
 import { can } from "../rbac/can";
 import type { AppTx } from "../tenancy/with-tenant";
 import { activityReadFilter, type ActivityKind } from "./activity-kinds";
@@ -68,7 +69,7 @@ const createdAtKey = (col: AnyPgColumn) => sql<string>`to_char(${col} at time zo
 const encodeCursor = (createdAt: string, id: string) => Buffer.from(JSON.stringify([createdAt, id])).toString("base64url");
 function decodeCursor(cursor: string): [string, string] {
   try {
-    const r = z.tuple([z.iso.datetime(), z.uuid()]).safeParse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
+    const r = z.tuple([z.iso.datetime().refine(hasRealYear), z.uuid()]).safeParse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
     if (r.success) return r.data;
   } catch {
     // fall through

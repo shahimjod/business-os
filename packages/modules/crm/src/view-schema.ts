@@ -1,7 +1,5 @@
+import { noNul } from "@orbit/core/contact";
 import { z } from "zod";
-
-/** Postgres text cannot hold a NUL byte: reject it here, or the query 500s. */
-export const noNul = (s: string) => !s.includes("\u0000");
 
 /** Allowed deal list query keys: the list input and the web URL parser use these. */
 export const dealViewQuery = z.object({

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCompanyInput, createPersonInput, domainSchema, emailSchema } from "../src/schemas";
+import { bulkSetOwnerInput, createCompanyInput, createPersonInput, domainSchema, emailSchema, setOwnerInput } from "../src/schemas";
 
 const out = (s: { safeParse: (v: unknown) => { success: boolean; data?: unknown } }, v: string) => {
   const r = s.safeParse(v);
@@ -49,4 +49,12 @@ describe("NUL characters", () => {
     ["job title", createPersonInput, { firstName: "A", jobTitle: nul }],
     ["email", createPersonInput, { firstName: "A", email: `${nul}@x.com` }],
   ])("are refused in %s", (_field, schema, input) => expect(schema.safeParse(input).success).toBe(false));
+});
+
+describe("NUL in an owner id", () => {
+  it("is rejected for single and bulk set owner", () => {
+    const id = "0190f100-0000-7000-8000-00000000000a";
+    expect(setOwnerInput.safeParse({ id, ownerId: "a\u0000b" }).success).toBe(false);
+    expect(bulkSetOwnerInput.safeParse({ ids: [id], ownerId: "a\u0000b" }).success).toBe(false);
+  });
 });

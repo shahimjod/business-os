@@ -111,7 +111,7 @@ UI (server components / server actions) and `/api/v1` both call module **service
 
 ### 6.6 Shared kernel features (used by every module)
 
-- **Records & custom fields**: each module defines typed core columns; tenants add custom fields stored in `custom_fields jsonb` with definitions in `field_definitions` (type, label, options, required, validation). Indexed via GIN; filterable in views. Custom objects (tenant-defined tables) are a later phase, built on the same definitions.
+- **Records & custom fields**: each module defines typed core columns; tenants add custom fields stored in `custom_fields jsonb` with definitions in `field_definitions` (type, label, options, required, validation). Filterable in views without a database index: under forced row-level security Postgres does not use a GIN index for these conditions (amended 2026-12-24, see `docs/DECISIONS.md`). Custom objects (tenant-defined tables) are a later phase, built on the same definitions.
 - **Activity timeline**: `activities` table (polymorphic: `subject_type`, `subject_id`) — notes, calls, emails, status changes, linked records from any module. One timeline component. CRM notes and tasks are `activities` rows (kind `note`/`task`, typed columns from migration 0020; DECISIONS 2026-12-23); the record timeline merges `audit_log` and `activities`.
 - **Saved views**: per object — table/kanban/calendar/timeline, filters, sort, columns, grouping; personal or shared.
 - **Files**: S3-compatible storage, signed URLs, tenant-prefixed keys, attached to any record.
@@ -159,7 +159,7 @@ Detailed scope for Phases 0–1 (first build). Later phases get their own design
 - Home dashboard: real activity feed and "getting started" checklist (no fake metrics).
 
 ### Phase 1 — CRM
-- Objects: Companies, People (contacts), Deals, Pipelines + stages (multiple pipelines), Tasks, Notes. Custom fields on all.
+- Objects: Companies, People (contacts), Deals, Pipelines + stages (multiple pipelines), Tasks, Notes. Custom fields on companies, people and deals (not on tasks and notes; amended 2026-12-24).
 - Views: table, kanban (deals by stage, drag to move), calendar (tasks); saved/shared views; filters incl. custom fields.
 - Record pages: header with key fields, inline edit, unified timeline, related records, files.
 - Deal value in any currency; pipeline totals converted to tenant base currency. (2026-12-21: the first Deals slice shows totals per currency; conversion follows once an `fx_rates` source exists — DECISIONS A1.)
@@ -196,7 +196,7 @@ Detailed scope for Phases 0–1 (first build). Later phases get their own design
 - **Companies & People live in `core`, not CRM** (as a shared "Directory"). Every module (Finance, Support, Marketing, Projects) needs customers and contacts, and a tenant may buy Finance without CRM. CRM adds deals, pipelines and sales-specific fields on top. Avoids migrating the most central tables later.
 - **Record scope**: every scoped record has exactly one `owner_id` (user). Users can belong to many teams. "Team" scope = records owned by anyone sharing at least one team with the user. When a member is removed, an admin must reassign their records (bulk reassign UI; default reassign target = the admin doing the removal). Scope is enforced in the service/query layer (one shared `scopeFilter()` used by lists, views, export, search and AI tools); tenancy alone is enforced in RLS.
 - **Custom fields in Phase 1**: simple types only (text, long text, number, currency, date, datetime, boolean, single select, multi select, email, phone, URL, user). Relation/lookup fields come with custom objects later.
-- **Scale target**: year 1 ≈ 1,000 tenants; largest tenant ≈ 200 users, 500k people, 2M activities. At this size JSONB + GIN for custom-field filters and Postgres FTS for ⌘K are sufficient. No partitioning yet; `activities`, `audit_log` and `outbox_events` use time-ordered UUIDv7 keys and a `created_at` column so they can be partitioned by month later without a schema change. Tables and CSV import use server-side pagination and chunked (1k rows) background processing.
+- **Scale target**: year 1 ≈ 1,000 tenants; largest tenant ≈ 200 users, 500k people, 2M activities. At this size JSONB without an index for custom-field filters (amended 2026-12-24, still to be measured) and Postgres FTS for ⌘K are sufficient. No partitioning yet; `activities`, `audit_log` and `outbox_events` use time-ordered UUIDv7 keys and a `created_at` column so they can be partitioned by month later without a schema change. Tables and CSV import use server-side pagination and chunked (1k rows) background processing.
 
 ## 10. Left to the builder
 

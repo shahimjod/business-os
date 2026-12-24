@@ -1,8 +1,8 @@
+import { noNul } from "@orbit/core/contact";
 import { z } from "zod";
 import { can, type RequestContext } from "@orbit/core";
 import { listCompanies, listPeople } from "@orbit/module-directory/service";
 import { listDeals } from "./deals";
-import { noNul } from "./view-schema";
 
 export type SearchHit = { kind: "company" | "person" | "deal"; id: string; label: string; detail: string | null; href: string };
 
