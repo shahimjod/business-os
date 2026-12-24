@@ -29,7 +29,7 @@ it("renders a note item's text as plain text", () => {
 
 it("renders a task item with due date and done state", () => {
   const open = text(render([activity({ kind: "task", title: "Call back", dueDate: "2026-12-24" })], "deal"));
-  expect(open).toContain("Ada Lovelace created a task");
+  expect(open).toContain("Ada Lovelace added a task");
   expect(open).toContain("Call back");
   expect(open).toContain("Due Dec 24, 2026");
   expect(open).not.toContain("Done");
@@ -175,4 +175,21 @@ it("names the kind of record for every CRM and directory action on Home", () => 
 
 it("says the record's Tasks panel is only about open tasks", () => {
   expect(t("crm.tasks.sectionEmpty")).toBe("No open tasks for this record");
+});
+
+it("names the kind of thing for saved views and custom fields", () => {
+  const sentences = {
+    "view.created": "created a saved view",
+    "view.renamed": "renamed a saved view",
+    "view.shared": "changed the sharing of a saved view",
+    "view.deleted": "deleted a saved view",
+    "field.created": "created a custom field",
+    "field.updated": "updated a custom field",
+    "field.archived": "archived a custom field",
+    "field.restored": "restored a custom field",
+    "field.reordered": "reordered custom fields",
+  };
+  for (const [action, sentence] of Object.entries(sentences)) {
+    expect(describeHomeActivity("Ada", action), action).toBe(`Ada ${sentence}`);
+  }
 });
