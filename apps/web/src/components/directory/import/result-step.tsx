@@ -1,0 +1,57 @@
+"use client";
+
+import Link from "next/link";
+import { t } from "@orbit/core/i18n";
+import { Button } from "@orbit/ui";
+import type { Totals } from "./import-state";
+
+export function ImportProgress({ done, total }: { done: number; total: number }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p role="status" aria-live="polite" className="text-sm tabular-nums">
+        {t("directory.import.progress", { done, total })}
+      </p>
+      <div
+        role="progressbar"
+        aria-label={t("directory.import.progressLabel")}
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+        className="h-1 overflow-hidden rounded-full bg-surface-2"
+      >
+        <div className="orbit-transition h-full bg-accent" style={{ width: `${(done / total) * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
+export function ResultStep({ totals, failure, backHref }: { totals: Totals; failure?: string; backHref: string }) {
+  return (
+    <div className="flex flex-col gap-4">
+      {failure !== undefined && (
+        <div role="alert" className="text-sm text-danger">
+          <p>{t("directory.import.failedPartial")}</p>
+          <p>{failure}</p>
+        </div>
+      )}
+      <ul className="flex flex-col gap-1 text-sm tabular-nums">
+        <li>{t("directory.import.created", { count: totals.created })}</li>
+        {totals.duplicates > 0 && <li>{t("directory.import.duplicates", { count: totals.duplicates })}</li>}
+        {totals.unlinked > 0 && <li>{t("directory.import.unlinked", { count: totals.unlinked })}</li>}
+      </ul>
+      {totals.invalid + totals.inFileDuplicates > 0 && (
+        <dl className="grid w-fit grid-cols-[auto_auto] gap-x-4 gap-y-1 text-sm">
+          <dt className="text-text-muted">{t("directory.import.withErrors")}</dt>
+          <dd className="tabular-nums">{totals.invalid}</dd>
+          <dt className="text-text-muted">{t("directory.import.inFileDuplicates")}</dt>
+          <dd className="tabular-nums">{totals.inFileDuplicates}</dd>
+        </dl>
+      )}
+      <div>
+        <Button asChild>
+          <Link href={backHref}>{t("directory.import.backToList")}</Link>
+        </Button>
+      </div>
+    </div>
+  );
+}

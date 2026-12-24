@@ -1,0 +1,92 @@
+"use client";
+
+import { t } from "@orbit/core/i18n";
+import {
+  COMPANY_FIELDS,
+  PERSON_FIELDS,
+  mappingProblems,
+  type ColumnMapping,
+  type ImportField,
+  type ImportKind,
+  type ParsedCsv,
+} from "@orbit/module-directory/csv";
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@orbit/ui";
+
+/** Radix Select does not allow an empty item value. */
+const SKIP = "__skip";
+
+export const fieldLabel = (f: ImportField): string =>
+  t(f === "companyDomain" ? "directory.import.field.companyDomain" : `directory.field.${f}`);
+
+export function MapStep({
+  kind,
+  csv,
+  mapping,
+  onColumn,
+  onBack,
+  onNext,
+}: {
+  kind: ImportKind;
+  csv: ParsedCsv;
+  mapping: ColumnMapping;
+  onColumn: (index: number, field: ImportField | null) => void;
+  onBack: () => void;
+  onNext: () => void;
+}) {
+  const fields: readonly ImportField[] = kind === "companies" ? COMPANY_FIELDS : PERSON_FIELDS;
+  const { missing, duplicated } = mappingProblems(kind, mapping);
+  const names = (list: ImportField[]) => list.map(fieldLabel).join(", ");
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <caption className="sr-only">{t("directory.import.map")}</caption>
+          <thead className="text-xs text-text-muted">
+            <tr>
+              <th scope="col" className="py-2 pr-4 font-medium">{t("directory.import.column")}</th>
+              <th scope="col" className="py-2 pr-4 font-medium">{t("directory.import.example")}</th>
+              <th scope="col" className="py-2 font-medium">{t("directory.import.as")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {csv.headers.map((header, index) => (
+              <tr key={index} className="border-t border-border">
+                <th scope="row" className="max-w-[24ch] truncate py-1.5 pr-4 font-normal">{header}</th>
+                <td className="max-w-[40ch] truncate py-1.5 pr-4 text-text-muted">
+                  {csv.rows.slice(0, 3).find((row) => row[index]?.trim())?.[index]}
+                </td>
+                <td className="w-56 py-1.5">
+                  <Select
+                    value={mapping[index] ?? SKIP}
+                    onValueChange={(v) => onColumn(index, v === SKIP ? null : (v as ImportField))}
+                  >
+                    <SelectTrigger aria-label={t("directory.import.importAs", { column: header })}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={SKIP}>{t("directory.import.skip")}</SelectItem>
+                      {fields.map((f) => (
+                        <SelectItem key={f} value={f}>{fieldLabel(f)}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div role="alert" className="text-sm text-danger">
+        {missing.length > 0 && <p>{t("directory.import.missing", { fields: names(missing) })}</p>}
+        {duplicated.length > 0 && <p>{t("directory.import.duplicated", { fields: names(duplicated) })}</p>}
+      </div>
+      <div className="flex gap-2">
+        <Button type="button" variant="secondary" onClick={onBack}>{t("directory.import.back")}</Button>
+        <Button type="button" disabled={missing.length + duplicated.length > 0} onClick={onNext}>
+          {t("directory.import.next")}
+        </Button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,114 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { t } from "@orbit/core/i18n";
+import type { ImportChunkResult, ImportKind, ImportRow } from "@orbit/module-directory/csv";
+import type { ActionResult } from "@/lib/action-result";
+import { importReducer, initialImportState, runChunks, type ImportAction } from "./import-state";
+import { MapStep } from "./map-step";
+import { PreviewStep } from "./preview-step";
+import { ImportProgress, ResultStep } from "./result-step";
+import { UploadStep } from "./upload-step";
+
+export type ImportWizardProps = {
+  kind: ImportKind;
+  /** Server action from B2-2. Receives <= 1000 validated rows; must be called sequentially. */
+  importChunk: (rows: ImportRow[]) => Promise<ActionResult<ImportChunkResult>>;
+  /** Where "Back to list" / "Cancel" go: "/directory/companies" or "/directory/people". */
+  backHref: string;
+};
+
+const STEPS = {
+  upload: { number: 1, title: "directory.import.upload" },
+  map: { number: 2, title: "directory.import.map" },
+  preview: { number: 3, title: "directory.import.preview" },
+  importing: { number: 4, title: "directory.import" },
+  done: { number: 4, title: "directory.import.done" },
+} as const;
+
+export function ImportWizard({ kind, importChunk, backHref }: ImportWizardProps) {
+  const [state, setState] = useState(() => initialImportState(kind));
+  const dispatch = (action: ImportAction) => setState((s) => importReducer(s, action));
+  const running = useRef(false);
+
+  // Moves focus to the step heading after a step change, not on first load.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shownStep = useRef(state.step);
+  useEffect(() => {
+    if (shownStep.current === state.step) return;
+    shownStep.current = state.step;
+    heading.current?.focus();
+  }, [state.step]);
+
+  useEffect(() => {
+    if (state.step !== "importing") return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = t("directory.import.leaveWarning");
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [state.step]);
+
+  async function start() {
+    // The ref blocks a second click that lands before the importing step has rendered.
+    if (running.current) return;
+    const next = importReducer(state, { type: "start" });
+    if (next.step !== "importing") return;
+    running.current = true;
+    setState(next);
+    try {
+      await runChunks(next.chunks, importChunk, dispatch);
+    } finally {
+      running.current = false;
+    }
+  }
+
+  const { number, title } = STEPS[state.step];
+  const rowCount = (chunks: ImportRow[][]) => chunks.reduce((sum, c) => sum + c.length, 0);
+
+  return (
+    <div className="flex max-w-4xl flex-col gap-4">
+      <h1 className="text-xl font-semibold">{t(`directory.import.${kind}.title`)}</h1>
+      <div>
+        <p id="import-step-count" className="text-xs text-text-muted tabular-nums">
+          {t("directory.import.stepOf", { step: number, total: 4 })}
+        </p>
+        <h2 ref={heading} tabIndex={-1} aria-describedby="import-step-count" className="text-sm font-medium">
+          {t(title)}
+        </h2>
+      </div>
+      {state.step === "upload" && (
+        <UploadStep
+          error={state.error}
+          backHref={backHref}
+          onParsed={(outcome) => dispatch({ type: "parsed", outcome })}
+        />
+      )}
+      {state.step === "map" && (
+        <MapStep
+          kind={state.kind}
+          csv={state.csv}
+          mapping={state.mapping}
+          onColumn={(index, field) => dispatch({ type: "setColumn", index, field })}
+          onBack={() => dispatch({ type: "back" })}
+          onNext={() => dispatch({ type: "toPreview" })}
+        />
+      )}
+      {state.step === "preview" && (
+        <PreviewStep
+          mapping={state.mapping}
+          valid={state.valid}
+          issues={state.issues}
+          inFileDuplicateRows={state.inFileDuplicateRows}
+          onBack={() => dispatch({ type: "back" })}
+          onStart={() => void start()}
+        />
+      )}
+      {state.step === "importing" && (
+        <ImportProgress done={rowCount(state.chunks.slice(0, state.done))} total={rowCount(state.chunks)} />
+      )}
+      {state.step === "done" && <ResultStep totals={state.totals} failure={state.failure} backHref={backHref} />}
+    </div>
+  );
+}

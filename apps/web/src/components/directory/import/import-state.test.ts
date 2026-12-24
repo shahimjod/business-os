@@ -1,0 +1,131 @@
+import { describe, expect, it, vi } from "vitest";
+import type { ParsedCsv } from "@orbit/module-directory/csv";
+import { importReducer, initialImportState, runChunks, type ImportAction, type ImportState } from "./import-state";
+
+const csv: ParsedCsv = {
+  headers: ["First name", "Email"],
+  rows: [
+    ["Ann", "ann@example.com"],
+    ["Bob", "not-an-email"],
+    ["Cid", "ann@example.com"],
+    ["Dee", "dee@example.com"],
+  ],
+};
+
+const run = (...actions: ImportAction[]): ImportState => actions.reduce(importReducer, initialImportState("people"));
+const parsed: ImportAction = { type: "parsed", outcome: { ok: true, csv } };
+
+const many = (n: number): ImportAction => ({
+  type: "parsed",
+  outcome: { ok: true, csv: { headers: ["First name"], rows: Array.from({ length: n }, (_, i) => [`P${i}`]) } },
+});
+const chunk = (created: number, duplicateRows: number[] = [], unlinkedRows: number[] = []): ImportAction => ({
+  type: "chunkDone",
+  result: { created, duplicateRows, unlinkedRows },
+});
+
+describe("importReducer", () => {
+  it("parsed ok -> map with suggested mapping", () => {
+    expect(run(parsed)).toMatchObject({ step: "map", mapping: ["firstName", "email"] });
+  });
+
+  it("parsed !ok -> upload with error code", () => {
+    expect(run({ type: "parsed", outcome: { ok: false, code: "malformed", row: 3 } })).toMatchObject({
+      step: "upload",
+      error: { code: "malformed", row: 3 },
+    });
+  });
+
+  it("setColumn changes one index", () => {
+    expect(run(parsed, { type: "setColumn", index: 1, field: null })).toMatchObject({ mapping: ["firstName", null] });
+  });
+
+  it("toPreview is ignored while name is unmapped", () => {
+    expect(run(parsed, { type: "setColumn", index: 0, field: null }, { type: "toPreview" }).step).toBe("map");
+  });
+
+  it("toPreview splits valid / issues / in-file duplicates", () => {
+    const state = run(parsed, { type: "toPreview" });
+    if (state.step !== "preview") throw new Error(state.step);
+    expect(state.valid).toHaveLength(2);
+    expect(state.issues).toEqual([{ row: 3, field: "email", code: "invalid" }]);
+    expect(state.inFileDuplicateRows).toEqual([4]);
+  });
+
+  it("start chunks 2500 valid rows into 3 chunks", () => {
+    const state = run(many(2500), { type: "toPreview" }, { type: "start" });
+    if (state.step !== "importing") throw new Error(state.step);
+    expect(state.chunks.map((c) => c.length)).toEqual([1000, 1000, 500]);
+  });
+
+  it("start is ignored with no valid rows", () => {
+    expect(run(many(0), { type: "toPreview" }, { type: "start" }).step).toBe("preview");
+  });
+
+  it("chunkDone x3 -> done with summed totals", () => {
+    const state = run(many(2500), { type: "toPreview" }, { type: "start" }, chunk(999, [2]), chunk(998, [3, 4], [5]), chunk(500));
+    expect(state).toEqual({
+      step: "done",
+      kind: "people",
+      totals: { created: 2497, duplicates: 3, inFileDuplicates: 0, invalid: 0, unlinked: 1 },
+    });
+  });
+
+  it("carries invalid and in-file duplicates from the preview", () => {
+    expect(run(parsed, { type: "toPreview" }, { type: "start" }, chunk(2))).toMatchObject({
+      step: "done",
+      totals: { created: 2, invalid: 1, inFileDuplicates: 1 },
+    });
+  });
+
+  it("chunkFailed after 1 chunk -> done with failure and created from chunk 1 only", () => {
+    const state = run(many(2500), { type: "toPreview" }, { type: "start" }, chunk(1000), { type: "chunkFailed", message: "boom" });
+    expect(state).toMatchObject({ step: "done", failure: "boom", totals: { created: 1000 } });
+  });
+
+  it("back from preview keeps the mapping", () => {
+    const state = run(parsed, { type: "setColumn", index: 1, field: null }, { type: "toPreview" }, { type: "back" });
+    expect(state).toMatchObject({ step: "map", mapping: ["firstName", null] });
+    expect(importReducer(state, { type: "back" }).step).toBe("upload");
+  });
+
+  it("reset -> upload", () => {
+    expect(run(parsed, { type: "reset" })).toEqual({ step: "upload", kind: "people" });
+  });
+});
+
+describe("runChunks", () => {
+  const chunks = [[{ row: 2, firstName: "a" }], [{ row: 3, firstName: "b" }], [{ row: 4, firstName: "c" }]];
+  const ok = { ok: true as const, data: { created: 1, duplicateRows: [], unlinkedRows: [] } };
+
+  const collect = async (importChunk: Parameters<typeof runChunks>[1]) => {
+    const actions: ImportAction[] = [];
+    await runChunks(chunks, importChunk, (a) => actions.push(a));
+    return actions;
+  };
+
+  it("sends one chunk at a time", async () => {
+    let inFlight = 0;
+    let max = 0;
+    const actions = await collect(async () => {
+      max = Math.max(max, ++inFlight);
+      await Promise.resolve();
+      inFlight--;
+      return ok;
+    });
+    expect(max).toBe(1);
+    expect(actions.map((a) => a.type)).toEqual(["chunkDone", "chunkDone", "chunkDone"]);
+  });
+
+  it("stops at a failed ActionResult and passes its toast", async () => {
+    const importChunk = vi.fn().mockResolvedValueOnce(ok).mockResolvedValueOnce({ ok: false, toast: "No permission" });
+    const actions = await collect(importChunk);
+    expect(importChunk).toHaveBeenCalledTimes(2);
+    expect(actions[1]).toEqual({ type: "chunkFailed", message: "No permission" });
+  });
+
+  it("turns a rejected call into chunkFailed", async () => {
+    const actions = await collect(vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    expect(actions).toEqual([{ type: "chunkFailed", message: "Something went wrong" }]);
+  });
+});
