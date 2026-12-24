@@ -1,3 +1,4 @@
+import { t } from "@orbit/core/i18n";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
@@ -170,4 +171,8 @@ it("names the kind of record for every CRM and directory action on Home", () => 
   for (const [action, sentence] of Object.entries(expected)) {
     expect(describeHomeActivity("Ada", action), action).toBe(`Ada ${sentence}`);
   }
+});
+
+it("says the record's Tasks panel is only about open tasks", () => {
+  expect(t("crm.tasks.sectionEmpty")).toBe("No open tasks for this record");
 });
