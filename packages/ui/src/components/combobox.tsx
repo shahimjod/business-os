@@ -65,7 +65,8 @@ export function Combobox({
   const listed = remote ? listedOptions(results, selected, query) : options;
   const toggle = (next: boolean) => {
     setOpen(next);
-    if (!next) {
+    // Reset on the way in, so the list does not collapse under the closing animation.
+    if (next) {
       setQuery("");
       setResults(null);
     }
