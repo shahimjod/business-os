@@ -5,7 +5,7 @@ import { withTenant, type AppTx } from "../tenancy/with-tenant";
 import { writeAudit, writeAuditMany, type AuditEntry } from "./audit";
 import type { RequestContext } from "./context";
 import { ForbiddenError, ValidationError } from "./errors";
-import { emitEvent } from "./outbox";
+import { emitEventMany, type OutboxEvent } from "./outbox";
 
 function prepare<I>(schema: ZodType<I>, permission: string, ctx: RequestContext, raw: unknown): { input: I; scope: Scope } {
   const parsed = schema.safeParse(raw);
@@ -34,16 +34,18 @@ export function defineMutation<I, O>(def: {
     const { input, scope } = prepare(def.input, def.permission, ctx, rawInput);
     return withTenant(ctx.tenantId, async (tx) => {
       const queue: Array<() => Promise<void>> = [];
+      const events: OutboxEvent[] = [];
       const out = await def.run({
         tx,
         ctx,
         input,
         scope,
-        emit: (type, payload) => void queue.push(() => emitEvent(tx, ctx, type, payload)),
+        emit: (type, payload) => void events.push({ type, payload }),
         audit: (e) => void queue.push(() => writeAudit(tx, ctx, e)),
         auditMany: (es) => void queue.push(() => writeAuditMany(tx, ctx, es)),
       });
       for (const w of queue) await w();
+      await emitEventMany(tx, ctx, events);
       return out;
     });
   };
