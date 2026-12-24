@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { t } from "@orbit/core/i18n";
 import {
   Button,
   Combobox,
+  type ComboboxOption,
   Dialog,
   DialogContent,
   DialogFooter,
@@ -15,41 +16,27 @@ import {
 import { useToast } from "@/components/toaster";
 import { createPersonAction, searchCompaniesAction } from "./actions";
 
-type Company = { id: string; name: string };
 const EMPTY = { firstName: "", lastName: "", email: "", phone: "", jobTitle: "" };
 
 export function NewPersonDialog(props: {
   open: boolean;
   onOpenChange(open: boolean): void;
-  presetCompany: Company | null;
+  presetCompany: { id: string; name: string } | null;
   onCreated(): void;
 }) {
   const toast = useToast();
   const [f, setF] = useState(EMPTY);
-  const [companyId, setCompanyId] = useState<string | null>(props.presetCompany?.id ?? null);
-  const [companies, setCompanies] = useState<Company[]>(props.presetCompany ? [props.presetCompany] : []);
+  const preset = props.presetCompany ? { value: props.presetCompany.id, label: props.presetCompany.name } : null;
+  const [company, setCompany] = useState<ComboboxOption | null>(preset);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!props.open) return;
-    let live = true;
-    // shortcut: first 100 companies, local filter; switch to Combobox server search
-    void searchCompaniesAction("").then((rows) => {
-      if (!live) return;
-      setCompanies((cur) => [...rows, ...cur.filter((c) => !rows.some((r) => r.id === c.id))]);
-    });
-    return () => {
-      live = false;
-    };
-  }, [props.open]);
 
   const set = (k: keyof typeof EMPTY) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const r = await createPersonAction({ ...f, companyId });
+    const r = await createPersonAction({ ...f, companyId: company?.value ?? null });
     setBusy(false);
     if (!r.ok) {
       setErrors(r.fieldErrors ?? {});
@@ -58,7 +45,7 @@ export function NewPersonDialog(props: {
     }
     toast({ title: t("directory.people.created") });
     setF(EMPTY);
-    setCompanyId(props.presetCompany?.id ?? null);
+    setCompany(preset);
     setErrors({});
     props.onOpenChange(false);
     props.onCreated();
@@ -91,9 +78,10 @@ export function NewPersonDialog(props: {
               <Combobox
                 {...p}
                 aria-label={t("directory.field.company")}
-                options={companies.map((c) => ({ value: c.id, label: c.name }))}
-                value={companyId}
-                onValueChange={setCompanyId}
+                options={company ? [company] : []}
+                value={company?.value ?? null}
+                onValueChange={(_, o) => setCompany(o)}
+                onSearch={searchCompaniesAction}
                 placeholder={t("directory.people.company.none")}
                 searchPlaceholder={t("directory.people.company.search")}
                 emptyText={t("directory.people.company.empty")}

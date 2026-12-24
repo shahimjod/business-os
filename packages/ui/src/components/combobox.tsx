@@ -7,10 +7,32 @@ import { cn, focusRing } from "../lib/cn";
 
 export type ComboboxOption = { value: string; label: string };
 
+/** Debounced server search; the returned cancel also discards a late answer, so only the latest query publishes. */
+export function searchLater(run: () => Promise<ComboboxOption[]>, publish: (o: ComboboxOption[]) => void, delayMs = 200) {
+  let live = true;
+  const timer = setTimeout(() => {
+    run().then((o) => live && publish(o), () => live && publish([]));
+  }, delayMs);
+  return () => {
+    live = false;
+    clearTimeout(timer);
+  };
+}
+
+/** Server-search list: the results, plus the chosen option while nothing is typed so it can still be seen and cleared. */
+export function listedOptions(results: ComboboxOption[] | null, chosen: ComboboxOption | undefined, query: string) {
+  const found = results ?? [];
+  return !query && chosen && !found.some((o) => o.value === chosen.value) ? [chosen, ...found] : found;
+}
+
 export type ComboboxProps = {
+  /** With onSearch: only the options the caller already knows (the chosen one), used to label the value. */
   options: ComboboxOption[];
   value: string | null;
-  onValueChange: (value: string | null) => void;
+  /** The second argument is the picked option; keep it when using onSearch, its label is not in any later page. */
+  onValueChange: (value: string | null, option: ComboboxOption | null) => void;
+  /** Server search: called with the typed text, and local filtering is off. */
+  onSearch?: (query: string) => Promise<ComboboxOption[]>;
   placeholder?: string;
   searchPlaceholder?: string;
   emptyText?: string;
@@ -26,12 +48,30 @@ export type ComboboxProps = {
 
 export function Combobox({
   options, value, onValueChange, placeholder = "Select…", searchPlaceholder = "Search…", emptyText = "No results",
-  className, disabled, id, "aria-label": ariaLabel, "aria-describedby": describedBy, "aria-invalid": invalid,
+  onSearch, className, disabled, id, "aria-label": ariaLabel, "aria-describedby": describedBy, "aria-invalid": invalid,
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false);
-  const selected = options.find((o) => o.value === value);
+  const [query, setQuery] = React.useState("");
+  const [results, setResults] = React.useState<ComboboxOption[] | null>(null);
+  const selected = options.find((o) => o.value === value) ?? results?.find((o) => o.value === value);
+  const remote = !!onSearch;
+  // Callers pass inline functions; a new identity must not restart the search.
+  const searchRef = React.useRef(onSearch);
+  React.useEffect(() => void (searchRef.current = onSearch));
+  React.useEffect(() => {
+    if (!open || !remote) return;
+    return searchLater(() => searchRef.current!(query), setResults);
+  }, [open, query, remote]);
+  const listed = remote ? listedOptions(results, selected, query) : options;
+  const toggle = (next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      setQuery("");
+      setResults(null);
+    }
+  };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={toggle}>
       <PopoverTrigger
         id={id}
         role="combobox"
@@ -50,23 +90,32 @@ export function Combobox({
         <ChevronDown aria-hidden className="size-4 text-text-muted" />
       </PopoverTrigger>
       <PopoverContent className="w-(--radix-popover-trigger-width) p-1">
-        <Command>
+        <Command shouldFilter={!remote}>
           <Command.Input
+            {...(remote && {
+              value: query,
+              // Old results are dropped at once, so Enter cannot pick an answer to an earlier query.
+              onValueChange: (q: string) => {
+                setQuery(q);
+                setResults(null);
+              },
+            })}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
             className={`mb-1 h-8 w-full rounded-(--radius-sm) border border-border-strong bg-surface-1 px-2 text-sm ${focusRing}`}
           />
           <Command.List>
-            <Command.Empty className="px-2 py-2 text-sm text-text-muted">{emptyText}</Command.Empty>
-            {options.map((o) => (
+            {(!remote || results) && <Command.Empty className="px-2 py-2 text-sm text-text-muted">{emptyText}</Command.Empty>}
+            {listed.map((o) => (
               <Command.Item
                 key={o.value}
                 value={o.value}
                 keywords={[o.label]}
                 aria-checked={o.value === value}
                 onSelect={() => {
-                  onValueChange(o.value === value ? null : o.value);
-                  setOpen(false);
+                  const next = o.value === value ? null : o;
+                  onValueChange(next?.value ?? null, next);
+                  toggle(false);
                 }}
                 className="flex h-8 cursor-default items-center justify-between rounded-(--radius-sm) px-2 text-sm data-[selected=true]:bg-surface-2 data-[selected=true]:shadow-[inset_3px_0_0_var(--focus-ring)]"
               >

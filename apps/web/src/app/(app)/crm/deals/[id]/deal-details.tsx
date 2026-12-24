@@ -3,7 +3,7 @@ import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { t } from "@orbit/core/i18n";
-import { Button, Combobox, FormField, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@orbit/ui";
+import { Button, Combobox, type ComboboxOption, FormField, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@orbit/ui";
 import { formatAmount, fromMinor, toMinor } from "@/components/crm/money";
 import { useToast } from "@/components/toaster";
 import { searchCompaniesAction } from "../../../directory/people/actions";
@@ -21,12 +21,7 @@ export type DealForm = {
   company: Link;
   person: Link;
 };
-type Pick = { value: string; label: string };
-
-const merge = (rows: { id: string; name: string }[], cur: Link): Pick[] => {
-  const out = rows.map((r) => ({ value: r.id, label: r.name }));
-  return cur.id && !out.some((o) => o.value === cur.id) ? [{ value: cur.id, label: cur.name ?? cur.id }, ...out] : out;
-};
+const toOption = (l: Link): ComboboxOption | null => (l.id ? { value: l.id, label: l.name ?? l.id } : null);
 
 export function DealDetails(props: {
   deal: DealForm;
@@ -44,10 +39,8 @@ export function DealDetails(props: {
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState(deal.currency);
   const [close, setClose] = useState(deal.expectedCloseDate ?? "");
-  const [companyId, setCompanyId] = useState(deal.company.id);
-  const [personId, setPersonId] = useState(deal.person.id);
-  const [companies, setCompanies] = useState<Pick[]>([]);
-  const [people, setPeople] = useState<Pick[]>([]);
+  const [company, setCompany] = useState(toOption(deal.company));
+  const [person, setPerson] = useState(toOption(deal.person));
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   function begin() {
@@ -55,13 +48,10 @@ export function DealDetails(props: {
     setAmount(fromMinor(deal.amount, deal.currency));
     setCurrency(deal.currency);
     setClose(deal.expectedCloseDate ?? "");
-    setCompanyId(deal.company.id);
-    setPersonId(deal.person.id);
+    setCompany(toOption(deal.company));
+    setPerson(toOption(deal.person));
     setErrors({});
     setEditing(true);
-    // shortcut: first 100 companies and people, local filter; switch to Combobox server search
-    void searchCompaniesAction("").then((r) => setCompanies(merge(r, deal.company)));
-    void searchPeopleAction("").then((r) => setPeople(merge(r, deal.person)));
   }
 
   function submit(e: FormEvent) {
@@ -74,6 +64,8 @@ export function DealDetails(props: {
     if (minor.amount !== deal.amount) f.amount = minor.amount;
     if (currency !== deal.currency) f.currency = currency;
     if (close !== (deal.expectedCloseDate ?? "")) f.expectedCloseDate = close;
+    const companyId = company?.value ?? null;
+    const personId = person?.value ?? null;
     if (companyId !== deal.company.id) f.companyId = companyId;
     if (personId !== deal.person.id) f.personId = personId;
     start(async () => {
@@ -172,10 +164,10 @@ export function DealDetails(props: {
             {(p) => <Input {...p} type="date" className="tabular-nums" value={close} onChange={(e) => setClose(e.target.value)} />}
           </FormField>
           <FormField label={t("crm.deal.field.company")} error={errors.companyId}>
-            {(p) => <Combobox {...p} aria-label={t("crm.deal.field.company")} options={companies} value={companyId} onValueChange={setCompanyId} />}
+            {(p) => <Combobox {...p} aria-label={t("crm.deal.field.company")} options={company ? [company] : []} value={company?.value ?? null} onValueChange={(_, o) => setCompany(o)} onSearch={searchCompaniesAction} />}
           </FormField>
           <FormField label={t("crm.deal.field.person")} error={errors.personId}>
-            {(p) => <Combobox {...p} aria-label={t("crm.deal.field.person")} options={people} value={personId} onValueChange={setPersonId} />}
+            {(p) => <Combobox {...p} aria-label={t("crm.deal.field.person")} options={person ? [person] : []} value={person?.value ?? null} onValueChange={(_, o) => setPerson(o)} onSearch={searchPeopleAction} />}
           </FormField>
         </div>
         <div className="flex justify-end gap-2">

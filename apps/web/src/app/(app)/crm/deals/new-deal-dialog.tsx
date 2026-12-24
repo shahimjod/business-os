@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { t } from "@orbit/core/i18n";
 import {
   Button,
   Combobox,
+  type ComboboxOption,
   Dialog,
   DialogContent,
   DialogFooter,
@@ -28,7 +29,6 @@ export type DealPipeline = {
   isDefault: boolean;
   stages: { id: string; name: string; kind: "open" | "won" | "lost" }[];
 };
-type Pick = { id: string; name: string };
 
 const firstOpen = (p: DealPipeline | undefined) => (p?.stages.find((s) => s.kind === "open") ?? p?.stages[0])?.id ?? null;
 
@@ -46,24 +46,11 @@ export function NewDealDialog(props: {
   const [currency, setCurrency] = useState(props.currencies.base);
   const [pipelineId, setPipelineId] = useState(initial?.id ?? null);
   const [stageId, setStageId] = useState(firstOpen(initial));
-  const [companyId, setCompanyId] = useState<string | null>(null);
-  const [personId, setPersonId] = useState<string | null>(null);
+  const [company, setCompany] = useState<ComboboxOption | null>(null);
+  const [person, setPerson] = useState<ComboboxOption | null>(null);
   const [close, setClose] = useState("");
-  const [companies, setCompanies] = useState<Pick[]>([]);
-  const [people, setPeople] = useState<Pick[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!props.open) return;
-    let live = true;
-    // shortcut: first 100 companies and people, local filter; switch to Combobox server search
-    void searchCompaniesAction("").then((r) => live && setCompanies(r));
-    void searchPeopleAction("").then((r) => live && setPeople(r));
-    return () => {
-      live = false;
-    };
-  }, [props.open]);
 
   const pipeline = props.pipelines.find((p) => p.id === pipelineId);
 
@@ -83,8 +70,8 @@ export function NewDealDialog(props: {
         currency,
         pipelineId,
         stageId,
-        companyId,
-        personId,
+        companyId: company?.value ?? null,
+        personId: person?.value ?? null,
         expectedCloseDate: close,
       });
     } finally {
@@ -167,12 +154,12 @@ export function NewDealDialog(props: {
           </div>
           <FormField label={t("crm.deal.field.company")} error={errors.companyId}>
             {(p) => (
-              <Combobox {...p} aria-label={t("crm.deal.field.company")} options={companies.map((c) => ({ value: c.id, label: c.name }))} value={companyId} onValueChange={setCompanyId} />
+              <Combobox {...p} aria-label={t("crm.deal.field.company")} options={company ? [company] : []} value={company?.value ?? null} onValueChange={(_, o) => setCompany(o)} onSearch={searchCompaniesAction} />
             )}
           </FormField>
           <FormField label={t("crm.deal.field.person")} error={errors.personId}>
             {(p) => (
-              <Combobox {...p} aria-label={t("crm.deal.field.person")} options={people.map((c) => ({ value: c.id, label: c.name }))} value={personId} onValueChange={setPersonId} />
+              <Combobox {...p} aria-label={t("crm.deal.field.person")} options={person ? [person] : []} value={person?.value ?? null} onValueChange={(_, o) => setPerson(o)} onSearch={searchPeopleAction} />
             )}
           </FormField>
           <FormField label={t("crm.deal.field.expectedCloseDate")} error={errors.expectedCloseDate}>

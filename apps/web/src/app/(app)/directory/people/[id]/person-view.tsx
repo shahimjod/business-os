@@ -1,13 +1,14 @@
 "use client";
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
-import { Button, Combobox, FormField, Input, focusRing } from "@orbit/ui";
+import { Button, Combobox, type ComboboxOption, FormField, Input, focusRing } from "@orbit/ui";
 import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { useToast } from "@/components/toaster";
-import { archivePersonAction, restorePersonAction, savePersonAction, searchCompaniesAction } from "./actions";
+import { archivePersonAction, restorePersonAction, savePersonAction } from "./actions";
+import { searchCompaniesAction } from "../actions";
 
 export type PersonData = {
   id: string;
@@ -101,23 +102,14 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
     phone: person.phone ?? "",
     jobTitle: person.jobTitle ?? "",
   });
-  const [companyId, setCompanyId] = useState(person.companyId);
+  const [company, setCompany] = useState<ComboboxOption | null>(
+    person.companyId ? { value: person.companyId, label: person.companyName ?? person.companyId } : null,
+  );
   // null = untouched: follows the server value, so a refresh after a teammate's owner change is not reverted on Save.
   const [ownerChoice, setOwnerChoice] = useState<string | null>(null);
   const ownerId = ownerChoice ?? person.ownerId;
-  // The picker lists the first 20 companies plus the current one; shortcut: no server search while typing, upgrade when Combobox exposes onSearch.
-  const [companies, setCompanies] = useState<{ value: string; label: string }[]>(
-    person.companyId ? [{ value: person.companyId, label: person.companyName ?? person.companyId }] : [],
-  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
-
-  useEffect(() => {
-    void searchCompaniesAction("").then((r) => {
-      if (!r.ok) return;
-      setCompanies((cur) => [...cur, ...r.data.filter((c) => !cur.some((x) => x.value === c.id)).map((c) => ({ value: c.id, label: c.name }))]);
-    });
-  }, []);
 
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
 
@@ -127,7 +119,7 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
       const res = await savePersonAction({
         id: person.id,
         ...v,
-        companyId,
+        companyId: company?.value ?? null,
         ...(ownerChoice && ownerChoice !== person.ownerId ? { ownerId } : {}),
       });
       if (res.ok) {
@@ -164,9 +156,10 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
           <Combobox
             {...p}
             aria-label={t("directory.field.company")}
-            options={companies}
-            value={companyId}
-            onValueChange={setCompanyId}
+            options={company ? [company] : []}
+            value={company?.value ?? null}
+            onValueChange={(_, o) => setCompany(o)}
+            onSearch={searchCompaniesAction}
             placeholder={t("directory.person.companyPlaceholder")}
             searchPlaceholder={t("directory.person.companySearch")}
             emptyText={t("directory.person.companyEmpty")}
