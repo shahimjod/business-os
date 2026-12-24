@@ -21,6 +21,7 @@ import {
   getPerson,
   restoreCompany,
   restorePerson,
+  setCompanyOwner,
 } from "../src/service";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
@@ -193,6 +194,32 @@ describe("bulk set owner", () => {
         const r = await Promise.allSettled([run(admin, { id }), run(admin, { id })]);
         expect(r.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
       }
+    }
+  });
+
+  it("single set owner locks the new owner's membership before the record, so it cannot deadlock with removeMember", async () => {
+    const c = await createCompany(admin, { name: "Order Co" });
+    // The blocker takes removeMember's locks in removeMember's order: the membership first, the record second.
+    const blocker = await owner.connect();
+    try {
+      await blocker.query("begin");
+      await blocker.query("select set_config('app.tenant_id', $1, true)", [admin.tenantId]);
+      await blocker.query("select id from memberships where user_id = 'bk-m1' for update");
+      const pid = (await blocker.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
+      const set = setCompanyOwner(admin, { id: c.id, ownerId: "bk-m1" }).then(
+        (r) => r.ownerId,
+        (e: unknown) => e,
+      );
+      await expect
+        .poll(async () => (await owner.query("select 1 from pg_stat_activity where $1 = any(pg_blocking_pids(pid))", [pid])).rowCount)
+        .toBe(1);
+      // Deadlocks here if set owner already holds the record.
+      await blocker.query("update companies set updated_at = now() where id = $1", [c.id]);
+      await blocker.query("commit");
+      expect(await set).toBe("bk-m1");
+    } finally {
+      await blocker.query("rollback");
+      blocker.release();
     }
   });
 });

@@ -115,18 +115,18 @@ describe("mutation kernel", () => {
     const emitMany = defineMutation({
       name: "test.event.bulk",
       permission: "org.team.create",
-      input: z.object({ fail: z.boolean() }),
+      input: z.object({ poison: z.boolean() }),
       run: async ({ input, emit, audit }) => {
-        for (let i = 0; i < 1001; i++) emit("kernel.event.bulk", { i, amount: 5n });
+        // jsonb rejects a NUL byte: event 1001 fails in the second insert, after the first chunk is written.
+        for (let i = 0; i < 1001; i++) emit("kernel.event.bulk", { i, amount: 5n, ...(input.poison && i === 1000 && { bad: "\u0000" }) });
         audit({ action: "kernel.events", entityType: "kernel", entityId: randomUUID() });
-        if (input.fail) throw new Error("boom");
       },
     });
     const before = await counts();
-    await expect(emitMany(ctx, { fail: true })).rejects.toThrow("boom");
+    await expect(emitMany(ctx, { poison: true })).rejects.toThrow(/insert into "outbox_events"/);
     expect(await counts()).toEqual(before);
 
-    await emitMany(ctx, { fail: false });
+    await emitMany(ctx, { poison: false });
     // cmin = the statement within the transaction that wrote the row.
     const { rows } = await withTenant(K, (tx) =>
       tx.execute<{ stmt: string; payload: { i: number; amount: string }; tenant_id: string }>(

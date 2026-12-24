@@ -31,6 +31,8 @@ describe("request context client IP (audit log)", () => {
     const [header] = auth.options.advanced.ipAddress.ipAddressHeaders;
     requestHeaders = { "x-forwarded-for": "198.51.100.1", [header!]: "203.0.113.7" };
     expect((await getRequestContext()).ip).toBe("203.0.113.7");
+    requestHeaders = { [header!]: "198.51.100.1, 203.0.113.7" };
+    expect((await getRequestContext()).ip).toBeUndefined();
     requestHeaders = { "x-forwarded-for": "198.51.100.1" };
     expect((await getRequestContext()).ip).toBeUndefined();
   });

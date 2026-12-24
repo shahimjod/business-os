@@ -23,6 +23,8 @@ docker compose -f "$T/compose.staging.yml" --env-file "$T/.env" config -q
 
 chmod 600 "$T/.env"
 chmod 644 "$T/compose.staging.yml" "$T/Caddyfile" "$T/init-roles.sh" # mounted into containers running as other users
+# Validate the new Caddyfile before it is installed: a broken one stops the deploy, not the site.
+docker compose -f "$T/compose.staging.yml" --env-file "$T/.env" run --rm --no-deps -T caddy caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
 mv -f "$T/.env" "$T/compose.staging.yml" "$T/Caddyfile" "$T/init-roles.sh" "$D/"
 
 cd "$D"
