@@ -734,6 +734,7 @@ export const en = {
   "home.tasks.empty": "No open tasks",
   "home.tasks.viewAll": "View all tasks",
   "errors.activity_archived": "This item is archived and cannot be changed.",
+  "errors.custom_fields_too_large": "The custom fields are too large together. Shorten a long text.",
   "customFields.title": "Custom fields",
   "customFields.none": "None",
   "customFields.currency": "{field} currency",
