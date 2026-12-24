@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { t } from "@orbit/core/i18n";
 import { parseCsvFile, type ParseErrorCode, type ParseOutcome } from "@orbit/module-directory/csv";
 import { Button, FormField, Input } from "@orbit/ui";
@@ -13,6 +13,8 @@ export async function onlyLatest<T>(latest: { current: number }, pending: Promis
   if (pick === latest.current) then(value);
 }
 
+const noSubscription = () => () => {};
+
 export function UploadStep({
   error,
   backHref,
@@ -23,6 +25,8 @@ export function UploadStep({
   onParsed: (outcome: ParseOutcome) => void;
 }) {
   const latest = useRef(0);
+  // False in the server HTML and until hydration, when a picked file would have no handler.
+  const ready = useSyncExternalStore(noSubscription, () => true, () => false);
   return (
     <div className="flex flex-col gap-4">
       <FormField
@@ -35,6 +39,7 @@ export function UploadStep({
             {...field}
             type="file"
             accept=".csv,text/csv"
+            disabled={!ready}
             className="h-auto py-1.5"
             onChange={(event) => {
               const input = event.currentTarget;

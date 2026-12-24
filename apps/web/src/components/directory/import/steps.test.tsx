@@ -56,6 +56,8 @@ describe("import steps", () => {
   it("upload labels the file input and fills the error row", () => {
     expect(upload).toContain("CSV file");
     expect(upload).toContain("near row 1.");
+    // Server HTML: a file picked before the scripts load would be ignored, so the input starts disabled.
+    expect(upload).toMatch(/<input[^>]*type="file"[^>]*disabled=""/);
   });
 
   it("result with failure alerts and keeps the committed totals", () => {
