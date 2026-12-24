@@ -41,7 +41,7 @@ Do this 30 minutes early.
    Lumen Print Studio,lumenprint.example,Printing
    ```
 
-   The third row repeats the second on purpose.
+   The third row repeats the second on purpose. Use this file once per reset: run the demo seed with `--reset` again after a rehearsal.
 
 ## The demo
 
@@ -49,16 +49,16 @@ Do this 30 minutes early.
 |---|---|---|
 | 1 | **Home** | "This is the start of the day: companies, people and open deals, what changed in the last week, and my open tasks. Late tasks are marked." |
 | 2 | **CRM > Overview** | "The pipeline by stage, won and lost deals, and deals per owner. The numbers come from the live data." |
-| 3 | **Directory > Companies**, open the view **My companies**, then clear it and filter by industry | "Everyone can save their own views. A person sees only the records their role allows." |
+| 3 | **Directory > Companies**, open the view **My companies**, then clear it and filter by industry | "Everyone can save their own views. What a person can change depends on their role." |
 | 4 | Open a company, add a note | "Notes, tasks and changes appear in one timeline, so nobody has to ask what happened." |
-| 5 | **CRM > Deals**, open the board, drag a deal to the next stage | "The move is saved at once and recorded. It also works with the keyboard only." |
-| 6 | Open a deal, add a task, tick it as done | "Work stays attached to the deal." |
+| 5 | **CRM > Deals** (opens on the board), drag a deal to the next stage | "The move is saved at once and recorded. It also works with the keyboard only." |
+| 6 | Open a deal, **New task**, save, tick it as done. It leaves the open list and stays in the timeline as Done | "Work stays attached to the deal." |
 | 7 | **CRM > Tasks**, first **Calendar**, then **List** | "The same tasks by day, and as my own list." |
 | 8 | Press **Ctrl+K**, type `Quartz`, press Enter | "Any company, person or deal is a few keys away." |
 | 9 | **Directory > Companies**, then **Export** | "Customers can take their data out at any time. Each export is recorded." |
 | 10 | **Settings > Pipelines** | "Each customer sets up their own sales stages, without a developer." |
 | 11 | **Directory > Companies**, then **Import**: choose the CSV file, check the matched columns and the preview, import | "Moving from a spreadsheet is a few clicks. Orbit found the repeated row and skips it." Stay on the page until it says the import is finished. |
-| 12 | Sign out, sign in as `demo-viewer@orbit.local`, open **Directory > Companies** | "A viewer can look but not change anything. Every customer's data is also separated inside the database itself." |
+| 12 | Sign out (icon at the top right), sign in as `demo-viewer@orbit.local`, open **Directory > Companies** | "A viewer can look but not change anything. Every customer's data is also separated inside the database itself." |
 
 ## If something goes wrong
 
