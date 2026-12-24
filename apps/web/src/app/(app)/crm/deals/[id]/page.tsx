@@ -79,22 +79,30 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
           id: "overview",
           label: t("crm.deal.overview"),
           content: (
-            <DealDetails
-              deal={{
-                id,
-                name: deal.name,
-                amount: deal.amount,
-                currency: deal.currency,
-                expectedCloseDate: deal.expectedCloseDate,
-                stageId: deal.stageId,
-                company: { id: deal.companyId, name: deal.companyName },
-                person: { id: deal.personId, name: deal.personName },
-              }}
-              stages={stages}
-              ownerName={ownerName}
-              currencies={currencies.codes}
-              canEdit={deal.canChange && !archived}
-            />
+            <>
+              <DealDetails
+                deal={{
+                  id,
+                  name: deal.name,
+                  amount: deal.amount,
+                  currency: deal.currency,
+                  expectedCloseDate: deal.expectedCloseDate,
+                  stageId: deal.stageId,
+                  company: { id: deal.companyId, name: deal.companyName },
+                  person: { id: deal.personId, name: deal.personName },
+                }}
+                stages={stages}
+                ownerName={ownerName}
+                currencies={currencies.codes}
+                canEdit={deal.canChange && !archived}
+              />
+              {deal.status === "lost" && deal.lostReason && (
+                <dl className="border-t border-border px-4 py-3 text-sm">
+                  <dt className="text-text-muted">{t("crm.deal.field.lostReason")}</dt>
+                  <dd className="whitespace-pre-wrap break-words">{deal.lostReason}</dd>
+                </dl>
+              )}
+            </>
           ),
         },
         {
