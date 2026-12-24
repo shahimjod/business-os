@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Approved plan for the rest of Phase 1 (`docs/superpowers/plans/2026-12-24-phase-1-remainder.md`), with the decisions in `docs/DECISIONS.md` and three corrected spec lines.
 - Directory CSV import for companies and people: upload, match columns, preview with row errors and duplicates, import in chunks (PR #130; row validation PR #109).
 - Directory CSV export for companies and people with the current filters, protected against spreadsheet formula injection (PRs #111, #128).
 - e2e tests for notes, tasks, the calendar and the Home card, with accessibility checks (PR #125).
