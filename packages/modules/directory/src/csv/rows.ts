@@ -15,6 +15,7 @@ import {
   type RawImportRow,
   type RowIssue,
 } from "./contract";
+import { FORMULA_START } from "./export-format";
 
 const ADDRESS_FIELD_MAP: Record<string, ImportField> = {
   line1: "addressLine1",
@@ -34,6 +35,10 @@ const ADDRESS_FIELDS = new Set<ImportField>([
   "country",
 ]);
 
+// Our export prefixes formula-like cells with an apostrophe; take it off so the file imports back.
+const unguard = (value: string): string =>
+  value.startsWith("'") && FORMULA_START.test(value.slice(1)) ? value.slice(1) : value;
+
 /**
  * Applies the column mapping to parsed CSV rows.
  * Values are trimmed, blank cells are omitted, and row numbers
@@ -51,7 +56,7 @@ export function toRawRows(
         return;
       }
 
-      const value = (cells[columnIndex] ?? "").trim();
+      const value = unguard((cells[columnIndex] ?? "").trim()).trim();
 
       if (value !== "") {
         values[field] = value;
