@@ -9,6 +9,7 @@ import { OwnerSelect } from "@/components/directory/owner-select";
 import { useToast } from "@/components/toaster";
 import { archivePersonAction, restorePersonAction, savePersonAction } from "./actions";
 import { searchCompaniesAction } from "../actions";
+import { diffPerson, type PersonFields } from "./person-form";
 
 export type PersonData = {
   id: string;
@@ -95,13 +96,16 @@ export function PersonDetails({ person, ownerName, owners, canEdit }: { person: 
 function PersonForm({ person, owners, onDone }: { person: PersonData; owners: MemberOption[]; onDone: () => void }) {
   const router = useRouter();
   const toast = useToast();
-  const [v, setV] = useState({
+  // What the form was opened with (or last saved): a later server refresh must not make untouched fields look edited.
+  const [base, setBase] = useState<PersonFields>(() => ({
     firstName: person.firstName,
     lastName: person.lastName ?? "",
     email: person.email ?? "",
     phone: person.phone ?? "",
     jobTitle: person.jobTitle ?? "",
-  });
+    companyId: person.companyId,
+  }));
+  const [v, setV] = useState(base);
   const [company, setCompany] = useState<ComboboxOption | null>(
     person.companyId ? { value: person.companyId, label: person.companyName ?? person.companyId } : null,
   );
@@ -111,17 +115,17 @@ function PersonForm({ person, owners, onDone }: { person: PersonData; owners: Me
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
 
-  const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
+  const set = (k: Exclude<keyof PersonFields, "companyId">) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    const next = { ...v, companyId: company?.value ?? null };
+    const changes = diffPerson(base, next);
+    const owner = ownerChoice && ownerChoice !== person.ownerId ? ownerId : undefined;
+    if (!Object.keys(changes).length && !owner) return onDone();
     start(async () => {
-      const res = await savePersonAction({
-        id: person.id,
-        ...v,
-        companyId: company?.value ?? null,
-        ...(ownerChoice && ownerChoice !== person.ownerId ? { ownerId } : {}),
-      });
+      const res = await savePersonAction(person.id, changes, owner);
+      if (res.saved) setBase(next);
       if (res.ok) {
         toast({ title: t("directory.person.saved") });
         onDone();
