@@ -25,6 +25,7 @@ process.loadEnvFile(fileURLToPath(new URL("../../../../../../../../.env", import
 let db: Db;
 let owner: RequestContext;
 let viewer: RequestContext;
+let switched: RequestContext; // the same user after switching to a second organization
 
 beforeAll(async () => {
   process.env.__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS = "true"; // what experimental.authInterrupts sets
@@ -35,6 +36,7 @@ beforeAll(async () => {
   const { tenantId } = await createOrganization({ userId, name: `Org ${userId}` });
   owner = { userId, tenantId, grants: defaultRoleGrants("owner"), teamUserIds: [], via: "ui" };
   viewer = { ...owner, grants: defaultRoleGrants("viewer") };
+  switched = { ...owner, tenantId: (await createOrganization({ userId, name: `Second ${userId}` })).tenantId };
 });
 
 afterAll(async () => {
@@ -42,13 +44,17 @@ afterAll(async () => {
   await db.$client.end();
 });
 
-const saved = () =>
-  withTenant(owner.tenantId, async (tx) => ({
+const saved = (tenantId = owner.tenantId) =>
+  withTenant(tenantId, async (tx) => ({
     companies: (await tx.select({ n: count() }).from(companies))[0]!.n,
     people: (await tx.select({ n: count() }).from(people))[0]!.n,
   }));
 
 const page = (kind: string) => ImportPage({ params: Promise.resolve({ kind }) });
+
+// The page binds the tenant it was rendered for; these call the actions the way it does.
+const importCompaniesRows = (rows: unknown) => importCompaniesChunkAction(owner.tenantId, rows);
+const importPeopleRows = (rows: unknown) => importPeopleChunkAction(owner.tenantId, rows);
 
 describe("import page", () => {
   it("is not found for an unknown kind", async () => {
@@ -65,17 +71,33 @@ describe("import page", () => {
 
   it("renders the wizard with the kind's action and list", async () => {
     session.ctx = owner;
-    expect((await page("companies")).props).toMatchObject({ kind: "companies", importChunk: importCompaniesChunkAction, backHref: "/directory/companies" });
-    expect((await page("people")).props).toMatchObject({ kind: "people", importChunk: importPeopleChunkAction, backHref: "/directory/people" });
+    for (const kind of ["companies", "people"]) {
+      const element = await page(kind);
+      expect(element.props).toMatchObject({ kind, importChunk: expect.any(Function), backHref: `/directory/${kind}` });
+      expect(element.key).toBe(`${owner.tenantId}:${kind}`);
+    }
   });
 });
 
 describe("import chunk actions", () => {
+  it("saves nothing when the organization changed after the page was rendered", async () => {
+    session.ctx = owner;
+    const pages = [await page("companies"), await page("people")];
+    session.ctx = switched;
+    const before = [await saved(), await saved(switched.tenantId)];
+    const failed = { ok: false, toast: t("directory.import.orgSwitched") };
+    expect(await pages[0]!.props.importChunk([{ name: "Stray", row: 2 }])).toEqual(failed);
+    expect(await pages[1]!.props.importChunk([{ firstName: "Stray", row: 2 }])).toEqual(failed);
+    // The bound id is client input: it is only compared, never used as the tenant.
+    expect(await importCompaniesChunkAction({ toString: () => switched.tenantId }, [{ name: "Stray", row: 2 }])).toEqual(failed);
+    expect([await saved(), await saved(switched.tenantId)]).toEqual(before);
+  });
+
   it("refuses without the create permission", async () => {
     session.ctx = viewer;
     const before = await saved();
-    expect(await importCompaniesChunkAction([{ name: "Nope", row: 2 }])).toMatchObject({ ok: false, toast: expect.any(String) });
-    expect(await importPeopleChunkAction([{ firstName: "Nope", row: 2 }])).toMatchObject({ ok: false, toast: expect.any(String) });
+    expect(await importCompaniesRows([{ name: "Nope", row: 2 }])).toMatchObject({ ok: false, toast: expect.any(String) });
+    expect(await importPeopleRows([{ firstName: "Nope", row: 2 }])).toMatchObject({ ok: false, toast: expect.any(String) });
     expect(await saved()).toEqual(before);
   });
 
@@ -87,8 +109,8 @@ describe("import chunk actions", () => {
   ])("returns a failed result and saves nothing when rows are %s", async (_label, rows) => {
     session.ctx = owner;
     const before = await saved();
-    expect(await importCompaniesChunkAction(rows)).toMatchObject({ ok: false });
-    expect(await importPeopleChunkAction(rows)).toMatchObject({ ok: false });
+    expect(await importCompaniesRows(rows)).toMatchObject({ ok: false });
+    expect(await importPeopleRows(rows)).toMatchObject({ ok: false });
     expect(await saved()).toEqual(before);
   });
 
@@ -106,7 +128,7 @@ describe("import chunk actions", () => {
         ["name", "domain", "website", "phone", "industry", "addressLine1", "addressLine2", "city", "region", "postalCode", "country"],
       ),
     ).valid;
-    expect(await importCompaniesChunkAction(companyRows)).toEqual({ ok: true, data: { created: 1, duplicateRows: [], unlinkedRows: [] } });
+    expect(await importCompaniesRows(companyRows)).toEqual({ ok: true, data: { created: 1, duplicateRows: [], unlinkedRows: [] } });
 
     const personRows = validateRows(
       "people",
@@ -115,7 +137,7 @@ describe("import chunk actions", () => {
         ["firstName", "email", "companyDomain"],
       ),
     ).valid;
-    expect(await importPeopleChunkAction(personRows)).toEqual({ ok: true, data: { created: 2, duplicateRows: [], unlinkedRows: [3] } });
+    expect(await importPeopleRows(personRows)).toEqual({ ok: true, data: { created: 2, duplicateRows: [], unlinkedRows: [3] } });
     expect(await saved()).toEqual({ companies: before.companies + 1, people: before.people + 2 });
   });
 
@@ -125,7 +147,7 @@ describe("import chunk actions", () => {
     await createFieldDefinition(owner, { objectType: "company", label: "Code", type: "text", required: true });
     await createFieldDefinition(owner, { objectType: "person", label: "Code", type: "text", required: true });
     const failed = { ok: false, toast: t("directory.import.requiredCustomField") };
-    expect(await importCompaniesChunkAction([{ name: "Acme", row: 2 }])).toMatchObject(failed);
-    expect(await importPeopleChunkAction([{ firstName: "Ann", row: 2 }])).toMatchObject(failed);
+    expect(await importCompaniesRows([{ name: "Acme", row: 2 }])).toMatchObject(failed);
+    expect(await importPeopleRows([{ firstName: "Ann", row: 2 }])).toMatchObject(failed);
   });
 });

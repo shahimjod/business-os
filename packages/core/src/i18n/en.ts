@@ -357,6 +357,7 @@ export const en = {
   "directory.import.duplicates": { one: "{count} already existed (skipped)", other: "{count} already existed (skipped)" },
   "directory.import.unlinked": { one: "{count} person not linked: company domain not found", other: "{count} people not linked: company domain not found" },
   "directory.import.failedPartial": "The import stopped. Some rows may already be saved. Check the list before you import this file again.",
+  "directory.import.orgSwitched": "You switched organization. Start the import again.",
   "directory.import.requiredCustomField": "Import cannot fill required custom fields. Make the field optional in your organization, then import again.",
   "directory.import.back": "Back",
   "directory.import.next": "Next",
