@@ -53,6 +53,11 @@ test("import companies: map, preview, import, list, a11y", async ({ page }) => {
   const table = page.getByRole("table", { name: "Companies" });
   await expect(table.getByRole("link", { name: "Acme" })).toBeVisible();
   await expect(table.getByRole("link", { name: "=Evil" })).toBeVisible();
+
+  // Next keeps the left page alive: a second import must start empty, not on the old result.
+  await page.getByRole("link", { name: "Import", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Upload a file" })).toBeVisible();
+  await expect(page.getByLabel("CSV file")).toBeEnabled();
 });
 
 test("export companies guards formulas", async ({ page }) => {

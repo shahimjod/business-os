@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t } from "@orbit/core/i18n";
 import type { ImportChunkResult, ImportKind, ImportRow } from "@orbit/module-directory/csv";
 import type { ActionResult } from "@/lib/action-result";
@@ -63,6 +63,13 @@ export function ImportWizard({ kind, importChunk, backHref }: ImportWizardProps)
       running.current = false;
     }
   }
+
+  // With cacheComponents Next hides a left page and keeps its state. This cleanup runs on hide: a finished
+  // import starts over next time, while a preview or a running import is left as it is.
+  useLayoutEffect(
+    () => () => setState((s) => (s.step === "done" ? initialImportState(kind) : s)),
+    [kind],
+  );
 
   const { number, title } = STEPS[state.step];
   const rowCount = (chunks: ImportRow[][]) => chunks.reduce((sum, c) => sum + c.length, 0);
