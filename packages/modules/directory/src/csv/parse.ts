@@ -74,6 +74,12 @@ export async function parseCsvFile(file: Blob): Promise<ParseOutcome> {
     return { ok: false, code: "tooLarge" };
   }
 
-  const text = await file.text();
+  let text: string;
+  try {
+    text = await file.text();
+  } catch {
+    // Moved, deleted or locked since it was picked: nothing is known about its content.
+    return { ok: false, code: "unreadable" };
+  }
   return parseCsvText(text);
 }

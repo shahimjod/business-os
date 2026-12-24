@@ -407,6 +407,7 @@ export const en = {
   "directory.import.error.tooManyRows": "The file has more than 10,000 rows. Split it and import each part.",
   "directory.import.error.tooManyColumns": "The file has more than 50 columns.",
   "directory.import.error.malformed": "The file could not be read near row {row}. Check for a missing quote.",
+  "directory.import.error.unreadable": "The file could not be opened. Check that it still exists and is not locked, then pick it again.",
   "directory.archive": "Archive",
   "directory.restore": "Restore",
   "directory.archived": "Archived",

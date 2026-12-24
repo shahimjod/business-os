@@ -91,3 +91,10 @@ describe("parseCsvText", () => {
     expect(await parseCsvFile(file)).toEqual({ ok: false, code: "tooLarge" });
   });
 });
+
+describe("unreadable file", () => {
+  it("is not reported as malformed CSV", async () => {
+    const file = { size: 1, text: () => Promise.reject(new Error("NotReadableError")) } as unknown as Blob;
+    expect(await parseCsvFile(file)).toEqual({ ok: false, code: "unreadable" });
+  });
+});

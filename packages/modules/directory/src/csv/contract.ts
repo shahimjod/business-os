@@ -26,7 +26,7 @@ export type ColumnMapping = (ImportField | null)[];
 
 /** Header row + data rows as raw strings (no typing, no trimming). */
 export type ParsedCsv = { headers: string[]; rows: string[][] };
-export type ParseErrorCode = "empty" | "tooLarge" | "tooManyRows" | "tooManyColumns" | "malformed";
+export type ParseErrorCode = "empty" | "tooLarge" | "tooManyRows" | "tooManyColumns" | "malformed" | "unreadable";
 export type ParseOutcome = { ok: true; csv: ParsedCsv } | { ok: false; code: ParseErrorCode; row?: number };
 
 /** One mapped data row. `row` = 1-based line in the file (header = 1, first data row = 2). Blank cells omitted. */
