@@ -1,9 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useRef } from "react";
 import { t } from "@orbit/core/i18n";
 import { parseCsvFile, type ParseErrorCode, type ParseOutcome } from "@orbit/module-directory/csv";
 import { Button, FormField, Input } from "@orbit/ui";
+
+/** Calls `then` only if no later pick started while `pending` was running. */
+export async function onlyLatest<T>(latest: { current: number }, pending: Promise<T>, then: (value: T) => void) {
+  const pick = ++latest.current;
+  const value = await pending;
+  if (pick === latest.current) then(value);
+}
 
 export function UploadStep({
   error,
@@ -14,6 +22,7 @@ export function UploadStep({
   backHref: string;
   onParsed: (outcome: ParseOutcome) => void;
 }) {
+  const latest = useRef(0);
   return (
     <div className="flex flex-col gap-4">
       <FormField
@@ -31,13 +40,12 @@ export function UploadStep({
               const input = event.currentTarget;
               const file = input.files?.[0];
               if (!file) return;
-              void parseCsvFile(file)
-                .catch((): ParseOutcome => ({ ok: false, code: "malformed" }))
-                .then((outcome) => {
-                  // Lets the same file be picked again after it has been fixed.
-                  input.value = "";
-                  onParsed(outcome);
-                });
+              const parsing = parseCsvFile(file).catch((): ParseOutcome => ({ ok: false, code: "malformed" }));
+              void onlyLatest(latest, parsing, (outcome) => {
+                // Lets the same file be picked again after it has been fixed.
+                input.value = "";
+                onParsed(outcome);
+              });
             }}
           />
         )}

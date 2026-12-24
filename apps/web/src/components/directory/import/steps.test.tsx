@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { MapStep } from "./map-step";
 import { PreviewStep } from "./preview-step";
 import { ImportProgress, ResultStep } from "./result-step";
-import { UploadStep } from "./upload-step";
+import { onlyLatest, UploadStep } from "./upload-step";
 import { ImportWizard } from "./import-wizard";
 
 const totals = { created: 3, duplicates: 1, inFileDuplicates: 1, invalid: 1, unlinked: 2 };
@@ -58,7 +58,7 @@ describe("import steps", () => {
 
   it("result with failure alerts and keeps the committed totals", () => {
     expect(failed).toContain('role="alert"');
-    expect(failed).toContain("Rows before this point were saved.");
+    expect(failed).toContain("Some rows may already be saved. Check the list before you import this file again.");
     expect(failed).toContain("No permission");
     expect(failed).toContain("3 records created");
   });
@@ -71,6 +71,17 @@ describe("import steps", () => {
   it("wizard starts on upload with its step count", () => {
     expect(wizard).toContain("Import companies");
     expect(wizard).toContain("Step 1 of 4");
+  });
+
+  it("only the latest picked file reaches onParsed", async () => {
+    const seen: string[] = [];
+    const latest = { current: 0 };
+    let finishA: (v: string) => void = () => {};
+    const a = onlyLatest(latest, new Promise<string>((r) => (finishA = r)), (v) => seen.push(v));
+    const b = onlyLatest(latest, Promise.resolve("B"), (v) => seen.push(v));
+    finishA("A");
+    await Promise.all([a, b]);
+    expect(seen).toEqual(["B"]);
   });
 
   it("no step renders undefined", () => {

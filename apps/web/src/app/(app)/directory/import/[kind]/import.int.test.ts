@@ -2,6 +2,8 @@ import { fileURLToPath } from "node:url";
 import { appDb, companies, people, type Db } from "@orbit/db";
 import { defaultRoleGrants, withTenant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
+import { createFieldDefinition } from "@orbit/core/custom-fields";
+import { t } from "@orbit/core/i18n";
 import { toRawRows, validateRows } from "@orbit/module-directory/csv";
 import { createOrganization } from "@orbit/module-org/service";
 import { count } from "drizzle-orm";
@@ -115,5 +117,15 @@ describe("import chunk actions", () => {
     ).valid;
     expect(await importPeopleChunkAction(personRows)).toEqual({ ok: true, data: { created: 2, duplicateRows: [], unlinkedRows: [3] } });
     expect(await saved()).toEqual({ companies: before.companies + 1, people: before.people + 2 });
+  });
+
+  // Last: the required fields stay on this tenant.
+  it("says why when the tenant has a required custom field", async () => {
+    session.ctx = owner;
+    await createFieldDefinition(owner, { objectType: "company", label: "Code", type: "text", required: true });
+    await createFieldDefinition(owner, { objectType: "person", label: "Code", type: "text", required: true });
+    const failed = { ok: false, toast: t("directory.import.requiredCustomField") };
+    expect(await importCompaniesChunkAction([{ name: "Acme", row: 2 }])).toMatchObject(failed);
+    expect(await importPeopleChunkAction([{ firstName: "Ann", row: 2 }])).toMatchObject(failed);
   });
 });
