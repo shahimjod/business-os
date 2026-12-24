@@ -72,7 +72,8 @@ const personFields = {
 export const idInput = z.object({ id: z.uuid() });
 export type IdInput = z.input<typeof idInput>;
 
-export const setOwnerInput = z.object({ id: z.uuid(), ownerId: z.string().min(1).max(64) });
+const ownerId = z.string().min(1).max(64).refine(noNul);
+export const setOwnerInput = z.object({ id: z.uuid(), ownerId });
 export type SetOwnerInput = z.input<typeof setOwnerInput>;
 
 export const createCompanyInput = z.object(companyFields);
@@ -98,5 +99,5 @@ export type ListPeopleInput = z.input<typeof listPeopleInput>;
 /** Bulk actions: at most 100 ids per call (one page of selection). */
 export const bulkIdsInput = z.object({ ids: z.array(z.uuid()).min(1).max(100) });
 export type BulkIdsInput = z.input<typeof bulkIdsInput>;
-export const bulkSetOwnerInput = bulkIdsInput.extend({ ownerId: z.string().min(1).max(64) });
+export const bulkSetOwnerInput = bulkIdsInput.extend({ ownerId });
 export type BulkSetOwnerInput = z.input<typeof bulkSetOwnerInput>;

@@ -74,7 +74,7 @@ const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
 
 type Sort = "name" | "created";
 type Dir = "asc" | "desc";
-const cursorShape = z.tuple([z.enum(["name", "created"]), z.enum(["asc", "desc"]), z.string(), z.uuid()]);
+const cursorShape = z.tuple([z.enum(["name", "created"]), z.enum(["asc", "desc"]), z.string().refine((s) => !s.includes("\u0000")), z.uuid()]);
 const encodeCursor = (sort: Sort, dir: Dir, key: string, id: string) => Buffer.from(JSON.stringify([sort, dir, key, id])).toString("base64url");
 /** [keyValue, id]; a cursor from another sort or direction is invalid, never reinterpreted. */
 function decodeCursor(cursor: string, sort: Sort, dir: Dir): [string, string] {

@@ -5,6 +5,8 @@
   normalizePhone,
 } from "./normalize";
 
+export { noNul } from "./input";
+
 export { COUNTRIES, isCountryCode } from "./countries";
 
 export { personDisplayName, initials } from "./names";

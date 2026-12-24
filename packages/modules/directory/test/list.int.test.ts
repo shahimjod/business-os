@@ -280,3 +280,10 @@ describe("canChange and industries", () => {
     expect(await listIndustries(ownRead)).toEqual([]);
   });
 });
+
+describe("a crafted name cursor with a NUL character", () => {
+  it.each([["companies", listCompanies], ["people", listPeople]] as const)("is an invalid cursor for %s", async (_, list) => {
+    const cursor = Buffer.from(JSON.stringify(["name", "asc", "a\u0000b", "0190f100-0000-7000-8000-00000000000a"])).toString("base64url");
+    await expect(list(m1, { sort: "name", dir: "asc", cursor })).rejects.toBeInstanceOf(ValidationError);
+  });
+});

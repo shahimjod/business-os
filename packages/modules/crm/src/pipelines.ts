@@ -5,14 +5,15 @@ import { z } from "zod";
 import { CRM_PIPELINE_CHANGED } from "./events";
 import { DEFAULT_PIPELINE, ensureDefaultPipeline, invalid } from "./internal";
 import { loadStages, type PipelineView, type StageView } from "./pipelines-read";
+import { noNul } from "./view-schema";
 
 const MAX_PIPELINES = 20;
 const MAX_STAGES = 20;
 const PERMISSION = "crm.pipeline.manage";
 
-const pipelineName = z.string().trim().min(1).max(80);
+const pipelineName = z.string().trim().min(1).max(80).refine(noNul);
 const stageInput = z.object({
-  name: z.string().trim().min(1).max(60),
+  name: z.string().trim().min(1).max(60).refine(noNul),
   probabilityBps: z.number().int().min(0).max(10000),
   kind: z.enum(["open", "won", "lost"]),
 });

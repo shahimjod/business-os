@@ -244,6 +244,13 @@ describe("fix round 1", () => {
   });
 });
 
+describe("NUL characters", () => {
+  it("a crafted name cursor is an invalid cursor", async () => {
+    const cursor = Buffer.from(JSON.stringify(["name", "asc", "a\u0000b", "0190f100-0000-7000-8000-00000000000a"])).toString("base64url");
+    await expectInvalid(listDeals(m1, { sort: "name", dir: "asc", cursor }), "cursor");
+  });
+});
+
 describe("restore", () => {
   it("restoring a deal whose stage was archived raises ConflictError(stage_archived)", async () => {
     const st = await rows(

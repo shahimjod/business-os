@@ -53,3 +53,12 @@ describe("other inputs", () => {
     expect(updateTaskInput.parse({ id, kind: "note", subjectId: id, text: null })).toEqual({ id, text: null });
   });
 });
+
+describe("NUL in a task title or owner id", () => {
+  it("is rejected", () => {
+    const task = { subjectType: "company", subjectId: "0190f100-0000-7000-8000-00000000000a", title: "Call", dueDate: "2027-01-01" };
+    expect(createTaskInput.safeParse({ ...task, title: "a\u0000b" }).success).toBe(false);
+    expect(createTaskInput.safeParse({ ...task, ownerId: "a\u0000b" }).success).toBe(false);
+    expect(createTaskInput.safeParse(task).success).toBe(true);
+  });
+});

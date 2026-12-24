@@ -34,6 +34,7 @@ import {
   type CrmDealEvent,
   type CrmDealStageChanged,
 } from "./events";
+import { noNul } from "./view-schema";
 import { actor, assertActiveMember, ensureDefaultPipeline, invalid, lockActiveMember, notActiveMember, ownerRuleViolation } from "./internal";
 import { loadStages, type PipelineView, type StageKind, type StageView } from "./pipelines-read";
 
@@ -195,7 +196,7 @@ const hideUnreadable = (d: Pick<Deal, "companyId" | "personId">, companies: Map<
 
 type Sort = "name" | "created";
 type Dir = "asc" | "desc";
-const cursorShape = z.tuple([z.enum(["name", "created"]), z.enum(["asc", "desc"]), z.string(), z.uuid()]);
+const cursorShape = z.tuple([z.enum(["name", "created"]), z.enum(["asc", "desc"]), z.string().refine(noNul), z.uuid()]);
 const encodeCursor = (sort: Sort, dir: Dir, key: string, id: string) => Buffer.from(JSON.stringify([sort, dir, key, id])).toString("base64url");
 /** [keyValue, id]; a cursor from another sort or direction is invalid, never reinterpreted. */
 function decodeCursor(cursor: string, sort: Sort, dir: Dir): [string, string] {

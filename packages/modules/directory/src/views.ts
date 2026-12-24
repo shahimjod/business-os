@@ -12,7 +12,7 @@ const SHARE = "views.view.share";
 const READ: Record<ViewModule, string> = { "directory.company": "directory.company.read", "directory.person": "directory.person.read" };
 const SCHEMA = { "directory.company": companyViewQuery, "directory.person": personViewQuery } as const;
 
-const name = z.string().trim().min(1).max(80);
+const name = z.string().trim().min(1).max(80).refine((s) => !s.includes("\u0000"));
 const idInput = z.object({ id: z.uuid() });
 const moduleInput = z.object({ module: z.enum(["directory.company", "directory.person"]) });
 
