@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { appDb, auditLog, outboxEvents, teams } from "@orbit/db";
 import { z } from "zod";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -109,6 +109,33 @@ describe("mutation kernel", () => {
     expect(single).toHaveLength(3);
     expect(single.map(strip)).toEqual(many.filter((r) => single.some((x) => x.entityId === r.entityId)).map(strip));
     expect(single[0]).toMatchObject({ tenantId: K, actorUserId: "kernel-user", via: "api", ip: "10.0.0.1", userAgent: "ua-test", after: { amount: "5" } });
+  });
+
+  it("writes emitted events in chunked multi-row inserts, in emit order, rolled back on failure", async () => {
+    const emitMany = defineMutation({
+      name: "test.event.bulk",
+      permission: "org.team.create",
+      input: z.object({ poison: z.boolean() }),
+      run: async ({ input, emit, audit }) => {
+        // jsonb rejects a NUL byte: event 1001 fails in the second insert, after the first chunk is written.
+        for (let i = 0; i < 1001; i++) emit("kernel.event.bulk", { i, amount: 5n, ...(input.poison && i === 1000 && { bad: "\u0000" }) });
+        audit({ action: "kernel.events", entityType: "kernel", entityId: randomUUID() });
+      },
+    });
+    const before = await counts();
+    await expect(emitMany(ctx, { poison: true })).rejects.toThrow(/insert into "outbox_events"/);
+    expect(await counts()).toEqual(before);
+
+    await emitMany(ctx, { poison: false });
+    // cmin = the statement within the transaction that wrote the row.
+    const { rows } = await withTenant(K, (tx) =>
+      tx.execute<{ stmt: string; payload: { i: number; amount: string }; tenant_id: string }>(
+        sql`select cmin::text as stmt, payload, tenant_id from outbox_events where type = 'kernel.event.bulk' order by id`,
+      ),
+    );
+    expect(rows.map((r) => r.payload.i)).toEqual(Array.from({ length: 1001 }, (_, i) => i));
+    expect(rows[0]).toMatchObject({ tenant_id: K, payload: { amount: "5" } });
+    expect(new Set(rows.map((r) => r.stmt)).size).toBe(2);
   });
 
   it("rejects bad input with issue paths", async () => {

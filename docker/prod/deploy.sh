@@ -23,6 +23,8 @@ docker compose -f "$T/compose.staging.yml" --env-file "$T/.env" config -q
 
 chmod 600 "$T/.env"
 chmod 644 "$T/compose.staging.yml" "$T/Caddyfile" "$T/init-roles.sh" # mounted into containers running as other users
+# Validate the new Caddyfile before it is installed: a broken one stops the deploy, not the site.
+docker compose -f "$T/compose.staging.yml" --env-file "$T/.env" run --rm --no-deps -T caddy caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
 mv -f "$T/.env" "$T/compose.staging.yml" "$T/Caddyfile" "$T/init-roles.sh" "$D/"
 
 cd "$D"
@@ -30,4 +32,6 @@ DC="docker compose -f compose.staging.yml --env-file .env"
 $DC pull web worker migrate caddy postgres
 $DC run --rm migrate
 $DC up -d web worker caddy
+# The mv above gave the Caddyfile a new inode; a running caddy still mounts the old one and `up -d` ignores content changes.
+$DC up -d --force-recreate --no-deps caddy
 docker image prune -f >/dev/null

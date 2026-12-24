@@ -5,7 +5,7 @@ import * as schema from "./schema";
 const make = (url: string | undefined, envKey: string, max?: number) => {
   const connectionString = url ?? process.env[envKey];
   if (!connectionString) throw new Error(`${envKey} not set`);
-  return drizzle(new pg.Pool({ connectionString, max }), { schema });
+  return drizzle(new pg.Pool({ connectionString, max, connectionTimeoutMillis: 10_000 }), { schema });
 };
 
 export const ownerDb = (url?: string) => make(url, "DATABASE_URL_OWNER");

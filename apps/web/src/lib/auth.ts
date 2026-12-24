@@ -12,6 +12,12 @@ import { linkMail, sendMail, type SendMail } from "./mailer";
 
 const normalizeEmail = (e: string) => e.trim().toLowerCase();
 
+/**
+ * Client IP comes ONLY from this header, which the reverse proxy (Caddy) always overwrites with the TCP peer.
+ * X-Forwarded-For is never read. The app port must never be reachable except through that proxy.
+ */
+export const TRUSTED_IP_HEADER = process.env.TRUSTED_IP_HEADER || "x-real-ip";
+
 type CreateOrg = (input: { userId: string; name: string }) => Promise<unknown>;
 
 /** `rateLimit` overrides Better Auth's default (on only when NODE_ENV=production); tests force it on. */
@@ -32,9 +38,7 @@ export function createAuth(
     rateLimit: { enabled: opts.rateLimit, storage: "database" },
     advanced: {
       database: { generateId: () => uuidv7() },
-      // Client IP comes ONLY from this header, which the reverse proxy (Caddy) always overwrites with the TCP peer.
-      // X-Forwarded-For is never read. The app port must never be reachable except through that proxy.
-      ipAddress: { ipAddressHeaders: [process.env.TRUSTED_IP_HEADER || "x-real-ip"] },
+      ipAddress: { ipAddressHeaders: [TRUSTED_IP_HEADER] },
     },
     session: {
       additionalFields: { activeTenantId: { type: "string", required: false, input: false } },
