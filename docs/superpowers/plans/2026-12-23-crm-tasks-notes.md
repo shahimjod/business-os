@@ -532,7 +532,7 @@ export function toTaskSearchParams(v: ReturnType<typeof parseTaskView>): string;
 
 **Interfaces consumed:** `signUpAndLogIn`, `expectNoSeriousA11yViolations` (`apps/web/e2e/helpers/`).
 
-- [ ] **Step 1: Write the test** `tasks and notes: add on records, complete, calendar, home, a11y`:
+- [x] **Step 1: Write the test** `tasks and notes: add on records, complete, calendar, home, a11y`:
   1. Sign up; create company "Globex". Its page shows Notes and Tasks in the sections rail. Add note "Called, wants a demo": it appears in Notes and in the Activity timeline ("added a note"). Run axe.
   2. Add task "Send proposal" due today; the Tasks section count is 1. Run axe.
   3. Create deal "Globex renewal"; on its page add task "Follow up" due in 3 days.
@@ -540,8 +540,8 @@ export function toTaskSearchParams(v: ReturnType<typeof parseTaskView>): string;
   5. Open `/crm/tasks/calendar`: the caption names the current month; "Follow up" is in its day cell; today's cell has `aria-current="date"`. Switch to Week; use "Next week" / "Previous week" by keyboard. Run axe on both views.
   6. Open Home: "My open tasks" lists "Follow up", not "Send proposal".
   7. Edit the Globex note: the timeline still shows it once. Archive it: it leaves the section and the timeline.
-- [ ] **Step 2: Run** `pnpm --filter @orbit/web e2e crm-tasks-notes`. Expected: PASS. Dates in assertions are computed for the tenant's default time zone (UTC), never the runner's local time.
-- [ ] **Step 3: Commit** `test(e2e): notes, tasks, calendar and home card with axe`.
+- [x] **Step 2: Run** `pnpm --filter @orbit/web e2e crm-tasks-notes`. Expected: PASS. Dates in assertions are computed for the tenant's default time zone (UTC), never the runner's local time.
+- [x] **Step 3: Commit** `test(e2e): notes, tasks, calendar and home card with axe`.
 
 ---
 

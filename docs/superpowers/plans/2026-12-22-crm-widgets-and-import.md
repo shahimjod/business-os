@@ -551,7 +551,7 @@ export type ExportPerson = {
 - Tests go in `packages/modules/directory/test/csv-*.test.ts` and import from `../src/csv/<file>`.
 - Do not use `normalizeEmail` / `normalizeDomain` from PR #41. Import rows must match **how Directory stores values**, so validation uses `importCompanyRow` / `importPersonRow`. Those are built on Directory's `emailSchema` / `domainSchema`: `"https://www.Acme.com/x"` becomes `"acme.com"`, and emails are trimmed and lowercased. When #25 switches Directory to the core helpers, import follows automatically.
 
-## Task B1-1: CSV parse wrapper + column mapping with auto-suggest
+## Task B1-1: CSV parse wrapper + column mapping with auto-suggest — PR #96 (merged)
 
 **Files:** `packages/modules/directory/src/csv/parse.ts`, `src/csv/mapping.ts`; tests `test/csv-parse.test.ts`, `test/csv-mapping.test.ts`.
 
@@ -600,7 +600,7 @@ export function mappingProblems(kind: ImportKind, mapping: ColumnMapping): { mis
   - `jobTitle`: `jobtitle`, `title`, `position`, `role`
   - `companyDomain`: `companydomain`, `domain`, `companywebsite`, `website`
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `csv-parse.test.ts`:
     1. `parses quoted commas, doubled quotes and embedded newlines`: input `'Name,Note\r\n"Acme, Ltd","say ""hi""\nthere"\r\n'` gives headers `["Name","Note"]` and rows `[["Acme, Ltd",'say "hi"\nthere']]`.
     2. `strips BOM`: `"\uFEFFName\nA"` gives headers `["Name"]`.
@@ -621,18 +621,18 @@ export function mappingProblems(kind: ImportKind, mapping: ColumnMapping): { mis
     4. `never suggests a field twice`: `["Email","Work email"]` gives `["email", null]`.
     5. `unknown headers are null`: `["Favourite colour"]` gives `[null]`.
     6. `mappingProblems` reports `missing:["name"]` for `[null]`, `duplicated:["domain"]` for `["name","domain","domain"]`, and both empty for a valid mapping.
-- [ ] **Step 2: Run** `pnpm vitest run --project unit packages/modules/directory/test/csv-parse packages/modules/directory/test/csv-mapping`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Use `Papa.parse<string[]>(text, {...})`, which returns `ParseResult<string[]>` with `data`, `errors`, `meta` (`@types/papaparse` `index.d.ts`; options in https://www.papaparse.com/docs).
-- [ ] **Step 4: Run** the tests, `pnpm --filter @orbit/module-directory typecheck`, `pnpm lint`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(directory): CSV parse wrapper and column mapping with auto-suggest`.
+- [x] **Step 2: Run** `pnpm vitest run --project unit packages/modules/directory/test/csv-parse packages/modules/directory/test/csv-mapping`. Expected: FAIL.
+- [x] **Step 3: Implement.** Use `Papa.parse<string[]>(text, {...})`, which returns `ParseResult<string[]>` with `data`, `errors`, `meta` (`@types/papaparse` `index.d.ts`; options in https://www.papaparse.com/docs).
+- [x] **Step 4: Run** the tests, `pnpm --filter @orbit/module-directory typecheck`, `pnpm lint`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(directory): CSV parse wrapper and column mapping with auto-suggest`.
 
 **Definition of done (B1-1):**
-- [ ] All 18 tests pass.
-- [ ] `csv-client-safe.test.ts` still passes.
-- [ ] No `any` in your files.
-- [ ] Neither file imports anything except `papaparse`, `./contract` and `zod`.
+- [x] All 18 tests pass.
+- [x] `csv-client-safe.test.ts` still passes.
+- [x] No `any` in your files.
+- [x] Neither file imports anything except `papaparse`, `./contract` and `zod`.
 
-## Task B1-2: Row building, validation, in-file dedupe, chunking
+## Task B1-2: Row building, validation, in-file dedupe, chunking — PR #109 (merged)
 
 **Files:** `packages/modules/directory/src/csv/rows.ts`; test `test/csv-rows.test.ts`.
 
@@ -653,7 +653,7 @@ export function dropInFileDuplicates<T extends ImportRow>(kind: ImportKind, rows
 export function chunkRows<T>(rows: T[], limits?: { rows: number; bytes: number }): T[][];
 ```
 
-- [ ] **Step 1: Write the failing tests** (`csv-rows.test.ts`):
+- [x] **Step 1: Write the failing tests** (`csv-rows.test.ts`):
   1. `toRawRows trims and omits blanks`: header `["Name","Domain"]`, row `["  Acme ", ""]`, mapping `["name","domain"]` gives `[{ row: 2, values: { name: "Acme" } }]`.
   2. `ignored columns are not copied`: a `null` mapping drops the column.
   3. `validateRows companies normalizes domain and builds address`: `{ name:"Acme", domain:"https://www.Acme.com/x", city:"Leeds", country:"gb" }` gives `domain "acme.com"`, `address { city:"Leeds", country:"GB" }`.
@@ -666,14 +666,14 @@ export function chunkRows<T>(rows: T[], limits?: { rows: number; bytes: number }
   10. `chunkRows by count`: 2,500 small rows give chunk sizes `[1000,1000,500]`.
   11. `chunkRows by bytes`: 10 rows of ~200 KB JSON each with `bytes: 800_000` give every chunk ≤ 800,000 bytes (`new TextEncoder().encode(JSON.stringify(c)).length`) and the total order preserved.
   12. `a single row larger than the byte cap is its own chunk`: no infinite loop, and the server will reject it.
-- [ ] **Step 2: Run** `pnpm vitest run --project unit packages/modules/directory/test/csv-rows`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Use `schema.safeParse` and read `error.issues[i].path` (zod 4).
-- [ ] **Step 4: Run** the tests, typecheck and lint. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(directory): import row validation, in-file dedupe and chunking`.
+- [x] **Step 2: Run** `pnpm vitest run --project unit packages/modules/directory/test/csv-rows`. Expected: FAIL.
+- [x] **Step 3: Implement.** Use `schema.safeParse` and read `error.issues[i].path` (zod 4).
+- [x] **Step 4: Run** the tests, typecheck and lint. Expected: PASS.
+- [x] **Step 5: Commit** `feat(directory): import row validation, in-file dedupe and chunking`.
 
 **Definition of done (B1-2):** all 12 tests pass; `validateRows` uses only `importCompanyRow` / `importPersonRow` from the contract (no second schema).
 
-## Task B1-3: CSV export formatting
+## Task B1-3: CSV export formatting — PR #111 (merged)
 
 **Files:** `packages/modules/directory/src/csv/export-format.ts`; test `test/csv-export.test.ts`.
 
@@ -696,7 +696,7 @@ export function personCsvRow(p: ExportPerson): (string | null)[];
 ```
 (`MessageKey` comes from `@orbit/core/i18n`, a type-only import, so it is client-safe.)
 
-- [ ] **Step 1: Write the failing tests** (`csv-export.test.ts`):
+- [x] **Step 1: Write the failing tests** (`csv-export.test.ts`):
   1. `plain`: `toCsv(["A","B"], [["x","y"]])` is `"A,B\r\nx,y"`.
   2. `quotes commas, quotes and newlines`: `[["a,b", 'say "hi"', "l1\nl2"]]` gives the row `"a,b","say ""hi""","l1\nl2"` (each value quoted).
   3. `null and undefined become empty`: `[[null, undefined, "z"]]` gives the row `,,z`.
@@ -705,12 +705,12 @@ export function personCsvRow(p: ExportPerson): (string | null)[];
   6. `safe text untouched`: `"Acme"` and `"a=b"` are exported unchanged.
   7. `companyCsvRow order and date`: the address and owner are in the right columns, and `createdAt new Date("2026-12-05T23:00:00Z")` gives `"2026-12-05"`.
   8. `round trip`: `parseCsvText(toCsv(headers, [companyCsvRow(c)]))` returns the same cells for a company whose name is `'Acme, "The" Ltd'`. The headers, rendered with `t()`, pass `suggestMapping("companies", …)` and give every field (links to B1-1 test 2).
-- [ ] **Step 2: Run** `pnpm vitest run --project unit packages/modules/directory/test/csv-export`. Expected: FAIL.
-- [ ] **Step 3: Implement.** **Step 4:** tests, typecheck and lint green. **Step 5: Commit** `feat(directory): CSV export formatting with formula-injection guard`.
+- [x] **Step 2: Run** `pnpm vitest run --project unit packages/modules/directory/test/csv-export`. Expected: FAIL.
+- [x] **Step 3: Implement.** **Step 4:** tests, typecheck and lint green. **Step 5: Commit** `feat(directory): CSV export formatting with formula-injection guard`.
 
 **Definition of done (B1-3):** all 8 tests pass; `FORMULA_START` has no `$`.
 
-## Task B1-4: Import wizard UI (client) + i18n keys
+## Task B1-4: Import wizard UI (client) + i18n keys — PR #130 (merged)
 
 **Files (all new except en.ts):**
 - `apps/web/src/components/directory/import/import-state.ts` + `import-state.test.ts` (pure reducer)
@@ -827,7 +827,7 @@ export function importReducer(state: ImportState, action: ImportAction): ImportS
   "directory.export.truncated": "Only the first 10,000 rows were exported.",
 ```
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `import-state.test.ts`:
     1. `parsed ok -> map with suggested mapping`.
     2. `parsed !ok -> upload with error code`.
@@ -844,17 +844,17 @@ export function importReducer(state: ImportState, action: ImportAction): ImportS
     - the preview step shows "Ready to import" and the issue table caption;
     - the result step with failure contains `role="alert"`;
     - no step contains the substring `undefined`.
-- [ ] **Step 2: Run** `pnpm vitest run --project unit apps/web/src/components/directory/import`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Add the i18n block first.
-- [ ] **Step 4: Run** the tests, `pnpm --filter @orbit/web typecheck`, `pnpm lint`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(web): Directory CSV import wizard (upload, map, preview, import)`.
+- [x] **Step 2: Run** `pnpm vitest run --project unit apps/web/src/components/directory/import`. Expected: FAIL.
+- [x] **Step 3: Implement.** Add the i18n block first.
+- [x] **Step 4: Run** the tests, `pnpm --filter @orbit/web typecheck`, `pnpm lint`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(web): Directory CSV import wizard (upload, map, preview, import)`.
 
 **Definition of done (B1-4):**
-- [ ] All tests pass.
-- [ ] `grep -rn "@orbit/db\|module-directory/service\|@/lib/directory\|from \"@orbit/core\"" apps/web/src/components/directory/import` finds nothing.
-- [ ] Every Select and input has a label.
-- [ ] No string literal in JSX.
-- [ ] The en.ts diff is one block at the B1 anchor.
+- [x] All tests pass.
+- [x] `grep -rn "@orbit/db\|module-directory/service\|@/lib/directory\|from \"@orbit/core\"" apps/web/src/components/directory/import` finds nothing.
+- [x] Every Select and input has a label.
+- [x] No string literal in JSX.
+- [x] The en.ts diff is one block at the B1 anchor.
 
 ---
 
@@ -910,7 +910,7 @@ export const recordPersonExport:  (ctx, input: { count: number; view: PersonView
 
 **Definition of done (B2-1):** 12 int tests pass; the Directory suite stays green; the security review is approved.
 
-## Task B2-2: Import page, server actions, export route, list buttons
+## Task B2-2: Import page, server actions, export route, list buttons — PRs #128, #130 (merged)
 
 **Lane B2 · after B2-1 and B1-3 (B1-4 for the visual check)**
 
@@ -947,7 +947,7 @@ export const recordPersonExport:  (ctx, input: { count: number; view: PersonView
 - [ ] A Viewer sees Export but not Import, and `/directory/import/companies` returns 403 for them.
 - [ ] The export opens in a spreadsheet with correct UTF-8 (BOM).
 
-## Task B2-3: e2e `directory-import-export.spec.ts` + axe
+## Task B2-3: e2e `directory-import-export.spec.ts` + axe — PR #130 (merged)
 
 **Files:** Create `apps/web/e2e/directory-import-export.spec.ts`.
 

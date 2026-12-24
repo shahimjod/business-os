@@ -53,4 +53,4 @@ The web process loads only an allow-list of env keys (`apps/web/src/lib/web-env.
 
 Free staging server, auto-deployed from `develop`: account setup in `docs/deploy/STAGING_SETUP.md`, operations in `docs/deploy/RUNBOOK.md`. Production config is checked at `next start` (https `BETTER_AUTH_URL`, strong `BETTER_AUTH_SECRET`).
 
-**Proxy requirement:** the web app reads the client IP (login rate limiting) only from the header named by `TRUSTED_IP_HEADER` (default `x-real-ip`). The reverse proxy must overwrite that header with the TCP peer address (Caddy: `header_up X-Real-IP {remote_host}`), and the app port must never be reachable except through the proxy. Without the header every client shares one rate-limit bucket.
+**Proxy requirement:** the web app reads the client IP (login rate limiting and the audit log) only from the header named by `TRUSTED_IP_HEADER` (default `x-real-ip`). The reverse proxy must overwrite that header with the TCP peer address (Caddy: `header_up X-Real-IP {remote_host}`), and the app port must never be reachable except through the proxy. Without the header every client shares one rate-limit bucket.
