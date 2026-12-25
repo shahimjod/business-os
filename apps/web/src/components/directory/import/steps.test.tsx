@@ -123,3 +123,11 @@ describe("import steps", () => {
     for (const html of [upload, map, preview, progress, failed, wizard]) expect(html).not.toContain("undefined");
   });
 });
+
+describe("required custom fields", () => {
+  it("are named before a file is chosen, and the file input stays disabled", () => {
+    const html = renderToStaticMarkup(<UploadStep backHref="/x" onParsed={noop} requiredFields={["Account code", "Region"]} />);
+    expect(html).toContain("Account code, Region");
+    expect(html).toMatch(/<input[^>]*type="file"[^>]*disabled=""/);
+  });
+});

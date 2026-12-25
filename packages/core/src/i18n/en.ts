@@ -475,6 +475,7 @@ export const en = {
   "directory.import.unlinked": { one: "{count} person not linked: no single matching company", other: "{count} people not linked: no single matching company" },
   "directory.import.failedPartial": "The import stopped. Some rows may already be saved. Check the list before you import this file again.",
   "directory.import.orgSwitched": "Your organization changed during the import. Switch back to the first organization, check its list, then import again.",
+  "directory.import.blockedByFields": "Import is not available here: these custom fields are required and a CSV file cannot fill them yet: {fields}. Ask your administrator.",
   "directory.import.requiredCustomField": "Import cannot fill required custom fields, so these records cannot be imported. Ask your administrator.",
   "directory.import.back": "Back",
   "directory.import.next": "Next",

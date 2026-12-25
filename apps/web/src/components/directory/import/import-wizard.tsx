@@ -19,6 +19,7 @@ export type ImportWizardProps = {
   checkChunk: (rows: ImportRow[]) => Promise<ActionResult<ImportChunkPreview>>;
   /** Where "Back to list" / "Cancel" go: "/directory/companies" or "/directory/people". */
   backHref: string;
+  requiredFields?: string[];
 };
 
 const STEPS = {
@@ -32,7 +33,7 @@ const STEPS = {
 export const doneTitle = (failure: string | undefined) =>
   failure === undefined ? "directory.import.done" : "directory.import.stopped";
 
-export function ImportWizard({ kind, importChunk, checkChunk, backHref }: ImportWizardProps) {
+export function ImportWizard({ kind, importChunk, checkChunk, backHref, requiredFields = [] }: ImportWizardProps) {
   const [state, setState] = useState(() => initialImportState(kind));
   const dispatch = (action: ImportAction) => setState((s) => importReducer(s, action));
   const running = useRef(false);
@@ -101,6 +102,7 @@ export function ImportWizard({ kind, importChunk, checkChunk, backHref }: Import
         <UploadStep
           error={state.error}
           backHref={backHref}
+          requiredFields={requiredFields}
           onParsed={(outcome) => dispatch({ type: "parsed", outcome })}
         />
       )}
