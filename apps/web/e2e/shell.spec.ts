@@ -193,3 +193,35 @@ test("a page without permission says so in words", async ({ page, browser }) => 
   await expect(viewer.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible();
   await context.close();
 });
+
+test("a lost deal moved to another Lost stage shows the saved reason", async ({ page }) => {
+  await page.setViewportSize({ width: 1900, height: 900 }); // seven 288px columns
+  await signUpAndLogIn(page, "ShellLost");
+  await page.goto("/settings/pipelines");
+  await page.getByRole("button", { name: "Add stage to Sales" }).click();
+  const stage = page.getByRole("dialog", { name: "Add stage to Sales" });
+  await stage.getByLabel("Stage name").fill("Ghosted");
+  await stage.getByLabel("Win probability (%)").fill("0");
+  await stage.getByLabel("Type").click();
+  await page.getByRole("option", { name: "Lost", exact: true }).click();
+  await stage.getByRole("button", { name: "Save" }).click();
+  await expect(stage).toBeHidden();
+
+  await page.goto("/crm/deals?new=1");
+  const create = page.getByRole("dialog", { name: "New deal" });
+  await create.getByLabel("Name", { exact: true }).fill("Acme renewal");
+  await create.getByRole("button", { name: "Create deal" }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
+
+  await page.goto("/crm/deals/board");
+  const prompt = page.getByRole("dialog");
+  const reason = prompt.getByLabel("Lost reason");
+  for (const [to, saved] of [["Lost", ""], ["Ghosted", "Budget"]] as const) {
+    await page.getByRole("button", { name: "Move to… Acme renewal", exact: true }).click();
+    await page.getByRole("menuitem", { name: to, exact: true }).click();
+    await expect(reason).toHaveValue(saved);
+    if (!saved) await reason.fill("Budget");
+    await prompt.getByRole("button", { name: "Mark lost" }).click();
+    await expect(page.getByText(`Acme renewal moved to ${to}`, { exact: true })).toBeAttached();
+  }
+});
