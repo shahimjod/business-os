@@ -15,6 +15,7 @@ import {
   importPeople,
   listCompanies,
   listPeople,
+  previewImport,
   recordCompanyExport,
   recordPersonExport,
 } from "../src/service";
@@ -447,5 +448,53 @@ describe("people import links by company name", () => {
       BnHidden: null,
       BnTwice: null,
     });
+  });
+});
+
+describe("import check (read only)", () => {
+  const ownRead = () => ({ ...m1, grants: [{ permission: "directory.*", scope: "own" as const }] });
+  const writes = () =>
+    withTenant(admin.tenantId, async (tx) => [
+      (await tx.select({ n: count() }).from(auditLog))[0]!.n,
+      (await tx.select({ n: count() }).from(outboxEvents))[0]!.n,
+      (await tx.select({ n: count() }).from(companies))[0]!.n,
+      (await tx.select({ n: count() }).from(people))[0]!.n,
+    ]);
+
+  it("companies: counts readable domain matches, and name matches of rows without a domain", async () => {
+    await createCompany(m1, { name: "Check Mine", domain: "check-mine.example" });
+    await createCompany(m1, { name: "Check   Named" });
+    await createCompany(m2, { name: "Check Theirs", domain: "check-theirs.example" });
+    const before = await writes();
+    const r = await previewImport(ownRead(), "companies", [
+      { name: "Anything", domain: "check-mine.example", row: 2 },
+      { name: "check named", row: 3 },
+      { name: "Check Theirs", domain: "check-theirs.example", row: 4 },
+      { name: "Check Theirs", row: 6 },
+      { name: "Check Mine", domain: "check-new.example", row: 7 },
+    ]);
+    expect(r).toEqual({ existingRows: [2], nameExistsRows: [3], unlinkedRows: [] });
+    expect(await writes()).toEqual(before);
+  });
+
+  it("people: counts readable email matches and the rows that will not be linked, as the import does", async () => {
+    await createCompany(m1, { name: "Check Employer" });
+    await createCompany(m2, { name: "Check Secret Employer" });
+    await createPerson(m1, { firstName: "Old", email: "check-old@x.example" });
+    await createPerson(m2, { firstName: "Other", email: "check-other@x.example" });
+    const rows = [
+      { firstName: "Ck1", email: "check-old@x.example", companyName: "Check Nobody", row: 2 },
+      { firstName: "Ck2", email: "check-other@x.example", companyName: "check employer", row: 3 },
+      { firstName: "Ck3", companyName: "Check Secret Employer", row: 4 },
+    ];
+    const before = await writes();
+    expect(await previewImport(ownRead(), "people", rows)).toEqual({ existingRows: [2], nameExistsRows: [], unlinkedRows: [4] });
+    expect(await writes()).toEqual(before);
+    expect(await importPeople(ownRead(), { rows })).toEqual({ created: 2, duplicateRows: [2], unlinkedRows: [4] });
+  });
+
+  it("needs the import permission and refuses unknown keys", async () => {
+    await expect(previewImport(viewer, "companies", [{ name: "X", row: 2 }])).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await errPaths(previewImport(admin, "companies", [{ name: "X", row: 2, ownerId: "x" }]))).toContain("rows.0");
   });
 });

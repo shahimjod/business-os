@@ -3,6 +3,7 @@
 import { t } from "@orbit/core/i18n";
 import type { ColumnMapping, ImportField, ImportRow, RowIssue } from "@orbit/module-directory/csv";
 import { Button, focusRing } from "@orbit/ui";
+import type { ImportCheck } from "./import-state";
 import { fieldLabel } from "./map-step";
 
 /** The validated value of one mapped field; company address fields are nested on the row. */
@@ -17,6 +18,7 @@ export function PreviewStep({
   valid,
   issues,
   inFileDuplicateRows,
+  check,
   onBack,
   onStart,
 }: {
@@ -24,14 +26,21 @@ export function PreviewStep({
   valid: ImportRow[];
   issues: RowIssue[];
   inFileDuplicateRows: number[];
+  check?: ImportCheck;
   onBack: () => void;
   onStart: () => void;
 }) {
   const fields = mapping.filter((f): f is ImportField => f !== null);
+  const found = check && "existing" in check ? check : undefined;
+  const ready = valid.length - (found?.existing ?? 0);
   const figures = [
-    ["directory.import.ready", valid.length],
+    ["directory.import.ready", ready],
     ["directory.import.withErrors", new Set(issues.map((i) => i.row)).size],
     ["directory.import.inFileDuplicates", inFileDuplicateRows.length],
+    ...(found ? ([["directory.import.existing", found.existing]] as const) : []),
+    ...(found && found.linked + found.unlinked > 0
+      ? ([["directory.import.willLink", found.linked], ["directory.import.willNotLink", found.unlinked]] as const)
+      : []),
   ] as const;
 
   return (
@@ -44,6 +53,12 @@ export function PreviewStep({
           </div>
         ))}
       </dl>
+      <div role="status" className="text-sm">
+        {!check && valid.length > 0 && <p className="text-text-muted">{t("directory.import.checking")}</p>}
+        {check && "failure" in check && <p className="text-danger">{t("directory.import.checkFailed")} {check.failure}</p>}
+        {found && found.nameExists > 0 && <p>{t("directory.import.nameExists", { count: found.nameExists })}</p>}
+        {found && found.unlinked > 0 && <p>{t("directory.import.unlinkedHint")}</p>}
+      </div>
       {issues.length > 0 && (
         <table className="w-full text-left text-sm">
           <caption className="text-left text-sm font-medium">{t("directory.import.issues")}</caption>
@@ -90,8 +105,8 @@ export function PreviewStep({
       )}
       <div className="flex gap-2">
         <Button type="button" variant="secondary" onClick={onBack}>{t("directory.import.back")}</Button>
-        <Button type="button" disabled={valid.length === 0} onClick={onStart}>
-          {t("directory.import.start", { count: valid.length })}
+        <Button type="button" disabled={valid.length === 0 || !check} onClick={onStart}>
+          {t("directory.import.start", { count: ready })}
         </Button>
       </div>
     </div>

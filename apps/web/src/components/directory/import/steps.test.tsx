@@ -30,10 +30,21 @@ const preview = renderToStaticMarkup(
     onStart={noop}
   />,
 );
+const checked = renderToStaticMarkup(
+  <PreviewStep
+    mapping={["firstName", "companyName"]}
+    valid={[{ row: 2, firstName: "A" }, { row: 3, firstName: "B" }, { row: 4, firstName: "C" }]}
+    issues={[]}
+    inFileDuplicateRows={[]}
+    check={{ existing: 1, nameExists: 2, linked: 1, unlinked: 1 }}
+    onBack={noop}
+    onStart={noop}
+  />,
+);
 const progress = renderToStaticMarkup(<ImportProgress done={1000} total={2500} />);
 const failed = renderToStaticMarkup(<ResultStep totals={totals} failure="No permission" backHref="/directory/people" />);
 const wizard = renderToStaticMarkup(
-  <ImportWizard kind="companies" backHref="/directory/companies" importChunk={() => Promise.reject(new Error("unused"))} />,
+  <ImportWizard kind="companies" backHref="/directory/companies" importChunk={() => Promise.reject(new Error("unused"))} checkChunk={() => Promise.reject(new Error("unused"))} />,
 );
 
 describe("import steps", () => {
@@ -51,6 +62,16 @@ describe("import steps", () => {
     expect(preview).toContain("Import 1 row");
     // A table that scrolls sideways must be reachable by keyboard.
     expect(preview).toMatch(/role="region" aria-label="First rows" tabindex="0"/);
+  });
+
+  it("preview says what exists and who will not be linked", () => {
+    expect(checked).toContain("Already in Orbit (skipped)");
+    expect(checked).toContain("Will be linked to a company");
+    expect(checked).toContain("Not linked to a company");
+    expect(checked).toContain("2 rows have the name of a company that already exists");
+    expect(checked).toContain("Import 2 rows");
+    // Until the check is back, the import does not start.
+    expect(preview).toMatch(/<button[^>]*disabled=""[^>]*>Import 1 row/);
   });
 
   it("upload labels the file input and fills the error row", () => {
