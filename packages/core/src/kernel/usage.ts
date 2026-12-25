@@ -2,6 +2,10 @@ import { sql } from "drizzle-orm";
 import { usageCounters } from "@orbit/db";
 import type { AppTx } from "../tenancy/with-tenant";
 import type { RequestContext } from "./context";
+import { actorFor } from "./helpers";
+
+// Limits are per user, so a caller without one is refused.
+const user = actorFor("usage");
 
 export class UsageLimitError extends Error {
   readonly code = "usage_limit";
@@ -20,7 +24,7 @@ export class UsageBusyError extends Error {
  */
 export async function lockUsage(tx: AppTx, ctx: RequestContext, action: string): Promise<void> {
   const { rows } = await tx.execute(
-    sql`select pg_try_advisory_xact_lock(hashtext(${ctx.tenantId}::text || ':' || ${ctx.userId}::text || ':' || ${action}::text)) as locked`,
+    sql`select pg_try_advisory_xact_lock(hashtext(${ctx.tenantId}::text || ':' || ${user(ctx)}::text || ':' || ${action}::text)) as locked`,
   );
   if (!(rows[0] as { locked: boolean }).locked) throw new UsageBusyError(`${action} is already running`);
 }
@@ -35,7 +39,7 @@ export async function consumeUsage(tx: AppTx, ctx: RequestContext, action: strin
   const open = sql`${usageCounters.windowStart} > now() - interval '1 hour'`;
   const [row] = await tx
     .insert(usageCounters)
-    .values({ tenantId: ctx.tenantId, userId: ctx.userId, action, windowStart: sql`now()`, used: amount })
+    .values({ tenantId: ctx.tenantId, userId: user(ctx), action, windowStart: sql`now()`, used: amount })
     .onConflictDoUpdate({
       target: [usageCounters.tenantId, usageCounters.userId, usageCounters.action],
       set: {
