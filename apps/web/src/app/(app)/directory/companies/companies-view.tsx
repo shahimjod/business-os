@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
-import { Download, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
 import {
@@ -26,6 +26,7 @@ import {
 } from "./actions";
 import { hasUnplacedError } from "./[id]/company-form";
 import { DirectoryViewsMenu } from "../directory-views-menu";
+import { ExportButton } from "../export-button";
 import type { CompanyRow, ListView } from "./rows";
 
 const OPTIONAL = ["domain", "industry", "owner", "created"] as const;
@@ -225,13 +226,7 @@ export function CompaniesView(props: {
                 </Link>
               </Button>
             ) : null}
-            {/* A plain anchor: a Link would prefetch the route, and every request writes an audit entry. */}
-            <Button variant="secondary" asChild>
-              <a href={`/directory/companies/export?${toSearchParams(view, DEFAULT_VIEW)}`} download>
-                <Download aria-hidden="true" className="size-4" />
-                {t("directory.export")}
-              </a>
-            </Button>
+            <ExportButton href={`/directory/companies/export?${toSearchParams(view, DEFAULT_VIEW)}`} />
           </>
         }
         primaryAction={props.canCreate ? <Button onClick={() => setCreating(true)}>{t("directory.newCompany")}</Button> : undefined}

@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Settings page for custom fields: add, edit, reorder and archive an organization's own fields for companies and people (PR #143, issue #36).
+- Custom fields on company and person screens: inputs in the create dialogs and edit forms, values on the record pages; an edit sends only the fields the user changed (PR #142, issue #37).
+- The deal page shows the reason a deal was lost and marks an archived company or person (PR #140).
 - Approved plan for the rest of Phase 1 (`docs/superpowers/plans/2026-12-24-phase-1-remainder.md`), with the decisions in `docs/DECISIONS.md` and three corrected spec lines.
 - Directory CSV import for companies and people: upload, match columns, preview with row errors and duplicates, import in chunks (PR #130; row validation PR #109).
 - Directory CSV export for companies and people with the current filters, protected against spreadsheet formula injection (PRs #111, #128).
@@ -56,6 +59,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Migration 0010: app and worker roles can no longer DELETE tenants.
 
 ### Fixed
+- After switching the organization, no page shows the old one or saves into the new one unnoticed: other tabs of the same browser show a dialog, and a member who was removed while a form was open is sent to a new page instead of saving elsewhere (PR #139).
+- Deals: amount and currency are always saved together, so a teammate's currency change cannot relabel an amount; a deal keeps its currency after that currency was turned off; `updateDeal` locks in the same order as `removeMember` (PRs #138, #144).
+- Text and dates that Postgres cannot store (NUL, half a surrogate pair, year 0) give a validation error instead of an error page (PRs #138, #141).
+- CSV: a cut export says so, an expired session no longer saves the login page as a file, leaving a running import warns, an unreadable file has its own message, and errors name the spreadsheet row; Home and timelines name saved views and custom fields (PR #145).
+- The texts for archiving a stage or pipeline say what really blocks it (PR #140).
+- Home: the setup checklist no longer scans the whole audit log (PR #137).
 - A phone number exported to CSV imports back unchanged; Home activity says what kind of record changed; the deal page shows the close date like the other pages; a record with only finished tasks says "No open tasks" (PR #134).
 - Two people saving different custom fields on the same company or person at the same time no longer lose a value (PR #129).
 - Company and person pickers find every record, not only the first ones loaded; saving a person sends only the changed fields; an owner error is shown on the form (PR #131).

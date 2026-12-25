@@ -26,6 +26,10 @@ vi.mock("@orbit/module-directory/service", async (original) => {
       state.onPage?.();
       return page;
     },
+    recordPersonExport: async (...args: Parameters<typeof actual.recordPersonExport>) => {
+      if (state.auditFails) throw new Error("audit write failed");
+      return actual.recordPersonExport(...args);
+    },
     recordCompanyExport: async (...args: Parameters<typeof actual.recordCompanyExport>) => {
       if (state.auditFails) throw new Error("audit write failed");
       return actual.recordCompanyExport(...args);
@@ -273,15 +277,19 @@ describe("directory CSV export", () => {
     expect(await audits(ctx, "person.exported")).toEqual([]);
   });
 
-  it("returns no data without a session", async () => {
-    await expect(get("companies")).rejects.toThrow("NEXT_REDIRECT");
-    await expect(get("people")).rejects.toThrow("NEXT_REDIRECT");
+  it("answers 401 without a session: a redirect would save the login page as the file", async () => {
+    for (const kind of ["companies", "people"] as const) {
+      const res = await get(kind);
+      expect(res.status).toBe(401);
+      expect(await res.text()).toBe("");
+    }
   });
 
   it("does not hide a failed audit write", async () => {
     state.ctx = await tenant();
     state.auditFails = true;
     await expect(get("companies")).rejects.toThrow("audit write failed");
+    await expect(get("people")).rejects.toThrow("audit write failed");
   });
 
   it("stops at 10,000 rows and flags truncation only when more exist", async () => {
