@@ -50,6 +50,8 @@ const createInput = z.strictObject({
 // Strict: key, type and objectType are immutable, so sending them is an error rather than silently ignored.
 const updateInput = z.strictObject({
   id: z.uuid(),
+  /** updatedAt of the version the edit started from: a stale one is refused. */
+  expectedUpdatedAt: z.iso.datetime().optional(),
   label: label.optional(),
   helpText,
   required: z.boolean().optional(),
@@ -60,6 +62,10 @@ const reorderInput = z.object({ objectType, ids: z.array(z.uuid()).max(MAX_ACTIV
 
 export type CreateFieldDefinitionInput = z.input<typeof createInput>;
 export type UpdateFieldDefinitionInput = z.input<typeof updateInput>;
+
+/** Case, Unicode form and extra spaces do not show on screen, so they do not tell two labels apart. */
+const shownAs = (label: string) => label.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+export const sameLabel = (a: string, b: string) => shownAs(a) === shownAs(b);
 
 /**
  * Stored options for a type. Select option values are generated from labels and immutable;
@@ -79,6 +85,12 @@ function normalizeOptions(type: FieldType, input: OptionsInput | undefined, prev
       return o.archived ? { value, label: o.label, archived: true } : { value, label: o.label };
     });
     if (prev.some((o) => !used.has(o.value))) throw invalid(["options", "options"], "options cannot be removed; archive them");
+    const active = out.filter((o) => !o.archived);
+    for (const o of active) {
+      const old = prev.find((p) => p.value === o.value);
+      if (old && !old.archived && sameLabel(old.label, o.label)) continue; // existing duplicates stay editable
+      if (active.some((other) => other !== o && sameLabel(other.label, o.label))) throw new ConflictError("option_label_taken");
+    }
     return { options: out };
   }
   if (type === "number") {
@@ -101,8 +113,9 @@ export async function loadFieldDefinitions(tx: AppTx, type: FieldObjectType): Pr
   return rows as FieldDefinition[];
 }
 
-async function load(tx: AppTx, id: string): Promise<FieldDefinition> {
-  const [row] = await tx.select().from(fieldDefinitions).where(eq(fieldDefinitions.id, id));
+async function load(tx: AppTx, id: string, lock = false): Promise<FieldDefinition> {
+  const q = tx.select().from(fieldDefinitions).where(eq(fieldDefinitions.id, id));
+  const [row] = lock ? await q.for("update") : await q;
   if (!row) throw new NotFoundError("field");
   return row as FieldDefinition;
 }
@@ -116,12 +129,22 @@ async function write(tx: AppTx, id: string, set: Partial<typeof fieldDefinitions
   return row as FieldDefinition;
 }
 
+/** Serializes create, restore and rename per tenant + object type until the transaction ends. */
+async function lockType(tx: AppTx, ctx: RequestContext, type: FieldObjectType): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ctx.tenantId}::text || ':' || ${type}))`);
+}
+
+/** Call with the type locked. */
+function assertLabelFree(defs: readonly FieldDefinition[], label: string, id?: string): void {
+  if (defs.some((d) => d.id !== id && !d.archivedAt && sameLabel(d.label, label))) throw new ConflictError("label_taken");
+}
+
 /**
- * Serializes create/restore per tenant + object type (transaction-scoped advisory lock), then checks the limits.
+ * Locks the object type, then checks the limits.
  * `creating` also checks the total cap (a restore does not change the total).
  */
 async function lockAndCheckLimits(tx: AppTx, ctx: RequestContext, type: FieldObjectType, creating: boolean): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ctx.tenantId}::text || ':' || ${type}))`);
+  await lockType(tx, ctx, type);
   const [c] = await tx
     .select({ total: count(), active: count(sql`case when ${fieldDefinitions.archivedAt} is null then 1 end`) })
     .from(fieldDefinitions)
@@ -178,6 +201,7 @@ export const createFieldDefinition = defineMutation({
     const options = normalizeOptions(input.type, input.options, []);
     await lockAndCheckLimits(tx, ctx, input.objectType, true);
     const existing = await loadFieldDefinitions(tx, input.objectType);
+    assertLabelFree(existing, input.label);
     const [row] = await keyRace(
       tx
       .insert(fieldDefinitions)
@@ -206,12 +230,18 @@ export const updateFieldDefinition = defineMutation({
   permission: MANAGE,
   input: updateInput,
   run: async ({ tx, ctx, input, emit, audit }) => {
-    const { id, options, ...rest } = input;
-    const before = await load(tx, id);
+    const { id, expectedUpdatedAt, options, ...rest } = input;
+    const before = await load(tx, id, true);
+    // Both sides are cut to milliseconds by the driver, so Postgres microseconds cannot cause a false mismatch.
+    if (expectedUpdatedAt !== undefined && Date.parse(expectedUpdatedAt) !== before.updatedAt.getTime()) throw new ConflictError("field_changed");
     if (before.archivedAt) throw new ConflictError("archived");
     const patch: Partial<typeof fieldDefinitions.$inferInsert> = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
     if (options !== undefined) patch.options = normalizeOptions(before.type, options, before.options?.options ?? []);
     if (!Object.keys(patch).length) return before;
+    if (rest.label !== undefined && !sameLabel(rest.label, before.label)) {
+      await lockType(tx, ctx, before.objectType);
+      assertLabelFree(await loadFieldDefinitions(tx, before.objectType), rest.label, id);
+    }
     const after = await write(tx, id, patch);
     audit({ action: "field.updated", entityType: "field_definition", entityId: id, before, after });
     emit(CUSTOM_FIELD_CHANGED, changed(ctx, after, "updated"));
@@ -227,7 +257,10 @@ const setArchived = (archive: boolean) =>
     run: async ({ tx, ctx, input, emit, audit }) => {
       const before = await load(tx, input.id);
       if (archive === !!before.archivedAt) throw new ConflictError(archive ? "archived" : "not_archived");
-      if (!archive) await lockAndCheckLimits(tx, ctx, before.objectType, false);
+      if (!archive) {
+        await lockAndCheckLimits(tx, ctx, before.objectType, false);
+        assertLabelFree(await loadFieldDefinitions(tx, before.objectType), before.label, before.id);
+      }
       const after = await write(tx, input.id, { archivedAt: archive ? new Date() : null });
       const action = archive ? "archived" : "restored";
       audit({ action: `field.${action}`, entityType: "field_definition", entityId: input.id, before, after });
