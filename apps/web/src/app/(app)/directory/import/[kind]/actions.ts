@@ -10,7 +10,7 @@ import type { RequestContext } from "@orbit/core";
 
 // The only custom-field error an import can raise is a required field, and the wizard shows toasts, not field errors.
 function explain<T>(r: ActionResult<T>): ActionResult<T> {
-  return !r.ok && r.fieldErrors?.customFields ? { ok: false, toast: t("directory.import.requiredCustomField") } : r;
+  return !r.ok && r.fieldErrors?.customFields ? { ok: false, toast: t("directory.import.requiredCustomField"), fieldErrors: r.fieldErrors } : r;
 }
 
 /**

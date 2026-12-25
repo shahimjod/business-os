@@ -158,3 +158,14 @@ describe("a file read as Windows-1252", () => {
     expect(render(plain)).not.toContain("Windows-1252");
   });
 });
+
+describe("a blocked check", () => {
+  it("does not say ready and does not start", () => {
+    const html = renderToStaticMarkup(
+      <PreviewStep mapping={["name"]} valid={[{ row: 2, name: "A" }]} issues={[]} inFileDuplicateRows={[]} check={{ failure: "Fields", blocked: true }} onBack={noop} onStart={noop} />,
+    );
+    expect(html).toContain("Fields");
+    expect(html).not.toContain("Could not compare");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Import 0 rows/);
+  });
+});

@@ -167,3 +167,10 @@ describe("check step", () => {
     expect(await checkChunks(chunks, vi.fn().mockRejectedValue(new TypeError("x")))).toEqual({ failure: "Something went wrong" });
   });
 });
+
+describe("a check the server says the import will fail", () => {
+  it("is marked as blocking", async () => {
+    const refused = { ok: false, toast: "Fields", fieldErrors: { customFields: ["required"] } };
+    expect(await checkChunks([[{ row: 2, firstName: "A" }]], vi.fn().mockResolvedValue(refused))).toEqual({ failure: "Fields", blocked: true });
+  });
+});

@@ -640,6 +640,7 @@ const previewCompanies = defineQuery({
   permission: "directory.company.create",
   input: importCompaniesInput,
   run: async ({ tx, ctx, input }): Promise<ImportChunkPreview> => {
+    await resolveCustomFields(tx, "company", {});
     const existing = await existingDomains(tx, ctx, input.rows);
     return {
       existingRows: input.rows.filter((r) => r.domain && existing.has(r.domain)).map((r) => r.row),
@@ -654,6 +655,7 @@ const previewPeople = defineQuery({
   permission: "directory.person.create",
   input: importPeopleInput,
   run: async ({ tx, ctx, input }): Promise<ImportChunkPreview> => {
+    await resolveCustomFields(tx, "person", {});
     const existing = await existingEmails(tx, ctx, input.rows);
     const skipped = input.rows.filter((r) => r.email && existing.has(r.email));
     const candidates = input.rows.filter((r) => !skipped.includes(r));

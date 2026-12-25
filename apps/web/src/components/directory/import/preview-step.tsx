@@ -37,7 +37,8 @@ export function PreviewStep({
   const special = windows1252 ? valid.filter((row) => fields.some((f) => /[^\x00-\x7f]/.test(cell(row, f)))) : [];
   const sample = [...special, ...valid.filter((row) => !special.includes(row))].slice(0, 10);
   const found = check && "existing" in check ? check : undefined;
-  const ready = valid.length - (found?.existing ?? 0);
+  const blocked = check && "failure" in check && check.blocked;
+  const ready = blocked ? 0 : valid.length - (found?.existing ?? 0);
   const figures = [
     ["directory.import.ready", ready],
     ["directory.import.withErrors", new Set(issues.map((i) => i.row)).size],
@@ -63,7 +64,7 @@ export function PreviewStep({
       </dl>
       <div role="status" className="text-sm">
         {!check && valid.length > 0 && <p className="text-text-muted">{t("directory.import.checking")}</p>}
-        {check && "failure" in check && <p className="text-danger">{t("directory.import.checkFailed")} {check.failure}</p>}
+        {check && "failure" in check && <p className="text-danger">{!check.blocked && `${t("directory.import.checkFailed")} `}{check.failure}</p>}
         {found && found.nameExists > 0 && <p>{t("directory.import.nameExists", { count: found.nameExists })}</p>}
         {found && found.unlinked > 0 && <p>{t("directory.import.unlinkedHint")}</p>}
       </div>

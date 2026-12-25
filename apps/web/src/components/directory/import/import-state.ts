@@ -22,7 +22,7 @@ import type { ActionResult } from "@/lib/action-result";
 export type Totals = { created: number; duplicates: number; inFileDuplicates: number; invalid: number; unlinked: number };
 
 /** What the server said the import would do; `failure` when it could not be asked. */
-export type ImportCheck = { existing: number; nameExists: number; linked: number; unlinked: number } | { failure: string };
+export type ImportCheck = { existing: number; nameExists: number; linked: number; unlinked: number } | { failure: string; blocked?: true };
 
 export type ImportState =
   | { step: "upload"; kind: ImportKind; error?: { code: ParseErrorCode; row?: number } }
@@ -129,7 +129,11 @@ export async function checkChunks(
     } catch {
       response = { ok: false };
     }
-    if (!response.ok) return { failure: response.toast ?? t("errors.page.title") };
+    if (!response.ok) {
+      const failure = response.toast ?? t("errors.page.title");
+      // A required custom field: the import would be refused too.
+      return response.fieldErrors?.customFields ? { failure, blocked: true } : { failure };
+    }
     const { existingRows, nameExistsRows, unlinkedRows } = response.data;
     const skipped = new Set(existingRows);
     const named = rows.filter((r) => ("companyName" in r && r.companyName) || ("companyDomain" in r && r.companyDomain));

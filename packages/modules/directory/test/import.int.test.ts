@@ -514,3 +514,10 @@ describe("company names are lower-cased by the database on both sides", () => {
     expect(sent.map((_, i) => linked.find((p) => p.n === `Lc${i}`)?.c)).toEqual(ids);
   });
 });
+
+describe("import check with required custom fields", () => {
+  it("refuses like the import does, for both kinds", async () => {
+    expect(await errPaths(previewImport(requiredAdmin, "companies", [{ name: "X", row: 2 }]))).toContain("customFields.import_code");
+    expect((await errPaths(previewImport(requiredAdmin, "people", [{ firstName: "X", row: 2 }])))[0]).toMatch(/^customFields\./);
+  });
+});
