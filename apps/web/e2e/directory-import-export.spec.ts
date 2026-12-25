@@ -118,18 +118,27 @@ test("a cut export says the file holds only the first rows", async ({ page }) =>
   await signUpAndLogIn(page, "ExportCut");
   await page.goto("/directory/companies");
   // 10,001 rows are covered by the integration test; here only the notice is under test.
-  await page.route("**/directory/companies/export*", (route) =>
-    route.fulfill({
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/directory/companies/export*", async (route) => {
+    await held;
+    await route.fulfill({
       body: "Name\r\nAcme",
       headers: {
         "content-type": "text/csv; charset=utf-8",
         "content-disposition": 'attachment; filename="companies.csv"',
         "x-orbit-export-truncated": "1",
       },
-    }),
-  );
+    });
+  });
 
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Export" }).click()]);
+  const exportLink = page.getByRole("link", { name: "Export" });
+  const downloading = page.waitForEvent("download");
+  await exportLink.click();
+  await expect(exportLink).toHaveAttribute("aria-busy", "true");
+  answer();
+  const download = await downloading;
+  await expect(exportLink).not.toHaveAttribute("aria-busy", "true");
 
   expect(download.suggestedFilename()).toBe("companies.csv");
   await expect(page.getByText("The file has only the first 10,000 rows.").first()).toBeVisible();
