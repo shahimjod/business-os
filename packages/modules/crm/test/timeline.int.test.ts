@@ -1,4 +1,6 @@
-import { NotFoundError, type RequestContext } from "@orbit/core";
+import { randomUUID } from "node:crypto";
+import { NotFoundError, readRecordTimeline, withTenant, type RequestContext } from "@orbit/core";
+import { auditLog } from "@orbit/db";
 import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDeal, listPipelines, markDealLost, moveDealStage, updateDeal, type PipelineView } from "../src/service";
@@ -64,5 +66,27 @@ describe("getDealTimeline", () => {
     expect(tl.items[0]).not.toHaveProperty("after");
     expect(tl.items.slice(1).some((i) => "lostReason" in i)).toBe(false);
     await expect(getDealTimeline(ownReads(m1), { dealId: d.id })).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("after a reopen and a replaced reason, each entry keeps only the reason it gave", async () => {
+    const d = await createDeal(m1, { name: "TL reasons" });
+    const [lead, lost] = [sales.stages[0]!.id, sales.stages.find((st) => st.kind === "lost")!.id];
+    await markDealLost(m1, { id: d.id, expectedStageId: lead, lostReason: "First" });
+    await moveDealStage(m1, { id: d.id, expectedStageId: lost, toStageId: lead }); // reopen
+    await markDealLost(m1, { id: d.id, expectedStageId: lead, lostReason: "Second" });
+    const tl = await getDealTimeline(m1, { dealId: d.id });
+    expect(tl.items.map((i) => i.lostReason)).toEqual(["Second", undefined, "First", undefined]);
+  });
+
+  it("company and person timelines never carry a lost reason", async () => {
+    for (const entityType of ["company", "person"]) {
+      const entityId = randomUUID();
+      const tl = await withTenant(owner.tenantId, async (tx) => {
+        await tx.insert(auditLog).values({ tenantId: owner.tenantId, via: "ui", action: `${entityType}.updated`, entityType, entityId, before: {}, after: { lostReason: "Not a deal" } });
+        return readRecordTimeline(tx, owner, { entityType, entityId });
+      });
+      expect(tl.items).toHaveLength(1);
+      expect(tl.items[0]).not.toHaveProperty("lostReason");
+    }
   });
 });
