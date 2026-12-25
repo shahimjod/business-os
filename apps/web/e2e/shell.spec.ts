@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./helpers/a11y";
 import { fillSignup, signUpAndLogIn, uniqueStamp, verifyAndLogIn } from "./helpers/auth";
+import { latestEmailTo } from "./helpers/mailpit";
 import { openPalette } from "./helpers/palette";
 
 test("sidebar: groups, active row, nested settings pages, keyboard navigation", async ({ page }) => {
@@ -149,4 +150,30 @@ test("palette: Go to pages and New deal; Back and reload do not reopen the dialo
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Deals", level: 1 }).last()).toBeVisible();
   await expect(dialog).toBeHidden();
+});
+
+test("a page without permission says so in words", async ({ page, browser }) => {
+  await signUpAndLogIn(page, "ShellForbidden");
+  const email = `e2e-forbidden-${uniqueStamp()}@example.com`;
+  await page.goto("/settings/members?invite=1");
+  const invite = page.getByRole("dialog", { name: "Invite member" });
+  await invite.getByLabel("Email").fill(email);
+  await invite.getByRole("button", { name: "Send invitation" }).click();
+  await expect(invite).toBeHidden();
+  const link = (await latestEmailTo(email)).links.find((l) => /\/invite\/[A-Za-z0-9_-]+$/.test(l));
+  const context = await browser.newContext();
+  const viewer = await context.newPage();
+  await viewer.goto(link!);
+  await viewer.getByRole("link", { name: "Create an account" }).click();
+  await fillSignup(viewer, { name: "Vera Viewer", email, orgName: `Own ${uniqueStamp()}` });
+  await verifyAndLogIn(viewer, email);
+  await viewer.getByRole("button", { name: "Accept invitation" }).click();
+  await expect(viewer).toHaveURL(/\/$/);
+  await page.goto("/settings/members");
+  await page.getByRole("combobox", { name: "Role for Vera Viewer" }).click();
+  await page.getByRole("option", { name: "Viewer" }).click();
+  await expect(page.getByRole("combobox", { name: "Role for Vera Viewer" })).toContainText("Viewer");
+  await viewer.goto("/directory/import/companies");
+  await expect(viewer.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible();
+  await context.close();
 });
