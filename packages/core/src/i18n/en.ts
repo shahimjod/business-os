@@ -153,6 +153,7 @@ export const en = {
 
   "errors.required": "This field is required.",
   "errors.email": "Enter a valid email address.",
+  "errors.website": "Enter a web address such as example.com.",
   "errors.invalid": "Check this value.",
   "errors.forbidden": "You do not have permission to do that.",
   "errors.owner_only": "Only an owner can do that.",
