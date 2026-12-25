@@ -463,6 +463,7 @@ export const en = {
   "directory.import.issue.problem": "Problem",
   "directory.import.issue.required": "Required",
   "directory.import.issue.invalid": "Not valid",
+  "directory.import.issue.tooLong": "Too long, at most {max} characters",
   "directory.import.sample": "First rows",
   "directory.import.start": { one: "Import {count} row", other: "Import {count} rows" },
   "directory.import.progress": "Imported {done} of {total} rows",

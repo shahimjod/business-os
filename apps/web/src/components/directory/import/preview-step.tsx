@@ -77,7 +77,7 @@ export function PreviewStep({
               <tr key={`${issue.row}-${issue.field}`} className="border-t border-border">
                 <td className="py-1.5 pr-4 tabular-nums">{issue.row}</td>
                 <td className="py-1.5 pr-4">{fieldLabel(issue.field)}</td>
-                <td className="py-1.5">{t(`directory.import.issue.${issue.code}`)}</td>
+                <td className="py-1.5">{t(`directory.import.issue.${issue.code}`, { max: issue.max ?? 0 })}</td>
               </tr>
             ))}
           </tbody>
