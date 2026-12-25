@@ -24,6 +24,21 @@ async function menu(page: Page, label: string, item: string) {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
+/** Holds back the list's next refresh until the returned function is called. */
+async function holdRefresh(page: Page) {
+  let open!: () => void;
+  const held = new Promise<void>((resolve) => (open = resolve));
+  const url = /settings\/custom-fields/;
+  await page.route(url, async (route) => {
+    if (route.request().method() === "GET") await held;
+    await route.continue();
+  });
+  return async () => {
+    open();
+    await page.unrouteAll({ behavior: "wait" });
+  };
+}
+
 const labels = (page: Page) => page.getByRole("row").locator("td:first-child .font-medium");
 
 test("admin manages custom fields; a viewer is forbidden", async ({ page, browser }) => {
@@ -145,22 +160,32 @@ test("admin manages custom fields; a viewer is forbidden", async ({ page, browse
   await expect(page.getByRole("button", { name: "Move down: Account tier" })).toBeFocused();
 
   // Until the refreshed list arrives, an edit would start from the old version: Edit waits, focus stays.
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(/settings\/custom-fields/, async (route) => {
-    if (route.request().method() === "GET") await held;
-    await route.continue();
-  });
-  await page.keyboard.press("Enter");
   const moved = page.getByRole("button", { name: "Move down: Account tier" });
+  let release = await holdRefresh(page);
+  await page.keyboard.press("Enter");
   await expect(moved).toHaveAttribute("aria-disabled", "true");
   await expect(moved).toBeFocused();
-  await page.getByRole("button", { name: "Actions: Account tier" }).click();
+  // The menu of a row that does not move stays open when the list arrives.
+  await page.getByRole("button", { name: "Actions: Sales region" }).click();
   await expect(page.getByRole("menuitem", { name: "Edit" })).toBeDisabled();
-  release();
+  await release();
+  await expect(labels(page)).toHaveText(["Sales region", "Seats", "Account tier"]);
   await expect(page.getByRole("menuitem", { name: "Edit" })).toBeEnabled();
-  await page.keyboard.press("Escape");
-  await page.unroute(/settings\/custom-fields/);
+  await expect(page.getByRole("menu")).toBeFocused();
+  // Not Escape: a toast that appeared after the menu would take it.
+  await page.getByRole("heading", { name: "Custom fields", level: 1 }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  // The menu of a row that moves closes: it must never pass to the field that takes its place.
+  release = await holdRefresh(page);
+  await page.getByRole("button", { name: "Move up: Account tier" }).click();
+  await expect(page.getByRole("button", { name: "Move up: Account tier" })).toHaveAttribute("aria-disabled", "true");
+  await page.getByRole("button", { name: "Actions: Account tier" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await release();
+  await expect(labels(page)).toHaveText(["Sales region", "Account tier", "Seats"]);
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Move up: Account tier" })).toBeFocused();
 
   // Archive (with Undo), then restore from the row menu.
   await menu(page, "Seats", "Archive");

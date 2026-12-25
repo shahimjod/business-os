@@ -122,7 +122,8 @@ const COLUMNS: Column[] = [
   {
     id: "actions",
     header: () => <span className="sr-only">{t("members.actions")}</span>,
-    cell: ({ row }) => <RowActions f={row.original} />,
+    // Keyed by field: DataTable keys rows by position, so an open menu would pass to the field that moves in.
+    cell: ({ row }) => <RowActions key={row.original.id} f={row.original} />,
   },
 ];
 
@@ -151,7 +152,8 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
     const el = refocus.current.map((id) => document.getElementById(id) as HTMLButtonElement | null).find((e) => e && !e.disabled);
     if (!el) return;
     refocus.current = [];
-    el.focus();
+    // A late list must not take focus out of a menu or dialog opened meanwhile: that closes it.
+    if (!document.activeElement?.closest("[role=menu][data-state=open], [role=dialog][data-state=open]")) el.focus();
   }, [fields]);
 
   const fail = (res: ActionResult) => !res.ok && toast({ title: res.toast ?? t("errors.conflict"), tone: "danger" });
