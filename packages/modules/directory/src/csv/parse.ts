@@ -5,11 +5,10 @@ import { IMPORT_LIMITS, type ParseOutcome } from "./contract";
 export function parseCsvText(text: string): ParseOutcome {
   const cleanText = text.replace(/^\uFEFF/, "");
 
-  const result = Papa.parse<string[]>(cleanText, {
-    header: false,
-    skipEmptyLines: "greedy",
-    preview: IMPORT_LIMITS.maxRows + 2,
-  });
+  // Blank lines stay in the result so that each record keeps its spreadsheet row. They must not take part in
+  // guessing the delimiter, so that is guessed first.
+  const { delimiter } = Papa.parse(cleanText, { skipEmptyLines: "greedy", preview: 10 }).meta;
+  const result = Papa.parse<string[]>(cleanText, { header: false, delimiter });
 
   const quoteError = result.errors.find((error) => error.type === "Quotes");
 
@@ -23,7 +22,12 @@ export function parseCsvText(text: string): ParseOutcome {
   };
 }
 
-  const records = result.data;
+  const rowNumbers: number[] = [];
+  const records = result.data.filter((record, index) => {
+    const filled = record.some((cell) => cell.trim() !== "");
+    if (filled) rowNumbers.push(index + 1);
+    return filled;
+  });
 
   if (records.length === 0) {
     return { ok: false, code: "empty" };
@@ -60,11 +64,15 @@ export function parseCsvText(text: string): ParseOutcome {
     ),
   );
 
+  const dataRowNumbers = rowNumbers.slice(1);
+  const shifted = dataRowNumbers.some((row, index) => row !== index + 2);
+
   return {
     ok: true,
     csv: {
       headers: normalizedHeaders,
       rows: normalizedRows,
+      ...(shifted && { rowNumbers: dataRowNumbers }),
     },
   };
 }
@@ -74,6 +82,12 @@ export async function parseCsvFile(file: Blob): Promise<ParseOutcome> {
     return { ok: false, code: "tooLarge" };
   }
 
-  const text = await file.text();
+  let text: string;
+  try {
+    text = await file.text();
+  } catch {
+    // Moved, deleted or locked since it was picked: nothing is known about its content.
+    return { ok: false, code: "unreadable" };
+  }
   return parseCsvText(text);
 }

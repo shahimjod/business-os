@@ -1,0 +1,146 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectNoSeriousA11yViolations } from "./helpers/a11y";
+import { fillSignup, signUpAndLogIn, uniqueStamp, verifyAndLogIn } from "./helpers/auth";
+import { latestEmailTo } from "./helpers/mailpit";
+
+const toast = (page: Page, text: string) => page.getByText(text).filter({ visible: true }).first(); // Radix duplicates toast text in an announcer
+
+const row = (page: Page, label: string) => page.getByRole("row").filter({ has: page.getByRole("cell", { name: label, exact: true }) });
+
+async function openForm(page: Page) {
+  await page.getByRole("button", { name: "New field" }).click();
+  const dialog = page.getByRole("dialog", { name: "New field" });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+async function chooseType(page: Page, type: string) {
+  await page.getByRole("dialog").getByRole("combobox", { name: "Type" }).click();
+  await page.getByRole("option", { name: type, exact: true }).click();
+}
+
+async function menu(page: Page, label: string, item: string) {
+  await page.getByRole("button", { name: `Actions: ${label}` }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
+
+const labels = (page: Page) => page.getByRole("row").locator("td:first-child .font-medium");
+
+test("admin manages custom fields; a viewer is forbidden", async ({ page, browser }) => {
+  await signUpAndLogIn(page, "Fields");
+  await page.goto("/settings/custom-fields");
+  await expect(page.getByRole("heading", { name: "Custom fields", level: 1 })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Companies" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("No custom fields yet").filter({ visible: true })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+
+  // Text field. An empty label is the server's error, shown in the form.
+  let dialog = await openForm(page);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText("This field is required.")).toBeVisible();
+  await dialog.getByLabel("Label").fill("Account tier");
+  await dialog.getByLabel("Help text").fill("Internal ranking");
+  await dialog.getByLabel("Required").check();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(toast(page, "Field created")).toBeVisible();
+  await expect(row(page, "Account tier").getByRole("cell", { name: "Text", exact: true })).toBeVisible();
+  await expect(row(page, "Account tier").getByRole("cell", { name: "Yes", exact: true })).toBeVisible();
+  await expect(row(page, "Account tier").getByRole("cell", { name: "Active", exact: true })).toBeVisible();
+
+  // Select field with two options.
+  dialog = await openForm(page);
+  await dialog.getByLabel("Label").fill("Region");
+  await chooseType(page, "Select");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Give every option a name");
+  await dialog.getByLabel("Option 1", { exact: true }).fill("North");
+  await dialog.getByRole("button", { name: "Add option" }).click();
+  await expect(dialog.getByLabel("Option 2", { exact: true })).toBeFocused();
+  await dialog.getByLabel("Option 2", { exact: true }).fill("South");
+  await expectNoSeriousA11yViolations(page);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row(page, "Region").getByRole("cell", { name: "Select", exact: true })).toBeVisible();
+
+  // Number field: a bad range is shown in the form.
+  dialog = await openForm(page);
+  await dialog.getByLabel("Label").fill("Seats");
+  await chooseType(page, "Number");
+  await dialog.getByLabel("Minimum").fill("10");
+  await dialog.getByLabel("Maximum").fill("abc");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText("Enter a number, such as 10 or 2.5.")).toBeVisible();
+  await dialog.getByLabel("Maximum").fill("5");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Minimum must not be greater than maximum");
+  await dialog.getByLabel("Maximum").fill("50");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  // Edit: label and options; the type is locked and a saved option is archived, not removed.
+  await menu(page, "Region", "Edit");
+  dialog = page.getByRole("dialog", { name: "Edit field" });
+  await expect(dialog.getByRole("combobox", { name: "Type" })).toBeDisabled();
+  await dialog.getByLabel("Label").fill("Sales region");
+  await dialog.getByRole("button", { name: "Archive option South" }).click();
+  await expect(dialog.getByRole("button", { name: "Restore option South" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(toast(page, "Field saved")).toBeVisible();
+  await expect(row(page, "Sales region")).toBeVisible();
+  await menu(page, "Sales region", "Edit");
+  await expect(page.getByRole("button", { name: "Restore option South" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Actions: Sales region" })).toBeFocused();
+
+  // Reorder keeps keyboard focus on the moved row.
+  await expect(labels(page)).toHaveText(["Account tier", "Sales region", "Seats"]);
+  await expect(page.getByRole("button", { name: "Move up: Account tier" })).toBeDisabled();
+  await page.getByRole("button", { name: "Move down: Account tier" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(labels(page)).toHaveText(["Sales region", "Account tier", "Seats"]);
+  await expect(page.getByRole("button", { name: "Move down: Account tier" })).toBeFocused();
+
+  // Archive (with Undo), then restore from the row menu.
+  await menu(page, "Seats", "Archive");
+  await expect(row(page, "Seats")).toContainText("Archived");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(row(page, "Seats")).toContainText("Active");
+  await menu(page, "Seats", "Archive");
+  await expect(row(page, "Seats")).toContainText("Archived");
+  await expect(page.getByRole("button", { name: "Move down: Seats" })).toHaveCount(0);
+  await menu(page, "Seats", "Restore");
+  await expect(row(page, "Seats")).toContainText("Active");
+  await expectNoSeriousA11yViolations(page);
+
+  // People have their own list.
+  await page.getByRole("tab", { name: "People" }).click();
+  await expect(page.getByText("No custom fields yet").filter({ visible: true })).toBeVisible();
+
+  // A viewer cannot open the page.
+  const email = `e2e-fields-${uniqueStamp()}@example.com`;
+  await page.goto("/settings/members?invite=1");
+  const invite = page.getByRole("dialog", { name: "Invite member" });
+  await invite.getByLabel("Email").fill(email);
+  await invite.getByRole("button", { name: "Send invitation" }).click();
+  await expect(invite).toBeHidden();
+  const link = (await latestEmailTo(email)).links.find((l) => /\/invite\/[A-Za-z0-9_-]+$/.test(l));
+  const context = await browser.newContext();
+  const viewer = await context.newPage();
+  await viewer.goto(link!);
+  await viewer.getByRole("link", { name: "Create an account" }).click();
+  await fillSignup(viewer, { name: "Vera Viewer", email, orgName: `Own ${uniqueStamp()}` });
+  await verifyAndLogIn(viewer, email);
+  await expect(viewer).toHaveURL(/\/invite\//);
+  await viewer.getByRole("button", { name: "Accept invitation" }).click();
+  await expect(viewer).toHaveURL(/\/$/);
+  await page.goto("/settings/members");
+  await page.getByRole("combobox", { name: "Role for Vera Viewer" }).click();
+  await page.getByRole("option", { name: "Viewer" }).click();
+  await expect(page.getByRole("combobox", { name: "Role for Vera Viewer" })).toContainText("Viewer");
+  await viewer.goto("/settings/custom-fields");
+  await expect(viewer.getByText("You do not have access to this page")).toBeVisible();
+  await expect(viewer.getByRole("link", { name: "Custom fields" })).toHaveCount(0);
+  await context.close();
+});

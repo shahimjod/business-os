@@ -8,6 +8,7 @@ import { importReducer, initialImportState, runChunks, type ImportAction } from 
 import { MapStep } from "./map-step";
 import { PreviewStep } from "./preview-step";
 import { ImportProgress, ResultStep } from "./result-step";
+import { trackImport, useImportRunning } from "./running-import";
 import { UploadStep } from "./upload-step";
 
 export type ImportWizardProps = {
@@ -43,15 +44,7 @@ export function ImportWizard({ kind, importChunk, backHref }: ImportWizardProps)
     heading.current?.focus();
   }, [state.step]);
 
-  useEffect(() => {
-    if (state.step !== "importing") return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = t("directory.import.leaveWarning");
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [state.step]);
+  const importRunning = useImportRunning();
 
   async function start() {
     // The ref blocks a second click that lands before the importing step has rendered.
@@ -60,10 +53,13 @@ export function ImportWizard({ kind, importChunk, backHref }: ImportWizardProps)
     if (next.step !== "importing") return;
     running.current = true;
     setState(next);
+    // Not an effect: Next cleans effects up when it hides the page, and the import goes on.
+    const ended = trackImport();
     try {
       await runChunks(next.chunks, importChunk, dispatch);
     } finally {
       running.current = false;
+      ended();
     }
   }
 
@@ -89,6 +85,9 @@ export function ImportWizard({ kind, importChunk, backHref }: ImportWizardProps)
           {t(title)}
         </h2>
       </div>
+      {state.step === "upload" && importRunning && (
+        <p role="status" className="text-sm">{t("directory.import.stillRunning")}</p>
+      )}
       {state.step === "upload" && (
         <UploadStep
           error={state.error}

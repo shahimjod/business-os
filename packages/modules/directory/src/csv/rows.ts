@@ -64,7 +64,7 @@ export function toRawRows(
     });
 
     return {
-      row: index + 2,
+      row: csv.rowNumbers?.[index] ?? index + 2,
       values,
     };
   });

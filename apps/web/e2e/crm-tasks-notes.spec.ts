@@ -45,7 +45,7 @@ test("tasks and notes: add on records, complete, calendar, home, a11y", async ({
   // 2. Task due today; the rail count becomes 1.
   await addTask(page, "Send proposal", today);
   await expect(rail.getByRole("link", { name: /^Tasks\s*1$/ })).toBeVisible();
-  await expect(timeline).toContainText("created a task");
+  await expect(timeline).toContainText("added a task");
   await expectNoSeriousA11yViolations(page);
 
   // 3. Deal "Globex renewal" with a task due in 3 days.
