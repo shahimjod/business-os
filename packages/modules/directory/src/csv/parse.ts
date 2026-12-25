@@ -82,12 +82,23 @@ export async function parseCsvFile(file: Blob): Promise<ParseOutcome> {
     return { ok: false, code: "tooLarge" };
   }
 
-  let text: string;
+  let bytes: ArrayBuffer;
   try {
-    text = await file.text();
+    bytes = await file.arrayBuffer();
   } catch {
     // Moved, deleted or locked since it was picked: nothing is known about its content.
     return { ok: false, code: "unreadable" };
   }
-  return parseCsvText(text);
+  // Excel's "Unicode text" is UTF-16 with a byte order mark.
+  const [first, second] = new Uint8Array(bytes);
+  if (first === 0xff && second === 0xfe) return parseCsvText(new TextDecoder("utf-16le").decode(bytes));
+  if (first === 0xfe && second === 0xff) return parseCsvText(new TextDecoder("utf-16be").decode(bytes));
+  try {
+    return parseCsvText(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+  }
+  // Excel's plain "CSV" on a western Windows. The check step says so: another code page would read as wrong letters.
+  const parsed = parseCsvText(new TextDecoder("windows-1252").decode(bytes));
+  return parsed.ok ? { ok: true, csv: { ...parsed.csv, windows1252: true } } : parsed;
 }

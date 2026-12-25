@@ -2,9 +2,9 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t } from "@orbit/core/i18n";
-import type { ImportChunkResult, ImportKind, ImportRow } from "@orbit/module-directory/csv";
+import { chunkRows, type ImportChunkPreview, type ImportChunkResult, type ImportKind, type ImportRow } from "@orbit/module-directory/csv";
 import type { ActionResult } from "@/lib/action-result";
-import { importReducer, initialImportState, runChunks, type ImportAction } from "./import-state";
+import { checkChunks, importReducer, initialImportState, runChunks, type ImportAction } from "./import-state";
 import { MapStep } from "./map-step";
 import { PreviewStep } from "./preview-step";
 import { ImportProgress, ResultStep } from "./result-step";
@@ -15,8 +15,11 @@ export type ImportWizardProps = {
   kind: ImportKind;
   /** Server action from B2-2. Receives <= 1000 validated rows; must be called sequentially. */
   importChunk: (rows: ImportRow[]) => Promise<ActionResult<ImportChunkResult>>;
+  /** Server action of the check step: the same rows and limits as `importChunk`, but it writes nothing. */
+  checkChunk: (rows: ImportRow[]) => Promise<ActionResult<ImportChunkPreview>>;
   /** Where "Back to list" / "Cancel" go: "/directory/companies" or "/directory/people". */
   backHref: string;
+  requiredFields?: string[];
 };
 
 const STEPS = {
@@ -30,7 +33,7 @@ const STEPS = {
 export const doneTitle = (failure: string | undefined) =>
   failure === undefined ? "directory.import.done" : "directory.import.stopped";
 
-export function ImportWizard({ kind, importChunk, backHref }: ImportWizardProps) {
+export function ImportWizard({ kind, importChunk, checkChunk, backHref, requiredFields = [] }: ImportWizardProps) {
   const [state, setState] = useState(() => initialImportState(kind));
   const dispatch = (action: ImportAction) => setState((s) => importReducer(s, action));
   const running = useRef(false);
@@ -45,6 +48,17 @@ export function ImportWizard({ kind, importChunk, backHref }: ImportWizardProps)
   }, [state.step]);
 
   const importRunning = useImportRunning();
+
+  // Counts the checks: going back or checking again abandons the earlier one.
+  const checkRun = useRef(0);
+
+  async function toPreview() {
+    const run = ++checkRun.current;
+    const next = importReducer(state, { type: "toPreview" });
+    setState(next);
+    if (next.step !== "preview" || next.valid.length === 0) return;
+    dispatch({ type: "checked", valid: next.valid, check: await checkChunks(chunkRows(next.valid), checkChunk, () => checkRun.current !== run) });
+  }
 
   async function start() {
     // The ref blocks a second click that lands before the importing step has rendered.
@@ -92,6 +106,7 @@ export function ImportWizard({ kind, importChunk, backHref }: ImportWizardProps)
         <UploadStep
           error={state.error}
           backHref={backHref}
+          requiredFields={requiredFields}
           onParsed={(outcome) => dispatch({ type: "parsed", outcome })}
         />
       )}
@@ -102,7 +117,7 @@ export function ImportWizard({ kind, importChunk, backHref }: ImportWizardProps)
           mapping={state.mapping}
           onColumn={(index, field) => dispatch({ type: "setColumn", index, field })}
           onBack={() => dispatch({ type: "back" })}
-          onNext={() => dispatch({ type: "toPreview" })}
+          onNext={() => void toPreview()}
         />
       )}
       {state.step === "preview" && (
@@ -111,7 +126,12 @@ export function ImportWizard({ kind, importChunk, backHref }: ImportWizardProps)
           valid={state.valid}
           issues={state.issues}
           inFileDuplicateRows={state.inFileDuplicateRows}
-          onBack={() => dispatch({ type: "back" })}
+          check={state.check}
+          windows1252={state.csv.windows1252}
+          onBack={() => {
+            checkRun.current++;
+            dispatch({ type: "back" });
+          }}
           onStart={() => void start()}
         />
       )}

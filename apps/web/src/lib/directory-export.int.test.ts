@@ -317,3 +317,16 @@ describe("directory CSV export", () => {
     expect((await audits(ctx, "company.exported")).map((a) => a.count)).toEqual([10_000, 10_000]);
   }, 60_000);
 });
+
+describe("export refused with a valid session", () => {
+  it("answers 403, not 401: only a missing session sends the user to log in", async () => {
+    const redirected = (to: string) => Object.assign(new Error("NEXT_REDIRECT"), { digest: `NEXT_REDIRECT;replace;${to};307;` });
+    for (const [to, status] of [["/no-organization", 403], ["/login", 401]] as const) {
+      const rejected = Promise.reject(redirected(to));
+      rejected.catch(() => {});
+      state.ctx = rejected as unknown as RequestContext;
+      expect((await get("companies")).status).toBe(status);
+    }
+    state.ctx = undefined;
+  });
+});

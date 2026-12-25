@@ -19,16 +19,24 @@ export function UploadStep({
   error,
   backHref,
   onParsed,
+  requiredFields = [],
 }: {
   error?: { code: ParseErrorCode; row?: number };
   backHref: string;
   onParsed: (outcome: ParseOutcome) => void;
+  /** Labels of required custom fields, which a CSV cannot fill. */
+  requiredFields?: string[];
 }) {
   const latest = useRef(0);
   // False in the server HTML and until hydration, when a picked file would have no handler.
   const ready = useSyncExternalStore(noSubscription, () => true, () => false);
   return (
     <div className="flex flex-col gap-4">
+      {requiredFields.length > 0 && (
+        <p role="alert" className="text-sm text-danger">
+          {t("directory.import.blockedByFields", { fields: requiredFields.join(", ") })}
+        </p>
+      )}
       <FormField
         label={t("directory.import.file")}
         hint={t("directory.import.fileHint")}
@@ -39,7 +47,7 @@ export function UploadStep({
             {...field}
             type="file"
             accept=".csv,text/csv"
-            disabled={!ready}
+            disabled={!ready || requiredFields.length > 0}
             className="h-auto py-1.5"
             onChange={(event) => {
               const input = event.currentTarget;

@@ -15,6 +15,7 @@ import {
   importPeople,
   listCompanies,
   listPeople,
+  previewImport,
   recordCompanyExport,
   recordPersonExport,
 } from "../src/service";
@@ -403,5 +404,120 @@ describe("Directory CSV import", () => {
     const paths = await errPaths(importPeople(requiredAdmin, { rows: [{ firstName: "Blocked By Person Custom Field", row: 2 }] }));
     expect(paths.some((p) => p.startsWith("customFields"))).toBe(true);
     expect(await personCount(requiredAdmin.tenantId)).toBe(before);
+  });
+});
+
+describe("people import links by company name", () => {
+  const linkedTo = async (firstNames: string[]) => {
+    const rows = await withTenant(admin.tenantId, (tx) => tx.select({ n: people.firstName, c: people.companyId }).from(people));
+    return Object.fromEntries(rows.filter((r) => firstNames.includes(r.n)).map((r) => [r.n, r.c]));
+  };
+
+  it("links the one active company the caller may read, ignoring case and spaces; a domain wins", async () => {
+    const mine = await createCompany(m1, { name: "ByName   Solo" });
+    const byDomain = await createCompany(m1, { name: "ByName Domain Co", domain: "by-name-domain.example" });
+    const shared = await createCompany(m1, { name: "ByName Shared" });
+    await createCompany(m2, { name: "byname shared" });
+    await createCompany(m2, { name: "ByName Hidden" });
+    await createCompany(m1, { name: "ByName Twice" });
+    await createCompany(m1, { name: "byname twice" });
+    const ownRead = { ...m1, grants: [{ permission: "directory.*", scope: "own" as const }] };
+    const gone = await createCompany(m1, { name: "ByName Gone" });
+    await archiveCompany(m1, { id: gone.id });
+
+    const r = await importPeople(ownRead, {
+      rows: [
+        { firstName: "BnSolo", companyName: " byname \u00a0 SOLO ", row: 2 },
+        { firstName: "BnDomain", companyName: "ByName Solo", companyDomain: "by-name-domain.example", row: 3 },
+        { firstName: "BnBadDomain", companyName: "ByName Solo", companyDomain: "nothing-here.example", row: 4 },
+        { firstName: "BnShared", companyName: "ByName Shared", row: 5 },
+        { firstName: "BnHidden", companyName: "ByName Hidden", row: 7 },
+        { firstName: "BnTwice", companyName: "ByName Twice", row: 8 },
+        { firstName: "BnGone", companyName: "ByName Gone", row: 9 },
+        { firstName: "BnNone", companyName: "ByName Nobody", row: 10 },
+        { firstName: "BnBlank", row: 11 },
+      ],
+    });
+    // A company the caller cannot read is reported exactly like one that does not exist.
+    expect(r).toEqual({ created: 9, duplicateRows: [], unlinkedRows: [4, 7, 8, 9, 10] });
+    expect(await linkedTo(["BnSolo", "BnDomain", "BnBadDomain", "BnShared", "BnHidden", "BnTwice"])).toEqual({
+      BnSolo: mine.id,
+      BnDomain: byDomain.id,
+      BnBadDomain: null,
+      BnShared: shared.id,
+      BnHidden: null,
+      BnTwice: null,
+    });
+  });
+});
+
+describe("import check (read only)", () => {
+  const ownRead = () => ({ ...m1, grants: [{ permission: "directory.*", scope: "own" as const }] });
+  const writes = () =>
+    withTenant(admin.tenantId, async (tx) => [
+      (await tx.select({ n: count() }).from(auditLog))[0]!.n,
+      (await tx.select({ n: count() }).from(outboxEvents))[0]!.n,
+      (await tx.select({ n: count() }).from(companies))[0]!.n,
+      (await tx.select({ n: count() }).from(people))[0]!.n,
+    ]);
+
+  it("companies: counts readable domain matches, and name matches of rows without a domain", async () => {
+    await createCompany(m1, { name: "Check Mine", domain: "check-mine.example" });
+    await createCompany(m1, { name: "Check   Named" });
+    await createCompany(m2, { name: "Check Theirs", domain: "check-theirs.example" });
+    const before = await writes();
+    const r = await previewImport(ownRead(), "companies", [
+      { name: "Anything", domain: "check-mine.example", row: 2 },
+      { name: "check named", row: 3 },
+      { name: "Check Theirs", domain: "check-theirs.example", row: 4 },
+      { name: "Check Theirs", row: 6 },
+      { name: "Check Mine", domain: "check-new.example", row: 7 },
+    ]);
+    expect(r).toEqual({ existingRows: [2], nameExistsRows: [3], unlinkedRows: [] });
+    expect(await writes()).toEqual(before);
+  });
+
+  it("people: counts readable email matches and the rows that will not be linked, as the import does", async () => {
+    await createCompany(m1, { name: "Check Employer" });
+    await createCompany(m2, { name: "Check Secret Employer" });
+    await createPerson(m1, { firstName: "Old", email: "check-old@x.example" });
+    await createPerson(m2, { firstName: "Other", email: "check-other@x.example" });
+    const rows = [
+      { firstName: "Ck1", email: "check-old@x.example", companyName: "Check Nobody", row: 2 },
+      { firstName: "Ck2", email: "check-other@x.example", companyName: "check employer", row: 3 },
+      { firstName: "Ck3", companyName: "Check Secret Employer", row: 4 },
+    ];
+    const before = await writes();
+    expect(await previewImport(ownRead(), "people", rows)).toEqual({ existingRows: [2], nameExistsRows: [], unlinkedRows: [4] });
+    expect(await writes()).toEqual(before);
+    expect(await importPeople(ownRead(), { rows })).toEqual({ created: 2, duplicateRows: [2], unlinkedRows: [4] });
+  });
+
+  it("needs the import permission and refuses unknown keys", async () => {
+    await expect(previewImport(viewer, "companies", [{ name: "X", row: 2 }])).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await errPaths(previewImport(admin, "companies", [{ name: "X", row: 2, ownerId: "x" }]))).toContain("rows.0");
+  });
+});
+
+describe("company names are lower-cased by the database on both sides", () => {
+  const names = ["\u0130stanbul G\u0131da", "\u0391\u0393\u039f\u03a1\u0391 \u03a3\u039f\u03a6\u039f\u03a3", "Narrow\u202fSpace\u00a0Trading"];
+
+  it("links and warns for dotted capital I, final capital sigma and special spaces", async () => {
+    const ids = [];
+    for (const name of names) ids.push((await createCompany(admin, { name })).id);
+    const sent = [names[0]!, names[1]!, "narrow space trading"];
+    const rows = sent.map((companyName, i) => ({ firstName: `Lc${i}`, companyName, row: i + 2 }));
+    expect((await previewImport(admin, "people", rows)).unlinkedRows).toEqual([]);
+    expect((await previewImport(admin, "companies", sent.map((name, i) => ({ name, row: i + 2 })))).nameExistsRows).toEqual([2, 3, 4]);
+    expect((await importPeople(admin, { rows })).unlinkedRows).toEqual([]);
+    const linked = await withTenant(admin.tenantId, (tx) => tx.select({ n: people.firstName, c: people.companyId }).from(people));
+    expect(sent.map((_, i) => linked.find((p) => p.n === `Lc${i}`)?.c)).toEqual(ids);
+  });
+});
+
+describe("import check with required custom fields", () => {
+  it("refuses like the import does, for both kinds", async () => {
+    expect(await errPaths(previewImport(requiredAdmin, "companies", [{ name: "X", row: 2 }]))).toContain("customFields.import_code");
+    expect((await errPaths(previewImport(requiredAdmin, "people", [{ firstName: "X", row: 2 }])))[0]).toMatch(/^customFields\./);
   });
 });

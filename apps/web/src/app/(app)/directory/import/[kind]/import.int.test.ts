@@ -154,3 +154,16 @@ describe("import chunk actions", () => {
     expect(await importPeopleRows([{ firstName: "Ann", row: 2 }])).toMatchObject(failed);
   });
 });
+
+describe("import page with required custom fields", () => {
+  it("names them to the wizard, per kind, and ignores optional ones", async () => {
+    await createFieldDefinition(switched, { objectType: "company", label: "Account code", type: "text", required: true });
+    await createFieldDefinition(switched, { objectType: "company", label: "Optional note", type: "text" });
+    session.ctx = switched;
+    expect((await page("companies")).props).toMatchObject({ requiredFields: ["Account code"] });
+    expect((await page("people")).props).toMatchObject({ requiredFields: [] });
+    // Without the read permission the fields are not listed; the import itself still refuses.
+    session.ctx = { ...switched, grants: [{ permission: "directory.company.create", scope: "all" }] };
+    expect((await page("companies")).props).toMatchObject({ requiredFields: [] });
+  });
+});

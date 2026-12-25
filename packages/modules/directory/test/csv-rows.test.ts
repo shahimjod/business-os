@@ -253,7 +253,10 @@ describe("validateRows edge cases", () => {
 
     expect(result.valid).toEqual([]);
     expect(result.issues).toEqual(
-      Object.keys(values).map((field) => ({ row: 2, field, code: "invalid" })),
+      Object.keys(values).map((field) => {
+        const max = { name: 200, phone: 50, industry: 100, addressLine1: 200, addressLine2: 200, city: 100, region: 100, postalCode: 20 }[field];
+        return max ? { row: 2, field, code: "tooLong", max } : { row: 2, field, code: "invalid" };
+      }),
     );
   });
 });
@@ -278,5 +281,26 @@ describe("export formula guard on import", () => {
     const { valid, issues } = validateRows("people", toRawRows(parsed.csv, ["firstName", "phone"]));
     expect(issues).toEqual([]);
     expect(valid[0]?.phone).toBe("+1 555 0200");
+  });
+});
+
+describe("imported names", () => {
+  it("collapses repeated spaces in company and person names (F-14)", () => {
+    const company = validateRows("companies", [{ row: 2, values: { name: "FALCON   SUPPLIES \u00a0 LLC" } }]);
+    expect(company.valid[0]?.name).toBe("FALCON SUPPLIES LLC");
+    const person = validateRows("people", [{ row: 2, values: { firstName: "Mary   Jane", lastName: "van  der\tBerg" } }]);
+    expect(person.valid[0]).toMatchObject({ firstName: "Mary Jane", lastName: "van der Berg" });
+    const single = validateRows("people", [{ row: 2, values: { firstName: "Cher" } }]);
+    expect(single.issues).toEqual([]);
+  });
+});
+
+describe("too long values", () => {
+  it("name the limit instead of calling the value invalid, on the spreadsheet row (F-16)", () => {
+    const { issues } = validateRows("companies", [{ row: 7, values: { name: "x".repeat(201), city: "y".repeat(101) } }]);
+    expect(issues).toEqual([
+      { row: 7, field: "name", code: "tooLong", max: 200 },
+      { row: 7, field: "city", code: "tooLong", max: 100 },
+    ]);
   });
 });
