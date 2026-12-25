@@ -144,6 +144,24 @@ test("admin manages custom fields; a viewer is forbidden", async ({ page, browse
   await expect(labels(page)).toHaveText(["Sales region", "Account tier", "Seats"]);
   await expect(page.getByRole("button", { name: "Move down: Account tier" })).toBeFocused();
 
+  // Until the refreshed list arrives, an edit would start from the old version: Edit waits, focus stays.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/settings\/custom-fields/, async (route) => {
+    if (route.request().method() === "GET") await held;
+    await route.continue();
+  });
+  await page.keyboard.press("Enter");
+  const moved = page.getByRole("button", { name: "Move down: Account tier" });
+  await expect(moved).toHaveAttribute("aria-disabled", "true");
+  await expect(moved).toBeFocused();
+  await page.getByRole("button", { name: "Actions: Account tier" }).click();
+  await expect(page.getByRole("menuitem", { name: "Edit" })).toBeDisabled();
+  release();
+  await expect(page.getByRole("menuitem", { name: "Edit" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await page.unroute(/settings\/custom-fields/);
+
   // Archive (with Undo), then restore from the row menu.
   await menu(page, "Seats", "Archive");
   await expect(toast(page, "Seats archived. Saved values are kept.")).toBeVisible();

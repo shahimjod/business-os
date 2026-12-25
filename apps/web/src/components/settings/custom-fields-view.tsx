@@ -47,7 +47,7 @@ export type FieldRow = { id: string; label: string; type: FieldType; helpText: s
 /** A row as the table gets it, with its place among the active fields. */
 type TableRow = FieldRow & { first: boolean; last: boolean };
 // Handlers reach the module-level cells through context.
-type RowHandlers = { move: (id: string, dir: -1 | 1) => void; edit: (f: FieldRow) => void; setArchived: (f: FieldRow, archive: boolean) => void };
+type RowHandlers = { busy: boolean; move: (id: string, dir: -1 | 1) => void; edit: (f: FieldRow) => void; setArchived: (f: FieldRow, archive: boolean) => void };
 const Handlers = createContext<RowHandlers | null>(null);
 type Column = DataTableProps<TableRow>["columns"][number];
 
@@ -63,10 +63,10 @@ function RowActions({ f }: { f: TableRow }) {
     <div className="flex items-center justify-end gap-1">
       {!f.archived && (
         <>
-          <Button id={moveButtonId(f.id, -1)} variant="ghost" size="icon" disabled={f.first} aria-label={t("settings.customFields.moveUp", { name: f.label })} onClick={() => on.move(f.id, -1)}>
+          <Button id={moveButtonId(f.id, -1)} variant="ghost" size="icon" disabled={f.first} aria-disabled={on.busy || undefined} aria-label={t("settings.customFields.moveUp", { name: f.label })} onClick={() => on.move(f.id, -1)}>
             <ArrowUp aria-hidden className="size-4" />
           </Button>
-          <Button id={moveButtonId(f.id, 1)} variant="ghost" size="icon" disabled={f.last} aria-label={t("settings.customFields.moveDown", { name: f.label })} onClick={() => on.move(f.id, 1)}>
+          <Button id={moveButtonId(f.id, 1)} variant="ghost" size="icon" disabled={f.last} aria-disabled={on.busy || undefined} aria-label={t("settings.customFields.moveDown", { name: f.label })} onClick={() => on.move(f.id, 1)}>
             <ArrowDown aria-hidden className="size-4" />
           </Button>
         </>
@@ -82,11 +82,11 @@ function RowActions({ f }: { f: TableRow }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {f.archived ? (
-            <DropdownMenuItem onSelect={() => on.setArchived(f, false)}>{t("settings.customFields.restore")}</DropdownMenuItem>
+            <DropdownMenuItem disabled={on.busy} onSelect={() => on.setArchived(f, false)}>{t("settings.customFields.restore")}</DropdownMenuItem>
           ) : (
             <>
-              <DropdownMenuItem onSelect={() => on.edit(f)}>{t("settings.customFields.editItem")}</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => on.setArchived(f, true)}>{t("settings.customFields.archive")}</DropdownMenuItem>
+              <DropdownMenuItem disabled={on.busy} onSelect={() => on.edit(f)}>{t("settings.customFields.editItem")}</DropdownMenuItem>
+              <DropdownMenuItem disabled={on.busy} onSelect={() => on.setArchived(f, true)}>{t("settings.customFields.archive")}</DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>
@@ -132,6 +132,10 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
   const [objectType, setObjectType] = useState<FieldObjectType>("company");
   const [editing, setEditing] = useState<FieldRow | "new" | null>(null);
   const [moving, startMove] = useTransition();
+  // Pending until the new list is on screen. Until then a row still carries its old updatedAt.
+  const [refreshing, startRefresh] = useTransition();
+  const busy = moving || refreshing;
+  const refresh = () => startRefresh(() => router.refresh());
   const refocus = useRef<string[]>([]);
   const focus = useReturnFocus();
 
@@ -154,14 +158,14 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
 
   function move(id: string, dir: -1 | 1) {
     const ids = moveId(fields[objectType].filter((f) => !f.archived).map((f) => f.id), id, dir);
-    if (!ids || moving) return; // not disabled while saving: a disabled button would drop keyboard focus
+    if (!ids || busy) return; // not disabled while saving: a disabled button would drop keyboard focus
     startMove(async () => {
       const res = await reorderFieldsAction(objectType, ids);
       if (res.ok) {
         refocus.current = [moveButtonId(id, dir), moveButtonId(id, dir < 0 ? 1 : -1)];
         toast({ title: t("settings.customFields.moved") });
       } else fail(res);
-      router.refresh(); // also on failure: the list may be stale
+      refresh(); // also on failure: the list may be stale
     });
   }
 
@@ -175,13 +179,13 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
         action: archive ? { label: t("common.undo"), onClick: () => void setArchived(f, false) } : undefined,
       });
     }
-    router.refresh();
+    refresh();
   }
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
       <PageHeader title={t("settings.customFields")} subtitle={t("settings.customFields.subtitle")} action={<Button onClick={() => open("new")}>{t("settings.customFields.new")}</Button>} />
-      <Handlers value={{ move, edit: open, setArchived: (f, archive) => void setArchived(f, archive) }}>
+      <Handlers value={{ busy, move, edit: open, setArchived: (f, archive) => void setArchived(f, archive) }}>
         <Tabs value={objectType} onValueChange={(v) => setObjectType(v as FieldObjectType)}>
           <TabsList aria-label={t("settings.customFields.objects")}>
             {OBJECT_TYPES.map((o) => (
@@ -223,12 +227,12 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
             <FieldForm
               objectType={objectType}
               types={types}
-              onFailed={() => router.refresh()}
+              onFailed={refresh}
               field={editing === "new" ? null : editing}
               onSaved={() => {
                 toast({ title: t(editing === "new" ? "settings.customFields.created" : "settings.customFields.saved") });
                 setEditing(null);
-                router.refresh();
+                refresh();
               }}
             />
           )}

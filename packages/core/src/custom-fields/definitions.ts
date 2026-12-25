@@ -63,8 +63,9 @@ const reorderInput = z.object({ objectType, ids: z.array(z.uuid()).max(MAX_ACTIV
 export type CreateFieldDefinitionInput = z.input<typeof createInput>;
 export type UpdateFieldDefinitionInput = z.input<typeof updateInput>;
 
-/** Labels that differ only in case or outer spaces look the same to a user. */
-const sameLabel = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** Case, Unicode form and extra spaces do not show on screen, so they do not tell two labels apart. */
+const shownAs = (label: string) => label.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+export const sameLabel = (a: string, b: string) => shownAs(a) === shownAs(b);
 
 /**
  * Stored options for a type. Select option values are generated from labels and immutable;
