@@ -805,7 +805,6 @@ export const en = {
   "customFields.currency": "{field} currency",
   "customFields.timeZone": "Time zone: {zone}",
   "customFields.archivedOption": "{option} (archived)",
-  "customFields.archivedOptionError": "This includes an archived option. Untick it to save.",
 } as const satisfies Record<string, string | { one: string; other: string }>;
 
 export type MessageKey = keyof typeof en;

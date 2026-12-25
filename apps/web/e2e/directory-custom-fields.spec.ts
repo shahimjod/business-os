@@ -130,13 +130,14 @@ test("company custom fields: create, read, edit one without touching the others"
   await expect(shown(page, "Seats")).toHaveText("99");
   expect(await storedCompany(u.email)).toEqual({ ...created, renewal: "2027-04-01", seats: 99 });
 
-  // The archived option is shown while stored; a changed list that still holds it is refused with a way out.
+  // The archived option is shown while stored, and may stay when the other options change.
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("combobox", { name: "Tier" })).toHaveText("Gold (archived)");
   const regions = page.getByRole("group", { name: "Regions" });
   await regions.getByLabel("East").check();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(regions.getByText("This includes an archived option. Untick it to save.")).toBeVisible();
+  await saveDetails(page, "Company saved");
+  await expect(shown(page, "Regions")).toHaveText("North, South, East");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await regions.getByLabel("North (archived)").uncheck();
   await page.getByLabel("Remarks").fill("");
   await saveDetails(page, "Company saved");

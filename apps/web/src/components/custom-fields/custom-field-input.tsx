@@ -92,8 +92,6 @@ function Control({ p, def, fields, value, base, onChange }: Omit<Props, "error">
 function MultiSelect({ def, value, base, error, onChange }: Omit<Props, "fields" | "value"> & { value: string[] }) {
   const id = useId();
   const options = optionsFor(def, heldOptions(base));
-  // The service refuses an archived option in any changed list, so name the way out.
-  const archived = options.some((o) => o.archived && value.includes(o.value));
   const describedBy = [def.helpText && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
   return (
     <fieldset aria-describedby={describedBy} className="flex min-w-0 flex-col gap-1">
@@ -109,7 +107,7 @@ function MultiSelect({ def, value, base, error, onChange }: Omit<Props, "fields"
         ))}
       </div>
       {def.helpText && <p id={`${id}-hint`} className="text-xs text-text-muted">{def.helpText}</p>}
-      {error && <p id={`${id}-error`} role="alert" className="text-xs text-danger">{archived ? t("customFields.archivedOptionError") : error}</p>}
+      {error && <p id={`${id}-error`} role="alert" className="text-xs text-danger">{error}</p>}
     </fieldset>
   );
 }
