@@ -131,3 +131,30 @@ describe("required custom fields", () => {
     expect(html).toMatch(/<input[^>]*type="file"[^>]*disabled=""/);
   });
 });
+
+describe("a file read as Windows-1252", () => {
+  const render = (names: string[]) =>
+    renderToStaticMarkup(
+      <PreviewStep
+        mapping={["name"]}
+        valid={names.map((name, i) => ({ row: i + 2, name }))}
+        issues={[]}
+        inFileDuplicateRows={[]}
+        windows1252
+        onBack={noop}
+        onStart={noop}
+      />,
+    );
+  const plain = Array.from({ length: 12 }, (_, i) => `Plain ${i}`);
+
+  it("lists the rows with special characters first and says so", () => {
+    const html = render([...plain, "Cr\u00e8me"]);
+    expect(html).toContain("are listed first");
+    expect(html.indexOf("Cr\u00e8me")).toBeGreaterThan(-1);
+    expect(html.indexOf("Cr\u00e8me")).toBeLessThan(html.indexOf("Plain 0"));
+  });
+
+  it("has no note when no row has such characters", () => {
+    expect(render(plain)).not.toContain("Windows-1252");
+  });
+});

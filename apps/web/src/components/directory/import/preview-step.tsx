@@ -33,6 +33,9 @@ export function PreviewStep({
   onStart: () => void;
 }) {
   const fields = mapping.filter((f): f is ImportField => f !== null);
+  // A wrong decoding only shows in letters outside ASCII, so those rows lead the sample.
+  const special = windows1252 ? valid.filter((row) => fields.some((f) => /[^\x00-\x7f]/.test(cell(row, f)))) : [];
+  const sample = [...special, ...valid.filter((row) => !special.includes(row))].slice(0, 10);
   const found = check && "existing" in check ? check : undefined;
   const ready = valid.length - (found?.existing ?? 0);
   const figures = [
@@ -45,9 +48,11 @@ export function PreviewStep({
       : []),
   ] as const;
 
+  const sampleTitle = special.length > 0 ? "directory.import.sampleSpecial" : "directory.import.sample";
+
   return (
     <div className="flex flex-col gap-4">
-      {windows1252 && <p className="text-sm">{t("directory.import.windows1252")}</p>}
+      {special.length > 0 && <p className="text-sm">{t("directory.import.windows1252")}</p>}
       <dl className="flex flex-wrap gap-6">
         {figures.map(([label, count]) => (
           <div key={label} className="flex flex-col">
@@ -84,9 +89,9 @@ export function PreviewStep({
         </table>
       )}
       {valid.length > 0 && (
-        <div role="region" aria-label={t("directory.import.sample")} tabIndex={0} className={`overflow-x-auto ${focusRing}`}>
+        <div role="region" aria-label={t(sampleTitle)} tabIndex={0} className={`overflow-x-auto ${focusRing}`}>
           <table className="w-full text-left text-sm">
-            <caption className="text-left text-sm font-medium">{t("directory.import.sample")}</caption>
+            <caption className="text-left text-sm font-medium">{t(sampleTitle)}</caption>
             <thead className="text-xs text-text-muted">
               <tr>
                 {fields.map((f) => (
@@ -95,7 +100,7 @@ export function PreviewStep({
               </tr>
             </thead>
             <tbody>
-              {valid.slice(0, 10).map((row) => (
+              {sample.map((row) => (
                 <tr key={row.row} className="border-t border-border">
                   {fields.map((f) => (
                     <td key={f} className="max-w-[40ch] truncate py-1.5 pr-4">{cell(row, f)}</td>
