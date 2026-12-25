@@ -57,10 +57,13 @@ const withScheme = (v: unknown) => {
   return isHost ? `https://${s}` : s;
 };
 
+// A user name or password would be shown to every reader of the company and exported. Unparsable text is z.url's to refuse.
+const noCredentials = (v: string) => !URL.canParse(v) || (new URL(v).username === "" && new URL(v).password === "");
+
 const companyFields = {
   name,
   domain: opt(domainSchema),
-  website: opt(z.preprocess(withScheme, z.url({ protocol: /^https?$/ }).max(WEBSITE_MAX).refine(noNul))),
+  website: opt(z.preprocess(withScheme, z.url({ protocol: /^https?$/ }).max(WEBSITE_MAX).refine(noNul).refine(noCredentials))),
   phone: opt(text(50)),
   industry: opt(text(100)),
   address: opt(addressSchema),

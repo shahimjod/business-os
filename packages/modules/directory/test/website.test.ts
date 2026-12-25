@@ -29,6 +29,10 @@ describe("company website", () => {
     },
   );
 
+  it.each(["https://user:pass@example.com", "http://user@example.com", "https://:pass@example.com", "example.com:pw@evil.com"])("refuses %s, which holds credentials", (given) => {
+    expect(website(given).success).toBe(false);
+  });
+
   it("applies to update and import too", () => {
     expect(updateCompanyInput.parse({ id: "00000000-0000-4000-8000-000000000000", website: "example.com" }).website).toBe("https://example.com");
     expect(validateRows("companies", [{ row: 2, values: { name: "A", website: "www.example.com" } }]).valid[0]).toMatchObject({
