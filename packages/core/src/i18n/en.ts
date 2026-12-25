@@ -449,6 +449,7 @@ export const en = {
   "directory.import.ready": "Ready to import",
   "directory.import.withErrors": "Rows with errors (skipped)",
   "directory.import.inFileDuplicates": "Repeated in this file (skipped)",
+  "directory.import.windows1252": "This file is not UTF-8. It was read as Windows-1252, the usual Excel format. Check the letters in the first rows.",
   "directory.import.existing": "Already in Orbit (skipped)",
   "directory.import.willLink": "Will be linked to a company",
   "directory.import.willNotLink": "Not linked to a company",

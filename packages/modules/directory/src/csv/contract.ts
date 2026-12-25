@@ -30,6 +30,8 @@ export type ParsedCsv = {
   rows: string[][];
   /** The spreadsheet row of each entry in `rows`; absent when the file has no blank line before the last one. */
   rowNumbers?: number[];
+  /** The file was not valid UTF-8 and was read as Windows-1252. */
+  windows1252?: boolean;
 };
 export type ParseErrorCode = "empty" | "tooLarge" | "tooManyRows" | "tooManyColumns" | "malformed" | "unreadable";
 export type ParseOutcome = { ok: true; csv: ParsedCsv } | { ok: false; code: ParseErrorCode; row?: number };

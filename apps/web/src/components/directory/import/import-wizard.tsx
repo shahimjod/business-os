@@ -121,6 +121,7 @@ export function ImportWizard({ kind, importChunk, checkChunk, backHref }: Import
           issues={state.issues}
           inFileDuplicateRows={state.inFileDuplicateRows}
           check={state.check}
+          windows1252={state.csv.windows1252}
           onBack={() => dispatch({ type: "back" })}
           onStart={() => void start()}
         />

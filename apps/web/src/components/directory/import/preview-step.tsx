@@ -19,6 +19,7 @@ export function PreviewStep({
   issues,
   inFileDuplicateRows,
   check,
+  windows1252,
   onBack,
   onStart,
 }: {
@@ -27,6 +28,7 @@ export function PreviewStep({
   issues: RowIssue[];
   inFileDuplicateRows: number[];
   check?: ImportCheck;
+  windows1252?: boolean | undefined;
   onBack: () => void;
   onStart: () => void;
 }) {
@@ -45,6 +47,7 @@ export function PreviewStep({
 
   return (
     <div className="flex flex-col gap-4">
+      {windows1252 && <p className="text-sm">{t("directory.import.windows1252")}</p>}
       <dl className="flex flex-wrap gap-6">
         {figures.map(([label, count]) => (
           <div key={label} className="flex flex-col">
