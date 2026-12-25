@@ -22,6 +22,7 @@ export { writeAudit, type AuditEntry } from "./kernel/audit";
 export { emitEvent } from "./kernel/outbox";
 export { changedFields, readRecordTimeline, type Timeline, type TimelineItem } from "./kernel/audit-timeline";
 export { ACTIVITY_READ, activityReadFilter, type ActivityKind } from "./kernel/activity-kinds";
+export { consumeUsage, lockUsage, UsageBusyError, UsageLimitError } from "./kernel/usage";
 export type { RequestContext } from "./kernel/context";
 export { ForbiddenError, NotFoundError, ValidationError, ConflictError } from "./kernel/errors";
 export { actorFor, decodeListCursor, defined, encodeListCursor, invalid, likePattern } from "./kernel/helpers";

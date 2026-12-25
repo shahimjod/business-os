@@ -330,3 +330,51 @@ describe("export refused with a valid session", () => {
     state.ctx = undefined;
   });
 });
+
+describe("export limit", () => {
+  const setUsed = (ctx: RequestContext, used: number) =>
+    withTenant(ctx.tenantId, (tx) =>
+      tx.execute(sql`insert into usage_counters (tenant_id, user_id, action, window_start, used) values (${ctx.tenantId}, ${ctx.userId}, 'directory.export', now() - interval '45 minutes', ${used})
+        on conflict (tenant_id, user_id, action) do update set window_start = excluded.window_start, used = excluded.used`),
+    );
+  const used = (ctx: RequestContext) =>
+    withTenant(ctx.tenantId, async (tx) =>
+      ((await tx.execute(sql`select used from usage_counters where user_id = ${ctx.userId} and action = 'directory.export'`)).rows[0] as { used: number } | undefined)?.used ?? 0,
+    );
+
+  it("answers 429 with Retry-After over 20 exports, companies and people together, before any row is read", async () => {
+    const ctx = await tenant();
+    await createCompany(ctx, { name: "Acme" });
+    state.ctx = ctx;
+    await setUsed(ctx, 19);
+    expect((await get("people")).status).toBe(200);
+
+    const res = await get("companies");
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(890);
+    expect(Number(res.headers.get("retry-after"))).toBeLessThanOrEqual(900);
+    expect(await res.text()).toBe("");
+    expect(state.pages).toBe(0);
+    expect(await audits(ctx, "company.exported")).toHaveLength(0);
+    expect(await used(ctx)).toBe(20);
+  });
+
+  it("cannot be passed by parallel downloads", async () => {
+    const ctx = await tenant();
+    state.ctx = ctx;
+    await setUsed(ctx, 18);
+    const statuses = (await Promise.all([1, 2, 3, 4, 5].map(() => get("companies")))).map((r) => r.status);
+    expect(statuses.sort()).toEqual([200, 200, 429, 429, 429]);
+  });
+
+  it("is not used by HEAD or by a refused request", async () => {
+    const ctx = await tenant();
+    state.ctx = ctx;
+    await get("companies", "", { method: "HEAD" });
+    await get("companies", "", { headers: { "sec-fetch-site": "cross-site" } });
+    await get("companies", "q=%00");
+    state.ctx = { ...ctx, grants: [] };
+    expect((await get("companies")).status).toBe(403);
+    expect(await used(ctx)).toBe(0);
+  });
+});

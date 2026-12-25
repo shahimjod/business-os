@@ -192,3 +192,17 @@ test("leaving the import page keeps the close warning while the import runs", as
   await expect(notice).toBeHidden();
   await expect.poll(warns).toBe(false);
 });
+
+test("the 21st export in an hour is refused and says when to try again", async ({ page }) => {
+  await signUpAndLogIn(page, "ExportLimit");
+  await page.goto("/directory/companies");
+  for (let i = 0; i < 20; i++) expect((await page.request.get("/directory/companies/export")).status()).toBe(200);
+  const downloads: string[] = [];
+  page.on("download", (d) => downloads.push(d.suggestedFilename()));
+
+  await page.getByRole("link", { name: "Export" }).click();
+
+  await expect(page.getByText(/You can export 20 times per hour\. Try again in (59|60) minutes\./).first()).toBeVisible();
+  expect(downloads).toEqual([]);
+  await expectNoSeriousA11yViolations(page);
+});

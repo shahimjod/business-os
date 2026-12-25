@@ -1,12 +1,12 @@
 import { fileURLToPath } from "node:url";
 import { appDb, companies, people, type Db } from "@orbit/db";
-import { defaultRoleGrants, withTenant, type RequestContext } from "@orbit/core";
+import { defaultRoleGrants, lockUsage, withTenant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { createFieldDefinition } from "@orbit/core/custom-fields";
 import { t } from "@orbit/core/i18n";
 import { toRawRows, validateRows } from "@orbit/module-directory/csv";
 import { createOrganization } from "@orbit/module-org/service";
-import { count } from "drizzle-orm";
+import { count, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const session = vi.hoisted(() => ({ ctx: undefined as unknown }));
@@ -165,5 +165,26 @@ describe("import page with required custom fields", () => {
     // Without the read permission the fields are not listed; the import itself still refuses.
     session.ctx = { ...switched, grants: [{ permission: "directory.company.create", scope: "all" }] };
     expect((await page("companies")).props).toMatchObject({ requiredFields: [] });
+  });
+});
+
+describe("import limits", () => {
+  it("answers busy while another chunk of the user runs", async () => {
+    session.ctx = owner;
+    await withTenant(owner.tenantId, async (tx) => {
+      await lockUsage(tx, owner, "directory.import");
+      expect(await importCompaniesRows([{ row: 2, name: "Busy" }])).toEqual({ ok: false, busy: true, toast: t("directory.import.busy") });
+    });
+  });
+
+  it("says when to try again once the hourly limit is reached", async () => {
+    session.ctx = owner;
+    await withTenant(owner.tenantId, (tx) =>
+      tx.execute(sql`insert into usage_counters (tenant_id, user_id, action, window_start, used) values (${owner.tenantId}, ${owner.userId}, 'directory.import', now() - interval '30 minutes', 50000)
+        on conflict (tenant_id, user_id, action) do update set window_start = excluded.window_start, used = excluded.used`),
+    );
+    const before = await saved();
+    expect(await importPeopleRows([{ row: 2, firstName: "Late" }])).toEqual({ ok: false, toast: t("directory.import.limitReached", { count: 30, limit: "50,000" }) });
+    expect(await saved()).toEqual(before);
   });
 });
