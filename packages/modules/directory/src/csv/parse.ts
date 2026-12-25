@@ -89,6 +89,10 @@ export async function parseCsvFile(file: Blob): Promise<ParseOutcome> {
     // Moved, deleted or locked since it was picked: nothing is known about its content.
     return { ok: false, code: "unreadable" };
   }
+  // Excel's "Unicode text" is UTF-16 with a byte order mark.
+  const [first, second] = new Uint8Array(bytes);
+  if (first === 0xff && second === 0xfe) return parseCsvText(new TextDecoder("utf-16le").decode(bytes));
+  if (first === 0xfe && second === 0xff) return parseCsvText(new TextDecoder("utf-16be").decode(bytes));
   try {
     return parseCsvText(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   } catch (error) {

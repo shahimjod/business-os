@@ -142,3 +142,16 @@ describe("file encoding", () => {
     }
   });
 });
+
+describe("UTF-16 file", () => {
+  it("is decoded by its byte order mark, in either byte order", async () => {
+    const text = "Name\tCity\r\nCr\u00e8me\tLeeds\r\n";
+    for (const bigEndian of [false, true]) {
+      const bytes = new Uint8Array(2 + text.length * 2);
+      const view = new DataView(bytes.buffer);
+      view.setUint16(0, 0xfeff, !bigEndian);
+      [...text].forEach((c, i) => view.setUint16(2 + i * 2, c.charCodeAt(0), !bigEndian));
+      expect(await parseCsvFile(new Blob([bytes]))).toEqual({ ok: true, csv: { headers: ["Name", "City"], rows: [["Cr\u00e8me", "Leeds"]] } });
+    }
+  });
+});
