@@ -59,7 +59,7 @@ function Control({ p, def, fields, value, base, onChange }: Omit<Props, "error">
       const codes = held && !fields.currencies.codes.includes(held) ? [held, ...fields.currencies.codes] : fields.currencies.codes;
       return (
         <div className="flex gap-2">
-          <Input {...p} required={def.required} inputMode="decimal" className="tabular-nums" value={money.amount} onChange={(e) => onChange({ ...money, amount: e.target.value })} />
+          <Input {...p} name={errorKey(def)} data-amount required={def.required} inputMode="decimal" className="tabular-nums" value={money.amount} onChange={(e) => onChange({ ...money, amount: e.target.value })} />
           <Select value={money.currency} onValueChange={(currency) => onChange({ ...money, currency })}>
             <SelectTrigger className="w-24 shrink-0" aria-label={t("customFields.currency", { field: def.label })}><SelectValue /></SelectTrigger>
             <SelectContent className={listClass}>
@@ -78,6 +78,8 @@ function Control({ p, def, fields, value, base, onChange }: Omit<Props, "error">
       return (
         <Input
           {...p}
+          name={def.type === "number" ? errorKey(def) : undefined}
+          data-amount={def.type === "number" ? true : undefined}
           required={def.required}
           inputMode={def.type in INPUT_MODE ? INPUT_MODE[def.type as keyof typeof INPUT_MODE] : undefined}
           maxLength={def.type === "text" ? 1_000 : undefined}

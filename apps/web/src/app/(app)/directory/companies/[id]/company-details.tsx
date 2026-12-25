@@ -7,7 +7,7 @@ import { Button, FormField, Input } from "@orbit/ui";
 import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
 import { CustomFieldValues } from "@/components/custom-fields/custom-field-value";
 import type { RecordCustomFields } from "@/components/custom-fields/load";
-import { customFieldErrorKeys, diffCustomFields, unreadableInputs } from "@/components/custom-fields/values";
+import { adoptNewFields, customFieldErrorKeys, diffCustomFields, unreadableInputs } from "@/components/custom-fields/values";
 import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { useToast } from "@/components/toaster";
@@ -47,6 +47,11 @@ export function CompanyDetails({ id, initial, custom, ownerId, ownerName, ownerO
   // Custom fields follow the same rule, per field.
   const [customBase, setCustomBase] = useState(custom.form);
   const [customForm, setCustomForm] = useState(custom.form);
+  // A field restored while the form is open. Set during render, so it is never shown blank.
+  const adoptedBase = adoptNewFields(custom.form, customBase);
+  if (adoptedBase !== customBase) setCustomBase(adoptedBase);
+  const adoptedForm = adoptNewFields(custom.form, customForm);
+  if (adoptedForm !== customForm) setCustomForm(adoptedForm);
   // null = untouched: follows the server value, so a teammate's owner change is not reverted on Save.
   const [ownerChoice, setOwnerChoice] = useState<string | null>(null);
   const owner = ownerChoice ?? ownerId;
