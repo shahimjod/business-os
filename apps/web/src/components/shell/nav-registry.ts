@@ -80,12 +80,19 @@ export const navRegistry: NavGroup[] = [
   },
 ];
 
+/** Every page the sidebar links to, for the palette's "Go to" entries; an item with sub-pages is listed through them. */
+export const navPages = () =>
+  navRegistry.flatMap((g) =>
+    g.items.flatMap((i) => (i.children ?? [i]).map((p) => ({ label: p.label, href: p.href, permission: p.permission, section: i.children ? i.label : g.label }))),
+  );
+
 /** Every permission the shell (nav + built-in commands) checks; the server resolves these against the grants. */
 export const SHELL_PERMISSIONS = [
   ...new Set([
     ...navRegistry.flatMap((g) => g.items).flatMap((i) => [i, ...(i.children ?? [])]).flatMap((i) => (i.permission ? [i.permission] : [])),
     "org.member.invite",
     "org.team.manage",
+    "crm.deal.create",
   ]),
 ];
 

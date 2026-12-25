@@ -7,7 +7,7 @@ import { applyTheme, Button, Sheet, SheetContent, SheetTitle, ThemeToggle, THEME
 import { authClient } from "@/lib/auth-client";
 import { CommandPalette } from "./command-palette";
 import { registerCommand, useCommands, visibleCommands, type Command } from "./command-registry";
-import { settingsNav } from "./nav-registry";
+import { navPages } from "./nav-registry";
 import { OrgSwitcher, type OrgOption } from "./org-switcher";
 import { StaleOrgDialog, switchOrg, useStaleOrg } from "./org-tabs";
 import { Sidebar } from "./sidebar";
@@ -55,13 +55,14 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
 
   useEffect(() => {
     const builtins: Command[] = [
-      ...settingsNav.map((s) => ({
-        id: `go:${s.href}`,
-        label: t("palette.go", { name: t(s.label) }),
-        keywords: [t("nav.settings")],
-        permission: s.permission,
-        perform: () => router.push(s.href),
+      ...navPages().map((p) => ({
+        id: `go:${p.href}`,
+        label: t("palette.go", { name: t(p.label) }),
+        keywords: p.section ? [t(p.section)] : [],
+        permission: p.permission,
+        perform: () => router.push(p.href),
       })),
+      { id: "deal.create", label: t("crm.deals.new"), permission: "crm.deal.create", perform: () => router.push("/crm/deals?new=1") },
       { id: "member.invite", label: t("palette.inviteMember"), permission: "org.member.invite", perform: () => router.push("/settings/members?invite=1") },
       { id: "team.create", label: t("palette.createTeam"), permission: "org.team.manage", perform: () => router.push("/settings/teams?create=1") },
       ...orgs

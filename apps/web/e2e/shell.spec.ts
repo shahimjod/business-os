@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./helpers/a11y";
 import { fillSignup, signUpAndLogIn, uniqueStamp, verifyAndLogIn } from "./helpers/auth";
+import { openPalette } from "./helpers/palette";
 
 test("sidebar: groups, active row, nested settings pages, keyboard navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -120,4 +121,32 @@ test("375px: a long organization name leaves the top bar inside the screen, ligh
       expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector("header")!.scrollWidth)), `${path} ${theme}`).toBeLessThanOrEqual(375);
     }
   }
+});
+
+test("palette: Go to pages and New deal; Back and reload do not reopen the dialog", async ({ page }) => {
+  await signUpAndLogIn(page, "ShellPalette");
+  await openPalette(page, "Go to Tasks");
+  await page.getByRole("option", { name: "Go to Tasks" }).click();
+  await expect(page).toHaveURL(/\/crm\/tasks$/);
+
+  const dialog = page.getByRole("dialog", { name: "New deal" });
+  await openPalette(page, "New deal");
+  await page.getByRole("option", { name: "New deal", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/crm\/deals$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Deals", level: 1 }).last()).toBeVisible();
+  await expect(dialog).toBeHidden();
+
+  // Saving leaves no ?new=1 behind in history either.
+  await openPalette(page, "New deal");
+  await page.getByRole("option", { name: "New deal", exact: true }).click();
+  await dialog.getByLabel("Name").fill("Palette deal");
+  await dialog.getByRole("button", { name: "Create deal" }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Deals", level: 1 }).last()).toBeVisible();
+  await expect(dialog).toBeHidden();
 });
