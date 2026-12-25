@@ -104,9 +104,9 @@ describe("field definitions", () => {
       objectType: "company",
       label: "Tier",
       type: "select",
-      options: { options: [{ label: "Gold" }, { label: "Silver" }, { label: "Gold" }] },
+      options: { options: [{ label: "Gold" }, { label: "Silver" }, { label: "Gold!" }] },
     });
-    expect(f.options).toEqual({ options: [{ value: "gold", label: "Gold" }, { value: "silver", label: "Silver" }, { value: "gold_2", label: "Gold" }] });
+    expect(f.options).toEqual({ options: [{ value: "gold", label: "Gold" }, { value: "silver", label: "Silver" }, { value: "gold_2", label: "Gold!" }] });
     const u = await updateFieldDefinition(admin, {
       id: f.id,
       options: { options: [{ value: "gold", label: "Gold+" }, { value: "silver", label: "Silver", archived: true }, { value: "gold_2", label: "Old" }, { label: "Bronze" }] },
@@ -192,7 +192,7 @@ describe("field definitions", () => {
     );
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(results.filter((r) => r.status === "rejected").every((r) => (r as PromiseRejectedResult).reason instanceof ConflictError)).toBe(true);
-    const same = await Promise.all([1, 2, 3].map(() => createFieldDefinition(admin, { objectType: "person", label: "Same label", type: "text" })));
+    const same = await Promise.all([1, 2, 3].map((n) => createFieldDefinition(admin, { objectType: "person", label: `Same label${"!".repeat(n - 1)}`, type: "text" })));
     expect(same.map((d) => d.key).sort()).toEqual(["same_label", "same_label_2", "same_label_3"]);
   });
 
@@ -216,5 +216,78 @@ describe("NUL characters in a definition", () => {
     await rejects(createFieldDefinition(admin, { ...base, label: "a\u0000b" }), ValidationError, "label");
     await rejects(createFieldDefinition(admin, { ...base, helpText: "a\u0000b" }), ValidationError, "helpText");
     await rejects(createFieldDefinition(admin, { ...base, type: "select", options: { options: [{ label: "a\u0000b" }] } }), ValidationError, "options.options.0.label");
+  });
+});
+
+describe("edit based on an old version", () => {
+  const stamp = (d: { updatedAt: Date }) => d.updatedAt.toISOString(); // as the browser gets it
+
+  it("is refused and brings no archived option back", async () => {
+    const f = await createFieldDefinition(admin, { objectType: "person", label: "Region", type: "select", options: { options: [{ label: "North" }, { label: "South" }] } });
+    const [north, south] = f.options!.options!;
+    // A fresh row has a microsecond database timestamp; it must still count as current.
+    await updateFieldDefinition(admin, { id: f.id, expectedUpdatedAt: stamp(f), options: { options: [north!, { ...south!, archived: true }] } });
+
+    await rejects(updateFieldDefinition(admin, { id: f.id, expectedUpdatedAt: stamp(f), options: { options: [{ ...north!, label: "Northern" }, south!] } }), ConflictError);
+    const [now] = (await listFieldDefinitions(admin, { objectType: "person" })).filter((d) => d.id === f.id);
+    expect(now!.options!.options).toEqual([north, { ...south, archived: true }]);
+  });
+
+  it("lets only one of two concurrent edits of the same version through", async () => {
+    const f = await createFieldDefinition(admin, { objectType: "person", label: "Segment", type: "text" });
+    const results = await Promise.allSettled(["Segment A", "Segment B"].map((label) => updateFieldDefinition(admin, { id: f.id, expectedUpdatedAt: stamp(f), label })));
+    expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect((results.find((r) => r.status === "rejected") as PromiseRejectedResult).reason).toMatchObject({ message: "field_changed" });
+  });
+});
+
+describe("duplicate labels", () => {
+  const person = { objectType: "person", type: "text" } as const;
+  const taken = (p: Promise<unknown>, message: string) => expect(p.catch((e: unknown) => Promise.reject(e instanceof ConflictError ? e.message : e))).rejects.toBe(message);
+
+  it("refuses a field label that an active field of the record type has", async () => {
+    const f = await createFieldDefinition(admin, { ...person, label: "Call sign" });
+    await taken(createFieldDefinition(admin, { ...person, label: " call SIGN " }), "label_taken");
+    await createFieldDefinition(admin, { objectType: "company", type: "text", label: "Call sign" });
+    const g = await createFieldDefinition(admin, { ...person, label: "Alias" });
+    await taken(updateFieldDefinition(admin, { id: g.id, label: "CALL SIGN" }), "label_taken");
+    expect((await updateFieldDefinition(admin, { id: f.id, label: "Call Sign" })).label).toBe("Call Sign"); // its own, in another case
+
+    // An archived field frees its label; restoring it must not make two.
+    await archiveFieldDefinition(admin, { id: f.id });
+    const h = await createFieldDefinition(admin, { ...person, label: "Call sign" });
+    await taken(restoreFieldDefinition(admin, { id: f.id }), "label_taken");
+    await archiveFieldDefinition(admin, { id: h.id });
+    await restoreFieldDefinition(admin, { id: f.id });
+  });
+
+  it("creates only one of two concurrent fields with one label", async () => {
+    const results = await Promise.allSettled(["Twin", "twin"].map((label) => createFieldDefinition(admin, { ...person, label })));
+    expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+  });
+
+  it("refuses an option label that an active option of the field has", async () => {
+    const make = (...labels: string[]) => ({ ...person, type: "select" as const, label: "Colour", options: { options: labels.map((label) => ({ label })) } });
+    await taken(createFieldDefinition(admin, make("Red", " red ")), "option_label_taken");
+    const f = await createFieldDefinition(admin, make("Red", "Blue"));
+    const [red, blue] = f.options!.options!;
+    const save = (...options: { value?: string; label: string; archived?: boolean }[]) => updateFieldDefinition(admin, { id: f.id, options: { options } });
+    await taken(save(red!, { ...blue!, label: "RED" }), "option_label_taken");
+    await taken(save(red!, blue!, { label: "blue" }), "option_label_taken");
+    await save({ ...red!, archived: true }, blue!, { label: "Red" }); // an archived option frees its label
+    const [, , second] = (await listFieldDefinitions(admin, { objectType: "person" })).find((d) => d.id === f.id)!.options!.options!;
+    await taken(save(red!, blue!, second!), "option_label_taken"); // restoring would make two
+  });
+
+  it("leaves existing duplicates editable while the label stays", async () => {
+    const f = await createFieldDefinition(admin, { ...person, type: "select", label: "Old pair", options: { options: [{ label: "One" }, { label: "Two" }] } });
+    const g = await createFieldDefinition(admin, { ...person, label: "Old pair 2" });
+    const options = f.options!.options!.map((o) => ({ ...o, label: "Same" }));
+    await withTenant(A, async (tx) => {
+      await tx.update(fieldDefinitions).set({ label: "Old pair", options: null }).where(eq(fieldDefinitions.id, g.id));
+      await tx.update(fieldDefinitions).set({ options: { options } }).where(eq(fieldDefinitions.id, f.id));
+    });
+    await updateFieldDefinition(admin, { id: g.id, label: "Old pair", required: true });
+    await updateFieldDefinition(admin, { id: f.id, helpText: "still editable", options: { options: [...options, { label: "Three" }] } });
   });
 });

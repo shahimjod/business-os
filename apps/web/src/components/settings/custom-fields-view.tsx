@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { flushSync } from "react-dom";
 import { Archive, ArchiveRestore, ArrowDown, ArrowUp, MoreHorizontal, Plus, X } from "lucide-react";
 import type { FieldObjectType, FieldOptions, FieldType } from "@orbit/core/custom-fields";
 import { t } from "@orbit/core/i18n";
@@ -33,7 +34,7 @@ import {
   type DataTableProps,
 } from "@orbit/ui";
 import { archiveFieldAction, createFieldAction, reorderFieldsAction, restoreFieldAction, updateFieldAction } from "@/app/(app)/settings/custom-fields/actions";
-import { parseBound } from "@/app/(app)/settings/custom-fields/helpers";
+import { boundText, parseBound } from "@/app/(app)/settings/custom-fields/helpers";
 import { moveId } from "@/app/(app)/settings/pipelines/helpers";
 import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/action-result";
@@ -42,16 +43,17 @@ import { PageHeader } from "./page-states";
 import { tableLabels } from "./table-labels";
 import { useReturnFocus } from "./use-return-focus";
 
-export type FieldRow = { id: string; label: string; type: FieldType; helpText: string | null; required: boolean; options: FieldOptions; archived: boolean };
+export type FieldRow = { id: string; label: string; type: FieldType; helpText: string | null; required: boolean; options: FieldOptions; archived: boolean; updatedAt: string };
 /** A row as the table gets it, with its place among the active fields. */
 type TableRow = FieldRow & { first: boolean; last: boolean };
 // Handlers reach the module-level cells through context.
-type RowHandlers = { move: (id: string, dir: -1 | 1) => void; edit: (f: FieldRow) => void; setArchived: (f: FieldRow, archive: boolean) => void };
+type RowHandlers = { busy: boolean; move: (id: string, dir: -1 | 1) => void; edit: (f: FieldRow) => void; setArchived: (f: FieldRow, archive: boolean) => void };
 const Handlers = createContext<RowHandlers | null>(null);
 type Column = DataTableProps<TableRow>["columns"][number];
 
 const OBJECT_TYPES: FieldObjectType[] = ["company", "person"];
 const MAX_OPTIONS = 100;
+const MAX_LABEL = 100;
 const menuId = (id: string) => `field-menu-${id}`;
 const moveButtonId = (id: string, dir: -1 | 1) => `field-${dir < 0 ? "up" : "down"}-${id}`;
 
@@ -61,10 +63,10 @@ function RowActions({ f }: { f: TableRow }) {
     <div className="flex items-center justify-end gap-1">
       {!f.archived && (
         <>
-          <Button id={moveButtonId(f.id, -1)} variant="ghost" size="icon" disabled={f.first} aria-label={t("settings.customFields.moveUp", { name: f.label })} onClick={() => on.move(f.id, -1)}>
+          <Button id={moveButtonId(f.id, -1)} variant="ghost" size="icon" disabled={f.first} aria-disabled={on.busy || undefined} aria-label={t("settings.customFields.moveUp", { name: f.label })} onClick={() => on.move(f.id, -1)}>
             <ArrowUp aria-hidden className="size-4" />
           </Button>
-          <Button id={moveButtonId(f.id, 1)} variant="ghost" size="icon" disabled={f.last} aria-label={t("settings.customFields.moveDown", { name: f.label })} onClick={() => on.move(f.id, 1)}>
+          <Button id={moveButtonId(f.id, 1)} variant="ghost" size="icon" disabled={f.last} aria-disabled={on.busy || undefined} aria-label={t("settings.customFields.moveDown", { name: f.label })} onClick={() => on.move(f.id, 1)}>
             <ArrowDown aria-hidden className="size-4" />
           </Button>
         </>
@@ -80,11 +82,11 @@ function RowActions({ f }: { f: TableRow }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {f.archived ? (
-            <DropdownMenuItem onSelect={() => on.setArchived(f, false)}>{t("settings.customFields.restore")}</DropdownMenuItem>
+            <DropdownMenuItem disabled={on.busy} onSelect={() => on.setArchived(f, false)}>{t("settings.customFields.restore")}</DropdownMenuItem>
           ) : (
             <>
-              <DropdownMenuItem onSelect={() => on.edit(f)}>{t("settings.customFields.editItem")}</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => on.setArchived(f, true)}>{t("settings.customFields.archive")}</DropdownMenuItem>
+              <DropdownMenuItem disabled={on.busy} onSelect={() => on.edit(f)}>{t("settings.customFields.editItem")}</DropdownMenuItem>
+              <DropdownMenuItem disabled={on.busy} onSelect={() => on.setArchived(f, true)}>{t("settings.customFields.archive")}</DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>
@@ -120,7 +122,8 @@ const COLUMNS: Column[] = [
   {
     id: "actions",
     header: () => <span className="sr-only">{t("members.actions")}</span>,
-    cell: ({ row }) => <RowActions f={row.original} />,
+    // Keyed by field: DataTable keys rows by position, so an open menu would pass to the field that moves in.
+    cell: ({ row }) => <RowActions key={row.original.id} f={row.original} />,
   },
 ];
 
@@ -130,6 +133,10 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
   const [objectType, setObjectType] = useState<FieldObjectType>("company");
   const [editing, setEditing] = useState<FieldRow | "new" | null>(null);
   const [moving, startMove] = useTransition();
+  // Pending until the new list is on screen. Until then a row still carries its old updatedAt.
+  const [refreshing, startRefresh] = useTransition();
+  const busy = moving || refreshing;
+  const refresh = () => startRefresh(() => router.refresh());
   const refocus = useRef<string[]>([]);
   const focus = useReturnFocus();
 
@@ -145,21 +152,22 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
     const el = refocus.current.map((id) => document.getElementById(id) as HTMLButtonElement | null).find((e) => e && !e.disabled);
     if (!el) return;
     refocus.current = [];
-    el.focus();
+    // A late list must not take focus out of a menu or dialog opened meanwhile: that closes it.
+    if (!document.activeElement?.closest("[role=menu][data-state=open], [role=dialog][data-state=open]")) el.focus();
   }, [fields]);
 
   const fail = (res: ActionResult) => !res.ok && toast({ title: res.toast ?? t("errors.conflict"), tone: "danger" });
 
   function move(id: string, dir: -1 | 1) {
     const ids = moveId(fields[objectType].filter((f) => !f.archived).map((f) => f.id), id, dir);
-    if (!ids || moving) return; // not disabled while saving: a disabled button would drop keyboard focus
+    if (!ids || busy) return; // not disabled while saving: a disabled button would drop keyboard focus
     startMove(async () => {
       const res = await reorderFieldsAction(objectType, ids);
       if (res.ok) {
         refocus.current = [moveButtonId(id, dir), moveButtonId(id, dir < 0 ? 1 : -1)];
         toast({ title: t("settings.customFields.moved") });
       } else fail(res);
-      router.refresh(); // also on failure: the list may be stale
+      refresh(); // also on failure: the list may be stale
     });
   }
 
@@ -173,13 +181,13 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
         action: archive ? { label: t("common.undo"), onClick: () => void setArchived(f, false) } : undefined,
       });
     }
-    router.refresh();
+    refresh();
   }
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
       <PageHeader title={t("settings.customFields")} subtitle={t("settings.customFields.subtitle")} action={<Button onClick={() => open("new")}>{t("settings.customFields.new")}</Button>} />
-      <Handlers value={{ move, edit: open, setArchived: (f, archive) => void setArchived(f, archive) }}>
+      <Handlers value={{ busy, move, edit: open, setArchived: (f, archive) => void setArchived(f, archive) }}>
         <Tabs value={objectType} onValueChange={(v) => setObjectType(v as FieldObjectType)}>
           <TabsList aria-label={t("settings.customFields.objects")}>
             {OBJECT_TYPES.map((o) => (
@@ -221,11 +229,12 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
             <FieldForm
               objectType={objectType}
               types={types}
+              onFailed={refresh}
               field={editing === "new" ? null : editing}
               onSaved={() => {
                 toast({ title: t(editing === "new" ? "settings.customFields.created" : "settings.customFields.saved") });
                 setEditing(null);
-                router.refresh();
+                refresh();
               }}
             />
           )}
@@ -238,13 +247,13 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
 /** `value` marks a stored option: it can be archived but never removed. */
 type OptionDraft = { key: number; value?: string; label: string; archived: boolean };
 
-function FieldForm({ objectType, types, field, onSaved }: { objectType: FieldObjectType; types: readonly FieldType[]; field: FieldRow | null; onSaved: () => void }) {
+function FieldForm({ objectType, types, field, onSaved, onFailed }: { objectType: FieldObjectType; types: readonly FieldType[]; field: FieldRow | null; onSaved: () => void; onFailed: () => void }) {
   const [label, setLabel] = useState(field?.label ?? "");
   const [type, setType] = useState<FieldType>(field?.type ?? "text");
   const [helpText, setHelpText] = useState(field?.helpText ?? "");
   const [required, setRequired] = useState(field?.required ?? false);
-  const [min, setMin] = useState(field?.options?.min?.toString() ?? "");
-  const [max, setMax] = useState(field?.options?.max?.toString() ?? "");
+  const [min, setMin] = useState(boundText(field?.options?.min));
+  const [max, setMax] = useState(boundText(field?.options?.max));
   const [options, setOptions] = useState<OptionDraft[]>(
     () => field?.options?.options?.map((o, key) => ({ key, value: o.value, label: o.label, archived: !!o.archived })) ?? [{ key: 0, label: "", archived: false }],
   );
@@ -288,6 +297,7 @@ function FieldForm({ objectType, types, field, onSaved }: { objectType: FieldObj
           : type === "number" && (parseBound(min) !== field.options?.min || parseBound(max) !== field.options?.max);
         res = await updateFieldAction({
           id: field.id,
+          expectedUpdatedAt: field.updatedAt, // as it was when the dialog opened
           label: label !== field.label ? label : undefined,
           helpText: help !== field.helpText ? help : undefined,
           required: required !== field.required ? required : undefined,
@@ -295,6 +305,7 @@ function FieldForm({ objectType, types, field, onSaved }: { objectType: FieldObj
         });
       }
       if (res.ok) return onSaved();
+      onFailed(); // the list may be stale: reopening must show the latest version
       const fieldErrors = res.fieldErrors ?? {};
       setErrors(fieldErrors);
       // Everything without a field of its own is shown in the form too.
@@ -310,12 +321,20 @@ function FieldForm({ objectType, types, field, onSaved }: { objectType: FieldObj
         <DialogDescription>{t("settings.customFields.subtitle")}</DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-4">
-        <FormField label={t("settings.customFields.label")} error={errors.label}>
-          {(p) => <Input {...p} value={label} onChange={(e) => setLabel(e.target.value)} required maxLength={100} />}
+        <FormField label={t("settings.customFields.label")} error={errors.label} hint={label.length >= MAX_LABEL ? t("settings.customFields.labelLimit") : undefined}>
+          {(p) => <Input {...p} value={label} onChange={(e) => setLabel(e.target.value)} required maxLength={MAX_LABEL} />}
         </FormField>
         <FormField label={t("settings.customFields.type")} hint={field ? t("settings.customFields.typeLocked") : undefined}>
           {(p) => (
-            <Select value={type} onValueChange={(v) => setType(v as FieldType)} disabled={!!field}>
+            <Select
+              value={type}
+              onValueChange={(v) => {
+                setType(v as FieldType);
+                setErrors({}); // they belong to the inputs of the previous type
+                setFormError(undefined);
+              }}
+              disabled={!!field}
+            >
               <SelectTrigger {...p}>
                 <SelectValue />
               </SelectTrigger>
@@ -351,7 +370,7 @@ function FieldForm({ objectType, types, field, onSaved }: { objectType: FieldObj
                 <Input
                   aria-label={t("settings.customFields.option", { n: i + 1 })}
                   value={o.label}
-                  maxLength={100}
+                  maxLength={MAX_LABEL}
                   autoFocus={o.key === added}
                   onChange={(e) => patchOption(o.key, { label: e.target.value })}
                 />
@@ -373,7 +392,8 @@ function FieldForm({ objectType, types, field, onSaved }: { objectType: FieldObj
                     size="icon"
                     aria-label={t("settings.customFields.removeOption", { n: i + 1 })}
                     onClick={() => {
-                      setOptions((all) => all.filter((x) => x.key !== o.key));
+                      // Rendered first: at the limit the button is still disabled and would not take focus.
+                      flushSync(() => setOptions((all) => all.filter((x) => x.key !== o.key)));
                       addButton.current?.focus();
                     }}
                   >
@@ -398,6 +418,8 @@ function FieldForm({ objectType, types, field, onSaved }: { objectType: FieldObj
               <Plus aria-hidden className="size-4" />
               {t("settings.customFields.addOption")}
             </Button>
+            {options.length >= MAX_OPTIONS && <p className="text-xs text-text-muted">{t("settings.customFields.optionLimit")}</p>}
+            {options.some((o) => o.label.length >= MAX_LABEL) && <p className="text-xs text-text-muted">{t("settings.customFields.labelLimit")}</p>}
           </fieldset>
         )}
         {errors.options && (
