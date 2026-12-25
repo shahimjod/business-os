@@ -39,13 +39,20 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | AUD-B | Repo audit, pickers and forms | engineer (sonnet) | done | PR #131: company and person pickers search on the server, the person, company and deal forms send only what the user changed, the owner error is shown, a failed picker search shows an error; the deals e2e no longer depends on timing, one `initials` helper |
 | F2 | Full regression and demo walk-through | qa-engineer (sonnet) | done | On the code of `develop` after PR #131: unit 575, integration 466, build, e2e 28 on the production build; demo script 12 of 12 steps, no blocking bug, 4 visible ones |
 | POL | Fixes for those 4 bugs | engineer (sonnet) | done | PR #134: CSV import removes the apostrophe the export guard adds; Home activity names the kind of record; deal close date shown like the other pages; "No open tasks" text |
-| SIM | Simulated company: seven people with different roles used the app for a working week with invented data | qa tester (opus) | done | 23 findings: 1 P1, 5 P2, 12 P3, 5 P4. Tenant isolation, figures on Home and Overview, role changes and handover held. Fixed so far: F-1, F-6 (deal page), F-13, F-22, F-23 and the wording part of F-17 (by PR #145), F-8 (by PR #144) |
+| SIM | Simulated company: seven people with different roles used the app for a working week with invented data | qa tester (opus) | done | 23 findings: 1 P1, 5 P2, 12 P3, 5 P4. Tenant isolation, figures on Home and Overview, role changes and handover held. Fixed so far: F-1, F-6 (deal page), F-13, F-22, F-23 and the wording part of F-17 (by PR #145), F-8 (by PR #144), F-3, F-4, F-5, F-14 and F-16 (by PR #147) |
 | ORG | F-1: a page showed one organization and saved into another | engineer (opus), security-reviewer (opus) | done | PR #139, approved after 1 fix round. Follow-up ORG-2: every create compares the organization the page shell shows with the active one on the server |
 | PD-A | Deals: currency, lock order, NUL checks, shared helpers | engineer, security-reviewer (opus) | done | PRs #138 and #144; year 0 and surrogates #141 |
 | PD-B | CSV follow-ups and activity wording | engineer (sonnet) | done | PR #145 |
-| CF-A | Custom fields settings page (#36) | engineer (sonnet) | done | PR #143, 6 minor points left for CF-2 |
+| CF-A | Custom fields settings page (#36) | engineer (sonnet) | done | PR #143; second round in PR #149 |
 | CF-B | Custom fields on Directory screens (#37) | engineer (opus) | done | PR #142, approved after 1 fix round (an unfinished date erased the stored value) |
-| Next | SIM-IMPORT (F-3, F-4, F-5, F-14, F-16, required fields), CF-2 (settings page, second round), DEAL-INPUT (decimal comma, unfinished close date) | engineers | planned | Then ORG-2, SIM-UI (F-7, F-10, F-11, F-15, F-19, F-20), limits (migration 0021), filters |
+| SIM-IMPORT | Import problems found by the simulated company | engineer (sonnet), security-reviewer (opus) | done | PR #147, approved after 1 fix round |
+| DEAL-INPUT | Decimal comma, unfinished close date | engineer (sonnet) | done | PR #148, approved after 1 fix round |
+| CF-2 | Custom fields settings page, second round | engineer (sonnet) | done | PR #149. CI found a page bug: `DataTable` keys rows by position, so an open row menu passed to another field |
+| LIMITS | Import and export limits (plan item 6, migration 0021) | engineer (sonnet), security-reviewer (opus) | done | PR #150, approved after 1 fix round |
+| ROW-ID | Stable row ids in `DataTable` for every table | engineer (sonnet) | in progress | Root cause of the CF-2 bug; the task list has the same weakness |
+| SIM-UI | F-6 (timeline), F-7, F-15, F-19, F-20 | engineer (sonnet), security-reviewer (opus) | in review | PR #151. The review found a slow pattern in the website check (one request could block the server); fixed on the branch, never merged. Waits for the Technical Lead: may everyone who sees a deal read earlier lost reasons? |
+| FILTERS | Custom field filters (plan item 1), F-10, F-11, "New company" and "New person" in Ctrl+K | engineer (sonnet) | in progress | No migration |
+| Next | Custom fields on deals (item 3), then merging duplicates (item 2, migration 0022), search measurement (item 4), ORG-2 | engineers | planned | Merging changes the same Directory files as the filters |
 
 ## Current work (2026-12-23)
 
@@ -201,7 +208,8 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 
 ## Deferred issues (minor; triaged in the final branch review)
 - Wave 2026-12-24:
-  - **Before any internet-facing deployment:** a per-user rate limit for CSV import and export, and a cap on concurrent imports per user.
+  - Import follow-ups: show which rows had errors on the result screen; better text when the same file runs in a second tab; the check step before an import has no limit of its own (acceptable now, it writes nothing); names repeated inside one file without a domain are not reported.
+  - At 375 px a deal page scrolls sideways when a member's name is long and has no spaces (`record-page.tsx`).
   - **When staging exists:** an admin reinstalls `/opt/orbit/deploy.sh` by hand (`docs/deploy/RUNBOOK.md`); until then the Caddyfile fix from PR #129 has no effect.
   - Custom fields cannot be filled from a CSV, so an organization with a required custom field cannot import that kind of record.
   - Sign-up: the user's name has no NUL check, and a crafted organization name gets the wrong message (`apps/web/src/lib/auth.ts`). Do it with the invite-aware signup, with a security review.

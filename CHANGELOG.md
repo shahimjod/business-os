@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Hourly limits per user and organization: 50,000 imported rows and 20 exports; a stopped import says which rows were saved (PR #150, migration 0021 `usage_counters`).
+- CSV import links people to their company by name; the check step counts the rows that will be skipped because the record exists, lists rows with special letters first and says up front when a required custom field blocks the import (PR #147).
 - Settings page for custom fields: add, edit, reorder and archive an organization's own fields for companies and people (PR #143, issue #36).
 - Custom fields on company and person screens: inputs in the create dialogs and edit forms, values on the record pages; an edit sends only the fields the user changed (PR #142, issue #37).
 - The deal page shows the reason a deal was lost and marks an archived company or person (PR #140).
@@ -59,6 +61,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Migration 0010: app and worker roles can no longer DELETE tenants.
 
 ### Fixed
+- Custom fields settings: an open row menu no longer passes to another field when the list changes; a second admin's save on an old version is refused; two active fields or options cannot have the same name (PR #149).
+- Amounts and numbers: a comma or space is accepted only as a correct thousands separator, so "12,50" is no longer stored as 1,250; an unfinished close date is refused instead of clearing the stored one (PR #148).
+- CSV import reads files saved by older Excel versions (Windows-1252) and Excel's "Unicode text" (UTF-16); a damaged file is refused with its own message (PRs #147, #150).
 - After switching the organization, no page shows the old one or saves into the new one unnoticed: other tabs of the same browser show a dialog, and a member who was removed while a form was open is sent to a new page instead of saving elsewhere (PR #139).
 - Deals: amount and currency are always saved together, so a teammate's currency change cannot relabel an amount; a deal keeps its currency after that currency was turned off; `updateDeal` locks in the same order as `removeMember` (PRs #138, #144).
 - Text and dates that Postgres cannot store (NUL, half a surrogate pair, year 0) give a validation error instead of an error page (PRs #138, #141).

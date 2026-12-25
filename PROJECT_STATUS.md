@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-24, late evening (custom fields screens, the wrong-organization fix and the CSV follow-ups merged; manager demo on Friday 2026-12-25 from tag `demo-2026-12-25`)_
+_Last updated: 2026-12-25, afternoon (import fixes, amount and date input, custom fields settings second round, and import and export limits merged; list filters for custom fields in progress)_
 
 **Current phase:** 1 — CRM (Directory done; CRM Deals T1–T9 merged; Tasks and Notes, CRM Overview, CSV import/export and custom fields for companies and people merged). 0A done (`v0.1.0-phase0a`); 0B items run alongside
 **Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
@@ -35,6 +35,8 @@ _Last updated: 2026-12-24, late evening (custom fields screens, the wrong-organi
 - None.
 
 ## Next step
+
+_2026-12-25:_ merged today: import problems found by the simulated company (#147), amounts and unfinished dates (#148), the second round on the custom fields settings page (#149), and hourly limits for import and export with migration 0021 (#150). In progress: small screen problems (#151, in review), custom field filters in the lists, and stable row ids in the shared table. Then custom fields on deals, merging duplicates (migration 0022) and the search measurement. The demo version (tag `demo-2026-12-25`) is unchanged. Nothing is deployed.
 
 _2026-12-24, later:_ the Technical Lead lifted the code freeze after the dry run passed. The manager demo runs from the tested version (`9817a22`); new work goes to `develop` through reviewed PRs. The plan for the rest of Phase 1 is approved: `docs/superpowers/plans/2026-12-24-phase-1-remainder.md` (custom-field filters, duplicate merge, custom fields on deals, import/export limits, Home query; faster search only after a measurement). In progress: deal and CSV follow-ups, the custom fields settings page (#36) and the custom fields on Directory screens (#37), both moved from the juniors to the orchestrator by the Technical Lead, and a simulated company that uses the app in every role.
 
