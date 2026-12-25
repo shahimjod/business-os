@@ -1,7 +1,7 @@
 import { NotFoundError, type RequestContext } from "@orbit/core";
 import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDeal, listPipelines, moveDealStage, updateDeal, type PipelineView } from "../src/service";
+import { createDeal, listPipelines, markDealLost, moveDealStage, updateDeal, type PipelineView } from "../src/service";
 import { getDealTimeline } from "../src/timeline";
 import { addMember, mk, startEnv, stopEnv, type Env } from "./helpers";
 
@@ -53,5 +53,16 @@ describe("getDealTimeline", () => {
     expect(asMember.items[0]).not.toHaveProperty("after");
     const asOwner = await getDealTimeline(owner, { dealId: d.id });
     expect(asOwner.items[0]!.after).toMatchObject({ id: d.id, name: "TL values", amount: "0" });
+  });
+
+  it("a lost deal's entry carries the reason, without audit values, and only for readers of the deal", async () => {
+    const d = await createDeal(m2, { name: "TL lost" });
+    await markDealLost(m2, { id: d.id, expectedStageId: sales.stages[0]!.id, lostReason: "Price too high" });
+    const tl = await getDealTimeline(m1, { dealId: d.id });
+    expect(tl.items[0]!.lostReason).toBe("Price too high");
+    expect(tl.items[0]).not.toHaveProperty("before");
+    expect(tl.items[0]).not.toHaveProperty("after");
+    expect(tl.items.slice(1).some((i) => "lostReason" in i)).toBe(false);
+    await expect(getDealTimeline(ownReads(m1), { dealId: d.id })).rejects.toBeInstanceOf(NotFoundError);
   });
 });

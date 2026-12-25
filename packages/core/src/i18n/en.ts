@@ -627,6 +627,7 @@ export const en = {
   "crm.deal.activityList": "Deal activity",
   "crm.deal.activitySystem": "System",
   "crm.deal.activityChanged": "Changed: {fields}",
+  "crm.deal.activityLostReason": "Lost reason: {reason}",
   "crm.board.moveTo": "Move to…",
   "crm.board.moved": "{deal} moved to {stage}",
   "crm.board.refresh": "Refresh board",

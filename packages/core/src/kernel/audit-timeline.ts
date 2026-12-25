@@ -24,6 +24,8 @@ export type TimelineItem = {
   /** Audit rows only, and only with org.audit.values. */
   before?: unknown;
   after?: unknown;
+  /** Deal audit rows that set a lost reason. For every reader of the record, unlike before/after. */
+  lostReason?: string;
   /** Activity rows only. */
   activity?: {
     kind: ActivityKind;
@@ -80,6 +82,12 @@ function decodeCursor(cursor: string): [string, string] {
 const ownerUser = alias(user, "owner_user");
 const olderThan = (createdAt: AnyPgColumn, id: AnyPgColumn, after: [string, string] | undefined): SQL | undefined =>
   after ? sql`(${createdAt}, ${id}) < (${after[0]}::timestamptz, ${after[1]}::uuid)` : undefined;
+
+/** The reason this audit row gave a lost deal, if it gave one: the only stored value shown without org.audit.values. */
+function lostReasonOf(before: unknown, after: unknown): { lostReason?: string } {
+  const reason = obj(after).lostReason;
+  return typeof reason === "string" && reason !== "" && reason !== obj(before).lostReason ? { lostReason: reason } : {};
+}
 
 /**
  * One keyset page (newest first) of a record's audit rows merged with its activities (UNION ALL, one cursor `[createdAt µs, id]`,
@@ -174,6 +182,7 @@ export async function readRecordTimeline(
             via: r.via!,
             createdAt: r.createdAt,
             changedFields: changedFields(r.before, r.after),
+            ...(entity.entityType === "deal" ? lostReasonOf(r.before, r.after) : {}),
             ...(values ? { before: r.before, after: r.after } : {}),
           }
         : {
