@@ -44,10 +44,18 @@ const customFields = z
   .record(z.string(), z.unknown())
   .refine((v) => (jsonLength(v) ?? Infinity) <= CUSTOM_FIELDS_MAX, `custom fields must be at most ${CUSTOM_FIELDS_MAX} characters of JSON`);
 
+// "example.com" means https://example.com. A value with its own scheme (javascript: and so on) is left for z.url to judge.
+const withScheme = (v: unknown) => {
+  if (typeof v !== "string") return v;
+  const s = v.trim();
+  const hasScheme = /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(s);
+  return !hasScheme && /^[^\s/?#@]+\.[^\s/?#@]+([/?#]|$)/.test(s) ? `https://${s}` : s;
+};
+
 const companyFields = {
   name,
   domain: opt(domainSchema),
-  website: opt(z.url({ protocol: /^https?$/ }).max(2048).refine(noNul)),
+  website: opt(z.preprocess(withScheme, z.url({ protocol: /^https?$/ }).max(2048).refine(noNul))),
   phone: opt(text(50)),
   industry: opt(text(100)),
   address: opt(addressSchema),
