@@ -190,6 +190,14 @@ describe("buildCustomFieldsSchema", () => {
     expect(r.success && Object.hasOwn(r.data, "constructor") && r.data.constructor).toBe("ok");
   });
 
+  it("multi_select: a stored archived option may stay while others change, but not come back", () => {
+    const current = { ms: ["gold", "bronze"] };
+    const r = parse({ ms: ["silver", "bronze"] }, "update", { current });
+    expect(r.success && r.data).toEqual({ ms: ["silver", "bronze"] });
+    expect(errPaths({ ms: ["gold", "bronze"] }, "update", { current: { ms: ["gold"] } })).toEqual(["ms.1"]);
+    expect(errPaths({ ms: ["bronze"] })).toEqual(["ms.0"]);
+  });
+
   it("archived fields: a new value is rejected, resending the stored value keeps it", () => {
     expect(errPaths({ old: "x" })).toEqual(["old"]);
     expect(errPaths({ old: "y" }, "update", { current: { old: "x" } })).toEqual(["old"]);
