@@ -5,9 +5,10 @@ import { DealDetails } from "./deal-details";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("@/components/toaster", () => ({ useToast: () => () => {} }));
-// The unit project has no "@/" alias, so point the two real modules at their files.
+// The unit project has no "@/" alias, so point the real modules at their files.
 vi.mock("@/components/crm/money", () => import("../../../../../components/crm/money"));
 vi.mock("@/components/module/record-activity", () => import("../../../../../components/module/record-activity"));
+vi.mock("@/components/custom-fields/values", () => import("../../../../../components/custom-fields/values"));
 vi.mock("./actions", () => ({}));
 vi.mock("../actions", () => ({}));
 vi.mock("../../../directory/people/actions", () => ({}));

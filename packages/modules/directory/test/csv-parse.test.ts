@@ -96,7 +96,7 @@ describe("parseCsvText", () => {
 
 describe("unreadable file", () => {
   it("is not reported as malformed CSV", async () => {
-    const file = { size: 1, text: () => Promise.reject(new Error("NotReadableError")) } as unknown as Blob;
+    const file = { size: 1, arrayBuffer: () => Promise.reject(new Error("NotReadableError")) } as unknown as Blob;
     expect(await parseCsvFile(file)).toEqual({ ok: false, code: "unreadable" });
   });
 });
@@ -120,5 +120,38 @@ describe("row numbers with blank lines", () => {
 
   it("names the line of a broken quote after blank lines", () => {
     expect(parseCsvText('Name\n\n\n"unterminated')).toEqual({ ok: false, code: "malformed", row: 4 });
+  });
+});
+
+describe("file encoding", () => {
+  const file = (bytes: number[] | Uint8Array) => new Blob([new Uint8Array(bytes)]);
+  const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
+
+  it("reads a file that is not UTF-8 as Windows-1252 and says so (F-4)", async () => {
+    // "Cr\u00e8me \u20ac \u2019" as Excel writes it.
+    const parsed = await parseCsvFile(file([...ascii("Name\nCr"), 0xe8, ...ascii("me "), 0x80, 0x20, 0x92, 0x0a]));
+    expect(parsed).toEqual({ ok: true, csv: { headers: ["Name"], rows: [["Cr\u00e8me \u20ac \u2019"]], windows1252: true } });
+  });
+
+  it("reads UTF-8, with or without a byte order mark, as before", async () => {
+    for (const text of ["Name\nCr\u00e8me \u0645\n", "\uFEFFName\nCr\u00e8me \u0645\n"]) {
+      expect(await parseCsvFile(file(new TextEncoder().encode(text)))).toEqual({
+        ok: true,
+        csv: { headers: ["Name"], rows: [["Cr\u00e8me \u0645"]] },
+      });
+    }
+  });
+});
+
+describe("UTF-16 file", () => {
+  it("is decoded by its byte order mark, in either byte order", async () => {
+    const text = "Name\tCity\r\nCr\u00e8me\tLeeds\r\n";
+    for (const bigEndian of [false, true]) {
+      const bytes = new Uint8Array(2 + text.length * 2);
+      const view = new DataView(bytes.buffer);
+      view.setUint16(0, 0xfeff, !bigEndian);
+      [...text].forEach((c, i) => view.setUint16(2 + i * 2, c.charCodeAt(0), !bigEndian));
+      expect(await parseCsvFile(new Blob([bytes]))).toEqual({ ok: true, csv: { headers: ["Name", "City"], rows: [["Cr\u00e8me", "Leeds"]] } });
+    }
   });
 });

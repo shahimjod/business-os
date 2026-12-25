@@ -58,7 +58,7 @@ export function formatCustomFieldValue(
 
       case "number":
         return typeof value === "number" && Number.isFinite(value)
-          ? new Intl.NumberFormat(locale).format(value)
+          ? new Intl.NumberFormat(locale, { maximumSignificantDigits: 21 }).format(value) // the default cuts at 3 decimals
           : EMPTY_VALUE;
 
       case "money":

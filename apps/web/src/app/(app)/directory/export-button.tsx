@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type MouseEvent } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import { Download } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { IMPORT_LIMITS } from "@orbit/module-directory/csv";
@@ -22,13 +22,16 @@ export function ExportButton({ href }: { href: string }) {
   const toast = useToast();
   // Every request writes an audit entry: a second click must not start a second export.
   const busy = useRef(false);
+  const [working, setWorking] = useState(false);
 
   async function download(event: MouseEvent) {
     event.preventDefault();
     if (busy.current) return;
     busy.current = true;
+    setWorking(true);
     const out = await fetchExport(href);
     busy.current = false;
+    setWorking(false);
     if (out.kind === "signedOut") {
       return window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     }
@@ -39,8 +42,8 @@ export function ExportButton({ href }: { href: string }) {
 
   // A plain anchor, not a Link: a prefetch would export. It still works before the page is interactive.
   return (
-    <Button variant="secondary" asChild>
-      <a href={href} download onClick={(event) => void download(event)}>
+    <Button variant="secondary" asChild className="aria-busy:cursor-progress aria-busy:opacity-50">
+      <a href={href} aria-busy={working || undefined} download onClick={(event) => void download(event)}>
         <Download aria-hidden="true" className="size-4" />
         {t("directory.export")}
       </a>

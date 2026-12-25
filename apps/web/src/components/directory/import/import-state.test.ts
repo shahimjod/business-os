@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ParsedCsv } from "@orbit/module-directory/csv";
-import { importReducer, initialImportState, runChunks, type ImportAction, type ImportState } from "./import-state";
+import { checkChunks, importReducer, initialImportState, runChunks, type ImportAction, type ImportState } from "./import-state";
 
 const csv: ParsedCsv = {
   headers: ["First name", "Email"],
@@ -135,5 +135,54 @@ describe("runChunks", () => {
   it("turns a rejected call into chunkFailed", async () => {
     const actions = await collect(vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
     expect(actions).toEqual([{ type: "chunkFailed", message: "Something went wrong" }]);
+  });
+});
+
+describe("check step", () => {
+  const preview = () => run(parsed, { type: "toPreview" });
+
+  it("keeps a check result only for the rows it was made for", () => {
+    const state = preview();
+    if (state.step !== "preview") throw new Error(state.step);
+    const check = { existing: 1, nameExists: 0, linked: 0, unlinked: 0 };
+    expect(importReducer(state, { type: "checked", valid: state.valid, check })).toMatchObject({ check });
+    expect(importReducer(state, { type: "checked", valid: [...state.valid], check })).toBe(state);
+  });
+
+  it("adds up the chunks; a skipped row is neither linked nor unlinked", async () => {
+    const chunks = [
+      [{ row: 2, firstName: "A", companyName: "X" }, { row: 3, firstName: "B", companyDomain: "x.example" }],
+      [{ row: 4, firstName: "C", companyName: "Y" }, { row: 5, firstName: "D" }],
+    ];
+    const check = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, data: { existingRows: [2], nameExistsRows: [], unlinkedRows: [] } })
+      .mockResolvedValueOnce({ ok: true, data: { existingRows: [], nameExistsRows: [], unlinkedRows: [4] } });
+    expect(await checkChunks(chunks, check)).toEqual({ existing: 1, nameExists: 0, linked: 1, unlinked: 1 });
+  });
+
+  it("reports a refused or lost call as a failed check", async () => {
+    const chunks = [[{ row: 2, firstName: "A" }]];
+    expect(await checkChunks(chunks, vi.fn().mockResolvedValue({ ok: false, toast: "No" }))).toEqual({ failure: "No" });
+    expect(await checkChunks(chunks, vi.fn().mockRejectedValue(new TypeError("x")))).toEqual({ failure: "Something went wrong" });
+  });
+});
+
+describe("a check the server says the import will fail", () => {
+  it("is marked as blocking", async () => {
+    const refused = { ok: false, toast: "Fields", fieldErrors: { customFields: ["required"] } };
+    expect(await checkChunks([[{ row: 2, firstName: "A" }]], vi.fn().mockResolvedValue(refused))).toEqual({ failure: "Fields", blocked: true });
+  });
+});
+
+describe("an abandoned check", () => {
+  it("sends no further chunk", async () => {
+    let stale = false;
+    const check = vi.fn().mockImplementation(async () => {
+      stale = true;
+      return { ok: true, data: { existingRows: [], nameExistsRows: [], unlinkedRows: [] } };
+    });
+    await checkChunks([[{ row: 2, firstName: "A" }], [{ row: 3, firstName: "B" }]], check, () => stale);
+    expect(check).toHaveBeenCalledTimes(1);
   });
 });

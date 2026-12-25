@@ -92,3 +92,51 @@ test("deals: create, move by drag and by keyboard, won, a11y", async ({ page }) 
     .filter({ has: page.getByRole("term").filter({ hasText: "Open deals" }) });
   await expect(cell.locator("dd").first()).toHaveText("0");
 });
+
+test("deals: a decimal comma and an unfinished close date are refused, not guessed or cleared", async ({ page }) => {
+  await signUpAndLogIn(page, "DealInput");
+  const commaError = "Use a point for decimals, for example 12.50. A comma or space only separates thousands.";
+  await page.goto("/crm/deals?new=1");
+  const dialog = page.getByRole("dialog", { name: "New deal" });
+  await dialog.getByLabel("Name", { exact: true }).fill("Comma deal");
+  await dialog.getByLabel("Amount", { exact: true }).fill("12,50");
+  await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
+  await expect(dialog.getByText(commaError)).toBeVisible();
+
+  // Only the month is typed: the browser reports the value as "".
+  await dialog.getByLabel("Amount", { exact: true }).fill("1,250.50");
+  const close = dialog.getByLabel("Expected close date");
+  await close.focus();
+  await page.keyboard.type("03");
+  await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
+  await expect(dialog.getByText("Check this value.")).toBeVisible();
+  await expect(dialog).toBeVisible();
+
+  await close.fill("2027-03-01");
+  await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
+  const main = page.getByRole("main");
+  await expect(main.getByText("$1,250.50").first()).toBeVisible();
+
+  // Half-deleting the stored date and saving keeps it.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Expected close date").filter({ visible: true }).focus();
+  await page.keyboard.press("Delete");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(main.getByText("Check this value.")).toBeVisible();
+  await page.reload();
+  await expect(main.getByText("Mar 1, 2027").first()).toBeVisible();
+
+  // Clearing the whole date on purpose removes it.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Expected close date").filter({ visible: true }).fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(main.getByText("Mar 1, 2027")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Amount", { exact: true }).filter({ visible: true }).fill("12,50");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(main.getByText(commaError)).toBeVisible();
+});

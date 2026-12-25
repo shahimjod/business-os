@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { Button, Combobox, type ComboboxOption, FormField, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@orbit/ui";
-import { formatAmount, fromMinor, toMinor } from "@/components/crm/money";
+import { unreadableInputs } from "@/components/custom-fields/values";
+import { amountError, formatAmount, fromMinor, toMinor } from "@/components/crm/money";
 import { formatDay } from "@/components/module/record-activity";
 import { useToast } from "@/components/toaster";
 import { searchCompaniesAction } from "../../../directory/people/actions";
@@ -68,10 +69,12 @@ export function DealDetails(props: {
     setEditing(true);
   }
 
-  function submit(e: FormEvent) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const unreadable = unreadableInputs(e.currentTarget);
+    if (unreadable) return setErrors(unreadable);
     const minor = toMinor(amount, currency);
-    if (!minor.ok) return setErrors({ amount: t("errors.invalid") });
+    if (!minor.ok) return setErrors({ amount: amountError(amount) });
     const next = { name, amount: minor.amount, currency, expectedCloseDate: close, companyId: company?.value ?? null, personId: person?.value ?? null };
     const f = diffDeal(base, next);
     start(async () => {
@@ -152,7 +155,7 @@ export function DealDetails(props: {
           <FormField label={t("crm.deal.field.amount")} error={errors.amount}>
             {(p) => <Input {...p} inputMode="decimal" className="tabular-nums" value={amount} onChange={(e) => setAmount(e.target.value)} />}
           </FormField>
-          {props.currencies.length > 1 && (
+          {(props.currencies.length > 1 || errors.currency) && (
             <FormField label={t("crm.deal.field.currency")} error={errors.currency}>
               {(p) => (
                 <Select value={currency} onValueChange={setCurrency}>
@@ -167,7 +170,7 @@ export function DealDetails(props: {
             </FormField>
           )}
           <FormField label={t("crm.deal.field.expectedCloseDate")} error={errors.expectedCloseDate}>
-            {(p) => <Input {...p} type="date" className="tabular-nums" value={close} onChange={(e) => setClose(e.target.value)} />}
+            {(p) => <Input {...p} name="expectedCloseDate" type="date" className="tabular-nums" value={close} onChange={(e) => setClose(e.target.value)} />}
           </FormField>
           <FormField label={t("crm.deal.field.company")} error={errors.companyId}>
             {(p) => <Combobox {...p} aria-label={t("crm.deal.field.company")} options={company ? [company] : []} value={company?.value ?? null} onValueChange={(_, o) => setCompany(o)} onSearch={searchCompaniesAction} loadingText={t("common.loading")} errorText={t("auth.genericError")} />}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildCustomFieldsSchema, toFieldKey, type FieldDefinitionLike } from "../src/custom-fields";
+import { sameLabel } from "../src/custom-fields/definitions";
 
 describe("toFieldKey", () => {
   it("slugs a label to lower snake case", () => {
@@ -74,6 +75,17 @@ const errPaths = (input: unknown, mode: "create" | "update" = "create", extra = 
   const r = parse(input, mode, extra);
   return r.success ? [] : r.error.issues.map((i) => i.path.join("."));
 };
+
+describe("sameLabel", () => {
+  it("treats composed and decomposed letters as one", () => {
+    expect(sameLabel("R\u00e9gion", "Re\u0301gion")).toBe(true);
+    expect(sameLabel("R\u00e9gion", "Region")).toBe(false);
+  });
+  it("treats repeated inner spaces as one", () => {
+    expect(sameLabel("Account tier", " account   TIER ")).toBe(true);
+    expect(sameLabel("Account tier", "Accounttier")).toBe(false);
+  });
+});
 
 describe("buildCustomFieldsSchema", () => {
   it("accepts a valid value for every type and normalizes", () => {
@@ -188,6 +200,14 @@ describe("buildCustomFieldsSchema", () => {
     expect(errPaths({ constructor: null }, "update", { defs })).toEqual(["constructor"]);
     const r = parse({ constructor: "ok" }, "create", { defs });
     expect(r.success && Object.hasOwn(r.data, "constructor") && r.data.constructor).toBe("ok");
+  });
+
+  it("multi_select: a stored archived option may stay while others change, but not come back", () => {
+    const current = { ms: ["gold", "bronze"] };
+    const r = parse({ ms: ["silver", "bronze"] }, "update", { current });
+    expect(r.success && r.data).toEqual({ ms: ["silver", "bronze"] });
+    expect(errPaths({ ms: ["gold", "bronze"] }, "update", { current: { ms: ["gold"] } })).toEqual(["ms.1"]);
+    expect(errPaths({ ms: ["bronze"] })).toEqual(["ms.0"]);
   });
 
   it("archived fields: a new value is rejected, resending the stored value keeps it", () => {

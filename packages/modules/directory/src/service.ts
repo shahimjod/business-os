@@ -51,6 +51,7 @@ import {
   importCompaniesInput,
   importPeopleInput,
   IMPORT_LIMITS,
+  type ImportChunkPreview,
   type ImportChunkResult,
   type ImportCompanyRow,
   type ImportPersonRow,
@@ -549,6 +550,128 @@ function dropInFileDuplicates<T extends { row: number }>(
   return { unique, duplicateRows };
 }
 
+/** A company name as the import compares it: runs of any white space as one space. Lower-casing is left to Postgres on both sides. */
+const matchForm = (lowered: SQL | AnyPgColumn) => sql<string>`btrim(regexp_replace(${lowered}, '[\\s\\u00a0\\u2007\\u202f\\ufeff]+', ' ', 'g'))`;
+const matchNameColumn = matchForm(companies.nameKey);
+
+/** The comparison form of each sent name. JavaScript lower-cases some letters differently (dotted I, final sigma). */
+async function matchNames(tx: AppTx, names: string[]): Promise<Map<string, string>> {
+  if (!names.length) return new Map();
+  const { rows } = await tx.execute<{ name: string; key: string }>(
+    sql`select name, ${matchForm(sql`lower(name)`)} as key from unnest(${sql.param(names)}::text[]) as name`,
+  );
+  return new Map(rows.map((r) => [r.name, r.key]));
+}
+
+/**
+ * The company each row links to, among the active companies the caller may read, else null.
+ * A domain decides when the row has one (oldest company with it); otherwise the name, only when exactly one company has it.
+ */
+async function matchCompanies(tx: AppTx, ctx: RequestContext, rows: ImportPersonRow[]): Promise<(string | null)[]> {
+  const scope = can(ctx.grants, "directory.company.read");
+  const domains = [...new Set(rows.flatMap((r) => (r.companyDomain ? [r.companyDomain] : [])))];
+  const keys = await matchNames(tx, [...new Set(rows.flatMap((r) => (!r.companyDomain && r.companyName ? [r.companyName] : [])))]);
+  const names = [...keys.values()];
+  const byDomain = new Map<string, string>();
+  const byName = new Map<string, string | null>();
+  if (scope && (domains.length || names.length)) {
+    const found = await tx
+      .select({ id: companies.id, domain: companies.domain, name: matchNameColumn })
+      .from(companies)
+      .where(
+        and(
+          or(inArray(companies.domain, domains), inArray(matchNameColumn, names)),
+          isNull(companies.archivedAt),
+          visible(ctx, scope, companies.ownerId),
+        ),
+      )
+      .orderBy(asc(companies.createdAt), asc(companies.id));
+    for (const c of found) {
+      if (c.domain && !byDomain.has(c.domain)) byDomain.set(c.domain, c.id);
+      byName.set(c.name, byName.has(c.name) ? null : c.id);
+    }
+  }
+  return rows.map((r) => {
+    if (r.companyDomain) return byDomain.get(r.companyDomain) ?? null;
+    return r.companyName ? (byName.get(keys.get(r.companyName) ?? "") ?? null) : null;
+  });
+}
+
+/** Domains among the rows that a company the caller may read already has: the import skips those rows. */
+async function existingDomains(tx: AppTx, ctx: RequestContext, rows: ImportCompanyRow[]): Promise<Set<string>> {
+  const keys = [...new Set(rows.flatMap((r) => (r.domain ? [r.domain] : [])))];
+  const scope = can(ctx.grants, "directory.company.read");
+  if (!scope || !keys.length) return new Set();
+  const found = await tx
+    .select({ domain: companies.domain })
+    .from(companies)
+    .where(and(inArray(companies.domain, keys), visible(ctx, scope, companies.ownerId)));
+  return new Set(found.flatMap((r) => (r.domain ? [r.domain] : [])));
+}
+
+/** The same for people and their email. */
+async function existingEmails(tx: AppTx, ctx: RequestContext, rows: ImportPersonRow[]): Promise<Set<string>> {
+  const keys = [...new Set(rows.flatMap((r) => (r.email ? [r.email] : [])))];
+  const scope = can(ctx.grants, "directory.person.read");
+  if (!scope || !keys.length) return new Set();
+  const found = await tx
+    .select({ email: sql<string>`lower(${people.email})` })
+    .from(people)
+    .where(and(inArray(sql<string>`lower(${people.email})`, keys), visible(ctx, scope, people.ownerId)));
+  return new Set(found.map((r) => r.email));
+}
+
+/** Among rows without a domain, those whose name a company the caller may read (archived too) already has. */
+async function nameExistsRows(tx: AppTx, ctx: RequestContext, rows: ImportCompanyRow[]): Promise<number[]> {
+  const named = rows.filter((r) => !r.domain);
+  const scope = can(ctx.grants, "directory.company.read");
+  if (!scope || !named.length) return [];
+  const keys = await matchNames(tx, [...new Set(named.map((r) => r.name))]);
+  const found = await tx
+    .select({ name: matchNameColumn })
+    .from(companies)
+    .where(and(inArray(matchNameColumn, [...keys.values()]), visible(ctx, scope, companies.ownerId)));
+  const names = new Set(found.map((r) => r.name));
+  return named.filter((r) => names.has(keys.get(r.name) ?? "")).map((r) => r.row);
+}
+
+const previewCompanies = defineQuery({
+  name: "directory.previewImportCompanies",
+  permission: "directory.company.create",
+  input: importCompaniesInput,
+  run: async ({ tx, ctx, input }): Promise<ImportChunkPreview> => {
+    await resolveCustomFields(tx, "company", {});
+    const existing = await existingDomains(tx, ctx, input.rows);
+    return {
+      existingRows: input.rows.filter((r) => r.domain && existing.has(r.domain)).map((r) => r.row),
+      nameExistsRows: await nameExistsRows(tx, ctx, input.rows),
+      unlinkedRows: [],
+    };
+  },
+});
+
+const previewPeople = defineQuery({
+  name: "directory.previewImportPeople",
+  permission: "directory.person.create",
+  input: importPeopleInput,
+  run: async ({ tx, ctx, input }): Promise<ImportChunkPreview> => {
+    await resolveCustomFields(tx, "person", {});
+    const existing = await existingEmails(tx, ctx, input.rows);
+    const skipped = input.rows.filter((r) => r.email && existing.has(r.email));
+    const candidates = input.rows.filter((r) => !skipped.includes(r));
+    const companyIds = await matchCompanies(tx, ctx, candidates);
+    return {
+      existingRows: skipped.map((r) => r.row),
+      nameExistsRows: [],
+      unlinkedRows: candidates.filter((r, i) => (r.companyDomain || r.companyName) && !companyIds[i]).map((r) => r.row),
+    };
+  },
+});
+
+/** The check step of the import for one chunk: the same matching as the import itself, no writes. */
+export const previewImport = (ctx: RequestContext, kind: "companies" | "people", rows: unknown): Promise<ImportChunkPreview> =>
+  (kind === "companies" ? previewCompanies : previewPeople)(ctx, { rows });
+
 /** One chunk of companies: validation, required custom fields, scoped dedupe, one insert, one audit/event per row. */
 export const importCompanies: (ctx: RequestContext, input: z.input<typeof importCompaniesInput>) => Promise<ImportChunkResult> =
   defineMutation({
@@ -558,19 +681,10 @@ export const importCompanies: (ctx: RequestContext, input: z.input<typeof import
     run: async ({ tx, ctx, input, auditMany, emit }): Promise<ImportChunkResult> => {
       const customFields = (await resolveCustomFields(tx, "company", {})) ?? {};
       const { unique, duplicateRows } = dropInFileDuplicates(input.rows, (r) => r.domain ?? null);
-      const keys = [...new Set(unique.flatMap((r) => (r.domain ? [r.domain] : [])))];
-      const readScope = can(ctx.grants, "directory.company.read");
-      const existing =
-        readScope && keys.length
-          ? await tx
-              .select({ domain: companies.domain })
-              .from(companies)
-              .where(and(inArray(companies.domain, keys), visible(ctx, readScope, companies.ownerId)))
-          : [];
-      const existingDomains = new Set(existing.flatMap((r) => (r.domain ? [r.domain] : [])));
+      const existing = await existingDomains(tx, ctx, unique);
       const toCreate: ImportCompanyRow[] = [];
       for (const row of unique) {
-        if (row.domain && existingDomains.has(row.domain)) duplicateRows.push(row.row);
+        if (row.domain && existing.has(row.domain)) duplicateRows.push(row.row);
         else toCreate.push(row);
       }
       const ownerId = actor(ctx);
@@ -599,7 +713,7 @@ export const importCompanies: (ctx: RequestContext, input: z.input<typeof import
     },
   });
 
-/** One chunk of people: validation, required custom fields, scoped dedupe, domain links, one insert, one audit/event per row. */
+/** One chunk of people: validation, required custom fields, scoped dedupe, company links, one insert, one audit/event per row. */
 export const importPeople: (ctx: RequestContext, input: z.input<typeof importPeopleInput>) => Promise<ImportChunkResult> =
   defineMutation({
     name: "directory.importPeople",
@@ -608,46 +722,18 @@ export const importPeople: (ctx: RequestContext, input: z.input<typeof importPeo
     run: async ({ tx, ctx, input, auditMany, emit }): Promise<ImportChunkResult> => {
       const customFields = (await resolveCustomFields(tx, "person", {})) ?? {};
       const { unique, duplicateRows } = dropInFileDuplicates(input.rows, (r) => r.email ?? null);
-      const emailKeys = [...new Set(unique.flatMap((r) => (r.email ? [r.email] : [])))];
-      const readScope = can(ctx.grants, "directory.person.read");
-      const existing =
-        readScope && emailKeys.length
-          ? await tx
-              .select({ email: sql<string>`lower(${people.email})` })
-              .from(people)
-              .where(and(inArray(sql<string>`lower(${people.email})`, emailKeys), visible(ctx, readScope, people.ownerId)))
-          : [];
-      const existingEmails = new Set(existing.map((r) => r.email));
+      const existing = await existingEmails(tx, ctx, unique);
       const candidates: ImportPersonRow[] = [];
       for (const row of unique) {
-        if (row.email && existingEmails.has(row.email)) duplicateRows.push(row.row);
+        if (row.email && existing.has(row.email)) duplicateRows.push(row.row);
         else candidates.push(row);
       }
-      const domains = [...new Set(candidates.flatMap((r) => (r.companyDomain ? [r.companyDomain] : [])))];
-      const companyReadScope = can(ctx.grants, "directory.company.read");
-      const domainRows =
-        companyReadScope && domains.length
-          ? await tx
-              .select({ id: companies.id, domain: companies.domain })
-              .from(companies)
-              .where(
-                and(
-                  inArray(companies.domain, domains),
-                  isNull(companies.archivedAt),
-                  visible(ctx, companyReadScope, companies.ownerId),
-                ),
-              )
-              .orderBy(asc(companies.createdAt), asc(companies.id))
-          : [];
-      const companyIdByDomain = new Map<string, string>();
-      for (const c of domainRows) {
-        if (c.domain && !companyIdByDomain.has(c.domain)) companyIdByDomain.set(c.domain, c.id);
-      }
+      const companyIds = await matchCompanies(tx, ctx, candidates);
       const unlinkedRows: number[] = [];
       const ownerId = actor(ctx);
-      const values = candidates.map((r) => {
-        const companyId = r.companyDomain ? (companyIdByDomain.get(r.companyDomain) ?? null) : null;
-        if (r.companyDomain && !companyId) unlinkedRows.push(r.row);
+      const values = candidates.map((r, i) => {
+        const companyId = companyIds[i] ?? null;
+        if ((r.companyDomain || r.companyName) && !companyId) unlinkedRows.push(r.row);
         return {
           firstName: r.firstName,
           lastName: r.lastName,

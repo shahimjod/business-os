@@ -195,11 +195,11 @@ function validateOne(
       REQUIRED_FIELDS[kind] as readonly ImportField[]
     ).includes(field);
 
-    issues.push({
-      row: rawRow.row,
-      field,
-      code: isRequired && isMissing ? "required" : "invalid",
-    });
+    issues.push(
+      issue.code === "too_big" && issue.origin === "string"
+        ? { row: rawRow.row, field, code: "tooLong", max: Number(issue.maximum) }
+        : { row: rawRow.row, field, code: isRequired && isMissing ? "required" : "invalid" },
+    );
   }
 
   return {

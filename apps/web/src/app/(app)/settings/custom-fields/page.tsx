@@ -19,6 +19,7 @@ export default async function CustomFieldsPage() {
         required: d.required,
         options: d.options,
         archived: d.archivedAt !== null,
+        updatedAt: d.updatedAt.toISOString(),
       })),
     ),
   );

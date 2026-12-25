@@ -30,10 +30,21 @@ const preview = renderToStaticMarkup(
     onStart={noop}
   />,
 );
+const checked = renderToStaticMarkup(
+  <PreviewStep
+    mapping={["firstName", "companyName"]}
+    valid={[{ row: 2, firstName: "A" }, { row: 3, firstName: "B" }, { row: 4, firstName: "C" }]}
+    issues={[]}
+    inFileDuplicateRows={[]}
+    check={{ existing: 1, nameExists: 2, linked: 1, unlinked: 1 }}
+    onBack={noop}
+    onStart={noop}
+  />,
+);
 const progress = renderToStaticMarkup(<ImportProgress done={1000} total={2500} />);
 const failed = renderToStaticMarkup(<ResultStep totals={totals} failure="No permission" backHref="/directory/people" />);
 const wizard = renderToStaticMarkup(
-  <ImportWizard kind="companies" backHref="/directory/companies" importChunk={() => Promise.reject(new Error("unused"))} />,
+  <ImportWizard kind="companies" backHref="/directory/companies" importChunk={() => Promise.reject(new Error("unused"))} checkChunk={() => Promise.reject(new Error("unused"))} />,
 );
 
 describe("import steps", () => {
@@ -51,6 +62,16 @@ describe("import steps", () => {
     expect(preview).toContain("Import 1 row");
     // A table that scrolls sideways must be reachable by keyboard.
     expect(preview).toMatch(/role="region" aria-label="First rows" tabindex="0"/);
+  });
+
+  it("preview says what exists and who will not be linked", () => {
+    expect(checked).toContain("Already in Orbit (skipped)");
+    expect(checked).toContain("Will be linked to a company");
+    expect(checked).toContain("Not linked to a company");
+    expect(checked).toContain("2 rows have the name of a company that already exists");
+    expect(checked).toContain("Import 2 rows");
+    // Until the check is back, the import does not start.
+    expect(preview).toMatch(/<button[^>]*disabled=""[^>]*>Import 1 row/);
   });
 
   it("upload labels the file input and fills the error row", () => {
@@ -100,5 +121,51 @@ describe("import steps", () => {
 
   it("no step renders undefined", () => {
     for (const html of [upload, map, preview, progress, failed, wizard]) expect(html).not.toContain("undefined");
+  });
+});
+
+describe("required custom fields", () => {
+  it("are named before a file is chosen, and the file input stays disabled", () => {
+    const html = renderToStaticMarkup(<UploadStep backHref="/x" onParsed={noop} requiredFields={["Account code", "Region"]} />);
+    expect(html).toContain("Account code, Region");
+    expect(html).toMatch(/<input[^>]*type="file"[^>]*disabled=""/);
+  });
+});
+
+describe("a file read as Windows-1252", () => {
+  const render = (names: string[]) =>
+    renderToStaticMarkup(
+      <PreviewStep
+        mapping={["name"]}
+        valid={names.map((name, i) => ({ row: i + 2, name }))}
+        issues={[]}
+        inFileDuplicateRows={[]}
+        windows1252
+        onBack={noop}
+        onStart={noop}
+      />,
+    );
+  const plain = Array.from({ length: 12 }, (_, i) => `Plain ${i}`);
+
+  it("lists the rows with special characters first and says so", () => {
+    const html = render([...plain, "Cr\u00e8me"]);
+    expect(html).toContain("are listed first");
+    expect(html.indexOf("Cr\u00e8me")).toBeGreaterThan(-1);
+    expect(html.indexOf("Cr\u00e8me")).toBeLessThan(html.indexOf("Plain 0"));
+  });
+
+  it("has no note when no row has such characters", () => {
+    expect(render(plain)).not.toContain("Windows-1252");
+  });
+});
+
+describe("a blocked check", () => {
+  it("does not say ready and does not start", () => {
+    const html = renderToStaticMarkup(
+      <PreviewStep mapping={["name"]} valid={[{ row: 2, name: "A" }]} issues={[]} inFileDuplicateRows={[]} check={{ failure: "Fields", blocked: true }} onBack={noop} onStart={noop} />,
+    );
+    expect(html).toContain("Fields");
+    expect(html).not.toContain("Could not compare");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Import 0 rows/);
   });
 });

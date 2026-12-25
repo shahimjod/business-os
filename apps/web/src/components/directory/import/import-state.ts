@@ -7,6 +7,7 @@ import {
   toRawRows,
   validateRows,
   type ColumnMapping,
+  type ImportChunkPreview,
   type ImportChunkResult,
   type ImportField,
   type ImportKind,
@@ -20,6 +21,9 @@ import type { ActionResult } from "@/lib/action-result";
 
 export type Totals = { created: number; duplicates: number; inFileDuplicates: number; invalid: number; unlinked: number };
 
+/** What the server said the import would do; `failure` when it could not be asked. */
+export type ImportCheck = { existing: number; nameExists: number; linked: number; unlinked: number } | { failure: string; blocked?: true };
+
 export type ImportState =
   | { step: "upload"; kind: ImportKind; error?: { code: ParseErrorCode; row?: number } }
   | { step: "map"; kind: ImportKind; csv: ParsedCsv; mapping: ColumnMapping }
@@ -31,6 +35,8 @@ export type ImportState =
       valid: ImportRow[];
       issues: RowIssue[];
       inFileDuplicateRows: number[];
+      /** Absent until the server has compared the rows with the existing records. */
+      check?: ImportCheck;
     }
   /** `done` counts finished chunks. */
   | { step: "importing"; kind: ImportKind; chunks: ImportRow[][]; done: number; totals: Totals }
@@ -41,6 +47,7 @@ export type ImportAction =
   | { type: "setColumn"; index: number; field: ImportField | null }
   | { type: "toPreview" }
   | { type: "back" }
+  | { type: "checked"; valid: ImportRow[]; check: ImportCheck }
   | { type: "start" }
   | { type: "chunkDone"; result: ImportChunkResult }
   | { type: "chunkFailed"; message: string }
@@ -74,6 +81,10 @@ export function importReducer(state: ImportState, action: ImportAction): ImportS
     case "back":
       if (state.step === "preview") return { step: "map", kind, csv: state.csv, mapping: state.mapping };
       return state.step === "map" ? initialImportState(kind) : state;
+    case "checked":
+      // An answer for rows the user has since left must not label the new ones.
+      if (state.step !== "preview" || state.valid !== action.valid) return state;
+      return { ...state, check: action.check };
     case "start": {
       if (state.step !== "preview" || state.valid.length === 0) return state;
       const totals: Totals = {
@@ -103,6 +114,38 @@ export function importReducer(state: ImportState, action: ImportAction): ImportS
     case "reset":
       return initialImportState(kind);
   }
+}
+
+/** Asks chunk by chunk what the import would do; any failed call fails the whole check. */
+export async function checkChunks(
+  chunks: ImportRow[][],
+  checkChunk: (rows: ImportRow[]) => Promise<ActionResult<ImportChunkPreview>>,
+  abandoned: () => boolean = () => false,
+): Promise<ImportCheck> {
+  const total = { existing: 0, nameExists: 0, linked: 0, unlinked: 0 };
+  for (const rows of chunks) {
+    // Server actions of one page run one after another: a left check would delay the next. Its result is dropped anyway.
+    if (abandoned()) break;
+    let response: ActionResult<ImportChunkPreview>;
+    try {
+      response = await checkChunk(rows);
+    } catch {
+      response = { ok: false };
+    }
+    if (!response.ok) {
+      const failure = response.toast ?? t("errors.page.title");
+      // A required custom field: the import would be refused too.
+      return response.fieldErrors?.customFields ? { failure, blocked: true } : { failure };
+    }
+    const { existingRows, nameExistsRows, unlinkedRows } = response.data;
+    const skipped = new Set(existingRows);
+    const named = rows.filter((r) => ("companyName" in r && r.companyName) || ("companyDomain" in r && r.companyDomain));
+    total.existing += existingRows.length;
+    total.nameExists += nameExistsRows.length;
+    total.unlinked += unlinkedRows.length;
+    total.linked += named.filter((r) => !skipped.has(r.row)).length - unlinkedRows.length;
+  }
+  return total;
 }
 
 /** Sends the chunks one at a time and stops at the first failure, whether returned or thrown (network loss). */

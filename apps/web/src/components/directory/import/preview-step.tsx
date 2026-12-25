@@ -3,6 +3,7 @@
 import { t } from "@orbit/core/i18n";
 import type { ColumnMapping, ImportField, ImportRow, RowIssue } from "@orbit/module-directory/csv";
 import { Button, focusRing } from "@orbit/ui";
+import type { ImportCheck } from "./import-state";
 import { fieldLabel } from "./map-step";
 
 /** The validated value of one mapped field; company address fields are nested on the row. */
@@ -17,6 +18,8 @@ export function PreviewStep({
   valid,
   issues,
   inFileDuplicateRows,
+  check,
+  windows1252,
   onBack,
   onStart,
 }: {
@@ -24,18 +27,33 @@ export function PreviewStep({
   valid: ImportRow[];
   issues: RowIssue[];
   inFileDuplicateRows: number[];
+  check?: ImportCheck;
+  windows1252?: boolean | undefined;
   onBack: () => void;
   onStart: () => void;
 }) {
   const fields = mapping.filter((f): f is ImportField => f !== null);
+  // A wrong decoding only shows in letters outside ASCII, so those rows lead the sample.
+  const special = windows1252 ? valid.filter((row) => fields.some((f) => /[^\x00-\x7f]/.test(cell(row, f)))) : [];
+  const sample = [...special, ...valid.filter((row) => !special.includes(row))].slice(0, 10);
+  const found = check && "existing" in check ? check : undefined;
+  const blocked = check && "failure" in check && check.blocked;
+  const ready = blocked ? 0 : valid.length - (found?.existing ?? 0);
   const figures = [
-    ["directory.import.ready", valid.length],
+    ["directory.import.ready", ready],
     ["directory.import.withErrors", new Set(issues.map((i) => i.row)).size],
     ["directory.import.inFileDuplicates", inFileDuplicateRows.length],
+    ...(found ? ([["directory.import.existing", found.existing]] as const) : []),
+    ...(found && found.linked + found.unlinked > 0
+      ? ([["directory.import.willLink", found.linked], ["directory.import.willNotLink", found.unlinked]] as const)
+      : []),
   ] as const;
+
+  const sampleTitle = special.length > 0 ? "directory.import.sampleSpecial" : "directory.import.sample";
 
   return (
     <div className="flex flex-col gap-4">
+      {special.length > 0 && <p className="text-sm">{t("directory.import.windows1252")}</p>}
       <dl className="flex flex-wrap gap-6">
         {figures.map(([label, count]) => (
           <div key={label} className="flex flex-col">
@@ -44,6 +62,12 @@ export function PreviewStep({
           </div>
         ))}
       </dl>
+      <div role="status" className="text-sm">
+        {!check && valid.length > 0 && <p className="text-text-muted">{t("directory.import.checking")}</p>}
+        {check && "failure" in check && <p className="text-danger">{!check.blocked && `${t("directory.import.checkFailed")} `}{check.failure}</p>}
+        {found && found.nameExists > 0 && <p>{t("directory.import.nameExists", { count: found.nameExists })}</p>}
+        {found && found.unlinked > 0 && <p>{t("directory.import.unlinkedHint")}</p>}
+      </div>
       {issues.length > 0 && (
         <table className="w-full text-left text-sm">
           <caption className="text-left text-sm font-medium">{t("directory.import.issues")}</caption>
@@ -59,16 +83,16 @@ export function PreviewStep({
               <tr key={`${issue.row}-${issue.field}`} className="border-t border-border">
                 <td className="py-1.5 pr-4 tabular-nums">{issue.row}</td>
                 <td className="py-1.5 pr-4">{fieldLabel(issue.field)}</td>
-                <td className="py-1.5">{t(`directory.import.issue.${issue.code}`)}</td>
+                <td className="py-1.5">{t(`directory.import.issue.${issue.code}`, { max: issue.max ?? 0 })}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
       {valid.length > 0 && (
-        <div role="region" aria-label={t("directory.import.sample")} tabIndex={0} className={`overflow-x-auto ${focusRing}`}>
+        <div role="region" aria-label={t(sampleTitle)} tabIndex={0} className={`overflow-x-auto ${focusRing}`}>
           <table className="w-full text-left text-sm">
-            <caption className="text-left text-sm font-medium">{t("directory.import.sample")}</caption>
+            <caption className="text-left text-sm font-medium">{t(sampleTitle)}</caption>
             <thead className="text-xs text-text-muted">
               <tr>
                 {fields.map((f) => (
@@ -77,7 +101,7 @@ export function PreviewStep({
               </tr>
             </thead>
             <tbody>
-              {valid.slice(0, 10).map((row) => (
+              {sample.map((row) => (
                 <tr key={row.row} className="border-t border-border">
                   {fields.map((f) => (
                     <td key={f} className="max-w-[40ch] truncate py-1.5 pr-4">{cell(row, f)}</td>
@@ -90,8 +114,8 @@ export function PreviewStep({
       )}
       <div className="flex gap-2">
         <Button type="button" variant="secondary" onClick={onBack}>{t("directory.import.back")}</Button>
-        <Button type="button" disabled={valid.length === 0} onClick={onStart}>
-          {t("directory.import.start", { count: valid.length })}
+        <Button type="button" disabled={ready === 0 || !check} onClick={onStart}>
+          {t("directory.import.start", { count: ready })}
         </Button>
       </div>
     </div>

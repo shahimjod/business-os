@@ -15,7 +15,7 @@ export const IMPORT_LIMITS = {
 
 export const COMPANY_FIELDS = ["name", "domain", "website", "phone", "industry",
   "addressLine1", "addressLine2", "city", "region", "postalCode", "country"] as const;
-export const PERSON_FIELDS = ["firstName", "lastName", "email", "phone", "jobTitle", "companyDomain"] as const;
+export const PERSON_FIELDS = ["firstName", "lastName", "email", "phone", "jobTitle", "companyName", "companyDomain"] as const;
 export type CompanyField = (typeof COMPANY_FIELDS)[number];
 export type PersonField = (typeof PERSON_FIELDS)[number];
 export type ImportField = CompanyField | PersonField;
@@ -30,6 +30,8 @@ export type ParsedCsv = {
   rows: string[][];
   /** The spreadsheet row of each entry in `rows`; absent when the file has no blank line before the last one. */
   rowNumbers?: number[];
+  /** The file was not valid UTF-8 and was read as Windows-1252. */
+  windows1252?: boolean;
 };
 export type ParseErrorCode = "empty" | "tooLarge" | "tooManyRows" | "tooManyColumns" | "malformed" | "unreadable";
 export type ParseOutcome = { ok: true; csv: ParsedCsv } | { ok: false; code: ParseErrorCode; row?: number };
@@ -39,15 +41,23 @@ export type RawImportRow = { row: number; values: Partial<Record<ImportField, st
 
 // Blank lines count, so a row number can pass maxRows; no file has more lines than bytes.
 const rowNo = z.number().int().min(2).max(IMPORT_LIMITS.maxFileBytes + 1);
+// Spreadsheet names often carry doubled spaces, which a search for the name then misses.
+const spaced = <O>(schema: z.ZodType<O>) =>
+  z.string().transform((s) => s.replace(/\s+/g, " ")).pipe(schema as z.ZodType<O, string>);
+
 // Strict: untrusted server-action input must reject unknown keys (e.g. ownerId/tenantId/companyId) instead of stripping them.
 export const importCompanyRow = z.strictObject({
   ...createCompanyInput.omit({ customFields: true }).shape,
+  name: spaced(createCompanyInput.shape.name),
   row: rowNo,
 });
 export const importPersonRow = z.strictObject({
   ...createPersonInput.omit({ customFields: true, companyId: true }).shape,
+  firstName: spaced(createPersonInput.shape.firstName),
+  lastName: spaced(createPersonInput.shape.lastName).optional(),
   row: rowNo,
   companyDomain: domainSchema.optional(),
+  companyName: spaced(createCompanyInput.shape.name).optional(),
 });
 export type ImportCompanyRow = z.output<typeof importCompanyRow>;
 export type ImportPersonRow = z.output<typeof importPersonRow>;
@@ -56,10 +66,13 @@ export type ImportRow = ImportCompanyRow | ImportPersonRow;
 export const importCompaniesInput = z.strictObject({ rows: z.array(importCompanyRow).min(1).max(IMPORT_LIMITS.chunkRows) });
 export const importPeopleInput = z.strictObject({ rows: z.array(importPersonRow).min(1).max(IMPORT_LIMITS.chunkRows) });
 
-export type RowIssue = { row: number; field: ImportField; code: "required" | "invalid" };
+export type RowIssue = { row: number; field: ImportField; code: "required" | "invalid" | "tooLong"; max?: number };
 
 /** What the server returns per chunk. Row numbers refer to `row` of the sent rows. */
 export type ImportChunkResult = { created: number; duplicateRows: number[]; unlinkedRows: number[] };
+
+/** What importing a chunk would do, without writing: rows skipped as existing, name matches (companies without a domain), people left unlinked. */
+export type ImportChunkPreview = { existingRows: number[]; nameExistsRows: number[]; unlinkedRows: number[] };
 
 /** Export input shapes (B2 maps service rows to these; B1 formats them). */
 export type ExportCompany = {
