@@ -674,6 +674,23 @@ const previewPeople = defineQuery({
 export const previewImport = (ctx: RequestContext, kind: "companies" | "people", rows: unknown): Promise<ImportChunkPreview> =>
   (kind === "companies" ? previewCompanies : previewPeople)(ctx, { rows });
 
+/** Exports per user and hour, companies and people together. */
+const EXPORTS_PER_HOUR = 20;
+
+const countExport = (permission: string) =>
+  defineMutation({
+    name: "directory.countExport",
+    permission,
+    input: z.strictObject({}),
+    run: ({ tx, ctx }) => consumeUsage(tx, ctx, "directory.export", 1, EXPORTS_PER_HOUR),
+  });
+const countCompanyExport = countExport("directory.company.read");
+const countPersonExport = countExport("directory.person.read");
+
+/** Call before an export reads anything, so that parallel and cancelled exports count. Throws over the limit. */
+export const consumeExport = (ctx: RequestContext, kind: "companies" | "people"): Promise<void> =>
+  (kind === "companies" ? countCompanyExport : countPersonExport)(ctx, {});
+
 /** Imported rows per user and hour, companies and people together: five full files. */
 const IMPORT_ROWS_PER_HOUR = 50_000;
 

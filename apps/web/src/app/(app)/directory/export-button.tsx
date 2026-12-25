@@ -35,6 +35,7 @@ export function ExportButton({ href }: { href: string }) {
     if (out.kind === "signedOut") {
       return window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     }
+    if (out.kind === "limited") return toast({ title: t("directory.export.limitReached", { count: out.minutes }), tone: "danger" });
     if (out.kind === "failed") return toast({ title: t("directory.export.failed"), tone: "danger" });
     save(out.blob, out.filename);
     if (out.truncated) toast({ title: t("directory.export.truncated", { limit: count.format(IMPORT_LIMITS.maxExportRows) }) });

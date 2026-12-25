@@ -374,6 +374,7 @@ export const en = {
   "activity.person.exported": "{actor} exported people",
   "directory.export": "Export",
   "directory.export.truncated": "The file has only the first {limit} rows. Narrow the filters to export the rest.",
+  "directory.export.limitReached": { one: "You can export 20 times per hour. Try again in {count} minute.", other: "You can export 20 times per hour. Try again in {count} minutes." },
   "directory.export.failed": "The export failed. Try again.",
   "module.breadcrumb": "Breadcrumb",
   "module.sections": "Sections",

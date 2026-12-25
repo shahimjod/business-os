@@ -1,11 +1,11 @@
 // Relative imports only: the integration test loads this file and vitest has no "@/" alias.
-import { can, ForbiddenError, NotFoundError, type RequestContext } from "@orbit/core";
+import { can, ForbiddenError, NotFoundError, UsageLimitError, type RequestContext } from "@orbit/core";
 import { t, type MessageKey } from "@orbit/core/i18n";
 import {
   COMPANY_EXPORT_HEADER_KEYS, companyCsvRow, IMPORT_LIMITS, PERSON_EXPORT_HEADER_KEYS, personCsvRow, toCsv,
 } from "@orbit/module-directory/csv";
 import {
-  companyViewQuery, getCompany, listCompanies, listPeople, personViewQuery, recordCompanyExport, recordPersonExport,
+  companyViewQuery, getCompany, listCompanies, listPeople, personViewQuery, recordCompanyExport, recordPersonExport, consumeExport,
 } from "@orbit/module-directory/service";
 import { parseView } from "../components/directory/parse-view";
 import { loadMemberOptions } from "./directory";
@@ -49,7 +49,8 @@ async function allRows<T>(
 const aborted = () => new Response(null, { status: 499 });
 
 /** The caller and query of a request that may export, or the response that ends it. */
-async function admit(request: Request, permission: string) {
+async function admit(request: Request, kind: "companies" | "people") {
+  const permission = kind === "companies" ? "directory.company.read" : "directory.person.read";
   // Another site must not be able to start a download (and its audit entry). Older clients send no header.
   if (request.headers.get("sec-fetch-site") === "cross-site") return new Response(null, { status: 403 });
   // A redirect to the login page would be saved as the .csv file.
@@ -64,7 +65,15 @@ async function admit(request: Request, permission: string) {
   // Next answers HEAD by running GET: no file is delivered, so nothing is exported or audited.
   if (request.method === "HEAD") return new Response(null);
   const params = searchRecord(request);
-  return params ? { ctx, params } : new Response(null, { status: 400 });
+  if (!params) return new Response(null, { status: 400 });
+  // Counted last: a request that ends above delivers nothing and costs nothing.
+  try {
+    await consumeExport(ctx, kind);
+  } catch (e) {
+    if (!(e instanceof UsageLimitError)) throw e;
+    return new Response(null, { status: 429, headers: { "Retry-After": String(e.retryAfterSeconds) } });
+  }
+  return { ctx, params };
 }
 
 function csvResponse(name: string, headerKeys: readonly MessageKey[], rows: (string | null)[][], truncated: boolean) {
@@ -79,7 +88,7 @@ function csvResponse(name: string, headerKeys: readonly MessageKey[], rows: (str
 }
 
 export async function exportCompanies(request: Request): Promise<Response> {
-  const admitted = await admit(request, "directory.company.read");
+  const admitted = await admit(request, "companies");
   if (admitted instanceof Response) return admitted;
   const { ctx, params } = admitted;
   const view = parseView(companyViewQuery, params);
@@ -97,7 +106,7 @@ export async function exportCompanies(request: Request): Promise<Response> {
 }
 
 export async function exportPeople(request: Request): Promise<Response> {
-  const admitted = await admit(request, "directory.person.read");
+  const admitted = await admit(request, "people");
   if (admitted instanceof Response) return admitted;
   const { ctx, params } = admitted;
   const parsed = parseView(personViewQuery, params);
