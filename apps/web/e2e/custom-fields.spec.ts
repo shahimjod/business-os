@@ -48,6 +48,13 @@ test("admin manages custom fields; a viewer is forbidden", async ({ page, browse
   await expect(row(page, "Account tier").getByRole("cell", { name: "Yes", exact: true })).toBeVisible();
   await expect(row(page, "Account tier").getByRole("cell", { name: "Active", exact: true })).toBeVisible();
 
+  // A second field with the same label is refused.
+  dialog = await openForm(page);
+  await dialog.getByLabel("Label").fill(" account TIER ");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Another active field already has this label");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+
   // Select field with two options.
   dialog = await openForm(page);
   await dialog.getByLabel("Label").fill("Region");

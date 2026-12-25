@@ -135,6 +135,8 @@ export const en = {
   "settings.customFields.optionsInvalid": "Give every option a name (at most 100 options).",
   "settings.customFields.activeLimit": "There are already 100 active fields for this record type. Archive one first.",
   "settings.customFields.totalLimit": "This record type has reached 500 fields, archived ones included.",
+  "settings.customFields.labelTaken": "Another active field already has this label. Labels must differ.",
+  "settings.customFields.optionLabelTaken": "Two options have the same name. Option names must differ.",
   "settings.customFields.keyTaken": "A field was added at the same time. Try again.",
   "settings.forbidden.title": "You do not have access to this page",
   "settings.forbidden.body": "Ask an owner or admin of your organization for access.",
