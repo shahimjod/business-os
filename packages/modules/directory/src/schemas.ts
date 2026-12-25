@@ -50,8 +50,11 @@ const withScheme = (v: unknown) => {
   if (typeof v !== "string") return v;
   const s = v.trim();
   if (s.length > WEBSITE_MAX) return s; // .max refuses it; no pattern runs on unbounded input (they must stay linear)
-  const hasScheme = /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(s);
-  return !hasScheme && /^[^\s/?#@.]+\.[^\s/?#@]+([/?#]|$)/.test(s) ? `https://${s}` : s;
+  if (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(s)) return s;
+  // Without a scheme it must look like a host, so that "N.A.", "1.5" or "a.com,b.com" stay refused.
+  const labels = s.split(/[/?#]/, 1)[0]!.split(":", 1)[0]!.replace(/\.$/, "").split(".");
+  const isHost = labels.length > 1 && labels.every((l) => /^[^\s@,]+$/.test(l)) && /^(\p{L}{2,}|xn--[a-z0-9-]+)$/iu.test(labels.at(-1)!);
+  return isHost ? `https://${s}` : s;
 };
 
 const companyFields = {

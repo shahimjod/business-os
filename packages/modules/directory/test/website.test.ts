@@ -9,13 +9,18 @@ describe("company website", () => {
     ["example.com", "https://example.com"],
     ["  www.example.com/path?q=1 ", "https://www.example.com/path?q=1"],
     ["example.com:8080", "https://example.com:8080"],
+    ["münchen.de", "https://münchen.de"],
+    ["xn--mnchen-3ya.de", "https://xn--mnchen-3ya.de"],
+    ["example.xn--p1ai/x", "https://example.xn--p1ai/x"],
+    ["пример.рф", "https://пример.рф"],
+    ["example.com.", "https://example.com."],
     ["http://example.com", "http://example.com"],
     ["https://example.com", "https://example.com"],
   ])("stores %s as %s", (given, stored) => {
     expect(website(given).data?.website).toBe(stored);
   });
 
-  it.each(["javascript:alert(1)", "data:text/html,x", "mailto:a@example.com", "file:///etc/passwd", "nope", "a@example.com", "//example.com", "my site.com"])(
+  it.each(["javascript:alert(1)", "data:text/html,x", "mailto:a@example.com", "file:///etc/passwd", "nope", "a@example.com", "//example.com", "my site.com", "N.A.", "n.a", "1.5", "a.com,b.com", "a,b.com", "...", ".example.com"])(
     "refuses %s as a bad url",
     (given) => {
       const r = website(given);
