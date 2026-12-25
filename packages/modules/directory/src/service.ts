@@ -5,6 +5,7 @@ import {
   actorFor,
   can,
   ConflictError,
+  consumeUsage,
   decodeListCursor,
   defined,
   defineMutation,
@@ -13,6 +14,7 @@ import {
   ForbiddenError,
   invalid,
   likePattern,
+  lockUsage,
   NotFoundError,
   scopeFilter,
   ValidationError,
@@ -672,6 +674,15 @@ const previewPeople = defineQuery({
 export const previewImport = (ctx: RequestContext, kind: "companies" | "people", rows: unknown): Promise<ImportChunkPreview> =>
   (kind === "companies" ? previewCompanies : previewPeople)(ctx, { rows });
 
+/** Imported rows per user and hour, companies and people together: five full files. */
+const IMPORT_ROWS_PER_HOUR = 50_000;
+
+/** Before any work: one running chunk per user, and its rows counted. A chunk that fails later uses nothing. */
+async function countImport(tx: AppTx, ctx: RequestContext, rows: number): Promise<void> {
+  await lockUsage(tx, ctx, "directory.import");
+  await consumeUsage(tx, ctx, "directory.import", rows, IMPORT_ROWS_PER_HOUR);
+}
+
 /** One chunk of companies: validation, required custom fields, scoped dedupe, one insert, one audit/event per row. */
 export const importCompanies: (ctx: RequestContext, input: z.input<typeof importCompaniesInput>) => Promise<ImportChunkResult> =
   defineMutation({
@@ -679,6 +690,7 @@ export const importCompanies: (ctx: RequestContext, input: z.input<typeof import
     permission: "directory.company.create",
     input: importCompaniesInput,
     run: async ({ tx, ctx, input, auditMany, emit }): Promise<ImportChunkResult> => {
+      await countImport(tx, ctx, input.rows.length);
       const customFields = (await resolveCustomFields(tx, "company", {})) ?? {};
       const { unique, duplicateRows } = dropInFileDuplicates(input.rows, (r) => r.domain ?? null);
       const existing = await existingDomains(tx, ctx, unique);
@@ -720,6 +732,7 @@ export const importPeople: (ctx: RequestContext, input: z.input<typeof importPeo
     permission: "directory.person.create",
     input: importPeopleInput,
     run: async ({ tx, ctx, input, auditMany, emit }): Promise<ImportChunkResult> => {
+      await countImport(tx, ctx, input.rows.length);
       const customFields = (await resolveCustomFields(tx, "person", {})) ?? {};
       const { unique, duplicateRows } = dropInFileDuplicates(input.rows, (r) => r.email ?? null);
       const existing = await existingEmails(tx, ctx, unique);
