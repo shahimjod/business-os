@@ -45,8 +45,11 @@ export function CompanyDetails({ id, initial, custom, ownerId, ownerName, ownerO
   const [base, setBase] = useState(initial);
   const [form, setForm] = useState(initial);
   // Custom fields follow the same rule, per field.
-  const [customBase, setCustomBase] = useState(custom.form);
-  const [customForm, setCustomForm] = useState(custom.form);
+  const [openedBase, setCustomBase] = useState(custom.form);
+  const [typed, setCustomForm] = useState(custom.form);
+  // A field restored while the form is open is missing from both: it starts from the stored value, not blank.
+  const customBase = { ...custom.form, ...openedBase };
+  const customForm = { ...custom.form, ...typed };
   // null = untouched: follows the server value, so a teammate's owner change is not reverted on Save.
   const [ownerChoice, setOwnerChoice] = useState<string | null>(null);
   const owner = ownerChoice ?? ownerId;

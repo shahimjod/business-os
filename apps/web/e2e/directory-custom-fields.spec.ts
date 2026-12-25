@@ -242,6 +242,36 @@ test("a field archived while a form is open does not block saving", async ({ pag
   await expect(page.locator("dl").getByText("Retail")).toBeVisible();
 });
 
+test("a field restored while a form is open shows its stored value", async ({ page }) => {
+  const u = await signUpAndLogIn(page, "FieldsBack");
+  await define(u.email, "company", [{ key: "seats", label: "Seats", type: "number" }]);
+  const archive = (archived: boolean) =>
+    inTenant(u.email, (tx) => tx.execute(sql`update field_definitions set archived_at = ${archived ? sql`now()` : sql`null`}`));
+  const name = `Back Co ${Date.now()}`;
+
+  await page.goto("/directory/companies");
+  await page.getByRole("button", { name: "New company" }).click();
+  const dialog = page.getByRole("dialog", { name: "New company" });
+  await dialog.getByLabel("Name").fill(name);
+  await dialog.getByLabel("Seats").fill("10");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  await archive(true);
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const nameInput = page.locator("form").getByLabel("Name");
+  await expect(page.getByLabel("Seats")).toHaveCount(0);
+  await archive(false);
+  await nameInput.fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByLabel("Seats")).toHaveValue("10");
+  await nameInput.fill(name);
+  await page.locator("form").getByLabel("Industry").fill("Retail"); // something to save
+  await saveDetails(page, "Company saved");
+  expect(await storedCompany(u.email)).toEqual({ seats: 10 });
+});
+
 test("person custom fields: both dialogs, the record page, and a viewer who only reads", async ({ page }) => {
   const u = await signUpAndLogIn(page, "FieldsPe");
   await define(u.email, "person", [

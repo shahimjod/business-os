@@ -115,8 +115,11 @@ function PersonForm({ person, custom, owners, onDone }: { person: PersonData; cu
   }));
   const [v, setV] = useState(base);
   // Custom fields follow the same rule, per field.
-  const [customBase, setCustomBase] = useState(custom.form);
-  const [customForm, setCustomForm] = useState(custom.form);
+  const [openedBase, setCustomBase] = useState(custom.form);
+  const [typed, setCustomForm] = useState(custom.form);
+  // A field restored while the form is open is missing from both: it starts from the stored value, not blank.
+  const customBase = { ...custom.form, ...openedBase };
+  const customForm = { ...custom.form, ...typed };
   const [company, setCompany] = useState<ComboboxOption | null>(
     person.companyId ? { value: person.companyId, label: person.companyName ?? person.companyId } : null,
   );
