@@ -39,13 +39,20 @@ export type RawImportRow = { row: number; values: Partial<Record<ImportField, st
 
 // Blank lines count, so a row number can pass maxRows; no file has more lines than bytes.
 const rowNo = z.number().int().min(2).max(IMPORT_LIMITS.maxFileBytes + 1);
+// Spreadsheet names often carry doubled spaces, which a search for the name then misses.
+const spaced = <O>(schema: z.ZodType<O>) =>
+  z.string().transform((s) => s.replace(/\s+/g, " ")).pipe(schema as z.ZodType<O, string>);
+
 // Strict: untrusted server-action input must reject unknown keys (e.g. ownerId/tenantId/companyId) instead of stripping them.
 export const importCompanyRow = z.strictObject({
   ...createCompanyInput.omit({ customFields: true }).shape,
+  name: spaced(createCompanyInput.shape.name),
   row: rowNo,
 });
 export const importPersonRow = z.strictObject({
   ...createPersonInput.omit({ customFields: true, companyId: true }).shape,
+  firstName: spaced(createPersonInput.shape.firstName),
+  lastName: spaced(createPersonInput.shape.lastName).optional(),
   row: rowNo,
   companyDomain: domainSchema.optional(),
 });

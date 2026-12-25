@@ -280,3 +280,14 @@ describe("export formula guard on import", () => {
     expect(valid[0]?.phone).toBe("+1 555 0200");
   });
 });
+
+describe("imported names", () => {
+  it("collapses repeated spaces in company and person names (F-14)", () => {
+    const company = validateRows("companies", [{ row: 2, values: { name: "FALCON   SUPPLIES \u00a0 LLC" } }]);
+    expect(company.valid[0]?.name).toBe("FALCON SUPPLIES LLC");
+    const person = validateRows("people", [{ row: 2, values: { firstName: "Mary   Jane", lastName: "van  der\tBerg" } }]);
+    expect(person.valid[0]).toMatchObject({ firstName: "Mary Jane", lastName: "van der Berg" });
+    const single = validateRows("people", [{ row: 2, values: { firstName: "Cher" } }]);
+    expect(single.issues).toEqual([]);
+  });
+});
