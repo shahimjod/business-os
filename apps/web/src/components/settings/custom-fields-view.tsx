@@ -42,7 +42,7 @@ import { PageHeader } from "./page-states";
 import { tableLabels } from "./table-labels";
 import { useReturnFocus } from "./use-return-focus";
 
-export type FieldRow = { id: string; label: string; type: FieldType; helpText: string | null; required: boolean; options: FieldOptions; archived: boolean };
+export type FieldRow = { id: string; label: string; type: FieldType; helpText: string | null; required: boolean; options: FieldOptions; archived: boolean; updatedAt: string };
 /** A row as the table gets it, with its place among the active fields. */
 type TableRow = FieldRow & { first: boolean; last: boolean };
 // Handlers reach the module-level cells through context.
@@ -221,6 +221,7 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
             <FieldForm
               objectType={objectType}
               types={types}
+              onFailed={() => router.refresh()}
               field={editing === "new" ? null : editing}
               onSaved={() => {
                 toast({ title: t(editing === "new" ? "settings.customFields.created" : "settings.customFields.saved") });
@@ -238,7 +239,7 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
 /** `value` marks a stored option: it can be archived but never removed. */
 type OptionDraft = { key: number; value?: string; label: string; archived: boolean };
 
-function FieldForm({ objectType, types, field, onSaved }: { objectType: FieldObjectType; types: readonly FieldType[]; field: FieldRow | null; onSaved: () => void }) {
+function FieldForm({ objectType, types, field, onSaved, onFailed }: { objectType: FieldObjectType; types: readonly FieldType[]; field: FieldRow | null; onSaved: () => void; onFailed: () => void }) {
   const [label, setLabel] = useState(field?.label ?? "");
   const [type, setType] = useState<FieldType>(field?.type ?? "text");
   const [helpText, setHelpText] = useState(field?.helpText ?? "");
@@ -288,6 +289,7 @@ function FieldForm({ objectType, types, field, onSaved }: { objectType: FieldObj
           : type === "number" && (parseBound(min) !== field.options?.min || parseBound(max) !== field.options?.max);
         res = await updateFieldAction({
           id: field.id,
+          expectedUpdatedAt: field.updatedAt, // as it was when the dialog opened
           label: label !== field.label ? label : undefined,
           helpText: help !== field.helpText ? help : undefined,
           required: required !== field.required ? required : undefined,
@@ -295,6 +297,7 @@ function FieldForm({ objectType, types, field, onSaved }: { objectType: FieldObj
         });
       }
       if (res.ok) return onSaved();
+      onFailed(); // the list may be stale: reopening must show the latest version
       const fieldErrors = res.fieldErrors ?? {};
       setErrors(fieldErrors);
       // Everything without a field of its own is shown in the form too.

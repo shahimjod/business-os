@@ -124,6 +124,7 @@ export const en = {
   "settings.customFields.restore": "Restore",
   "settings.customFields.created": "Field created",
   "settings.customFields.saved": "Field saved",
+  "settings.customFields.changed": "Somebody else changed this field. Close this window and open it again to see the latest version.",
   "settings.customFields.moved": "Order saved",
   "settings.customFields.archivedToast": "{name} archived",
   "settings.customFields.restored": "{name} restored",

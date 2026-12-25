@@ -50,6 +50,8 @@ const createInput = z.strictObject({
 // Strict: key, type and objectType are immutable, so sending them is an error rather than silently ignored.
 const updateInput = z.strictObject({
   id: z.uuid(),
+  /** updatedAt of the version the edit started from: a stale one is refused. */
+  expectedUpdatedAt: z.iso.datetime().optional(),
   label: label.optional(),
   helpText,
   required: z.boolean().optional(),
@@ -101,8 +103,9 @@ export async function loadFieldDefinitions(tx: AppTx, type: FieldObjectType): Pr
   return rows as FieldDefinition[];
 }
 
-async function load(tx: AppTx, id: string): Promise<FieldDefinition> {
-  const [row] = await tx.select().from(fieldDefinitions).where(eq(fieldDefinitions.id, id));
+async function load(tx: AppTx, id: string, lock = false): Promise<FieldDefinition> {
+  const q = tx.select().from(fieldDefinitions).where(eq(fieldDefinitions.id, id));
+  const [row] = lock ? await q.for("update") : await q;
   if (!row) throw new NotFoundError("field");
   return row as FieldDefinition;
 }
@@ -206,8 +209,10 @@ export const updateFieldDefinition = defineMutation({
   permission: MANAGE,
   input: updateInput,
   run: async ({ tx, ctx, input, emit, audit }) => {
-    const { id, options, ...rest } = input;
-    const before = await load(tx, id);
+    const { id, expectedUpdatedAt, options, ...rest } = input;
+    const before = await load(tx, id, true);
+    // Both sides are cut to milliseconds by the driver, so Postgres microseconds cannot cause a false mismatch.
+    if (expectedUpdatedAt !== undefined && Date.parse(expectedUpdatedAt) !== before.updatedAt.getTime()) throw new ConflictError("field_changed");
     if (before.archivedAt) throw new ConflictError("archived");
     const patch: Partial<typeof fieldDefinitions.$inferInsert> = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
     if (options !== undefined) patch.options = normalizeOptions(before.type, options, before.options?.options ?? []);

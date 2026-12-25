@@ -6,6 +6,7 @@ export function serviceErrorKey(e: unknown): MessageKey | undefined {
   if (e instanceof ConflictError) {
     if (/^at most \d+ active fields/.test(e.message)) return "settings.customFields.activeLimit";
     if (/^at most \d+ fields/.test(e.message)) return "settings.customFields.totalLimit";
+    if (e.message === "field_changed") return "settings.customFields.changed";
     if (e.message === "field_key_taken") return "settings.customFields.keyTaken";
   }
   // Another admin added an option since this form opened.

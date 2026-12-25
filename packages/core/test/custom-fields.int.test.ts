@@ -218,3 +218,25 @@ describe("NUL characters in a definition", () => {
     await rejects(createFieldDefinition(admin, { ...base, type: "select", options: { options: [{ label: "a\u0000b" }] } }), ValidationError, "options.options.0.label");
   });
 });
+
+describe("edit based on an old version", () => {
+  const stamp = (d: { updatedAt: Date }) => d.updatedAt.toISOString(); // as the browser gets it
+
+  it("is refused and brings no archived option back", async () => {
+    const f = await createFieldDefinition(admin, { objectType: "person", label: "Region", type: "select", options: { options: [{ label: "North" }, { label: "South" }] } });
+    const [north, south] = f.options!.options!;
+    // A fresh row has a microsecond database timestamp; it must still count as current.
+    await updateFieldDefinition(admin, { id: f.id, expectedUpdatedAt: stamp(f), options: { options: [north!, { ...south!, archived: true }] } });
+
+    await rejects(updateFieldDefinition(admin, { id: f.id, expectedUpdatedAt: stamp(f), options: { options: [{ ...north!, label: "Northern" }, south!] } }), ConflictError);
+    const [now] = (await listFieldDefinitions(admin, { objectType: "person" })).filter((d) => d.id === f.id);
+    expect(now!.options!.options).toEqual([north, { ...south, archived: true }]);
+  });
+
+  it("lets only one of two concurrent edits of the same version through", async () => {
+    const f = await createFieldDefinition(admin, { objectType: "person", label: "Segment", type: "text" });
+    const results = await Promise.allSettled(["Segment A", "Segment B"].map((label) => updateFieldDefinition(admin, { id: f.id, expectedUpdatedAt: stamp(f), label })));
+    expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect((results.find((r) => r.status === "rejected") as PromiseRejectedResult).reason).toMatchObject({ message: "field_changed" });
+  });
+});

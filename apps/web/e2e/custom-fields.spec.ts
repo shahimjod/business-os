@@ -94,6 +94,27 @@ test("admin manages custom fields; a viewer is forbidden", async ({ page, browse
   await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("button", { name: "Actions: Sales region" })).toBeFocused();
 
+  // Another tab changes the field while this dialog is open: the save is refused and the list refreshes.
+  await menu(page, "Sales region", "Edit");
+  dialog = page.getByRole("dialog", { name: "Edit field" });
+  const second = await page.context().newPage();
+  await second.goto("/settings/custom-fields");
+  await menu(second, "Sales region", "Edit");
+  const theirs = second.getByRole("dialog");
+  await theirs.getByLabel("Option 1", { exact: true }).fill("Northern");
+  await theirs.getByLabel("Required").check();
+  await theirs.getByRole("button", { name: "Save" }).click();
+  await expect(theirs).toBeHidden();
+  await second.close();
+  await dialog.getByLabel("Help text").fill("Mine");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Somebody else changed this field");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(row(page, "Sales region").getByRole("cell", { name: "Yes", exact: true })).toBeVisible();
+  await menu(page, "Sales region", "Edit");
+  await expect(page.getByRole("dialog").getByLabel("Option 1", { exact: true })).toHaveValue("Northern");
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+
   // Reorder keeps keyboard focus on the moved row.
   await expect(labels(page)).toHaveText(["Account tier", "Sales region", "Seats"]);
   await expect(page.getByRole("button", { name: "Move up: Account tier" })).toBeDisabled();
