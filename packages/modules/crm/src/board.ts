@@ -17,6 +17,8 @@ export type BoardCard = {
   companyName: string | null;
   expectedCloseDate: string | null;
   stageId: string;
+  /** Set on cards of Lost stages only. */
+  lostReason?: string | null;
   canChange: boolean;
 };
 export type BoardColumn = StageView & { count: number; totals: MoneyTotal[]; cards: BoardCard[] };
@@ -53,6 +55,7 @@ export const getBoard = defineQuery({
         companyId: deals.companyId,
         expectedCloseDate: deals.expectedCloseDate,
         stageId: deals.stageId,
+        lostReason: deals.lostReason,
         rn: sql<number>`row_number() over (partition by ${deals.stageId} order by ${deals.updatedAt} desc, ${deals.id} desc)`.as("rn"),
       })
       .from(deals)
@@ -68,6 +71,7 @@ export const getBoard = defineQuery({
         companyId: ranked.companyId,
         expectedCloseDate: ranked.expectedCloseDate,
         stageId: ranked.stageId,
+        lostReason: ranked.lostReason,
       })
       .from(ranked)
       .where(lte(ranked.rn, input.perStage))

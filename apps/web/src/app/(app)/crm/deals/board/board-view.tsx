@@ -172,6 +172,7 @@ export function BoardView({ board, canCreate }: { board: Board; canCreate: boole
 
       <LostReasonDialog
         open={lostMove !== null}
+        saved={state.columns.flatMap((c) => (c.kind === "lost" ? c.cards : [])).find((c) => c.id === lostMove?.id)?.lostReason ?? undefined}
         onCancel={() => setLostMove(null)}
         onConfirm={(reason) => {
           const m = lostMove;

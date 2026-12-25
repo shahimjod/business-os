@@ -1,7 +1,7 @@
 import { ConflictError, NotFoundError, ValidationError, type RequestContext } from "@orbit/core";
 import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { archiveDeal, createDeal, listPipelines, markDealLost, markDealWon, moveDealStage, type PipelineView, addStage } from "../src/service";
+import { archiveDeal, createDeal, listPipelines, markDealLost, markDealWon, moveDealStage, type PipelineView, addStage, getBoard } from "../src/service";
 import { addMember, asTenant, mk, startEnv, stopEnv, type Env } from "./helpers";
 
 let env: Env;
@@ -150,6 +150,8 @@ describe("lost reason on a move between Lost stages", () => {
     await markDealLost(m1, { id: d.id, expectedStageId: stage("Lead"), lostReason: "Budget" });
     const moved = await moveDealStage(m1, { id: d.id, expectedStageId: stage("Lost"), toStageId: other.id });
     expect(moved).toMatchObject({ stageId: other.id, lostReason: "Budget" });
+    const board = await getBoard(m1, { pipelineId: sales.id });
+    expect(board.columns.find((c) => c.id === other.id)!.cards.find((c) => c.id === d.id)!.lostReason).toBe("Budget");
     const given = await moveDealStage(m1, { id: d.id, expectedStageId: other.id, toStageId: stage("Lost"), lostReason: "Timing" });
     expect(given.lostReason).toBe("Timing");
     const open = await moveDealStage(m1, { id: d.id, expectedStageId: stage("Lost"), toStageId: stage("Lead") });

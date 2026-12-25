@@ -4,8 +4,14 @@ import { t } from "@orbit/core/i18n";
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, FormField, Input } from "@orbit/ui";
 
 /** Asks for an optional lost reason. Confirm passes the trimmed reason (undefined when blank); Cancel, close or Escape aborts. */
-export function LostReasonDialog(props: { open: boolean; onCancel(): void; onConfirm(reason: string | undefined): void }) {
+export function LostReasonDialog(props: { open: boolean; saved?: string; onCancel(): void; onConfirm(reason: string | undefined): void }) {
   const [reason, setReason] = useState("");
+  // A deal that is already lost opens with its saved reason.
+  const [wasOpen, setWasOpen] = useState(props.open);
+  if (wasOpen !== props.open) {
+    setWasOpen(props.open);
+    if (props.open) setReason(props.saved ?? "");
+  }
 
   const cancel = () => {
     setReason("");
