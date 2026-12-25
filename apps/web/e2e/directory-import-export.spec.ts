@@ -39,11 +39,12 @@ test("import companies: map, preview, import, list, a11y", async ({ page }) => {
   await expectNoSeriousA11yViolations(page);
 
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(figure(page, "Ready to import")).toHaveText("3");
+  await expect(figure(page, "Ready to import")).toHaveText("2");
+  await expect(figure(page, "Already in Orbit (skipped)")).toHaveText("1");
   await expect(figure(page, "Rows with errors")).toHaveText("1");
   await expectNoSeriousA11yViolations(page);
 
-  await page.getByRole("button", { name: "Import 3 rows" }).click();
+  await page.getByRole("button", { name: "Import 2 rows" }).click();
   await expect(page.getByRole("heading", { name: "Import finished" })).toBeVisible();
   await expect(page.getByText("2 records created")).toBeVisible();
   await expect(page.getByText("1 already existed (skipped)")).toBeVisible();

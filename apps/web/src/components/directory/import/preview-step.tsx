@@ -108,7 +108,7 @@ export function PreviewStep({
       )}
       <div className="flex gap-2">
         <Button type="button" variant="secondary" onClick={onBack}>{t("directory.import.back")}</Button>
-        <Button type="button" disabled={valid.length === 0 || !check} onClick={onStart}>
+        <Button type="button" disabled={ready === 0 || !check} onClick={onStart}>
           {t("directory.import.start", { count: ready })}
         </Button>
       </div>
