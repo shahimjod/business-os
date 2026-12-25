@@ -169,3 +169,20 @@ describe("a blocked check", () => {
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Import 0 rows/);
   });
 });
+
+describe("a stopped import", () => {
+  const render = (lastRow: number | null, lost?: boolean) =>
+    renderToStaticMarkup(<ResultStep totals={totals} failure="Limit" lastRow={lastRow} lost={lost} backHref="/directory/people" />);
+
+  it("names the rows that are done, so nobody imports them twice", () => {
+    expect(render(1001)).toContain("delete rows 2 to 1001");
+    expect(render(1001)).toContain("No row after row 1001 was saved");
+    expect(render(null)).toContain("No rows of this file were saved.");
+  });
+
+  it("does not promise anything about the rows after a lost answer", () => {
+    expect(render(1001, true)).toContain("Rows up to 1001");
+    expect(render(1001, true)).toContain("may be saved too");
+    expect(render(null, true)).toContain("Some rows may already be saved.");
+  });
+});

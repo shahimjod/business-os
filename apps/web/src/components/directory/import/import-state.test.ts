@@ -1,3 +1,4 @@
+import { parseCsvText } from "@orbit/module-directory/csv";
 import { describe, expect, it, vi } from "vitest";
 import type { ParsedCsv } from "@orbit/module-directory/csv";
 import { checkChunks, importReducer, initialImportState, runChunks, type ImportAction, type ImportState } from "./import-state";
@@ -134,7 +135,7 @@ describe("runChunks", () => {
 
   it("turns a rejected call into chunkFailed", async () => {
     const actions = await collect(vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
-    expect(actions).toEqual([{ type: "chunkFailed", message: "Something went wrong" }]);
+    expect(actions).toEqual([{ type: "chunkFailed", message: "Something went wrong", lost: true }]);
   });
 });
 
@@ -184,5 +185,55 @@ describe("an abandoned check", () => {
     });
     await checkChunks([[{ row: 2, firstName: "A" }], [{ row: 3, firstName: "B" }]], check, () => stale);
     expect(check).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a chunk the server is too busy for", () => {
+  const chunks = [[{ row: 2, firstName: "a" }], [{ row: 3, firstName: "b" }]];
+  const ok = { ok: true as const, data: { created: 1, duplicateRows: [], unlinkedRows: [] } };
+  const busy = { ok: false as const, busy: true as const, toast: "Busy" };
+  const collect = async (importChunk: Parameters<typeof runChunks>[1]) => {
+    const actions: ImportAction[] = [];
+    const waits: number[] = [];
+    await runChunks(chunks, importChunk, (a) => actions.push(a), async (ms) => void waits.push(ms));
+    return { actions, waits };
+  };
+
+  it("is sent again after a growing wait", async () => {
+    const importChunk = vi.fn().mockResolvedValueOnce(busy).mockResolvedValueOnce(busy).mockResolvedValue(ok);
+    const { actions, waits } = await collect(importChunk);
+    expect(actions.map((a) => a.type)).toEqual(["chunkDone", "chunkDone"]);
+    expect(importChunk.mock.calls.map(([rows]) => rows)).toEqual([chunks[0], chunks[0], chunks[0], chunks[1]]);
+    expect(waits).toEqual([1000, 2000]);
+  });
+
+  it("stops the import with the message after a few tries", async () => {
+    const importChunk = vi.fn().mockResolvedValue(busy);
+    const { actions, waits } = await collect(importChunk);
+    expect(importChunk).toHaveBeenCalledTimes(5);
+    expect(waits).toEqual([1000, 2000, 4000, 8000]);
+    expect(actions).toEqual([{ type: "chunkFailed", message: "Busy" }]);
+  });
+});
+
+describe("where a stopped import got to", () => {
+  const many = (n: number) => `Name\r\n${Array.from({ length: n }, (_, i) => `p${i}`).join("\r\n")}`;
+  const chunk = { type: "chunkDone" as const, result: { created: 1000, duplicateRows: [], unlinkedRows: [] } };
+  const start = () => {
+    const state = [{ type: "parsed" as const, outcome: parseCsvText(many(2500)) }, { type: "toPreview" as const }, { type: "start" as const }];
+    return state.reduce(importReducer, initialImportState("companies"));
+  };
+  const stopped = (...actions: ImportAction[]) => actions.reduce(importReducer, start());
+
+  it("is the last row of the last saved chunk", () => {
+    expect(stopped(chunk, { type: "chunkFailed", message: "Limit" })).toMatchObject({ step: "done", lastRow: 1001 });
+    expect(stopped({ type: "chunkFailed", message: "Limit" })).toMatchObject({ step: "done", lastRow: null });
+  });
+
+  it("is marked unsure when the answer was lost", async () => {
+    expect(stopped(chunk, { type: "chunkFailed", message: "x", lost: true })).toMatchObject({ lastRow: 1001, lost: true });
+    const actions: ImportAction[] = [];
+    await runChunks([[{ row: 2, firstName: "a" }]], () => Promise.reject(new TypeError("offline")), (a) => actions.push(a));
+    expect(actions).toEqual([{ type: "chunkFailed", message: "Something went wrong", lost: true }]);
   });
 });

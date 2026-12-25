@@ -25,12 +25,31 @@ export function ImportProgress({ done, total }: { done: number; total: number })
   );
 }
 
-export function ResultStep({ totals, failure, backHref }: { totals: Totals; failure?: string; backHref: string }) {
+/** What a stopped import saved, in rows of the user's file, so that no row is imported twice. */
+function savedRows(lastRow: number | null | undefined, lost: boolean | undefined): string {
+  if (lost) return lastRow ? t("directory.import.savedUpToUnsure", { row: lastRow }) : t("directory.import.failedPartial");
+  if (lastRow === null) return t("directory.import.savedNone");
+  return lastRow ? t("directory.import.savedUpTo", { row: lastRow }) : t("directory.import.failedPartial");
+}
+
+export function ResultStep({
+  totals,
+  failure,
+  lastRow,
+  lost,
+  backHref,
+}: {
+  totals: Totals;
+  failure?: string;
+  lastRow?: number | null;
+  lost?: boolean;
+  backHref: string;
+}) {
   return (
     <div className="flex flex-col gap-4">
       {failure !== undefined && (
         <div role="alert" className="text-sm text-danger">
-          <p>{t("directory.import.failedPartial")}</p>
+          <p>{savedRows(lastRow, lost)}</p>
           <p>{failure}</p>
         </div>
       )}
