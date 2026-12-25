@@ -106,7 +106,7 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
             </SheetContent>
           </Sheet>
           <OrgSwitcher orgs={orgs} activeTenantId={activeTenantId} />
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             <Button variant="secondary" size="sm" aria-keyshortcuts="Control+K Meta+K" onClick={() => setPaletteOpen(true)}>
               <Search aria-hidden className="size-4" />
               <span className="sr-only sm:not-sr-only">{t("shell.search")}</span>

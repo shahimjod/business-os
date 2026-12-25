@@ -21,7 +21,7 @@ export function OrgSwitcher({ orgs, activeTenantId }: { orgs: OrgOption[]; activ
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" disabled={pending} aria-label={t("shell.orgSwitcher", { name: active?.name ?? "" })} className="max-w-60">
+        <Button variant="ghost" disabled={pending} aria-label={t("shell.orgSwitcher", { name: active?.name ?? "" })} className="max-w-60 min-w-0 shrink">
           <span className="truncate">{active?.name}</span>
           <ChevronsUpDown aria-hidden className="size-4 text-text-muted" />
         </Button>

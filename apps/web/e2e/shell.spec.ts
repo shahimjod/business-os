@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./helpers/a11y";
-import { signUpAndLogIn } from "./helpers/auth";
+import { fillSignup, signUpAndLogIn, uniqueStamp, verifyAndLogIn } from "./helpers/auth";
 
 test("sidebar: groups, active row, nested settings pages, keyboard navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -98,4 +98,26 @@ test.describe("mobile", () => {
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
   });
+});
+test("375px: a long organization name leaves the top bar inside the screen, light and dark", async ({ page }) => {
+  const stamp = uniqueStamp();
+  const email = `e2e-longorg-${stamp}@example.com`;
+  await page.goto("/signup");
+  await fillSignup(page, { name: "Long Org", email, orgName: `Northwind Traders and Sons International Holdings ${stamp}` });
+  await verifyAndLogIn(page, email);
+  await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((t) => localStorage.setItem("orbit-theme", t), theme);
+    for (const [path, heading] of [["/", "Home"], ["/directory/companies", "Companies"], ["/crm/deals/board", "Deals"]] as const) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      for (const button of await page.locator("header").first().getByRole("button").all()) {
+        const box = (await button.boundingBox())!;
+        expect(box.x + box.width, `${path} ${theme}`).toBeLessThanOrEqual(375);
+      }
+      expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector("header")!.scrollWidth)), `${path} ${theme}`).toBeLessThanOrEqual(375);
+    }
+  }
 });
