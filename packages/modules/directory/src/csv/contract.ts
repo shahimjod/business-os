@@ -15,7 +15,7 @@ export const IMPORT_LIMITS = {
 
 export const COMPANY_FIELDS = ["name", "domain", "website", "phone", "industry",
   "addressLine1", "addressLine2", "city", "region", "postalCode", "country"] as const;
-export const PERSON_FIELDS = ["firstName", "lastName", "email", "phone", "jobTitle", "companyDomain"] as const;
+export const PERSON_FIELDS = ["firstName", "lastName", "email", "phone", "jobTitle", "companyName", "companyDomain"] as const;
 export type CompanyField = (typeof COMPANY_FIELDS)[number];
 export type PersonField = (typeof PERSON_FIELDS)[number];
 export type ImportField = CompanyField | PersonField;
@@ -55,6 +55,7 @@ export const importPersonRow = z.strictObject({
   lastName: spaced(createPersonInput.shape.lastName).optional(),
   row: rowNo,
   companyDomain: domainSchema.optional(),
+  companyName: spaced(createCompanyInput.shape.name).optional(),
 });
 export type ImportCompanyRow = z.output<typeof importCompanyRow>;
 export type ImportPersonRow = z.output<typeof importPersonRow>;

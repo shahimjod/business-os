@@ -16,7 +16,7 @@ import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue }
 const SKIP = "__skip";
 
 export const fieldLabel = (f: ImportField): string =>
-  t(f === "companyDomain" ? "directory.import.field.companyDomain" : `directory.field.${f}`);
+  t(f === "companyDomain" || f === "companyName" ? `directory.import.field.${f}` : `directory.field.${f}`);
 
 export function MapStep({
   kind,

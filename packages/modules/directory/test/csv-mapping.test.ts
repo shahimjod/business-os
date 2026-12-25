@@ -61,3 +61,9 @@ describe("CSV column mapping", () => {
     });
   });
 });
+
+describe("company name column", () => {
+  it("maps a Company header of a people file to the company name", () => {
+    expect(suggestMapping("people", ["First name", "Company", "Company domain"])).toEqual(["firstName", "companyName", "companyDomain"]);
+  });
+});

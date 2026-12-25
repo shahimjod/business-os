@@ -35,6 +35,7 @@ export const SYNONYMS: Record<
     email: ["email", "emailaddress", "mail", "workemail"],
     phone: ["phone", "phonenumber", "mobile", "telephone", "tel"],
     jobTitle: ["jobtitle", "title", "position", "role"],
+    companyName: ["company", "companyname", "account", "accountname", "organization", "organisation"],
     companyDomain: ["companydomain", "domain", "companywebsite", "website"],
   },
 };

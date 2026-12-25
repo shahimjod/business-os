@@ -549,6 +549,43 @@ function dropInFileDuplicates<T extends { row: number }>(
   return { unique, duplicateRows };
 }
 
+/** A company name as the import compares it: lower case, runs of white space as one space. */
+const matchName = (name: string) => name.toLowerCase().replace(/\s+/g, " ").trim();
+const matchNameColumn = sql<string>`btrim(regexp_replace(${companies.nameKey}, '[\\s\\u00a0]+', ' ', 'g'))`;
+
+/**
+ * The company each row links to, among the active companies the caller may read, else null.
+ * A domain decides when the row has one (oldest company with it); otherwise the name, only when exactly one company has it.
+ */
+async function matchCompanies(tx: AppTx, ctx: RequestContext, rows: ImportPersonRow[]): Promise<(string | null)[]> {
+  const scope = can(ctx.grants, "directory.company.read");
+  const domains = [...new Set(rows.flatMap((r) => (r.companyDomain ? [r.companyDomain] : [])))];
+  const names = [...new Set(rows.flatMap((r) => (!r.companyDomain && r.companyName ? [matchName(r.companyName)] : [])))];
+  const byDomain = new Map<string, string>();
+  const byName = new Map<string, string | null>();
+  if (scope && (domains.length || names.length)) {
+    const found = await tx
+      .select({ id: companies.id, domain: companies.domain, name: matchNameColumn })
+      .from(companies)
+      .where(
+        and(
+          or(inArray(companies.domain, domains), inArray(matchNameColumn, names)),
+          isNull(companies.archivedAt),
+          visible(ctx, scope, companies.ownerId),
+        ),
+      )
+      .orderBy(asc(companies.createdAt), asc(companies.id));
+    for (const c of found) {
+      if (c.domain && !byDomain.has(c.domain)) byDomain.set(c.domain, c.id);
+      byName.set(c.name, byName.has(c.name) ? null : c.id);
+    }
+  }
+  return rows.map((r) => {
+    if (r.companyDomain) return byDomain.get(r.companyDomain) ?? null;
+    return r.companyName ? (byName.get(matchName(r.companyName)) ?? null) : null;
+  });
+}
+
 /** One chunk of companies: validation, required custom fields, scoped dedupe, one insert, one audit/event per row. */
 export const importCompanies: (ctx: RequestContext, input: z.input<typeof importCompaniesInput>) => Promise<ImportChunkResult> =
   defineMutation({
@@ -599,7 +636,7 @@ export const importCompanies: (ctx: RequestContext, input: z.input<typeof import
     },
   });
 
-/** One chunk of people: validation, required custom fields, scoped dedupe, domain links, one insert, one audit/event per row. */
+/** One chunk of people: validation, required custom fields, scoped dedupe, company links, one insert, one audit/event per row. */
 export const importPeople: (ctx: RequestContext, input: z.input<typeof importPeopleInput>) => Promise<ImportChunkResult> =
   defineMutation({
     name: "directory.importPeople",
@@ -623,31 +660,12 @@ export const importPeople: (ctx: RequestContext, input: z.input<typeof importPeo
         if (row.email && existingEmails.has(row.email)) duplicateRows.push(row.row);
         else candidates.push(row);
       }
-      const domains = [...new Set(candidates.flatMap((r) => (r.companyDomain ? [r.companyDomain] : [])))];
-      const companyReadScope = can(ctx.grants, "directory.company.read");
-      const domainRows =
-        companyReadScope && domains.length
-          ? await tx
-              .select({ id: companies.id, domain: companies.domain })
-              .from(companies)
-              .where(
-                and(
-                  inArray(companies.domain, domains),
-                  isNull(companies.archivedAt),
-                  visible(ctx, companyReadScope, companies.ownerId),
-                ),
-              )
-              .orderBy(asc(companies.createdAt), asc(companies.id))
-          : [];
-      const companyIdByDomain = new Map<string, string>();
-      for (const c of domainRows) {
-        if (c.domain && !companyIdByDomain.has(c.domain)) companyIdByDomain.set(c.domain, c.id);
-      }
+      const companyIds = await matchCompanies(tx, ctx, candidates);
       const unlinkedRows: number[] = [];
       const ownerId = actor(ctx);
-      const values = candidates.map((r) => {
-        const companyId = r.companyDomain ? (companyIdByDomain.get(r.companyDomain) ?? null) : null;
-        if (r.companyDomain && !companyId) unlinkedRows.push(r.row);
+      const values = candidates.map((r, i) => {
+        const companyId = companyIds[i] ?? null;
+        if ((r.companyDomain || r.companyName) && !companyId) unlinkedRows.push(r.row);
         return {
           firstName: r.firstName,
           lastName: r.lastName,

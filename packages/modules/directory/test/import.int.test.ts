@@ -405,3 +405,47 @@ describe("Directory CSV import", () => {
     expect(await personCount(requiredAdmin.tenantId)).toBe(before);
   });
 });
+
+describe("people import links by company name", () => {
+  const linkedTo = async (firstNames: string[]) => {
+    const rows = await withTenant(admin.tenantId, (tx) => tx.select({ n: people.firstName, c: people.companyId }).from(people));
+    return Object.fromEntries(rows.filter((r) => firstNames.includes(r.n)).map((r) => [r.n, r.c]));
+  };
+
+  it("links the one active company the caller may read, ignoring case and spaces; a domain wins", async () => {
+    const mine = await createCompany(m1, { name: "ByName   Solo" });
+    const byDomain = await createCompany(m1, { name: "ByName Domain Co", domain: "by-name-domain.example" });
+    const shared = await createCompany(m1, { name: "ByName Shared" });
+    await createCompany(m2, { name: "byname shared" });
+    await createCompany(m2, { name: "ByName Hidden" });
+    await createCompany(m1, { name: "ByName Twice" });
+    await createCompany(m1, { name: "byname twice" });
+    const ownRead = { ...m1, grants: [{ permission: "directory.*", scope: "own" as const }] };
+    const gone = await createCompany(m1, { name: "ByName Gone" });
+    await archiveCompany(m1, { id: gone.id });
+
+    const r = await importPeople(ownRead, {
+      rows: [
+        { firstName: "BnSolo", companyName: " byname \u00a0 SOLO ", row: 2 },
+        { firstName: "BnDomain", companyName: "ByName Solo", companyDomain: "by-name-domain.example", row: 3 },
+        { firstName: "BnBadDomain", companyName: "ByName Solo", companyDomain: "nothing-here.example", row: 4 },
+        { firstName: "BnShared", companyName: "ByName Shared", row: 5 },
+        { firstName: "BnHidden", companyName: "ByName Hidden", row: 7 },
+        { firstName: "BnTwice", companyName: "ByName Twice", row: 8 },
+        { firstName: "BnGone", companyName: "ByName Gone", row: 9 },
+        { firstName: "BnNone", companyName: "ByName Nobody", row: 10 },
+        { firstName: "BnBlank", row: 11 },
+      ],
+    });
+    // A company the caller cannot read is reported exactly like one that does not exist.
+    expect(r).toEqual({ created: 9, duplicateRows: [], unlinkedRows: [4, 7, 8, 9, 10] });
+    expect(await linkedTo(["BnSolo", "BnDomain", "BnBadDomain", "BnShared", "BnHidden", "BnTwice"])).toEqual({
+      BnSolo: mine.id,
+      BnDomain: byDomain.id,
+      BnBadDomain: null,
+      BnShared: shared.id,
+      BnHidden: null,
+      BnTwice: null,
+    });
+  });
+});

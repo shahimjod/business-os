@@ -91,7 +91,7 @@ test("import people links company by domain", async ({ page }) => {
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Import 2 rows" }).click();
   await expect(page.getByText("2 records created")).toBeVisible();
-  await expect(page.getByText("1 person not linked: company domain not found")).toBeVisible();
+  await expect(page.getByText("1 person not linked: no single matching company")).toBeVisible();
 
   await page.getByRole("link", { name: "Back to list" }).click();
   await page.getByRole("table", { name: "People" }).getByRole("link", { name: "Ann" }).click();
