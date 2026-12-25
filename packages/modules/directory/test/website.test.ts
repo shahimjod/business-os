@@ -31,3 +31,12 @@ describe("company website", () => {
     });
   });
 });
+
+describe("a crafted website", () => {
+  it("is refused quickly, however long", () => {
+    const value = `${".".repeat(1_000_000)}@`;
+    const start = performance.now();
+    expect(website(value).success).toBe(false);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});
