@@ -141,6 +141,14 @@ test("palette: Go to pages and New deal; Back and reload do not reopen the dialo
   await expect(page.getByRole("heading", { name: "Deals", level: 1 }).last()).toBeVisible();
   await expect(dialog).toBeHidden();
 
+  // Back closes the dialog when the user was already on the list.
+  await openPalette(page, "New deal");
+  await page.getByRole("option", { name: "New deal", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/crm\/deals$/);
+  await expect(dialog).toBeHidden();
+
   // Saving leaves no ?new=1 behind in history either.
   await openPalette(page, "New deal");
   await page.getByRole("option", { name: "New deal", exact: true }).click();
