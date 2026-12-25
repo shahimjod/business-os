@@ -155,7 +155,7 @@ export function DealDetails(props: {
           <FormField label={t("crm.deal.field.amount")} error={errors.amount}>
             {(p) => <Input {...p} inputMode="decimal" className="tabular-nums" value={amount} onChange={(e) => setAmount(e.target.value)} />}
           </FormField>
-          {props.currencies.length > 1 && (
+          {(props.currencies.length > 1 || errors.currency) && (
             <FormField label={t("crm.deal.field.currency")} error={errors.currency}>
               {(p) => (
                 <Select value={currency} onValueChange={setCurrency}>
