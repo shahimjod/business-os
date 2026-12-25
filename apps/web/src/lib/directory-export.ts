@@ -52,7 +52,12 @@ const aborted = () => new Response(null, { status: 499 });
 async function admit(request: Request, permission: string) {
   // Another site must not be able to start a download (and its audit entry). Older clients send no header.
   if (request.headers.get("sec-fetch-site") === "cross-site") return new Response(null, { status: 403 });
-  const ctx = await getRequestContext();
+  // A redirect to the login page would be saved as the .csv file.
+  const ctx = await getRequestContext().catch((e: unknown) => {
+    if (String((e as { digest?: unknown }).digest).startsWith("NEXT_REDIRECT")) return null;
+    throw e;
+  });
+  if (!ctx) return new Response(null, { status: 401 });
   if (!can(ctx.grants, permission)) return new Response(null, { status: 403 });
   // Next answers HEAD by running GET: no file is delivered, so nothing is exported or audited.
   if (request.method === "HEAD") return new Response(null);

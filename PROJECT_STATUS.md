@@ -1,8 +1,8 @@
 # Project Status
 
-_Last updated: 2026-12-24 (CRM Tasks and Notes, CSV import/export and the repo audit fixes merged; final demo checks next)_
+_Last updated: 2026-12-24, late evening (custom fields screens, the wrong-organization fix and the CSV follow-ups merged; manager demo on Friday 2026-12-25 from tag `demo-2026-12-25`)_
 
-**Current phase:** 1 — CRM (Directory done; CRM Deals T1–T9 merged; Tasks and Notes, CRM Overview and CSV import/export merged). 0A done (`v0.1.0-phase0a`); 0B items run alongside
+**Current phase:** 1 — CRM (Directory done; CRM Deals T1–T9 merged; Tasks and Notes, CRM Overview, CSV import/export and custom fields for companies and people merged). 0A done (`v0.1.0-phase0a`); 0B items run alongside
 **Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
 **GitHub:** https://github.com/shahimjod/business-os · board https://github.com/users/shahimjod/projects/1
 **Plan:** `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`

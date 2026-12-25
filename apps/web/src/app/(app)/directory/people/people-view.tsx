@@ -2,7 +2,7 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, Plus, Upload, X } from "lucide-react";
+import { Plus, Upload, X } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import {
   Badge,
@@ -26,6 +26,7 @@ import { useColumns } from "@/components/directory/use-columns";
 import type { CustomFields } from "@/components/custom-fields/values";
 import type { MenuView } from "@/components/module/views-menu";
 import { DirectoryViewsMenu } from "../directory-views-menu";
+import { ExportButton } from "../export-button";
 import { ModuleListPage } from "@/components/module/list-page";
 import { useSelection } from "@/components/module/use-selection";
 import { useToast } from "@/components/toaster";
@@ -270,13 +271,7 @@ export function PeopleView(props: {
                 </Link>
               </Button>
             ) : null}
-            {/* A plain anchor: a Link would prefetch the route, and every request writes an audit entry. */}
-            <Button variant="secondary" asChild>
-              <a href={`${LIST}/export?${toSearchParams(view, props.defaults)}`} download>
-                <Download aria-hidden="true" className="size-4" />
-                {t("directory.export")}
-              </a>
-            </Button>
+            <ExportButton href={`${LIST}/export?${toSearchParams(view, props.defaults)}`} />
           </>
         }
         primaryAction={

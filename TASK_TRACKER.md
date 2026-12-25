@@ -39,6 +39,13 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | AUD-B | Repo audit, pickers and forms | engineer (sonnet) | done | PR #131: company and person pickers search on the server, the person, company and deal forms send only what the user changed, the owner error is shown, a failed picker search shows an error; the deals e2e no longer depends on timing, one `initials` helper |
 | F2 | Full regression and demo walk-through | qa-engineer (sonnet) | done | On the code of `develop` after PR #131: unit 575, integration 466, build, e2e 28 on the production build; demo script 12 of 12 steps, no blocking bug, 4 visible ones |
 | POL | Fixes for those 4 bugs | engineer (sonnet) | done | PR #134: CSV import removes the apostrophe the export guard adds; Home activity names the kind of record; deal close date shown like the other pages; "No open tasks" text |
+| SIM | Simulated company: seven people with different roles used the app for a working week with invented data | qa tester (opus) | done | 23 findings: 1 P1, 5 P2, 12 P3, 5 P4. Tenant isolation, figures on Home and Overview, role changes and handover held. Fixed so far: F-1, F-6 (deal page), F-13, F-22, F-23 and the wording part of F-17 (by PR #145), F-8 (by PR #144) |
+| ORG | F-1: a page showed one organization and saved into another | engineer (opus), security-reviewer (opus) | done | PR #139, approved after 1 fix round. Follow-up ORG-2: every create compares the organization the page shell shows with the active one on the server |
+| PD-A | Deals: currency, lock order, NUL checks, shared helpers | engineer, security-reviewer (opus) | done | PRs #138 and #144; year 0 and surrogates #141 |
+| PD-B | CSV follow-ups and activity wording | engineer (sonnet) | done | PR #145 |
+| CF-A | Custom fields settings page (#36) | engineer (sonnet) | done | PR #143, 6 minor points left for CF-2 |
+| CF-B | Custom fields on Directory screens (#37) | engineer (opus) | done | PR #142, approved after 1 fix round (an unfinished date erased the stored value) |
+| Next | SIM-IMPORT (F-3, F-4, F-5, F-14, F-16, required fields), CF-2 (settings page, second round), DEAL-INPUT (decimal comma, unfinished close date) | engineers | planned | Then ORG-2, SIM-UI (F-7, F-10, F-11, F-15, F-19, F-20), limits (migration 0021), filters |
 
 ## Current work (2026-12-23)
 
@@ -58,7 +65,7 @@ Swarm wave from the 2026-12-22 repo audit: four lanes in parallel worktrees, eac
 | — | Flaky saved-views e2e | orchestrator | done | PR #112: the Radix toast announcer matched the same text; exact match |
 | TN | CRM Tasks and Notes (plan `2026-12-23-crm-tasks-notes.md`, approved; DECISIONS 2026-12-23) | orchestrator + engineers | done | #108 plan. T1 #110 merged (migration 0020, `crm.note.*`/`crm.task.*`, removeMember reassigns activities; security review approve). Merged: T2+T2b #114, T3 #115 (service; security review approve), T4 #117 (unified record timeline, dashboard activity = notes + tasks), W2 #119 (tasks calendar, Home "My open tasks" card), W1 #121 (record page Notes/Tasks sections), T9 #122 (demo notes and tasks), W3 #123 (My tasks list). #120 fixed an unhandled-rejection flake in the T3 int test. T8 #125 (e2e for notes, tasks, calendar and the Home card, with axe) |
 | FRI | Friday 2026-12-25 manager demo: finish the CRM (plan `2026-12-23-crm-friday-finish.md`) | orchestrator + engineers | in progress | F1 ⌘K record search merged (#118, 3 fix rounds). Tasks/Notes and CSV export/import are merged. Left: F2 QA gate, demo script, dry run; code freeze Fri 12:00. Finance/ZATCA stays Phase 2 (user 2026-12-23) |
-| P1R | Rest of Phase 1 (plan `2026-12-24-phase-1-remainder.md`, approved 2026-12-24) | orchestrator + engineers | in progress | First, from existing issues and the deferred list: deal and CSV follow-ups, #36 (from Razeen) and #37 (from Hinan), moved by Technical Lead decision 2026-12-24. Item 5 (Home query) started. Then filters, limits (migration 0021), custom fields on deals, duplicate merge (0022). Search (0023) is not approved: measure first |
+| P1R | Rest of Phase 1 (plan `2026-12-24-phase-1-remainder.md`, approved 2026-12-24) | orchestrator + engineers | in progress | First, from existing issues and the deferred list: deal and CSV follow-ups, #36 (from Razeen) and #37 (from Hinan), moved by Technical Lead decision 2026-12-24. Item 5 (Home query) done (PR #137). Then filters, limits (migration 0021), custom fields on deals, duplicate merge (0022). Search (0023) is not approved: measure first |
 
 ## Current work (2026-12-22)
 
@@ -143,7 +150,8 @@ Follow-ups still open: Combobox server search (company picker capped at 100/20);
 - Billing provider (Stripe invite-only in India; Razorpay or Paddle) and when to bring up the free staging server: see the 2026-12-23 manager summary.
 - Member and Viewer roles currently get `org.audit.read` (full audit log incl. before/after values). Confirm, or restrict to Admin/Owner.
 - Duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm (UI will say "check your email").
-- Invitees must create their own organization at signup (they become Owner of an extra trial tenant). Proposed: 0B adds an invite-aware signup that skips org creation. Confirm.
+- Invitees must create their own organization at signup (they become Owner of an extra trial tenant). Proposed: 0B adds an invite-aware signup that skips org creation. Confirm. The simulation (F-2) showed the effect: login opens that empty organization, and invited people do not find their company.
+- Should giving a task to somebody else need `crm.task.create` for the team or for all?
 - Invite cap 50 per tenant per hour. Confirm the number.
 - Module ownership and developer skills/capacity (`docs/team/MODULE_OWNERSHIP.md` is a proposal).
 
@@ -195,16 +203,14 @@ Format: decision — why — cost if wrong. Architecture-level decisions are als
 - Wave 2026-12-24:
   - **Before any internet-facing deployment:** a per-user rate limit for CSV import and export, and a cap on concurrent imports per user.
   - **When staging exists:** an admin reinstalls `/opt/orbit/deploy.sh` by hand (`docs/deploy/RUNBOOK.md`); until then the Caddyfile fix from PR #129 has no effect.
-  - CSV import: no close warning once the user leaves the page while an import runs (add the `beforeunload` listener in `start()`, remove it in `finally`); if Next drops the hidden page, returning shows an empty upload step while the import still runs; an unreadable file is reported as malformed; blank lines shift the row numbers.
-  - CSV export: cut at 10,000 rows without a notice; an expired session probably downloads the login page; no failed-audit test for the people export.
+  - Custom fields cannot be filled from a CSV, so an organization with a required custom field cannot import that kind of record.
+  - Sign-up: the user's name has no NUL check, and a crafted organization name gets the wrong message (`apps/web/src/lib/auth.ts`). Do it with the invite-aware signup, with a security review.
   - Privacy: erasing a person must also search the audit log's `after.view.q`, which stores the list search used for an export.
-  - Audit follow-ups: the crm and directory modules duplicate some helpers; the Home checklist scans the audit log (93–178 ms with 200,000 rows); the `Tabs` component in `packages/ui` is unused; finished outbox events are never deleted; the staging deploy does not wait for CI.
-  - `updateDeal` locks the deal before the membership, the reverse of `removeMember`; a rare deadlock aborts one side, no data damage.
-  - A crafted name-sort cursor or `setOwner` owner id with a NUL byte still reaches Postgres and gives a 500 page.
-  - Deals: an amount edited while a teammate changes the currency, with no page refresh in between, is stored under the new currency. Fix: always send amount and currency together, and drop an unchanged currency in `updateDeal`.
+  - Audit follow-ups: the `Tabs` component in `packages/ui` is unused; finished outbox events are never deleted; the staging deploy does not wait for CI.
+  - Moving a lost deal to another Lost stage without a reason clears the saved reason; the timeline does not show the lost reason yet.
   - Directory: an address is saved as one object, so two people editing different address lines at the same time overwrite each other (last save wins).
   - Tests: `auth.int.test.ts` "revokes every existing session of the user" can exceed the 5 s timeout on a busy machine.
-  - Home activity does not show the name of the changed record (names need permission checks), and still says "made a change" for saved views and custom fields; a task is "added" on Home but "created" in a record's timeline; a long title in the deal timeline is cut off; the CRM Overview writes "2 Nov" where other pages write "Nov 2".
+  - Home activity does not show the name of the changed record (names need permission checks); a long title in the deal timeline is cut off; the CRM Overview writes "2 Nov" where other pages write "Nov 2".
   - Open question for the Technical Lead: should reassigning a task require team or all scope on `crm.task.create`?
 - Wave 2026-12-23:
   - (a) #99 minors: the "dropped" log runs inside the transaction (a failed commit could log twice); no test that attempt 8→9 does not log.
