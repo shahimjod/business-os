@@ -189,8 +189,11 @@ test("a page without permission says so in words", async ({ page, browser }) => 
   await page.getByRole("combobox", { name: "Role for Vera Viewer" }).click();
   await page.getByRole("option", { name: "Viewer" }).click();
   await expect(page.getByRole("combobox", { name: "Role for Vera Viewer" })).toContainText("Viewer");
-  await viewer.goto("/directory/import/companies");
-  await expect(viewer.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible();
+  // The picker shows the new role before the save has committed, so load the page until the role is in force.
+  await expect(async () => {
+    await viewer.goto("/directory/import/companies");
+    await expect(viewer.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await context.close();
 });
 
