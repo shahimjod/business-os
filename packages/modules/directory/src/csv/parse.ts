@@ -97,7 +97,7 @@ export async function parseCsvFile(file: Blob): Promise<ParseOutcome> {
       return parseCsvText(new TextDecoder(utf16, { fatal: true }).decode(bytes));
     } catch (error) {
       if (!(error instanceof TypeError)) throw error;
-      return { ok: false, code: "malformed" };
+      return { ok: false, code: "damaged" };
     }
   }
   try {

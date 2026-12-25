@@ -11,6 +11,8 @@ export const IMPORT_LIMITS = {
   chunkRows: 1_000,              // spec §9 "chunked (1k rows)"
   maxChunkBytes: 800_000,        // JSON bytes per server-action call (Next default body limit 1 MB)
   maxExportRows: 10_000,
+  rowsPerHour: 50_000,           // imported rows per user, companies and people together
+  exportsPerHour: 20,            // per user, companies and people together
 } as const;
 
 export const COMPANY_FIELDS = ["name", "domain", "website", "phone", "industry",
@@ -33,7 +35,7 @@ export type ParsedCsv = {
   /** The file was not valid UTF-8 and was read as Windows-1252. */
   windows1252?: boolean;
 };
-export type ParseErrorCode = "empty" | "tooLarge" | "tooManyRows" | "tooManyColumns" | "malformed" | "unreadable";
+export type ParseErrorCode = "empty" | "tooLarge" | "tooManyRows" | "tooManyColumns" | "malformed" | "damaged" | "unreadable";
 export type ParseOutcome = { ok: true; csv: ParsedCsv } | { ok: false; code: ParseErrorCode; row?: number };
 
 /** One mapped data row. `row` = its row in a spreadsheet: 1-based, blank lines counted. Blank cells omitted. */

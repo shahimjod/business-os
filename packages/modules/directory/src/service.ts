@@ -674,15 +674,12 @@ const previewPeople = defineQuery({
 export const previewImport = (ctx: RequestContext, kind: "companies" | "people", rows: unknown): Promise<ImportChunkPreview> =>
   (kind === "companies" ? previewCompanies : previewPeople)(ctx, { rows });
 
-/** Exports per user and hour, companies and people together. */
-const EXPORTS_PER_HOUR = 20;
-
 const countExport = (permission: string) =>
   defineMutation({
     name: "directory.countExport",
     permission,
     input: z.strictObject({}),
-    run: ({ tx, ctx }) => consumeUsage(tx, ctx, "directory.export", 1, EXPORTS_PER_HOUR),
+    run: ({ tx, ctx }) => consumeUsage(tx, ctx, "directory.export", 1, IMPORT_LIMITS.exportsPerHour),
   });
 const countCompanyExport = countExport("directory.company.read");
 const countPersonExport = countExport("directory.person.read");
@@ -691,13 +688,10 @@ const countPersonExport = countExport("directory.person.read");
 export const consumeExport = (ctx: RequestContext, kind: "companies" | "people"): Promise<void> =>
   (kind === "companies" ? countCompanyExport : countPersonExport)(ctx, {});
 
-/** Imported rows per user and hour, companies and people together: five full files. */
-const IMPORT_ROWS_PER_HOUR = 50_000;
-
 /** Before any work: one running chunk per user, and its rows counted. A chunk that fails later uses nothing. */
 async function countImport(tx: AppTx, ctx: RequestContext, rows: number): Promise<void> {
   await lockUsage(tx, ctx, "directory.import");
-  await consumeUsage(tx, ctx, "directory.import", rows, IMPORT_ROWS_PER_HOUR);
+  await consumeUsage(tx, ctx, "directory.import", rows, IMPORT_LIMITS.rowsPerHour);
 }
 
 /** One chunk of companies: validation, required custom fields, scoped dedupe, one insert, one audit/event per row. */

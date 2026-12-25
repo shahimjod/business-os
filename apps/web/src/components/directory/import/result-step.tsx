@@ -29,7 +29,7 @@ export function ImportProgress({ done, total }: { done: number; total: number })
 function savedRows(lastRow: number | null | undefined, lost: boolean | undefined): string {
   if (lost) return lastRow ? t("directory.import.savedUpToUnsure", { row: lastRow }) : t("directory.import.failedPartial");
   if (lastRow === null) return t("directory.import.savedNone");
-  return lastRow ? t("directory.import.savedUpTo", { row: lastRow }) : t("directory.import.failedPartial");
+  return lastRow ? t("directory.import.savedUpTo", { row: lastRow, next: lastRow + 1 }) : t("directory.import.failedPartial");
 }
 
 export function ResultStep({

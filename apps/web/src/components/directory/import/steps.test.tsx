@@ -175,14 +175,23 @@ describe("a stopped import", () => {
     renderToStaticMarkup(<ResultStep totals={totals} failure="Limit" lastRow={lastRow} lost={lost} backHref="/directory/people" />);
 
   it("names the rows that are done, so nobody imports them twice", () => {
-    expect(render(1001)).toContain("delete rows 2 to 1001");
-    expect(render(1001)).toContain("No row after row 1001 was saved");
-    expect(render(null)).toContain("No rows of this file were saved.");
+    expect(render(1001)).toContain("Saved up to row 1001. Continue from row 1002");
+    expect(render(1001)).toContain("keep the column names and the rows with errors");
+    // Speaks about this try only: an earlier, stopped import of the same file may have saved rows.
+    expect(render(null)).toContain("This try saved no rows. Rows saved by an earlier, stopped import are still there.");
   });
 
   it("does not promise anything about the rows after a lost answer", () => {
-    expect(render(1001, true)).toContain("Rows up to 1001");
+    expect(render(1001, true)).toContain("Saved up to row 1001, except rows with errors.");
     expect(render(1001, true)).toContain("may be saved too");
     expect(render(null, true)).toContain("Some rows may already be saved.");
+  });
+});
+
+describe("a damaged file", () => {
+  it("gets no hint about a missing quote", () => {
+    const html = renderToStaticMarkup(<UploadStep error={{ code: "damaged" }} backHref="/x" onParsed={noop} />);
+    expect(html).toContain("The file is damaged and could not be read.");
+    expect(html).not.toContain("quote");
   });
 });

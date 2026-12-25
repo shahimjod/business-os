@@ -184,7 +184,7 @@ describe("import limits", () => {
         on conflict (tenant_id, user_id, action) do update set window_start = excluded.window_start, used = excluded.used`),
     );
     const before = await saved();
-    expect(await importPeopleRows([{ row: 2, firstName: "Late" }])).toEqual({ ok: false, toast: t("directory.import.limitReached", { count: 30 }) });
+    expect(await importPeopleRows([{ row: 2, firstName: "Late" }])).toEqual({ ok: false, toast: t("directory.import.limitReached", { count: 30, limit: "50,000" }) });
     expect(await saved()).toEqual(before);
   });
 });
