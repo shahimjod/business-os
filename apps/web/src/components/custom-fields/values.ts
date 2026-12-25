@@ -1,6 +1,6 @@
 import { t } from "@orbit/core/i18n";
 import type { FieldDefinition } from "@orbit/core/custom-fields";
-import { fromMinor, toMinor } from "../crm/money";
+import { amountError, fromMinor, misplacedComma, toMinor } from "../crm/money";
 
 export type CustomFieldDef = Pick<FieldDefinition, "key" | "label" | "type" | "helpText" | "required" | "options">;
 /** What the custom field inputs of one object type need, loaded on the server (load.ts). */
@@ -79,7 +79,10 @@ function toValue(def: CustomFieldDef, v: FieldInput, timeZone: string): unknown 
   if (typeof v !== "string") return v;
   const s = v.trim();
   if (!s) return null;
-  if (def.type === "number") return /^-?\d+(\.\d+)?$/.test(s) && Math.abs(Number(s)) <= Number.MAX_SAFE_INTEGER ? Number(s) : s;
+  if (def.type === "number") {
+    const plain = misplacedComma(s) ? s : s.replace(/,/g, "");
+    return /^-?\d+(\.\d+)?$/.test(plain) && Math.abs(Number(plain)) <= Number.MAX_SAFE_INTEGER ? Number(plain) : s;
+  }
   if (def.type === "datetime") return localToIso(s, timeZone) ?? s;
   return s;
 }
@@ -119,10 +122,16 @@ export const errorKey = (def: CustomFieldDef) => `customFields.${def.key}`;
 export const customFieldRefused = (errors: Record<string, string> | undefined) => Object.keys(errors ?? {}).some((k) => k.startsWith("customFields."));
 
 /**
- * Errors for half-typed or impossible dates, null when there are none. Check before every submit: the browser reports
- * such an input as "", which would be sent as "clear this field". The inputs carry their error key as `name`.
+ * Errors for inputs that must not be sent, null when there are none. Check before every submit. The browser reports a
+ * half-typed or impossible date as "", which would clear the stored value; a misplaced comma in an input marked
+ * `data-amount` would be refused with a less useful message. The inputs carry their error key as `name`.
  */
 export function unreadableInputs(form: HTMLFormElement): Record<string, string> | null {
-  const bad = Array.from(form.elements).filter((e) => e instanceof HTMLInputElement && e.name.startsWith("customFields.") && e.validity.badInput);
-  return bad.length ? Object.fromEntries(bad.map((e) => [(e as HTMLInputElement).name, t("errors.invalid")])) : null;
+  const out: Record<string, string> = {};
+  for (const e of Array.from(form.elements)) {
+    if (!(e instanceof HTMLInputElement) || !e.name) continue;
+    if (e.validity.badInput) out[e.name] = t("errors.invalid");
+    else if ("amount" in e.dataset && misplacedComma(e.value)) out[e.name] = amountError(e.value);
+  }
+  return Object.keys(out).length ? out : null;
 }

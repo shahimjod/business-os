@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@orbit/ui";
-import { toMinor } from "@/components/crm/money";
+import { amountError, toMinor } from "@/components/crm/money";
 import { useToast } from "@/components/toaster";
 import { searchCompaniesAction } from "../../directory/people/actions";
 import { createDealAction, searchPeopleAction } from "./actions";
@@ -60,7 +60,7 @@ export function NewDealDialog(props: {
     const cur = currency ?? props.currencies.base;
     // Blank amount means 0; a typed one must parse.
     const minor = !cur || amount.trim() === "" ? ({ ok: true, amount: cur ? 0n : null } as const) : toMinor(amount, cur);
-    if (!minor.ok) return setErrors({ amount: t("errors.invalid") });
+    if (!minor.ok) return setErrors({ amount: amountError(amount) });
     setBusy(true);
     let r;
     try {

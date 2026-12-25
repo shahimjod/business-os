@@ -97,6 +97,13 @@ test("company custom fields: create, read, edit one without touching the others"
   await dialog.getByRole("group", { name: "Regions" }).getByLabel("South").check();
   await dialog.getByLabel("Remarks").fill("First line\nSecond line");
   await dialog.getByLabel("Billing address").fill("billing@acme.com");
+  // A decimal comma is refused at the field, never read as 125000.
+  await dialog.getByLabel("Seats").fill("12,50");
+  await dialog.getByLabel("Budget", { exact: true }).fill("1.250,50");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText("Use a point for decimals, for example 12.50. A comma only separates thousands.")).toHaveCount(2);
+  await dialog.getByLabel("Seats").fill("25");
+  await dialog.getByLabel("Budget", { exact: true }).fill("1,250.50");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
 

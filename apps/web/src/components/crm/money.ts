@@ -1,9 +1,20 @@
+import { t } from "@orbit/core/i18n";
 import { currencyExponent, formatMoney, parseMoney } from "@orbit/core/money";
 
 const MAX = 999_999_999_999_999n; // 10^15 - 1 minor units, as the deals amount check
 
-/** Typed amount (major units) to minor units. Spaces and thousands commas are stripped; sign, exponent and extra decimals are rejected. */
+/** A comma is only a thousands separator. Any other one is refused, never guessed: "12,50" must not become 1250. */
+export function misplacedComma(input: string): boolean {
+  const s = input.replace(/\s/g, "");
+  return s.includes(",") && !/^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s);
+}
+
+/** The message for a typed amount or number that cannot be read. */
+export const amountError = (input: string): string => t(misplacedComma(input) ? "errors.amount_comma" : "errors.invalid");
+
+/** Typed amount (major units) to minor units. Spaces and thousands commas are stripped; misplaced commas, sign, exponent and extra decimals are rejected. */
 export function toMinor(input: string, currency: string): { ok: true; amount: bigint } | { ok: false } {
+  if (misplacedComma(input)) return { ok: false };
   const s = input.replace(/[\s,]/g, "");
   if (!/^\d+(\.\d+)?$/.test(s)) return { ok: false };
   try {

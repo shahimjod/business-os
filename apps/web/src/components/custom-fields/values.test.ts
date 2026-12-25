@@ -59,6 +59,11 @@ describe("diffCustomFields", () => {
     expect(edit({ money: { amount: "1,234.5", currency: "EUR" } })).toEqual({ money: { amount: "123450", currency: "EUR" } });
     expect(edit({ money: { amount: "-12", currency: "JPY" } })).toEqual({ money: { amount: "-12", currency: "JPY" } });
   });
+  it("reads a comma only as a thousands separator, in money and number fields", () => {
+    expect(edit({ number: "1,250", money: { amount: "-1,250.50", currency: "EUR" } })).toEqual({ number: 1250, money: { amount: "-125050", currency: "EUR" } });
+    expect(edit({ number: "12,50", money: { amount: "12,50", currency: "EUR" } })).toEqual({ number: "12,50", money: { amount: "invalid", currency: "EUR" } });
+  });
+
   it("sends an unreadable value in a form the service rejects, never as another value", () => {
     const sent = edit({ number: "1,5", money: { amount: "9999999999999999", currency: "JPY" }, datetime: "12026-01-01T00:00" });
     const defs = fields.defs.map((d) => ({ ...d, archivedAt: null }));

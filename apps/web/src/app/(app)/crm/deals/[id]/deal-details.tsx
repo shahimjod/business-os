@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { Button, Combobox, type ComboboxOption, FormField, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@orbit/ui";
-import { formatAmount, fromMinor, toMinor } from "@/components/crm/money";
+import { amountError, formatAmount, fromMinor, toMinor } from "@/components/crm/money";
 import { formatDay } from "@/components/module/record-activity";
 import { useToast } from "@/components/toaster";
 import { searchCompaniesAction } from "../../../directory/people/actions";
@@ -71,7 +71,7 @@ export function DealDetails(props: {
   function submit(e: FormEvent) {
     e.preventDefault();
     const minor = toMinor(amount, currency);
-    if (!minor.ok) return setErrors({ amount: t("errors.invalid") });
+    if (!minor.ok) return setErrors({ amount: amountError(amount) });
     const next = { name, amount: minor.amount, currency, expectedCloseDate: close, companyId: company?.value ?? null, personId: person?.value ?? null };
     const f = diffDeal(base, next);
     start(async () => {

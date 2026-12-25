@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatAmount, formatTotals, fromMinor, toMinor } from "./money";
+import { t } from "@orbit/core/i18n";
+import { amountError, formatAmount, formatTotals, fromMinor, toMinor } from "./money";
 
 describe("toMinor", () => {
   it("parses thousands separators and decimals", () => {
@@ -12,6 +13,15 @@ describe("toMinor", () => {
   });
   it.each(["1.005", "-1", "1e3", "", " ", "10000000000000", "abc"])("rejects %j", (s) => {
     expect(toMinor(s, "USD")).toEqual({ ok: false });
+  });
+  it.each(["12,50", "1.250,50", "1,25,000", "0,250", "1,2500", ",500", "1,250,00.5", "12, 50"])("refuses the misplaced comma in %j instead of guessing", (s) => {
+    expect(toMinor(s, "EUR")).toEqual({ ok: false });
+    expect(amountError(s)).toBe(t("errors.amount_comma"));
+  });
+  it("accepts correct thousands groups", () => {
+    expect(toMinor("1,250", "EUR")).toEqual({ ok: true, amount: 125000n });
+    expect(toMinor("1,250,000.50", "EUR")).toEqual({ ok: true, amount: 125000050n });
+    expect(amountError("abc")).toBe(t("errors.invalid"));
   });
   it("rejects an unknown currency", () => {
     expect(toMinor("1", "XXQ")).toEqual({ ok: false });
