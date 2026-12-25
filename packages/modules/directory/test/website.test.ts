@@ -27,7 +27,7 @@ describe("company website", () => {
   it("applies to update and import too", () => {
     expect(updateCompanyInput.parse({ id: "00000000-0000-4000-8000-000000000000", website: "example.com" }).website).toBe("https://example.com");
     expect(validateRows("companies", [{ row: 2, values: { name: "A", website: "www.example.com" } }]).valid[0]).toMatchObject({
-      value: { website: "https://www.example.com" },
+      website: "https://www.example.com",
     });
   });
 });
