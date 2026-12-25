@@ -113,3 +113,72 @@ test("list headers stay reachable at 375px", async ({ page }) => {
     expect(await page.locator("main").evaluate((main) => main.scrollWidth - main.clientWidth)).toBe(0);
   }
 });
+
+test("a cut export says the file holds only the first rows", async ({ page }) => {
+  await signUpAndLogIn(page, "ExportCut");
+  await page.goto("/directory/companies");
+  // 10,001 rows are covered by the integration test; here only the notice is under test.
+  await page.route("**/directory/companies/export*", (route) =>
+    route.fulfill({
+      body: "Name\r\nAcme",
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": 'attachment; filename="companies.csv"',
+        "x-orbit-export-truncated": "1",
+      },
+    }),
+  );
+
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Export" }).click()]);
+
+  expect(download.suggestedFilename()).toBe("companies.csv");
+  await expect(page.getByText("The file has only the first 10,000 rows.").first()).toBeVisible();
+});
+
+test("export after the session expired goes to the login page, not to a file", async ({ page }) => {
+  await signUpAndLogIn(page, "ExportExpired");
+  await page.goto("/directory/companies");
+  await page.context().clearCookies();
+  const downloads: string[] = [];
+  page.on("download", (d) => downloads.push(d.suggestedFilename()));
+
+  await page.getByRole("link", { name: "Export" }).click();
+
+  await expect(page).toHaveURL(/\/login\?next=%2Fdirectory%2Fcompanies$/);
+  expect(downloads).toEqual([]);
+});
+
+test("leaving the import page keeps the close warning while the import runs", async ({ page }) => {
+  await signUpAndLogIn(page, "ImportLeave");
+  await page.goto("/directory/import/companies");
+  await upload(page, "Name\r\nAcme\r\n");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+
+  // Holds the server action until the checks are done.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/directory/import/companies", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.fallback();
+  });
+  await page.getByRole("button", { name: "Import 1 row" }).click();
+
+  const warns = () => page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  expect(await warns()).toBe(true);
+  await page.getByRole("link", { name: "Home" }).first().click();
+  await expect(page).toHaveURL(/localhost:\d+\/$/);
+  expect(await warns()).toBe(true);
+
+  // A wizard that did not start the import (as after Next drops the left page) says that one is running.
+  await page.getByRole("link", { name: "Directory" }).first().click();
+  await expect(page).toHaveURL(/\/directory\/companies/);
+  await page.getByRole("link", { name: "People" }).first().click();
+  await expect(page.getByRole("button", { name: "New person" })).toBeVisible();
+  await page.getByRole("link", { name: "Import", exact: true }).click();
+  const notice = page.getByText("An import is still running in this tab.");
+  await expect(notice).toBeVisible();
+
+  release();
+  await expect(notice).toBeHidden();
+  await expect.poll(warns).toBe(false);
+});

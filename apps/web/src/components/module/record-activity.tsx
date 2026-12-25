@@ -91,7 +91,7 @@ export function describeHomeActivity(actor: string, action: string): string {
   return isKey(key) ? t(key, { actor }) : t("activity.other", { actor });
 }
 
-/** Activity sentence: "Ada added a note" / "Ada created a task". */
+/** Activity sentence: "Ada added a note" / "Ada added a task". */
 const activitySentence = (a: NonNullable<ActivityItem["activity"]>, actor: string): string =>
   t(a.kind === "note" ? "timeline.note.added" : "timeline.task.added", { actor });
 
