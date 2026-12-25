@@ -174,3 +174,15 @@ describe("a check the server says the import will fail", () => {
     expect(await checkChunks([[{ row: 2, firstName: "A" }]], vi.fn().mockResolvedValue(refused))).toEqual({ failure: "Fields", blocked: true });
   });
 });
+
+describe("an abandoned check", () => {
+  it("sends no further chunk", async () => {
+    let stale = false;
+    const check = vi.fn().mockImplementation(async () => {
+      stale = true;
+      return { ok: true, data: { existingRows: [], nameExistsRows: [], unlinkedRows: [] } };
+    });
+    await checkChunks([[{ row: 2, firstName: "A" }], [{ row: 3, firstName: "B" }]], check, () => stale);
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+});

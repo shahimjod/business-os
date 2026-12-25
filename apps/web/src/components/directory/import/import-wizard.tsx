@@ -49,11 +49,15 @@ export function ImportWizard({ kind, importChunk, checkChunk, backHref, required
 
   const importRunning = useImportRunning();
 
+  // Counts the checks: going back or checking again abandons the earlier one.
+  const checkRun = useRef(0);
+
   async function toPreview() {
+    const run = ++checkRun.current;
     const next = importReducer(state, { type: "toPreview" });
     setState(next);
     if (next.step !== "preview" || next.valid.length === 0) return;
-    dispatch({ type: "checked", valid: next.valid, check: await checkChunks(chunkRows(next.valid), checkChunk) });
+    dispatch({ type: "checked", valid: next.valid, check: await checkChunks(chunkRows(next.valid), checkChunk, () => checkRun.current !== run) });
   }
 
   async function start() {
@@ -124,7 +128,10 @@ export function ImportWizard({ kind, importChunk, checkChunk, backHref, required
           inFileDuplicateRows={state.inFileDuplicateRows}
           check={state.check}
           windows1252={state.csv.windows1252}
-          onBack={() => dispatch({ type: "back" })}
+          onBack={() => {
+            checkRun.current++;
+            dispatch({ type: "back" });
+          }}
           onStart={() => void start()}
         />
       )}

@@ -120,9 +120,12 @@ export function importReducer(state: ImportState, action: ImportAction): ImportS
 export async function checkChunks(
   chunks: ImportRow[][],
   checkChunk: (rows: ImportRow[]) => Promise<ActionResult<ImportChunkPreview>>,
+  abandoned: () => boolean = () => false,
 ): Promise<ImportCheck> {
   const total = { existing: 0, nameExists: 0, linked: 0, unlinked: 0 };
   for (const rows of chunks) {
+    // Server actions of one page run one after another: a left check would delay the next. Its result is dropped anyway.
+    if (abandoned()) break;
     let response: ActionResult<ImportChunkPreview>;
     try {
       response = await checkChunk(rows);
