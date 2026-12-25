@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@orbit/ui";
+import { unreadableInputs } from "@/components/custom-fields/values";
 import { amountError, toMinor } from "@/components/crm/money";
 import { useToast } from "@/components/toaster";
 import { searchCompaniesAction } from "../../directory/people/actions";
@@ -54,8 +55,10 @@ export function NewDealDialog(props: {
 
   const pipeline = props.pipelines.find((p) => p.id === pipelineId);
 
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const unreadable = unreadableInputs(e.currentTarget);
+    if (unreadable) return setErrors(unreadable);
     // Without a known currency the amount cannot be read safely: the field is hidden and the service defaults to 0.
     const cur = currency ?? props.currencies.base;
     // Blank amount means 0; a typed one must parse.
@@ -163,7 +166,7 @@ export function NewDealDialog(props: {
             )}
           </FormField>
           <FormField label={t("crm.deal.field.expectedCloseDate")} error={errors.expectedCloseDate}>
-            {(p) => <Input {...p} type="date" className="tabular-nums" value={close} onChange={(e) => setClose(e.target.value)} />}
+            {(p) => <Input {...p} name="expectedCloseDate" type="date" className="tabular-nums" value={close} onChange={(e) => setClose(e.target.value)} />}
           </FormField>
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => props.onOpenChange(false)}>

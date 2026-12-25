@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { Button, Combobox, type ComboboxOption, FormField, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@orbit/ui";
+import { unreadableInputs } from "@/components/custom-fields/values";
 import { amountError, formatAmount, fromMinor, toMinor } from "@/components/crm/money";
 import { formatDay } from "@/components/module/record-activity";
 import { useToast } from "@/components/toaster";
@@ -68,8 +69,10 @@ export function DealDetails(props: {
     setEditing(true);
   }
 
-  function submit(e: FormEvent) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const unreadable = unreadableInputs(e.currentTarget);
+    if (unreadable) return setErrors(unreadable);
     const minor = toMinor(amount, currency);
     if (!minor.ok) return setErrors({ amount: amountError(amount) });
     const next = { name, amount: minor.amount, currency, expectedCloseDate: close, companyId: company?.value ?? null, personId: person?.value ?? null };
@@ -167,7 +170,7 @@ export function DealDetails(props: {
             </FormField>
           )}
           <FormField label={t("crm.deal.field.expectedCloseDate")} error={errors.expectedCloseDate}>
-            {(p) => <Input {...p} type="date" className="tabular-nums" value={close} onChange={(e) => setClose(e.target.value)} />}
+            {(p) => <Input {...p} name="expectedCloseDate" type="date" className="tabular-nums" value={close} onChange={(e) => setClose(e.target.value)} />}
           </FormField>
           <FormField label={t("crm.deal.field.company")} error={errors.companyId}>
             {(p) => <Combobox {...p} aria-label={t("crm.deal.field.company")} options={company ? [company] : []} value={company?.value ?? null} onValueChange={(_, o) => setCompany(o)} onSearch={searchCompaniesAction} loadingText={t("common.loading")} errorText={t("auth.genericError")} />}
