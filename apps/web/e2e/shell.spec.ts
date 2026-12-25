@@ -109,6 +109,14 @@ test("375px: a long organization name leaves the top bar inside the screen, ligh
   await verifyAndLogIn(page, email);
   await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
+  await expect(async () => {
+    await page.getByRole("button", { name: /^Organization: / }).click();
+    await expect(page.getByRole("menu")).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  const menu = (await page.getByRole("menu").boundingBox())!;
+  expect(menu.x).toBeGreaterThanOrEqual(0);
+  expect(menu.x + menu.width).toBeLessThanOrEqual(375);
+  await page.keyboard.press("Escape");
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => localStorage.setItem("orbit-theme", t), theme);
     for (const [path, heading] of [["/", "Home"], ["/directory/companies", "Companies"], ["/crm/deals/board", "Deals"]] as const) {

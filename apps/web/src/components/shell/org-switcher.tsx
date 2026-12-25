@@ -26,7 +26,7 @@ export function OrgSwitcher({ orgs, activeTenantId }: { orgs: OrgOption[]; activ
           <ChevronsUpDown aria-hidden className="size-4 text-text-muted" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent align="start" className="max-w-[calc(100vw-1.5rem)]">
         <DropdownMenuLabel>{t("shell.switchTo")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={activeTenantId}
@@ -34,7 +34,7 @@ export function OrgSwitcher({ orgs, activeTenantId }: { orgs: OrgOption[]; activ
         >
           {orgs.map((o) => (
             <DropdownMenuRadioItem key={o.tenantId} value={o.tenantId}>
-              {o.name}
+              <span className="truncate">{o.name}</span>
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
