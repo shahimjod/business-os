@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { flushSync } from "react-dom";
 import { Archive, ArchiveRestore, ArrowDown, ArrowUp, MoreHorizontal, Plus, X } from "lucide-react";
 import type { FieldObjectType, FieldOptions, FieldType } from "@orbit/core/custom-fields";
 import { t } from "@orbit/core/i18n";
@@ -33,7 +34,7 @@ import {
   type DataTableProps,
 } from "@orbit/ui";
 import { archiveFieldAction, createFieldAction, reorderFieldsAction, restoreFieldAction, updateFieldAction } from "@/app/(app)/settings/custom-fields/actions";
-import { parseBound } from "@/app/(app)/settings/custom-fields/helpers";
+import { boundText, parseBound } from "@/app/(app)/settings/custom-fields/helpers";
 import { moveId } from "@/app/(app)/settings/pipelines/helpers";
 import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/action-result";
@@ -52,6 +53,7 @@ type Column = DataTableProps<TableRow>["columns"][number];
 
 const OBJECT_TYPES: FieldObjectType[] = ["company", "person"];
 const MAX_OPTIONS = 100;
+const MAX_LABEL = 100;
 const menuId = (id: string) => `field-menu-${id}`;
 const moveButtonId = (id: string, dir: -1 | 1) => `field-${dir < 0 ? "up" : "down"}-${id}`;
 
@@ -244,8 +246,8 @@ function FieldForm({ objectType, types, field, onSaved, onFailed }: { objectType
   const [type, setType] = useState<FieldType>(field?.type ?? "text");
   const [helpText, setHelpText] = useState(field?.helpText ?? "");
   const [required, setRequired] = useState(field?.required ?? false);
-  const [min, setMin] = useState(field?.options?.min?.toString() ?? "");
-  const [max, setMax] = useState(field?.options?.max?.toString() ?? "");
+  const [min, setMin] = useState(boundText(field?.options?.min));
+  const [max, setMax] = useState(boundText(field?.options?.max));
   const [options, setOptions] = useState<OptionDraft[]>(
     () => field?.options?.options?.map((o, key) => ({ key, value: o.value, label: o.label, archived: !!o.archived })) ?? [{ key: 0, label: "", archived: false }],
   );
@@ -313,12 +315,20 @@ function FieldForm({ objectType, types, field, onSaved, onFailed }: { objectType
         <DialogDescription>{t("settings.customFields.subtitle")}</DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-4">
-        <FormField label={t("settings.customFields.label")} error={errors.label}>
-          {(p) => <Input {...p} value={label} onChange={(e) => setLabel(e.target.value)} required maxLength={100} />}
+        <FormField label={t("settings.customFields.label")} error={errors.label} hint={label.length >= MAX_LABEL ? t("settings.customFields.labelLimit") : undefined}>
+          {(p) => <Input {...p} value={label} onChange={(e) => setLabel(e.target.value)} required maxLength={MAX_LABEL} />}
         </FormField>
         <FormField label={t("settings.customFields.type")} hint={field ? t("settings.customFields.typeLocked") : undefined}>
           {(p) => (
-            <Select value={type} onValueChange={(v) => setType(v as FieldType)} disabled={!!field}>
+            <Select
+              value={type}
+              onValueChange={(v) => {
+                setType(v as FieldType);
+                setErrors({}); // they belong to the inputs of the previous type
+                setFormError(undefined);
+              }}
+              disabled={!!field}
+            >
               <SelectTrigger {...p}>
                 <SelectValue />
               </SelectTrigger>
@@ -354,7 +364,7 @@ function FieldForm({ objectType, types, field, onSaved, onFailed }: { objectType
                 <Input
                   aria-label={t("settings.customFields.option", { n: i + 1 })}
                   value={o.label}
-                  maxLength={100}
+                  maxLength={MAX_LABEL}
                   autoFocus={o.key === added}
                   onChange={(e) => patchOption(o.key, { label: e.target.value })}
                 />
@@ -376,7 +386,8 @@ function FieldForm({ objectType, types, field, onSaved, onFailed }: { objectType
                     size="icon"
                     aria-label={t("settings.customFields.removeOption", { n: i + 1 })}
                     onClick={() => {
-                      setOptions((all) => all.filter((x) => x.key !== o.key));
+                      // Rendered first: at the limit the button is still disabled and would not take focus.
+                      flushSync(() => setOptions((all) => all.filter((x) => x.key !== o.key)));
                       addButton.current?.focus();
                     }}
                   >
@@ -401,6 +412,8 @@ function FieldForm({ objectType, types, field, onSaved, onFailed }: { objectType
               <Plus aria-hidden className="size-4" />
               {t("settings.customFields.addOption")}
             </Button>
+            {options.length >= MAX_OPTIONS && <p className="text-xs text-text-muted">{t("settings.customFields.optionLimit")}</p>}
+            {options.some((o) => o.label.length >= MAX_LABEL) && <p className="text-xs text-text-muted">{t("settings.customFields.labelLimit")}</p>}
           </fieldset>
         )}
         {errors.options && (

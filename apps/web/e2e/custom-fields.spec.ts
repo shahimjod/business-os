@@ -54,6 +54,20 @@ test("admin manages custom fields; a viewer is forbidden", async ({ page, browse
   await chooseType(page, "Select");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Give every option a name");
+  // An error belongs to the type it was raised for.
+  await chooseType(page, "Text");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await chooseType(page, "Select");
+  // At 100 options the dialog says why, and removing one gives focus back to "Add option".
+  const add = dialog.getByRole("button", { name: "Add option" });
+  for (let i = 1; i < 100; i++) await add.click();
+  await expect(add).toBeDisabled();
+  await expect(dialog.getByText("A field holds at most 100 options")).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove option 100" }).click();
+  await expect(add).toBeFocused();
+  for (let i = 99; i > 1; i--) await dialog.getByRole("button", { name: `Remove option ${i}` }).click();
+  await dialog.getByLabel("Option 1", { exact: true }).fill("x".repeat(100));
+  await expect(dialog.getByText("A label holds at most 100 characters.")).toBeVisible();
   await dialog.getByLabel("Option 1", { exact: true }).fill("North");
   await dialog.getByRole("button", { name: "Add option" }).click();
   await expect(dialog.getByLabel("Option 2", { exact: true })).toBeFocused();
@@ -125,6 +139,7 @@ test("admin manages custom fields; a viewer is forbidden", async ({ page, browse
 
   // Archive (with Undo), then restore from the row menu.
   await menu(page, "Seats", "Archive");
+  await expect(toast(page, "Seats archived. Saved values are kept.")).toBeVisible();
   await expect(row(page, "Seats")).toContainText("Archived");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(row(page, "Seats")).toContainText("Active");
