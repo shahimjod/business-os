@@ -550,9 +550,18 @@ function dropInFileDuplicates<T extends { row: number }>(
   return { unique, duplicateRows };
 }
 
-/** A company name as the import compares it: lower case, runs of white space as one space. */
-const matchName = (name: string) => name.toLowerCase().replace(/\s+/g, " ").trim();
-const matchNameColumn = sql<string>`btrim(regexp_replace(${companies.nameKey}, '[\\s\\u00a0]+', ' ', 'g'))`;
+/** A company name as the import compares it: runs of any white space as one space. Lower-casing is left to Postgres on both sides. */
+const matchForm = (lowered: SQL | AnyPgColumn) => sql<string>`btrim(regexp_replace(${lowered}, '[\\s\\u00a0\\u2007\\u202f\\ufeff]+', ' ', 'g'))`;
+const matchNameColumn = matchForm(companies.nameKey);
+
+/** The comparison form of each sent name. JavaScript lower-cases some letters differently (dotted I, final sigma). */
+async function matchNames(tx: AppTx, names: string[]): Promise<Map<string, string>> {
+  if (!names.length) return new Map();
+  const { rows } = await tx.execute<{ name: string; key: string }>(
+    sql`select name, ${matchForm(sql`lower(name)`)} as key from unnest(${sql.param(names)}::text[]) as name`,
+  );
+  return new Map(rows.map((r) => [r.name, r.key]));
+}
 
 /**
  * The company each row links to, among the active companies the caller may read, else null.
@@ -561,7 +570,8 @@ const matchNameColumn = sql<string>`btrim(regexp_replace(${companies.nameKey}, '
 async function matchCompanies(tx: AppTx, ctx: RequestContext, rows: ImportPersonRow[]): Promise<(string | null)[]> {
   const scope = can(ctx.grants, "directory.company.read");
   const domains = [...new Set(rows.flatMap((r) => (r.companyDomain ? [r.companyDomain] : [])))];
-  const names = [...new Set(rows.flatMap((r) => (!r.companyDomain && r.companyName ? [matchName(r.companyName)] : [])))];
+  const keys = await matchNames(tx, [...new Set(rows.flatMap((r) => (!r.companyDomain && r.companyName ? [r.companyName] : [])))]);
+  const names = [...keys.values()];
   const byDomain = new Map<string, string>();
   const byName = new Map<string, string | null>();
   if (scope && (domains.length || names.length)) {
@@ -583,7 +593,7 @@ async function matchCompanies(tx: AppTx, ctx: RequestContext, rows: ImportPerson
   }
   return rows.map((r) => {
     if (r.companyDomain) return byDomain.get(r.companyDomain) ?? null;
-    return r.companyName ? (byName.get(matchName(r.companyName)) ?? null) : null;
+    return r.companyName ? (byName.get(keys.get(r.companyName) ?? "") ?? null) : null;
   });
 }
 
@@ -616,12 +626,13 @@ async function nameExistsRows(tx: AppTx, ctx: RequestContext, rows: ImportCompan
   const named = rows.filter((r) => !r.domain);
   const scope = can(ctx.grants, "directory.company.read");
   if (!scope || !named.length) return [];
+  const keys = await matchNames(tx, [...new Set(named.map((r) => r.name))]);
   const found = await tx
     .select({ name: matchNameColumn })
     .from(companies)
-    .where(and(inArray(matchNameColumn, named.map((r) => matchName(r.name))), visible(ctx, scope, companies.ownerId)));
+    .where(and(inArray(matchNameColumn, [...keys.values()]), visible(ctx, scope, companies.ownerId)));
   const names = new Set(found.map((r) => r.name));
-  return named.filter((r) => names.has(matchName(r.name))).map((r) => r.row);
+  return named.filter((r) => names.has(keys.get(r.name) ?? "")).map((r) => r.row);
 }
 
 const previewCompanies = defineQuery({

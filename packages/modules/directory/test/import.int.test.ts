@@ -498,3 +498,19 @@ describe("import check (read only)", () => {
     expect(await errPaths(previewImport(admin, "companies", [{ name: "X", row: 2, ownerId: "x" }]))).toContain("rows.0");
   });
 });
+
+describe("company names are lower-cased by the database on both sides", () => {
+  const names = ["\u0130stanbul G\u0131da", "\u0391\u0393\u039f\u03a1\u0391 \u03a3\u039f\u03a6\u039f\u03a3", "Narrow\u202fSpace\u00a0Trading"];
+
+  it("links and warns for dotted capital I, final capital sigma and special spaces", async () => {
+    const ids = [];
+    for (const name of names) ids.push((await createCompany(admin, { name })).id);
+    const sent = [names[0]!, names[1]!, "narrow space trading"];
+    const rows = sent.map((companyName, i) => ({ firstName: `Lc${i}`, companyName, row: i + 2 }));
+    expect((await previewImport(admin, "people", rows)).unlinkedRows).toEqual([]);
+    expect((await previewImport(admin, "companies", sent.map((name, i) => ({ name, row: i + 2 })))).nameExistsRows).toEqual([2, 3, 4]);
+    expect((await importPeople(admin, { rows })).unlinkedRows).toEqual([]);
+    const linked = await withTenant(admin.tenantId, (tx) => tx.select({ n: people.firstName, c: people.companyId }).from(people));
+    expect(sent.map((_, i) => linked.find((p) => p.n === `Lc${i}`)?.c)).toEqual(ids);
+  });
+});
