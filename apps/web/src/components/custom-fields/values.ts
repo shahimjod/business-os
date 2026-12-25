@@ -1,6 +1,6 @@
 import { t } from "@orbit/core/i18n";
 import type { FieldDefinition } from "@orbit/core/custom-fields";
-import { amountError, fromMinor, misplacedComma, toMinor } from "../crm/money";
+import { amountError, fromMinor, misplacedSeparator, toMinor } from "../crm/money";
 
 export type CustomFieldDef = Pick<FieldDefinition, "key" | "label" | "type" | "helpText" | "required" | "options">;
 /** What the custom field inputs of one object type need, loaded on the server (load.ts). */
@@ -67,6 +67,13 @@ export const customForm = (fields: CustomFields, stored: Record<string, unknown>
     fields.defs.map((d) => [d.key, (Object.hasOwn(stored, d.key) ? toInput(d, stored[d.key], fields.timeZone) : undefined) ?? blank(d, fields)]),
   );
 
+/**
+ * A field restored while a form is open is in neither the typed values nor the snapshot: it joins both once, with the
+ * stored value, so a later change by someone else is never overwritten. Returns `held` itself when nothing is new.
+ */
+export const adoptNewFields = (server: CustomForm, held: CustomForm): CustomForm =>
+  Object.keys(server).every((k) => Object.hasOwn(held, k)) ? held : { ...server, ...held };
+
 /** The value to send; null clears. Unreadable text goes out in a form the service rejects, so the error shows at the field. */
 function toValue(def: CustomFieldDef, v: FieldInput, timeZone: string): unknown {
   if (Array.isArray(v)) return v.length ? v : null;
@@ -80,7 +87,7 @@ function toValue(def: CustomFieldDef, v: FieldInput, timeZone: string): unknown 
   const s = v.trim();
   if (!s) return null;
   if (def.type === "number") {
-    const plain = misplacedComma(s) ? s : s.replace(/,/g, "");
+    const plain = misplacedSeparator(s) ? s : s.replace(/[\s,]/g, "");
     return /^-?\d+(\.\d+)?$/.test(plain) && Math.abs(Number(plain)) <= Number.MAX_SAFE_INTEGER ? Number(plain) : s;
   }
   if (def.type === "datetime") return localToIso(s, timeZone) ?? s;
@@ -123,7 +130,7 @@ export const customFieldRefused = (errors: Record<string, string> | undefined) =
 
 /**
  * Errors for inputs that must not be sent, null when there are none. Check before every submit. The browser reports a
- * half-typed or impossible date as "", which would clear the stored value; a misplaced comma in an input marked
+ * half-typed or impossible date as "", which would clear the stored value; a misplaced separator in an input marked
  * `data-amount` would be refused with a less useful message. The inputs carry their error key as `name`.
  */
 export function unreadableInputs(form: HTMLFormElement): Record<string, string> | null {
@@ -131,7 +138,7 @@ export function unreadableInputs(form: HTMLFormElement): Record<string, string> 
   for (const e of Array.from(form.elements)) {
     if (!(e instanceof HTMLInputElement) || !e.name) continue;
     if (e.validity.badInput) out[e.name] = t("errors.invalid");
-    else if ("amount" in e.dataset && misplacedComma(e.value)) out[e.name] = amountError(e.value);
+    else if ("amount" in e.dataset && misplacedSeparator(e.value)) out[e.name] = amountError(e.value);
   }
   return Object.keys(out).length ? out : null;
 }

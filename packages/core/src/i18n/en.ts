@@ -97,7 +97,7 @@ export const en = {
   "errors.required": "This field is required.",
   "errors.email": "Enter a valid email address.",
   "errors.invalid": "Check this value.",
-  "errors.amount_comma": "Use a point for decimals, for example 12.50. A comma only separates thousands.",
+  "errors.amount_comma": "Use a point for decimals, for example 12.50. A comma or space only separates thousands.",
   "errors.forbidden": "You do not have permission to do that.",
   "errors.owner_only": "Only an owner can do that.",
   "errors.notFound": "That item no longer exists.",

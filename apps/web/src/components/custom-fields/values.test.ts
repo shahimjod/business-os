@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildCustomFieldsSchema } from "@orbit/core/custom-fields";
-import { createCustomFields, customForm, diffCustomFields, localToIso, optionsFor, type CustomFieldDef, type CustomFields, type CustomForm } from "./values";
+import { adoptNewFields, createCustomFields, customForm, diffCustomFields, localToIso, optionsFor, type CustomFieldDef, type CustomFields, type CustomForm } from "./values";
 
 const def = (type: CustomFieldDef["type"], over: Partial<CustomFieldDef> = {}): CustomFieldDef => ({
   key: type, label: type, type, helpText: null, required: false, options: null, ...over,
@@ -62,6 +62,18 @@ describe("diffCustomFields", () => {
   it("reads a comma only as a thousands separator, in money and number fields", () => {
     expect(edit({ number: "1,250", money: { amount: "-1,250.50", currency: "EUR" } })).toEqual({ number: 1250, money: { amount: "-125050", currency: "EUR" } });
     expect(edit({ number: "12,50", money: { amount: "12,50", currency: "EUR" } })).toEqual({ number: "12,50", money: { amount: "invalid", currency: "EUR" } });
+  });
+
+  it("takes spaces only between thousands, in number fields too", () => {
+    expect(edit({ number: "1 250" })).toEqual({ number: 1250 });
+    expect(edit({ number: "12 50" })).toEqual({ number: "12 50" });
+  });
+
+  it("adopts a field restored into an open form once, so a later change by someone else is not overwritten", () => {
+    const opened = adoptNewFields({ number: "10" }, {});
+    expect(opened).toEqual({ number: "10" });
+    // A teammate sets 20: the form keeps the 10 in both the typed values and the snapshot, so nothing is sent.
+    expect(adoptNewFields({ number: "20" }, opened)).toBe(opened);
   });
 
   it("sends an unreadable value in a form the service rejects, never as another value", () => {

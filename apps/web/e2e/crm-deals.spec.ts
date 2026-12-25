@@ -95,7 +95,7 @@ test("deals: create, move by drag and by keyboard, won, a11y", async ({ page }) 
 
 test("deals: a decimal comma and an unfinished close date are refused, not guessed or cleared", async ({ page }) => {
   await signUpAndLogIn(page, "DealInput");
-  const commaError = "Use a point for decimals, for example 12.50. A comma only separates thousands.";
+  const commaError = "Use a point for decimals, for example 12.50. A comma or space only separates thousands.";
   await page.goto("/crm/deals?new=1");
   const dialog = page.getByRole("dialog", { name: "New deal" });
   await dialog.getByLabel("Name", { exact: true }).fill("Comma deal");
@@ -126,6 +126,14 @@ test("deals: a decimal comma and an unfinished close date are refused, not guess
   await expect(main.getByText("Check this value.")).toBeVisible();
   await page.reload();
   await expect(main.getByText("Mar 1, 2027").first()).toBeVisible();
+
+  // Clearing the whole date on purpose removes it.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Expected close date").filter({ visible: true }).fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(main.getByText("Mar 1, 2027")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Amount", { exact: true }).filter({ visible: true }).fill("12,50");

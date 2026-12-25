@@ -7,7 +7,7 @@ import { Button, Combobox, type ComboboxOption, FormField, Input, focusRing } fr
 import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
 import { CustomFieldValues } from "@/components/custom-fields/custom-field-value";
 import type { RecordCustomFields } from "@/components/custom-fields/load";
-import { customFieldErrorKeys, diffCustomFields, unreadableInputs } from "@/components/custom-fields/values";
+import { adoptNewFields, customFieldErrorKeys, diffCustomFields, unreadableInputs } from "@/components/custom-fields/values";
 import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { useToast } from "@/components/toaster";
@@ -115,11 +115,13 @@ function PersonForm({ person, custom, owners, onDone }: { person: PersonData; cu
   }));
   const [v, setV] = useState(base);
   // Custom fields follow the same rule, per field.
-  const [openedBase, setCustomBase] = useState(custom.form);
-  const [typed, setCustomForm] = useState(custom.form);
-  // A field restored while the form is open is missing from both: it starts from the stored value, not blank.
-  const customBase = { ...custom.form, ...openedBase };
-  const customForm = { ...custom.form, ...typed };
+  const [customBase, setCustomBase] = useState(custom.form);
+  const [customForm, setCustomForm] = useState(custom.form);
+  // A field restored while the form is open. Set during render, so it is never shown blank.
+  const adoptedBase = adoptNewFields(custom.form, customBase);
+  if (adoptedBase !== customBase) setCustomBase(adoptedBase);
+  const adoptedForm = adoptNewFields(custom.form, customForm);
+  if (adoptedForm !== customForm) setCustomForm(adoptedForm);
   const [company, setCompany] = useState<ComboboxOption | null>(
     person.companyId ? { value: person.companyId, label: person.companyName ?? person.companyId } : null,
   );

@@ -101,7 +101,7 @@ test("company custom fields: create, read, edit one without touching the others"
   await dialog.getByLabel("Seats").fill("12,50");
   await dialog.getByLabel("Budget", { exact: true }).fill("1.250,50");
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByText("Use a point for decimals, for example 12.50. A comma only separates thousands.")).toHaveCount(2);
+  await expect(dialog.getByText("Use a point for decimals, for example 12.50. A comma or space only separates thousands.")).toHaveCount(2);
   await dialog.getByLabel("Seats").fill("25");
   await dialog.getByLabel("Budget", { exact: true }).fill("1,250.50");
   await dialog.getByRole("button", { name: "Save" }).click();
@@ -244,7 +244,7 @@ test("a field archived while a form is open does not block saving", async ({ pag
 
 test("a field restored while a form is open shows its stored value", async ({ page }) => {
   const u = await signUpAndLogIn(page, "FieldsBack");
-  await define(u.email, "company", [{ key: "seats", label: "Seats", type: "number" }]);
+  await define(u.email, "company", [{ key: "seats", label: "Seats", type: "number" }, { key: "memo", label: "Memo", type: "text" }]);
   const archive = (archived: boolean) =>
     inTenant(u.email, (tx) => tx.execute(sql`update field_definitions set archived_at = ${archived ? sql`now()` : sql`null`}`));
   const name = `Back Co ${Date.now()}`;
@@ -266,10 +266,17 @@ test("a field restored while a form is open shows its stored value", async ({ pa
   await nameInput.fill("");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByLabel("Seats")).toHaveValue("10");
+  // Another field is edited, then a teammate changes the restored one: the old 10 must not be sent back.
+  await page.locator("form").getByLabel("Memo", { exact: true }).filter({ visible: true }).fill("x");
+  await inTenant(u.email, async (tx) => {
+    await tx.execute(sql`update companies set custom_fields = custom_fields || '{"seats": 20}'::jsonb`);
+    await tx.execute(sql`update field_definitions set label = 'Seat count' where key = 'seats'`); // shows that the refresh arrived
+  });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByLabel("Seat count").filter({ visible: true })).toHaveValue("10");
   await nameInput.fill(name);
-  await page.locator("form").getByLabel("Industry").fill("Retail"); // something to save
   await saveDetails(page, "Company saved");
-  expect(await storedCompany(u.email)).toEqual({ seats: 10 });
+  expect(await storedCompany(u.email)).toEqual({ seats: 20, memo: "x" });
 });
 
 test("person custom fields: both dialogs, the record page, and a viewer who only reads", async ({ page }) => {

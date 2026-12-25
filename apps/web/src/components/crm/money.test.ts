@@ -18,6 +18,13 @@ describe("toMinor", () => {
     expect(toMinor(s, "EUR")).toEqual({ ok: false });
     expect(amountError(s)).toBe(t("errors.amount_comma"));
   });
+  it.each(["12 50", "1 25 000", "0 250", "1 250,000", "1,250 000", "12\u00a050", "1  250"])("refuses the misplaced space in %j", (s) => {
+    expect(toMinor(s, "EUR")).toEqual({ ok: false });
+    expect(amountError(s)).toBe(t("errors.amount_comma"));
+  });
+  it.each(["1 250.50", "1\u00a0250.50", "1\u202f250.50", " 1250.50 "])("accepts %j", (s) => {
+    expect(toMinor(s, "EUR")).toEqual({ ok: true, amount: 125050n });
+  });
   it("accepts correct thousands groups", () => {
     expect(toMinor("1,250", "EUR")).toEqual({ ok: true, amount: 125000n });
     expect(toMinor("1,250,000.50", "EUR")).toEqual({ ok: true, amount: 125000050n });
