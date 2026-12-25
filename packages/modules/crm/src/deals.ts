@@ -157,7 +157,7 @@ async function applyStage(
   lostReason: string | undefined,
 ): Promise<Deal> {
   if (before.stageId === toStage.id) return before;
-  const after = await writeDeal(tx, before.id, { stageId: toStage.id, ...closedFields(toStage.kind, before, lostReason) });
+  const after = await writeDeal(tx, before.id, { stageId: toStage.id, ...closedFields(toStage.kind, before, lostReason ?? before.lostReason ?? undefined) });
   const becameClosed = toStage.kind !== "open" && before.status !== toStage.kind;
   fx.audit({ action: becameClosed ? `deal.${toStage.kind}` : "deal.stage_changed", entityType: "deal", entityId: before.id, before, after });
   fx.emit(CRM_DEAL_STAGE_CHANGED, {
