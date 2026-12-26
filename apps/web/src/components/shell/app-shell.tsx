@@ -62,6 +62,8 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
         permission: p.permission,
         perform: () => router.push(p.href),
       })),
+      { id: "company.create", label: t("directory.newCompany"), permission: "directory.company.create", perform: () => router.push("/directory/companies?new=1") },
+      { id: "person.create", label: t("directory.newPerson"), permission: "directory.person.create", perform: () => router.push("/directory/people?new=1") },
       { id: "deal.create", label: t("crm.deals.new"), permission: "crm.deal.create", perform: () => router.push("/crm/deals?new=1") },
       { id: "member.invite", label: t("palette.inviteMember"), permission: "org.member.invite", perform: () => router.push("/settings/members?invite=1") },
       { id: "team.create", label: t("palette.createTeam"), permission: "org.team.manage", perform: () => router.push("/settings/teams?create=1") },
