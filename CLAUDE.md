@@ -51,3 +51,5 @@ Rules:
 - After each task: tests green → update `TASK_TRACKER.md`, `PROJECT_STATUS.md`, `CHANGELOG.md`, plan checkboxes, `docs/ARCHITECTURE.md` (if structure changed), `docs/ROADMAP.md` (on phase change), `docs/DECISIONS.md` (on decisions) → commit.
 - Work on feature branches, never commit to `main` without explicit user consent.
 - Windows dev machine: Node/pnpm scripts only, no bash-only scripts.
+- **Reuse first.** Before building anything new, look for an existing list, form, permission, import, custom field or helper and use it (map: `docs/ARCHITECTURE.md`, "Reuse first"). New modules follow the same patterns as the CRM. Whoever builds something new instead of reusing it says why in the report.
+- **Short instructions, one session per module.** Briefs name the goal, the owned files, the decisions and the checks, and point to files instead of repeating them. Each new module starts in a new session. Before switching, update `TASK_TRACKER.md`, `PROJECT_STATUS.md` and the memory, so the new session can continue without the old conversation.

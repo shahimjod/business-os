@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Custom fields on deals: fill them in when creating or editing a deal, filter the deals list and the board by them, and see their names in the timeline (PRs #158, #160).
+- Ctrl+K can create a company or a person (PR #158).
 - CSV import: the result screen names the rows that had errors, and the check step warns when a company name without a domain appears more than once in the file (PR #156).
 - Filter the companies and people lists by custom fields (choice, yes or no, date and number, up to five at once); saved views and the CSV export use the same filters (PR #154). Archived records have their own filter: a view shows either active or archived records. Views saved earlier with "Archived" now list and export archived records only.
 - Hourly limits per user and organization: 50,000 imported rows and 20 exports; a stopped import says which rows were saved (PR #150, migration 0021 `usage_counters`).

@@ -54,9 +54,15 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | FILTERS | Custom field filters (plan item 1), F-10, F-11, "New company" and "New person" in Ctrl+K | engineer (sonnet), security-reviewer (opus) | done | PR #154, approved after 3 fix rounds, no migration. The Ctrl+K entries moved to DEAL-CF. Still open: the measurement with 500,000 people |
 | UI-2 | Leftovers from the reviews: phone layout of record pages, focus after dialogs, board after a failed move | engineer (sonnet) | done | PR #155, approved after 1 fix round |
 | IMPORT-2 | Import follow-ups: rows with errors by number, repeated company names, clearer text after a second import | engineer (sonnet) | done | PR #156. Not fixed, older: the same file imported twice at the same time can save rows without a domain or email twice (the lock is held per chunk). Needs a proposal and probably a migration |
-| DEAL-CF | Custom fields on deals (item 3), "New company" and "New person" in Ctrl+K | engineer (sonnet) | in progress | No migration |
-| MERGE | Find and merge duplicate companies and people, server part (item 2) | engineer (opus) | in progress | Migration 0022. The screens follow as their own task |
-| Next | Merge screens (item 2), ORG-2, measurement for search and filters (item 4) | engineers | planned | Migration 0023 is not decided |
+| DEAL-CF | Custom fields on deals (item 3), "New company" and "New person" in Ctrl+K | engineer (sonnet) | done | PR #158; leftovers PR #160: a pipeline switch and a filter change made together are both kept |
+| DEAL-CF-3 | Four findings of the 2026-12-27 review: the deals list sends only what it shows, deals search like the companies list, field names read once, one constant for the filter limit | engineer (sonnet) | in review | PR #162, review approved, waits for CI |
+| MERGE | Find and merge duplicate companies and people, server part (item 2) | engineer (opus), security-reviewer (opus) | in review | PR #159, migration 0022, approved after 1 fix round, waits for CI |
+| MERGE-2 | Undo of a company merge can overwrite a company set by hand between two merges (review R2, with test R1); `rls.sql` can deadlock with a running app at every deploy (reproduced) | engineer (opus), security-reviewer (opus) | planned | Before the merge screens |
+| ORG-2 | Every change checks the organization the page shows | engineer (opus), security-reviewer (opus) | in progress | PR #161, fix round 1: the 41 actions with a record id are checked too, and forms do not keep values of the previous organization |
+| MEASURE | Search and filters measured with 50,000, 200,000 and 500,000 people (item 4) | engineer | done | No case above 300 ms at 50,000 people; at 500,000 the slowest took 2.0 s |
+| SEARCH | Faster Ctrl+K search, migration 0023 (`pg_trgm`, three database functions) | engineer (opus), security-reviewer (opus) | planned | Design done, approved for Ctrl+K only. Starts after 0022 is on `develop` |
+| FIN | Phase 2, Finance: plan and first part | own session | started | Migrations from 0024 on; plan and open decisions go to the Technical Lead first |
+| Next | Merge screens (item 2) after ORG-2 and MERGE-2; higher time limit for integration tests; proposal for the same file imported twice at once | engineers | planned | |
 
 ## Current work (2026-12-23)
 
