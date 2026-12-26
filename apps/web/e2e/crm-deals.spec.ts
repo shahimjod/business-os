@@ -14,15 +14,14 @@ test("deals board: the move menu is named, and two quick failed moves leave the 
   await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
   await page.goto("/crm/deals/board");
 
-  // Server actions are held, then fail as a dropped connection does.
-  let fail = () => {};
-  const held = new Promise<void>((resolve) => (fail = resolve));
+  // Each server action is held until released; the browser is offline, as with a dropped connection.
+  const gates: (() => void)[] = [];
   await page.route(
     (url) => url.pathname === "/crm/deals/board",
     async (route) => {
       if (route.request().method() !== "POST") return route.continue();
-      await held;
-      await route.abort();
+      const offline = await new Promise<boolean>((resolve) => gates.push(() => resolve(true)));
+      await (offline ? route.abort("internetdisconnected") : route.continue());
     },
   );
   const column = (name: string) => page.getByRole("region", { name, exact: true }).getByRole("article");
@@ -32,12 +31,38 @@ test("deals board: the move menu is named, and two quick failed moves leave the 
     await page.getByRole("menuitem", { name: to, exact: true }).click();
     await expect(column(to)).toHaveCount(1);
   };
+  const errors = page.getByRole("button", { name: "Refresh" });
+  await page.evaluate(() => void (document.body.dataset.sameDocument = "yes"));
+  await page.context().setOffline(true);
   await move("Qualified");
   await move("Proposal");
-  fail();
-  // Both errors are shown before the card is checked.
-  await expect(page.getByRole("button", { name: "Refresh" })).toHaveCount(2);
+  await expect.poll(() => gates.length).toBe(1);
+  gates[0]!();
+  await expect(errors).toHaveCount(1);
+  // The second move is still pending: the first failure must not undo it.
+  await expect.poll(() => gates.length).toBe(2);
+  await expect(column("Proposal")).toHaveCount(1);
+  gates[1]!();
+  await expect(errors).toHaveCount(2);
   await expect(column("Lead")).toHaveCount(1);
+  // A refresh without a connection would have replaced the page with the browser's error page, a moment later.
+  await page.waitForTimeout(2000);
+  await expect(page.locator("body[data-same-document]")).toHaveCount(1);
+  await expect(column("Lead")).toHaveCount(1);
+
+  // A move the server refuses (someone else moved the deal) still reloads the board.
+  await page.context().setOffline(false);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  const other = await page.context().newPage();
+  await other.goto("/crm/deals/board");
+  await other.getByRole("button", { name: "Move to… Beta", exact: true }).click();
+  await other.getByRole("menuitem", { name: "Negotiation", exact: true }).click();
+  await expect(other.getByText("Beta moved to Negotiation", { exact: true })).toBeAttached();
+  await other.close();
+  await page.bringToFront();
+  await page.getByRole("button", { name: "Move to… Beta", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Won", exact: true }).click();
+  await expect(column("Negotiation")).toHaveCount(1);
 });
 
 test("deals: create, move by drag and by keyboard, won, a11y", async ({ page }) => {

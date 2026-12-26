@@ -1,5 +1,5 @@
 "use client";
-import { useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
@@ -49,6 +49,13 @@ export function BoardView({ board, canCreate }: { board: Board; canCreate: boole
 
   const stageName = (id: string) => board.columns.find((c) => c.id === id)?.name ?? "";
 
+  // The board as the server last reported it, and each card's newest move.
+  const server = useRef<BoardState>(board);
+  useEffect(() => {
+    server.current = board;
+  }, [board]);
+  const latest = useRef(new Map<string, symbol>());
+
   async function commit(id: string, to: string, lostReason: string | undefined) {
     const from = findStage(state, id);
     if (!from) return;
@@ -60,17 +67,29 @@ export function BoardView({ board, canCreate }: { board: Board; canCreate: boole
     const toLost = prev.columns.find((c) => c.id === to)?.kind === "lost";
     const next = withReason(moved, id, toLost ? (lostReason ?? deal.lostReason) || null : null);
     setState(next);
+    const token = Symbol();
+    latest.current.set(id, token);
     // Keyboard moves keep focus on the moved card's menu trigger once it re-renders in its new column.
     requestAnimationFrame(() => document.getElementById(`move-${id}`)?.focus());
-    // A thrown action (network, non-domain error) rolls back like a domain failure.
-    const r = await moveDealAction({ id, toStageId: to, expectedStageId: from, lostReason }).catch(() => ({ ok: false as const, toast: undefined }));
-    if (!r.ok) {
-      setState((cur) => withReason(revertMove(cur, next, prev, id, from), id, deal.lostReason));
-      toast({ title: r.toast ?? t("errors.stage_changed"), tone: "danger", action: { label: t("crm.board.refresh"), onClick: () => router.refresh() } });
-      // Two quick failures revert onto each other; only the server knows the column.
-      router.refresh();
+    // null: the action threw (no connection, server error), so there is no answer to reload from.
+    const r = await moveDealAction({ id, toStageId: to, expectedStageId: from, lostReason }).catch(() => null);
+    if (!r?.ok) {
+      // A newer move of this card is still pending and settles it.
+      if (latest.current.get(id) === token) {
+        if (r) setState((cur) => withReason(revertMove(cur, next, prev, id, from), id, deal.lostReason));
+        else {
+          const known = server.current;
+          const stage = findStage(known, id);
+          const reason = known.columns.flatMap((c) => c.cards).find((c) => c.id === id)?.lostReason;
+          if (stage) setState((cur) => withReason(applyMove(cur, id, stage), id, reason));
+        }
+      }
+      toast({ title: r?.toast ?? t("errors.stage_changed"), tone: "danger", action: { label: t("crm.board.refresh"), onClick: () => router.refresh() } });
+      // Not without an answer: offline, a refresh replaces the page with the browser's error page.
+      if (r) router.refresh();
       return;
     }
+    server.current = withReason(applyMove(server.current, id, to), id, next.columns.flatMap((c) => c.cards).find((c) => c.id === id)?.lostReason);
     setAnnouncement(t("crm.board.moved", { deal: deal.name, stage: stageName(to) }));
     router.refresh();
   }
