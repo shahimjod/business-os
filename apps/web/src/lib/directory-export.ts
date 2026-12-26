@@ -1,5 +1,6 @@
 // Relative imports only: the integration test loads this file and vitest has no "@/" alias.
 import { can, ForbiddenError, NotFoundError, UsageLimitError, type RequestContext } from "@orbit/core";
+import { customFieldFilters, listFieldDefinitions, type FieldObjectType } from "@orbit/core/custom-fields";
 import { t, type MessageKey } from "@orbit/core/i18n";
 import {
   COMPANY_EXPORT_HEADER_KEYS, companyCsvRow, IMPORT_LIMITS, PERSON_EXPORT_HEADER_KEYS, personCsvRow, toCsv,
@@ -22,6 +23,13 @@ function searchRecord(request: Request): Record<string, string> | null {
 async function ownerNames(ctx: RequestContext) {
   const names = new Map((await loadMemberOptions(ctx)).map((m) => [m.id, m.name]));
   return (ownerId: string | null) => (ownerId && names.get(ownerId)) || null;
+}
+
+/** As the list page: only the custom field filters the list applies are kept, so the audit entry names no other. */
+async function usableFilters(ctx: RequestContext, objectType: FieldObjectType, cf: string[] | undefined) {
+  if (!cf) return undefined;
+  const kept = customFieldFilters(await listFieldDefinitions(ctx, { objectType }), cf).map((f) => f.entry);
+  return kept.length ? kept : undefined;
 }
 
 /**
@@ -91,7 +99,8 @@ export async function exportCompanies(request: Request): Promise<Response> {
   const admitted = await admit(request, "companies");
   if (admitted instanceof Response) return admitted;
   const { ctx, params } = admitted;
-  const view = parseView(companyViewQuery, params);
+  const parsed = parseView(companyViewQuery, params);
+  const view = { ...parsed, cf: await usableFilters(ctx, "company", parsed.cf) };
   const owner = await ownerNames(ctx);
   const result = await allRows(
     request.signal,
@@ -118,7 +127,7 @@ export async function exportPeople(request: Request): Promise<Response> {
       throw e;
     },
   ));
-  const view = known ? parsed : { ...parsed, company: undefined };
+  const view = { ...parsed, company: known ? parsed.company : undefined, cf: await usableFilters(ctx, "person", parsed.cf) };
   const owner = await ownerNames(ctx);
   const result = await allRows(
     request.signal,
