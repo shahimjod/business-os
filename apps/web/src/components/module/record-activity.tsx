@@ -12,6 +12,8 @@ export type ActivityItem = {
   changedFields: string[];
   before?: unknown;
   after?: unknown;
+  /** Deal rows only: the reason given when the deal was lost. */
+  lostReason?: string;
   /** "activity": a note or task on this record (TimelineItem from the kernel record timeline); absent or "audit": an audit row. */
   source?: "audit" | "activity";
   activity?: {
@@ -143,6 +145,7 @@ export function RecordActivity({ items, entity, now = new Date() }: { items: Act
               </p>
             </div>
             {act && <ActivityDetail a={act} />}
+            {i.lostReason && <p className="whitespace-pre-wrap break-words">{t("crm.deal.activityLostReason", { reason: i.lostReason })}</p>}
             {i.changedFields.length > 0 && !i.action.endsWith(".created") && (
               <p className="text-text-muted">
                 {entity === "company"

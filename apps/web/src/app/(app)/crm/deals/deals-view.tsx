@@ -75,7 +75,7 @@ export function DealsView(props: {
   const [seenNew, setSeenNew] = useState(props.openNew);
   if (seenNew !== props.openNew) {
     setSeenNew(props.openNew);
-    if (props.openNew) setCreating(true);
+    setCreating(props.openNew); // Back removes ?new=1, so it closes the dialog too
   }
 
   // Extra pages belong to the server page they were loaded after; a refreshed page drops them.

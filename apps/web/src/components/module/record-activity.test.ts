@@ -193,3 +193,11 @@ it("names the kind of thing for saved views and custom fields", () => {
     expect(describeHomeActivity("Ada", action), action).toBe(`Ada ${sentence}`);
   }
 });
+
+it("shows the reason on a lost deal's entry, as plain text", () => {
+  const html = render(
+    [{ id: "l1", action: "deal.lost", actorName: "Ada", createdAt: new Date("2026-12-23T11:00:00Z"), changedFields: ["status"], lostReason: "<b>Price</b>" }],
+    "deal",
+  );
+  expect(text(html)).toContain("Lost reason: &lt;b&gt;Price&lt;/b&gt;");
+});

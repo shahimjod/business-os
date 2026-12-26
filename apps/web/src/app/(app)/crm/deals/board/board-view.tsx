@@ -27,6 +27,11 @@ import { LostReasonDialog } from "./lost-reason-dialog";
 
 const dateFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
+const withReason = (s: BoardState, id: string, lostReason: string | null | undefined): BoardState => ({
+  ...s,
+  columns: s.columns.map((c) => ({ ...c, cards: c.cards.map((card) => (card.id === id ? { ...card, lostReason } : card)) })),
+});
+
 export function BoardView({ board, canCreate }: { board: Board; canCreate: boolean }) {
   const router = useRouter();
   const toast = useToast();
@@ -48,16 +53,19 @@ export function BoardView({ board, canCreate }: { board: Board; canCreate: boole
     const from = findStage(state, id);
     if (!from) return;
     const prev = state;
-    const next = applyMove(prev, id, to);
-    if (next === prev) return;
+    const moved = applyMove(prev, id, to);
+    if (moved === prev) return;
     const deal = prev.columns.flatMap((c) => c.cards).find((c) => c.id === id)!;
+    // The card carries its reason at once: a second move before the reload must show this one.
+    const toLost = prev.columns.find((c) => c.id === to)?.kind === "lost";
+    const next = withReason(moved, id, toLost ? (lostReason ?? deal.lostReason) || null : null);
     setState(next);
     // Keyboard moves keep focus on the moved card's menu trigger once it re-renders in its new column.
     requestAnimationFrame(() => document.getElementById(`move-${id}`)?.focus());
     // A thrown action (network, non-domain error) rolls back like a domain failure.
     const r = await moveDealAction({ id, toStageId: to, expectedStageId: from, lostReason }).catch(() => ({ ok: false as const, toast: undefined }));
     if (!r.ok) {
-      setState((cur) => revertMove(cur, next, prev, id, from));
+      setState((cur) => withReason(revertMove(cur, next, prev, id, from), id, deal.lostReason));
       toast({ title: r.toast ?? t("errors.stage_changed"), tone: "danger", action: { label: t("crm.board.refresh"), onClick: () => router.refresh() } });
       return;
     }
@@ -172,6 +180,7 @@ export function BoardView({ board, canCreate }: { board: Board; canCreate: boole
 
       <LostReasonDialog
         open={lostMove !== null}
+        saved={state.columns.flatMap((c) => (c.kind === "lost" ? c.cards : [])).find((c) => c.id === lostMove?.id)?.lostReason ?? undefined}
         onCancel={() => setLostMove(null)}
         onConfirm={(reason) => {
           const m = lostMove;
