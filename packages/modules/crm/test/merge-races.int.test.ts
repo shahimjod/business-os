@@ -8,6 +8,7 @@ import {
   getCompany,
   getPerson,
   importPeople,
+  mergeRecords,
   restoreCompany,
   updateCompany,
   updatePerson,
@@ -211,18 +212,62 @@ describe("other writes at the same moment", () => {
   });
 });
 
+describe("a person merge that fills a company, and a merge of that company", () => {
+  const people = async () => {
+    const [p, q] = [await createPerson(owner, { firstName: "P", companyId: merged.id }), await createPerson(owner, { firstName: "Q" })];
+    return { p, q, mergeThem: () => mergePeople(owner, { keptId: q.id, mergedId: p.id }) };
+  };
+
+  it.each(["person", "company"] as const)("%s merge first: both succeed, nobody stays on the merged company, and undo restores all", async (first) => {
+    const { p, q, mergeThem } = await people();
+    const out = await (first === "person" ? race(mergeThem, merge) : race(merge, mergeThem));
+    for (const o of out) expect(o).toHaveProperty("ok");
+    expect(await onMerged()).toEqual([]);
+    expect((await getPerson(owner, { id: q.id })).companyId).toBe(kept.id);
+    await undoMerge(owner, { kind: "person", keptId: q.id, mergedId: p.id });
+    await undoMerge(owner, { kind: "company", keptId: kept.id, mergedId: merged.id });
+    expect((await getPerson(owner, { id: q.id })).companyId).toBeNull();
+    expect((await getPerson(owner, { id: p.id })).companyId).toBe(merged.id);
+  });
+
+  it("each holding what the other needs: one side is stopped, the other one is complete", async () => {
+    const { p, q } = await people();
+    let merging: Promise<Outcome> | undefined;
+    const none = () => undefined;
+    const personMerge = await settle(
+      withTenant(owner.tenantId, async (tx) => {
+        await tx.execute(sql`select 1 from people where id in (${p.id}, ${q.id}) order by id for update`); // the person merge's first lock
+        merging = settle(merge());
+        await waiting(1);
+        // The rest of it: filling Q's company takes the foreign key lock on the company that the other merge holds.
+        await mergeRecords(tx, owner, { audit: none, auditMany: none, emit: none }, "person", { keptId: q.id, mergedId: p.id }, async () => ({ deals: [], activities: [] }));
+      }),
+    );
+    const companyMerge = await merging!;
+    const failed = [personMerge, companyMerge].filter((o) => "error" in o);
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toMatchObject({ error: { cause: { code: "40P01" } } });
+    const companyWon = "ok" in companyMerge;
+    const at = companyWon ? kept.id : merged.id;
+    expect(!!(await getCompany(owner, { id: merged.id })).archivedAt).toBe(companyWon);
+    expect(await getPerson(owner, { id: p.id })).toMatchObject({ companyId: at, archivedAt: companyWon ? null : expect.any(Date) });
+    expect((await getPerson(owner, { id: q.id })).companyId).toBe(companyWon ? null : at);
+  });
+});
+
 describe("the accepted deadlock", () => {
   // updatePerson and updateDeal lock their row before the company, the merge the other way round. Postgres stops one of the two.
-  it("a person of the merged company who is linked to the kept one: one side is stopped, nothing is half done", async () => {
-    const p = await createPerson(owner, { firstName: "P", companyId: merged.id });
+  it.each(["people", "deals"] as const)("a row of %s on the merged company that is linked to the kept one: one side is stopped, nothing is half done", async (table) => {
+    const { id } = await (table === "people" ? createPerson(owner, { firstName: "P", companyId: merged.id }) : createDeal(owner, { name: "D", companyId: merged.id }));
+    const t = sql.identifier(table);
     let merging: Promise<Outcome> | undefined;
     const update = await settle(
       withTenant(owner.tenantId, async (tx) => {
-        await tx.execute(sql`select 1 from people where id = ${p.id} for no key update`); // updatePerson's first lock
+        await tx.execute(sql`select 1 from ${t} where id = ${id} ${sql.raw(table === "people" ? "for no key update" : "for update")}`); // the service's first lock
         merging = settle(merge());
         await waiting(1);
         await assertReadable(tx, owner, "company", kept.id); // its second
-        await tx.execute(sql`update people set company_id = ${kept.id} where id = ${p.id}`);
+        await tx.execute(sql`update ${t} set company_id = ${kept.id} where id = ${id}`);
       }),
     );
     const outcomes = [update, await merging!];
@@ -231,7 +276,7 @@ describe("the accepted deadlock", () => {
     expect(failed[0]).toMatchObject({ error: { cause: { code: "40P01" } } });
     const mergeWon = "ok" in outcomes[1]!;
     expect(!!(await getCompany(owner, { id: merged.id })).archivedAt).toBe(mergeWon);
-    expect((await getPerson(owner, { id: p.id })).companyId).toBe(kept.id);
     expect(await onMerged()).toEqual([]);
+    expect(await onMerged(kept.id)).toHaveLength(1);
   });
 });

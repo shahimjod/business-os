@@ -13,6 +13,8 @@ import {
   getPersonMerge,
   restoreCompany,
   restorePerson,
+  setCompanyOwner,
+  setPersonOwner,
   updateCompany,
   updatePerson,
 } from "@orbit/module-directory/service";
@@ -63,6 +65,10 @@ beforeAll(async () => {
   m1 = mk("mru-m1", t.tenantId, "member");
   outsider = mk("mru-out", tb.tenantId, "owner");
   for (const label of ["Tier", "Region"]) await createFieldDefinition(owner, { objectType: "company", label, type: "text" });
+  await createFieldDefinition(owner, { objectType: "company", label: "Active", type: "boolean" });
+  await createFieldDefinition(owner, { objectType: "company", label: "Score", type: "number" });
+  await createFieldDefinition(owner, { objectType: "company", label: "Budget", type: "money" });
+  await createFieldDefinition(owner, { objectType: "company", label: "Tags", type: "multi_select", options: { options: [{ label: "One" }, { label: "Two" }] } });
 });
 
 afterAll(() => stopEnv(env));
@@ -205,6 +211,75 @@ describe("undoMerge", () => {
     }
     await undoMerge(owner, ref);
     expect((await company(merged.id)).archivedAt).toBeNull();
+  });
+});
+
+describe("undo after other changes to the kept record", () => {
+  it("works while the kept record is archived, and leaves it archived", async () => {
+    const [kept, merged] = [await co("K"), await co("M", { phone: "1" })];
+    const p = await pe("P", { companyId: merged.id });
+    const ref = await mergeCo(kept.id, merged.id);
+    await archiveCompany(owner, { id: kept.id });
+    await undoMerge(owner, ref);
+    expect(await company(kept.id)).toMatchObject({ phone: null, archivedAt: expect.any(Date) });
+    expect(await company(merged.id)).toMatchObject({ phone: "1", archivedAt: null });
+    expect((await person(p.id)).companyId).toBe(merged.id);
+  });
+
+  it("keeps the new owners of the kept record and of a moved record", async () => {
+    const [kept, merged] = [await co("K"), await co("M")];
+    const p = await pe("P", { companyId: merged.id });
+    const ref = await mergeCo(kept.id, merged.id);
+    await setCompanyOwner(owner, { id: kept.id, ownerId: "mru-m1" });
+    await setPersonOwner(owner, { id: p.id, ownerId: "mru-m1" });
+    await undoMerge(owner, ref);
+    expect((await company(kept.id)).ownerId).toBe("mru-m1");
+    expect((await company(merged.id)).ownerId).toBe("mru-owner");
+    expect(await person(p.id)).toMatchObject({ companyId: merged.id, ownerId: "mru-m1" });
+  });
+});
+
+describe("custom fields that are not text", () => {
+  const values = { active: false, score: 0, budget: { amount: "0", currency: "USD" }, tags: ["one", "two"] };
+  const others = { active: true, score: 7, budget: { amount: "500", currency: "USD" }, tags: ["two"] };
+
+  it("false, 0, money and several choices are values: not overwritten in the kept record", async () => {
+    const [kept, merged] = [await co("K", { customFields: values }), await co("M", { customFields: others })];
+    await mergeCo(kept.id, merged.id);
+    expect((await company(kept.id)).customFields).toEqual(values);
+  });
+
+  it("they fill empty fields, and undo empties those again; one that was edited stays", async () => {
+    const [kept, merged] = [await co("K"), await co("M", { customFields: values })];
+    const ref = await mergeCo(kept.id, merged.id);
+    expect((await company(kept.id)).customFields).toEqual(values);
+    expect((await undoMerge(owner, ref)).reverted.sort()).toEqual(["customFields.active", "customFields.budget", "customFields.score", "customFields.tags"]);
+    expect((await company(kept.id)).customFields).toEqual({});
+
+    await mergeCo(kept.id, merged.id);
+    await updateCompany(owner, { id: kept.id, customFields: { budget: { amount: "1", currency: "USD" }, tags: ["one"] } });
+    await undoMerge(owner, ref);
+    expect((await company(kept.id)).customFields).toEqual({ budget: { amount: "1", currency: "USD" }, tags: ["one"] });
+  });
+});
+
+describe("a deal whose company and person are both merged", () => {
+  it.each(["company", "person"] as const)("gets both back, %s undone first", async (first) => {
+    const [ck, cm] = [await co("CK"), await co("CM")];
+    const [pk, pm] = [await pe("PK"), await pe("PM", { companyId: cm.id })];
+    const d = await createDeal(owner, { name: "Both", companyId: cm.id, personId: pm.id });
+    const links = async () => {
+      const deal = await getDeal(owner, { id: d.id });
+      return [deal.companyId, deal.personId];
+    };
+    const companies = await mergeCo(ck.id, cm.id);
+    await mergePeople(owner, { keptId: pk.id, mergedId: pm.id });
+    const persons = { kind: "person" as const, keptId: pk.id, mergedId: pm.id };
+    expect(await links()).toEqual([ck.id, pk.id]);
+    await undoMerge(owner, first === "company" ? companies : persons);
+    expect(await links()).toEqual(first === "company" ? [cm.id, pk.id] : [ck.id, pm.id]);
+    await undoMerge(owner, first === "company" ? persons : companies);
+    expect(await links()).toEqual([cm.id, pm.id]);
   });
 });
 
