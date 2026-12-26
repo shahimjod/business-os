@@ -12,7 +12,8 @@ export function textFilterValue(type: TextFilterType, typed: string, currency: s
   if (type === "number") {
     if (misplacedSeparator(s)) return { error: amountError(s) };
     const plain = s.replace(/[\s,]/g, "");
-    return /^-?\d+(\.\d+)?$/.test(plain) ? { value: plain } : { error: t("errors.invalid") };
+    // The form's limit; the length keeps the "key:value" entry within what the list query accepts.
+    return /^-?\d+(\.\d+)?$/.test(plain) && Math.abs(Number(plain)) <= Number.MAX_SAFE_INTEGER && plain.length <= 60 ? { value: plain } : { error: t("errors.invalid") };
   }
   const r = currency ? toMinor(s.replace(/^-/, ""), currency) : { ok: false as const };
   return r.ok ? { value: `${currency}:${s.startsWith("-") ? -r.amount : r.amount}` } : { error: amountError(s) };

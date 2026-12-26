@@ -10,6 +10,11 @@ describe("textFilterValue", () => {
     expect(textFilterValue("number", "abc", "")).toEqual({ error: t("errors.invalid") });
   });
 
+  it("refuses numbers it would round, as the form does, and ones too long for the URL", () => {
+    expect(textFilterValue("number", "9007199254740993", "")).toEqual({ error: t("errors.invalid") });
+    expect(textFilterValue("number", `0.${"0".repeat(200)}1`, "")).toEqual({ error: t("errors.invalid") });
+  });
+
   it("turns an amount into minor units with its currency, and back", () => {
     expect(textFilterValue("money", "1,250.50", "USD")).toEqual({ value: "USD:125050" });
     expect(textFilterValue("money", "-5", "JPY")).toEqual({ value: "JPY:-5" });

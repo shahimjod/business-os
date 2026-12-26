@@ -26,7 +26,7 @@ function stored(def: FilterDefinition, value: string): unknown {
     multi_select: () => (isOption() ? [value] : undefined),
     boolean: () => (value === "true" ? true : value === "false" ? false : undefined),
     date: () => (date.safeParse(value).success ? value : undefined),
-    number: () => (/^-?\d+(\.\d+)?$/.test(value) && Number.isFinite(Number(value)) ? Number(value) : undefined),
+    number: () => (/^-?\d+(\.\d+)?$/.test(value) && Math.abs(Number(value)) <= Number.MAX_SAFE_INTEGER ? Number(value) : undefined),
     // "CUR:minor units"
     money: () => {
       const m = /^([A-Z]{3}):(-?\d{1,18})$/.exec(value);
