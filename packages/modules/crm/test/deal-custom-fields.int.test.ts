@@ -108,12 +108,17 @@ describe("deal custom fields", () => {
   });
 
   it("the board filters cards, counts and totals under the read scope", async () => {
+    // Beta is silver: its amount must not reach a gold total.
+    const amounts: Record<string, bigint> = { Alpha: 100n, Gamma: 200n, Beta: 400n };
+    for (const d of (await listDeals(owner, {})).items) {
+      if (amounts[d.name]) await updateDeal(owner, { id: d.id, amount: amounts[d.name]! });
+    }
     const lead = async (ctx: RequestContext) => {
       const col = (await getBoard(ctx, { cf: [`${keys.tier}:gold`] })).columns.find((c) => c.name === "Lead")!;
-      return { count: col.count, cards: col.cards.map((c) => c.name).sort() };
+      return { count: col.count, totals: col.totals, cards: col.cards.map((c) => c.name).sort() };
     };
-    expect(await lead(owner)).toEqual({ count: 2, cards: ["Alpha", "Gamma"] });
-    expect(await lead(narrowed(m1, "own"))).toEqual({ count: 1, cards: ["Alpha"] });
+    expect(await lead(owner)).toEqual({ count: 2, totals: [{ currency: "USD", amount: 300n }], cards: ["Alpha", "Gamma"] });
+    expect(await lead(narrowed(m1, "own"))).toEqual({ count: 1, totals: [{ currency: "USD", amount: 100n }], cards: ["Alpha"] });
     await expect(getBoard(noDealRead(m1), { cf: [`${keys.tier}:gold`] })).rejects.toBeInstanceOf(ForbiddenError);
   });
 
