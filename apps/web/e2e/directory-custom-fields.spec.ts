@@ -461,10 +461,9 @@ test("a filter dropped by leaving for a record is not shown after Back", async (
   await hold(page, /\/directory\/companies\?.*cf=/);
   await seats.fill("25");
   // Leaving the input asks for the filter; opening the record starts the navigation that drops that request.
-  // By keyboard: the shared table remounts its cells on a re-render, so a mouse click made while leaving is lost.
-  const link = page.getByRole("table", { name: "Companies" }).getByRole("link", { name: "Acme" });
-  await link.focus();
-  await link.press("Enter");
+  await seats.blur();
+  await expect(exported).toHaveAttribute("href", /cf=/);
+  await page.getByRole("table", { name: "Companies" }).getByRole("link", { name: "Acme" }).click();
   await expect(page).toHaveURL(/\/directory\/companies\/[0-9a-f-]+$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/directory\/companies$/);
@@ -495,4 +494,22 @@ test("the empty list's Clear button also empties a refused filter input", async 
   await page.getByRole("table", { name: "Companies" }).getByRole("button", { name: "Clear filters" }).click();
   await expect(seats).toHaveValue("");
   await expect(panel.getByRole("alert")).toHaveCount(0);
+});
+
+// The click that leaves the input applies the filter and re-renders the list; it must still do its own job.
+test("one mouse click on a company link leaves a filter input and opens the record", async ({ page }) => {
+  const { seats } = await seatsList(page, "ClickLink");
+  await hold(page, /\/directory\/companies\?.*cf=/);
+  await seats.fill("25");
+  await page.getByRole("table", { name: "Companies" }).getByRole("link", { name: "Acme" }).click();
+  await expect(page).toHaveURL(/\/directory\/companies\/[0-9a-f-]+$/);
+});
+
+test("one mouse click on a row checkbox leaves a filter input and selects the row", async ({ page }) => {
+  const { seats } = await seatsList(page, "ClickBox");
+  await hold(page, /\/directory\/companies\?.*cf=/);
+  await seats.fill("25");
+  const box = page.getByRole("checkbox", { name: "Select Acme" });
+  await box.click();
+  await expect(box).toBeChecked();
 });

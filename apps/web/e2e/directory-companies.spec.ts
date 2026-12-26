@@ -85,3 +85,17 @@ test("companies: ?new=1 opens the New company dialog once", async ({ page }) => 
   await page.goBack();
   await expect(dialog).toBeHidden();
 });
+
+test("companies: leaving the search box applies what was typed", async ({ page }) => {
+  await signUpAndLogIn(page, "SearchBlur");
+  await page.addInitScript(() => {
+    const real = window.setTimeout.bind(window);
+    window.setTimeout = ((f: TimerHandler, ms?: number, ...a: unknown[]) => real(f, ms === 300 ? 30_000 : ms, ...a)) as typeof window.setTimeout;
+  });
+  await page.goto("/directory/companies");
+  const box = page.getByRole("searchbox", { name: "Search" });
+  await box.fill("zz");
+  await box.blur();
+  await expect(page).toHaveURL(/q=zz/);
+  await expect(box).toHaveValue("zz");
+});

@@ -162,3 +162,17 @@ test("on, off, on before any answer, then Back: the panel and Export follow the 
   await expect(archived).not.toBeChecked();
   await expect(page.getByRole("link", { name: "Export" })).not.toHaveAttribute("href", /archived/);
 });
+
+test("people: leaving the search box applies what was typed", async ({ page }) => {
+  await signUpAndLogIn(page, "SearchBlur");
+  await page.addInitScript(() => {
+    const real = window.setTimeout.bind(window);
+    window.setTimeout = ((f: TimerHandler, ms?: number, ...a: unknown[]) => real(f, ms === 300 ? 30_000 : ms, ...a)) as typeof window.setTimeout;
+  });
+  await page.goto("/directory/people");
+  const box = page.getByRole("searchbox", { name: "Search people" });
+  await box.fill("zz");
+  await box.blur();
+  await expect(page).toHaveURL(/q=zz/);
+  await expect(box).toHaveValue("zz");
+});
