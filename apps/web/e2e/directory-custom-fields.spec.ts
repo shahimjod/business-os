@@ -399,6 +399,22 @@ test("custom field filters: narrow the list, refuse unreadable input, save and r
   await expect(panel.getByLabel("Seats")).toHaveValue("");
 });
 
+test("custom field filters: Clear empties a refused input", async ({ page }) => {
+  const u = await signUpAndLogIn(page, "FilterTwice");
+  await define(u.email, "company", [{ key: "seats", label: "Seats", type: "number" }]);
+  await page.goto("/directory/companies");
+  const panel = page.getByRole("complementary", { name: "Filters" });
+  const seats = panel.getByLabel("Seats");
+
+  await seats.fill("1,5");
+  await seats.press("Enter");
+  await expect(panel.getByRole("alert")).toHaveCount(1);
+  await panel.getByRole("button", { name: "Clear filters" }).click();
+  await expect(seats).toHaveValue("");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+
+});
+
 test("custom field filters: a second change keeps the pending one", async ({ page }) => {
   const u = await signUpAndLogIn(page, "FilterBoth");
   await define(u.email, "company", [{ key: "seats", label: "Seats", type: "number" }]);

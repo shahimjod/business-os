@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { t, type MessageKey } from "@orbit/core/i18n";
 import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, focusRing } from "@orbit/ui";
 import { CustomFilters } from "../custom-fields/custom-filters";
@@ -37,6 +38,8 @@ export function FilterPanel<V extends FilterView>(props: {
   onChange(next: V): void;
 }) {
   const { view, onChange } = props;
+  // Clear remounts the inputs: a refused or unapplied text is not part of the view.
+  const [cleared, setCleared] = useState(0);
   return (
     <div className="flex flex-col gap-4">
       <Radios
@@ -71,12 +74,15 @@ export function FilterPanel<V extends FilterView>(props: {
           </Select>
         </div>
       )}
-      {props.customFields && <CustomFilters fields={props.customFields} value={view.cf ?? []} onChange={(cf) => onChange({ ...view, cf })} />}
+      {props.customFields && <CustomFilters key={cleared} fields={props.customFields} value={view.cf ?? []} onChange={(cf) => onChange({ ...view, cf })} />}
       <label className="flex h-8 items-center gap-2 text-sm">
         <input type="checkbox" checked={view.archived} onChange={(e) => onChange({ ...view, archived: e.target.checked })} className={`size-4 accent-(--accent) ${focusRing}`} />
         {t("directory.showArchived")}
       </label>
-      <Button variant="ghost" onClick={() => onChange({ ...view, owner: "any", created: "any", industry: undefined, archived: false, cf: undefined })}>
+      <Button variant="ghost" onClick={() => {
+          setCleared((n) => n + 1);
+          onChange({ ...view, owner: "any", created: "any", industry: undefined, archived: false, cf: undefined });
+        }}>
         {t("directory.filter.clear")}
       </Button>
     </div>
