@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -86,6 +87,43 @@ describe("record_merges", () => {
 });
 
 describe("people email index", () => {
+  it("is replaced by migration 0022 without a deadlock when a user saves a person meanwhile", async () => {
+    // The statements of the file that touch people. They replace the index by one of the same name, so they can run again here.
+    const statements = readFileSync(fileURLToPath(new URL("../drizzle/0022_record_merges.sql", import.meta.url)), "utf8")
+      .split("--> statement-breakpoint")
+      .filter((s) => /"people/.test(s));
+    expect(statements.length).toBeGreaterThan(1);
+    const person = await asTenant(app, A, async (c) =>
+      (await c.query("insert into people (id, tenant_id, owner_id, first_name) values (gen_random_uuid(), $1, $2, 'P') returning id", [A, U])).rows[0].id as string,
+    );
+    const migration = await owner.connect();
+    try {
+      let migrated: Promise<unknown> | undefined;
+      // What updatePerson does: lock the row, then write it.
+      await asTenant(app, A, async (c) => {
+        await c.query("select id from people where id = $1 for no key update", [person]);
+        await migration.query("begin");
+        migrated = (async () => {
+          for (const s of statements) await migration.query(s);
+          await migration.query("commit");
+        })().then(
+          () => "migrated",
+          (e: unknown) => e,
+        );
+        const { rows } = await c.query("select pg_backend_pid() as pid");
+        await expect.poll(async () => (await owner.query("select 1 from pg_stat_activity where $1 = any(pg_blocking_pids(pid))", [rows[0].pid])).rowCount).toBe(1);
+        await c.query("update people set phone = '1' where id = $1", [person]);
+      });
+      expect(await migrated).toBe("migrated");
+      const { rows } = await owner.query("select indexname, indexdef from pg_indexes where tablename = 'people' and indexname like '%email%'");
+      expect(rows).toEqual([{ indexname: "people_tenant_email_idx", indexdef: expect.stringContaining("(tenant_id, email)") }]);
+    } finally {
+      await migration.query("rollback");
+      migration.release();
+      await asTenant(owner, A, (c) => c.query("delete from people where id = $1", [person]));
+    }
+  });
+
   it("serves an email lookup of the app role under RLS", async () => {
     // Enough rows and fresh statistics, so that the plan does not depend on what other test files left behind.
     await asTenant(owner, A, (c) =>

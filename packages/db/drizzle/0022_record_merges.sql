@@ -23,8 +23,7 @@ CREATE POLICY tenant_isolation ON "record_merges" USING (tenant_id = nullif(curr
 -- A merge is undone, never deleted; the worker only reads (default privileges would grant both full DML).
 REVOKE DELETE ON "record_merges" FROM orbit_app;--> statement-breakpoint
 REVOKE INSERT, UPDATE, DELETE ON "record_merges" FROM orbit_worker;--> statement-breakpoint
--- Hand-ordered, and last in the file: building the new index first blocks only writes to people. Dropping the old one takes an
--- exclusive lock until commit, so it must not come before the build.
-CREATE INDEX "people_tenant_email_new_idx" ON "people" USING btree ("tenant_id","email");--> statement-breakpoint
+-- Last in the file, so that people is locked only for the build. Drop before create: DROP INDEX takes the exclusive lock at once.
+-- The other order would first take a weaker lock and then wait for the exclusive one, a deadlock with any user saving a person.
 DROP INDEX "people_tenant_email_idx";--> statement-breakpoint
-ALTER INDEX "people_tenant_email_new_idx" RENAME TO "people_tenant_email_idx";
+CREATE INDEX "people_tenant_email_idx" ON "people" USING btree ("tenant_id","email");
