@@ -47,6 +47,7 @@ beforeAll(async () => {
   await createCompany(admin, { name: "Beta", customFields: { tier: "silver", tags: ["silver"], vip: false, seats: 2.5 } });
   await createCompany(admin, { name: "Gamma" });
   await archiveFieldDefinition(admin, { id: legacy.id });
+  await createCompany(other, { name: "Delta", customFields: { region: false } });
   await createPerson(admin, { firstName: "Vera", customFields: { vip: true } });
   await createPerson(admin, { firstName: "Nobody" });
 });
@@ -81,7 +82,9 @@ describe("list filters on custom fields", () => {
     for (const entry of ["legacy:true", "region:true", "nope:1", "tier:x' or '1'='1", `tier:"}`, "seats:NaN"]) {
       expect(await names(admin, [entry])).toEqual(["Alpha", "Beta", "Gamma"]);
     }
-    expect(await names(other, ["tier:gold"])).toEqual([]);
+    // The other tenant's field works there, and its list never holds rows of this one.
+    expect(await names(other, ["region:true"])).toEqual([]);
+    expect(await names(other, ["tier:gold"])).toEqual(["Delta"]);
   });
 
   it("only narrows the read scope", async () => {
