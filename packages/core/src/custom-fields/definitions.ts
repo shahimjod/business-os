@@ -172,12 +172,13 @@ const changed = (ctx: RequestContext, def: FieldDefinition, action: CustomFieldC
 });
 
 // Reading definitions needs only the object's read permission, so the query is picked per object type.
+const READ_PERMISSION = { company: "directory.company.read", person: "directory.person.read", deal: "crm.deal.read" } as const;
 const listQueries = Object.fromEntries(
   FIELD_OBJECT_TYPES.map((t) => [
     t,
     defineQuery({
       name: `org.listFieldDefinitions.${t}`,
-      permission: `directory.${t}.read`,
+      permission: READ_PERMISSION[t],
       input: listInput,
       run: async ({ tx, input }) => {
         const defs = await loadFieldDefinitions(tx, input.objectType);

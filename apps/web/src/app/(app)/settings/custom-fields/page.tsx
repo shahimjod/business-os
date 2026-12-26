@@ -8,9 +8,9 @@ export const instant = false;
 
 export default async function CustomFieldsPage() {
   const { ctx, can } = await guardPage("org.field.manage");
-  if (!can("directory.company.read") || !can("directory.person.read")) forbidden(); // listFieldDefinitions reads with these
-  const [company, person] = await Promise.all(
-    (["company", "person"] as const).map(async (objectType) =>
+  if (!can("directory.company.read") || !can("directory.person.read") || !can("crm.deal.read")) forbidden(); // listFieldDefinitions reads with these
+  const [company, person, deal] = await Promise.all(
+    (["company", "person", "deal"] as const).map(async (objectType) =>
       (await listFieldDefinitions(ctx, { objectType, includeArchived: true })).map((d) => ({
         id: d.id,
         label: d.label,
@@ -23,5 +23,5 @@ export default async function CustomFieldsPage() {
       })),
     ),
   );
-  return <CustomFieldsView fields={{ company: company!, person: person! }} types={FIELD_TYPES} />;
+  return <CustomFieldsView fields={{ company: company!, person: person!, deal: deal! }} types={FIELD_TYPES} />;
 }

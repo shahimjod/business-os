@@ -276,3 +276,17 @@ test("a second move before the board has reloaded shows the reason just given", 
   await moveTo(page, "Lost");
   await expect(reason).toHaveValue("Timing");
 });
+
+test("palette: New company and New person open their create dialogs", async ({ page }) => {
+  await signUpAndLogIn(page, "ShellCreate");
+  for (const [command, url, dialog] of [
+    ["New company", /\/directory\/companies\?new=1/, "New company"],
+    ["New person", /\/directory\/people\?new=1/, "New person"],
+  ] as const) {
+    await page.goto("/");
+    await openPalette(page, command);
+    await page.getByRole("option", { name: command, exact: true }).click();
+    await expect(page).toHaveURL(url);
+    await expect(page.getByRole("dialog", { name: dialog })).toBeVisible();
+  }
+});

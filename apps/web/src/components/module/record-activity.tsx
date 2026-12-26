@@ -53,8 +53,13 @@ const DEAL_FIELDS: Record<string, string> = {
   status: "status",
 };
 
-/** Translated field label; unknown fields fall back to a readable generic label. */
-export function fieldLabel(f: string, entity: ActivityEntity = "company"): string {
+/** Translated field label; unknown fields fall back to a readable generic label. `custom` maps a custom field key to its label. */
+export function fieldLabel(f: string, entity: ActivityEntity = "company", custom: Record<string, string> = {}): string {
+  if (f.startsWith("customFields.")) {
+    const key = f.slice("customFields.".length);
+    // Own keys only: a field key such as "constructor" must not resolve through Object.prototype.
+    return Object.hasOwn(custom, key) ? custom[key]! : t(entity === "deal" ? "crm.deal.field.unknown" : "directory.field.unknown");
+  }
   if (entity === "deal") {
     const k = `crm.deal.field.${DEAL_FIELDS[f] ?? f}`;
     return isKey(k) ? t(k) : t("crm.deal.field.unknown");
@@ -110,7 +115,7 @@ function ActivityDetail({ a }: { a: NonNullable<ActivityItem["activity"]> }) {
 }
 
 /** Record timeline for record pages (company, person and deal): audit history plus notes and tasks. */
-export function RecordActivity({ items, entity, now = new Date() }: { items: ActivityItem[]; entity: ActivityEntity; now?: Date }) {
+export function RecordActivity({ items, entity, customLabels, now = new Date() }: { items: ActivityItem[]; entity: ActivityEntity; customLabels?: Record<string, string>; now?: Date }) {
   if (items.length === 0) {
     const title =
       entity === "company" ? "directory.company.activityEmpty" : entity === "person" ? "directory.person.activityEmpty" : "crm.deal.activityEmpty";
@@ -122,7 +127,7 @@ export function RecordActivity({ items, entity, now = new Date() }: { items: Act
     <ol aria-label={t(entity === "deal" ? "crm.deal.activityList" : "directory.company.activityList")} className="flex flex-col divide-y divide-border">
       {items.map((i) => {
         const actor = i.actorName ?? t(actorKey);
-        const fields = i.changedFields.map((f) => fieldLabel(f, entity)).join(", ");
+        const fields = i.changedFields.map((f) => fieldLabel(f, entity, customLabels)).join(", ");
         const act = i.source === "activity" ? i.activity : undefined;
         return (
           <li key={i.id} className="flex flex-col gap-1 px-4 py-3 text-sm">

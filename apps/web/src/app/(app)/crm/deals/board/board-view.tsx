@@ -32,7 +32,7 @@ const withReason = (s: BoardState, id: string, lostReason: string | null | undef
   columns: s.columns.map((c) => ({ ...c, cards: c.cards.map((card) => (card.id === id ? { ...card, lostReason } : card)) })),
 });
 
-export function BoardView({ board, canCreate }: { board: Board; canCreate: boolean }) {
+export function BoardView({ board, canCreate, filterQuery }: { board: Board; canCreate: boolean; filterQuery: string }) {
   const router = useRouter();
   const toast = useToast();
   const [state, setState] = useState<BoardState>(board);
@@ -113,7 +113,7 @@ export function BoardView({ board, canCreate }: { board: Board; canCreate: boole
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         {board.pipelines.length > 1 && (
-          <Select value={board.pipeline.id} onValueChange={(v) => router.push(`/crm/deals/board?pipeline=${encodeURIComponent(v)}`)}>
+          <Select value={board.pipeline.id} onValueChange={(v) => router.push(`/crm/deals/board?pipeline=${encodeURIComponent(v)}${filterQuery && `&${filterQuery}`}`)}>
             <SelectTrigger aria-label={t("crm.board.pipeline")} className="w-56">
               <SelectValue />
             </SelectTrigger>
@@ -185,7 +185,7 @@ export function BoardView({ board, canCreate }: { board: Board; canCreate: boole
               {col.count > col.cards.length && (
                 <p className="flex items-center justify-between gap-2 px-1 text-xs text-text-muted">
                   <span className="tabular-nums">{t("crm.board.showing", { shown: col.cards.length, total: col.count })}</span>
-                  <Link href={`/crm/deals?stage=${stage.id}`} className={`rounded-(--radius-sm) text-sm text-accent-text hover:underline ${focusRing}`}>
+                  <Link href={`/crm/deals?stage=${stage.id}${filterQuery && `&${filterQuery}`}`} className={`rounded-(--radius-sm) text-sm text-accent-text hover:underline ${focusRing}`}>
                     {t("crm.board.viewAll")}
                   </Link>
                 </p>

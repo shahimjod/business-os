@@ -75,7 +75,8 @@ describe("field definitions", () => {
     expect((await listFieldDefinitions(viewer, { objectType: "company" })).length).toBeGreaterThan(0);
     const companyOnly: RequestContext = { ...viewer, grants: [{ permission: "directory.company.read", scope: "all" }] };
     await rejects(listFieldDefinitions(companyOnly, { objectType: "person" }), ForbiddenError);
-    await rejects(listFieldDefinitions(admin, { objectType: "deal" }), ValidationError, "objectType");
+    await rejects(listFieldDefinitions(admin, { objectType: "invoice" }), ValidationError, "objectType");
+    await rejects(listFieldDefinitions(companyOnly, { objectType: "deal" }), ForbiddenError);
   });
 
   it("isolates tenants", async () => {

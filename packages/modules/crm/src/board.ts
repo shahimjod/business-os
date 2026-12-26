@@ -3,8 +3,9 @@ import { deals, pipelines } from "@orbit/db";
 import { can, defineQuery, NotFoundError } from "@orbit/core";
 import { readableCompanyNames } from "@orbit/module-directory/service";
 import { z } from "zod";
-import { dealReadFilter, ensureDefaultPipeline } from "./internal";
+import { dealCustomFilters, dealReadFilter, ensureDefaultPipeline } from "./internal";
 import { loadStages, type StageView } from "./pipelines-read";
+import { dealViewQuery } from "./view-schema";
 
 export type MoneyTotal = { currency: string; amount: bigint };
 export type BoardCard = {
@@ -32,6 +33,7 @@ export const getBoard = defineQuery({
     pipelineId: z.uuid().optional(),
     owner: z.enum(["any", "me", "team"]).default("any"),
     perStage: z.number().int().min(1).max(50).default(25),
+    cf: dealViewQuery.shape.cf,
   }),
   run: async ({ tx, ctx, scope, input }): Promise<Board> => {
     await ensureDefaultPipeline(tx, ctx);
@@ -44,7 +46,7 @@ export const getBoard = defineQuery({
     const pipeline = input.pipelineId ? active.find((p) => p.id === input.pipelineId) : (active.find((p) => p.isDefault) ?? active[0]);
     if (!pipeline) throw new NotFoundError("pipeline"); // unknown, archived, other tenant (RLS), or no active pipeline at all
 
-    const where = and(eq(deals.pipelineId, pipeline.id), dealReadFilter(ctx, scope, input.owner));
+    const where = and(eq(deals.pipelineId, pipeline.id), dealReadFilter(ctx, scope, input.owner), ...(await dealCustomFilters(tx, input.cf)));
     const ranked = tx
       .select({
         id: deals.id,

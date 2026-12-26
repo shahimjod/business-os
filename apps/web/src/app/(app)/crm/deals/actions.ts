@@ -1,6 +1,7 @@
 "use server";
 import { createDeal, dealViewQuery } from "@orbit/module-crm/service";
 import { listPeople } from "@orbit/module-directory/service";
+import { byCustomField } from "@/components/custom-fields/errors";
 import { runAction, type ActionResult } from "@/lib/action-result";
 import { getRequestContext } from "@/lib/request-context";
 import { loadDealsPage } from "./load";
@@ -14,12 +15,13 @@ export type NewDealInput = {
   companyId: string | null;
   personId: string | null;
   expectedCloseDate: string;
+  customFields: Record<string, unknown>;
 };
 
 export async function createDealAction(f: NewDealInput): Promise<ActionResult<{ id: string }>> {
   const ctx = await getRequestContext();
   const r = await runAction(() =>
-    createDeal(ctx, {
+    byCustomField(createDeal(ctx, {
       name: f.name,
       amount: f.amount ?? undefined,
       currency: f.currency ?? undefined,
@@ -28,7 +30,8 @@ export async function createDealAction(f: NewDealInput): Promise<ActionResult<{ 
       companyId: f.companyId,
       personId: f.personId,
       expectedCloseDate: f.expectedCloseDate,
-    }),
+      customFields: f.customFields,
+    })),
   );
   return r.ok ? { ok: true, data: { id: r.data.id } } : r;
 }

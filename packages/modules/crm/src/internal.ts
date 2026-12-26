@@ -1,6 +1,7 @@
 import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { activities, deals, memberships, pipelines, pipelineStages, tenants, user } from "@orbit/db";
 import { actorFor, ForbiddenError, invalid, ValidationError, writeAudit, type AppTx, type RequestContext, type Scope } from "@orbit/core";
+import { customFieldConditions, loadFieldDefinitions } from "@orbit/core/custom-fields";
 import { visible as directoryVisible } from "@orbit/module-directory/service";
 export const DEFAULT_PIPELINE = {
   name: "Sales",
@@ -98,3 +99,7 @@ export async function userName(tx: AppTx, userId: string): Promise<string | null
   const [u] = await tx.select({ name: user.name }).from(user).where(eq(user.id, userId));
   return u?.name ?? null;
 }
+
+/** The `cf` filters of a deal query as conditions; definitions are read (RLS-scoped) only when there are any. */
+export const dealCustomFilters = async (tx: AppTx, cf: string[] | undefined): Promise<SQL[]> =>
+  cf?.length ? customFieldConditions(deals.customFields, await loadFieldDefinitions(tx, "deal"), cf) : [];
