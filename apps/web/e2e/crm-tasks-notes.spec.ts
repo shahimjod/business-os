@@ -158,10 +158,22 @@ test("an open task dialog stays with its task when the list changes under it", a
     await page.getByRole("menuitem", { name: item }).click();
   };
 
+  const dialog = page.getByRole("dialog");
+
+  // Closing a dialog returns focus to the row's menu button.
+  const menuButton = page.getByRole("button", { name: "Actions: Second" });
+  for (const item of ["Edit task", "Archive task"]) {
+    await openFromMenu("Second", item);
+    await page.keyboard.press("Escape");
+    await expect(menuButton).toBeFocused();
+    await openFromMenu("Second", item);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(menuButton).toBeFocused();
+  }
+
   // The list loses a row above the dialog's task: the dialog keeps its task.
   await completeAndHoldRefresh("First");
   await openFromMenu("Second", "Archive task");
-  const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("paragraph")).toHaveText("Second");
   release();
   await expect(page.getByRole("checkbox", { name: "Mark First done", includeHidden: true })).toHaveCount(0);
@@ -169,6 +181,8 @@ test("an open task dialog stays with its task when the list changes under it", a
   await dialog.getByRole("button", { name: "Archive task", exact: true }).click();
   await expect(table.getByText("Second", { exact: true })).toBeHidden();
   await expect(table.getByText("Third", { exact: true })).toBeVisible();
+  // Its row is gone: focus stays in the list.
+  await expect(table).toBeFocused();
 
   // The dialog's own task leaves the list: the dialog closes and does not move to the next task.
   await completeAndHoldRefresh("Third");
@@ -177,5 +191,6 @@ test("an open task dialog stays with its task when the list changes under it", a
   release();
   await expect(page.getByRole("checkbox", { name: "Mark Third done", includeHidden: true })).toHaveCount(0);
   await expect(dialog).toHaveCount(0);
+  await expect(table).toBeFocused();
   await expect(table.getByText("Fourth", { exact: true })).toBeVisible();
 });
