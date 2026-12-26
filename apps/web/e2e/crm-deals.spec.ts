@@ -4,6 +4,67 @@ import { signUpAndLogIn } from "./helpers/auth";
 
 const STAGES = ["Lead", "Qualified", "Proposal", "Negotiation", "Won", "Lost"];
 
+test("deals board: the move menu is named, and two quick failed moves leave the card where it was", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await signUpAndLogIn(page, "DealFail");
+  await page.goto("/crm/deals?new=1");
+  const dialog = page.getByRole("dialog", { name: "New deal" });
+  await dialog.getByLabel("Name", { exact: true }).fill("Beta");
+  await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
+  await page.goto("/crm/deals/board");
+
+  // Each server action is held until released; the browser is offline, as with a dropped connection.
+  const gates: (() => void)[] = [];
+  await page.route(
+    (url) => url.pathname === "/crm/deals/board",
+    async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const offline = await new Promise<boolean>((resolve) => gates.push(() => resolve(true)));
+      await (offline ? route.abort("internetdisconnected") : route.continue());
+    },
+  );
+  const column = (name: string) => page.getByRole("region", { name, exact: true }).getByRole("article");
+  const move = async (to: string) => {
+    await page.getByRole("button", { name: "Move to… Beta", exact: true }).click();
+    await expect(page.getByRole("menu", { name: "Move to… Beta" })).toBeVisible();
+    await page.getByRole("menuitem", { name: to, exact: true }).click();
+    await expect(column(to)).toHaveCount(1);
+  };
+  const errors = page.getByRole("button", { name: "Refresh" });
+  await page.evaluate(() => void (document.body.dataset.sameDocument = "yes"));
+  await page.context().setOffline(true);
+  await move("Qualified");
+  await move("Proposal");
+  await expect.poll(() => gates.length).toBe(1);
+  gates[0]!();
+  await expect(errors).toHaveCount(1);
+  // The second move is still pending: the first failure must not undo it.
+  await expect.poll(() => gates.length).toBe(2);
+  await expect(column("Proposal")).toHaveCount(1);
+  gates[1]!();
+  await expect(errors).toHaveCount(2);
+  await expect(column("Lead")).toHaveCount(1);
+  // A refresh without a connection would have replaced the page with the browser's error page, a moment later.
+  await page.waitForTimeout(2000);
+  await expect(page.locator("body[data-same-document]")).toHaveCount(1);
+  await expect(column("Lead")).toHaveCount(1);
+
+  // A move the server refuses (someone else moved the deal) still reloads the board.
+  await page.context().setOffline(false);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  const other = await page.context().newPage();
+  await other.goto("/crm/deals/board");
+  await other.getByRole("button", { name: "Move to… Beta", exact: true }).click();
+  await other.getByRole("menuitem", { name: "Negotiation", exact: true }).click();
+  await expect(other.getByText("Beta moved to Negotiation", { exact: true })).toBeAttached();
+  await other.close();
+  await page.bringToFront();
+  await page.getByRole("button", { name: "Move to… Beta", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Won", exact: true }).click();
+  await expect(column("Negotiation")).toHaveCount(1);
+});
+
 test("deals: create, move by drag and by keyboard, won, a11y", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 }); // six 288px columns, so no drop target is off-screen
   await signUpAndLogIn(page, "Deals");

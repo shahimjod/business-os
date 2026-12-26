@@ -35,7 +35,7 @@ import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/action-result";
 import { bpsToPercent } from "@/lib/tax-percent";
 import { PageHeader } from "./page-states";
-import { useReturnFocus } from "./use-return-focus";
+import { useReturnFocus } from "@/components/use-return-focus";
 
 type Mode =
   | { kind: "create" }
