@@ -93,6 +93,11 @@ test("people: ?new=1 opens the New person dialog once", async ({ page }) => {
 
 test("people search keeps what is typed while an earlier search is still loading", async ({ page }) => {
   await signUpAndLogIn(page, "SlowSearch");
+  // The 300 ms search delay becomes 3 s, so the held answer always arrives before "abc" is asked for.
+  await page.addInitScript(() => {
+    const real = window.setTimeout.bind(window);
+    window.setTimeout = ((f: TimerHandler, ms?: number, ...a: unknown[]) => real(f, ms === 300 ? 3000 : ms, ...a)) as typeof window.setTimeout;
+  });
   await page.goto("/directory/people");
   // The answer for "ab" arrives after "c" was typed.
   let release = () => {};
@@ -106,9 +111,54 @@ test("people search keeps what is typed while an earlier search is still loading
   await box.pressSequentially("ab");
   await first;
   await box.pressSequentially("c");
-  release(); // within the 300 ms before "abc" is asked for
-  await expect(page).toHaveURL(/q=abc/);
-  await page.waitForTimeout(2000);
+  release();
+  await expect(page).toHaveURL(/q=ab(&|$)/); // the old answer is on screen; fails if it came too late
   await expect(box).toHaveValue("abc");
   await expect(page).toHaveURL(/q=abc/);
+  await expect(box).toHaveValue("abc");
+});
+
+test("a search typed while a filter loads keeps the Back step to the unfiltered list", async ({ page }) => {
+  await signUpAndLogIn(page, "PushSearch");
+  await page.goto("/directory/people");
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/directory\/people\?.*archived=true/, async (route) => {
+    await held;
+    await route.continue().catch(() => {});
+  });
+  const panel = page.getByRole("complementary", { name: "Filters" });
+  await panel.getByRole("checkbox", { name: "Archived only" }).click();
+  const asked = page.waitForRequest(/q=zz/);
+  await page.getByRole("searchbox", { name: "Search people" }).fill("zz");
+  await asked;
+  release();
+  await expect(page).toHaveURL(/q=zz/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/directory\/people$/);
+  await expect(panel.getByRole("checkbox", { name: "Archived only" })).not.toBeChecked();
+});
+
+test("on, off, on before any answer, then Back: the panel and Export follow the rows", async ({ page }) => {
+  await signUpAndLogIn(page, "DropToggle");
+  await page.goto("/directory/people");
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/directory\/people(\?.*)?$/, async (route) => {
+    await held;
+    await route.continue().catch(() => {});
+  });
+  const archived = page.getByRole("complementary", { name: "Filters" }).getByRole("checkbox", { name: "Archived only" });
+  await archived.click();
+  await expect(archived).toBeChecked();
+  await archived.click();
+  await expect(archived).not.toBeChecked();
+  await archived.click();
+  await expect(archived).toBeChecked();
+  release();
+  await expect(page).toHaveURL(/archived=true/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/directory\/people$/);
+  await expect(archived).not.toBeChecked();
+  await expect(page.getByRole("link", { name: "Export" })).not.toHaveAttribute("href", /archived/);
 });

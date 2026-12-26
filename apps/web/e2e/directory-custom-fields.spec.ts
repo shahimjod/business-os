@@ -429,3 +429,70 @@ test("custom field filters: a second change keeps the pending one", async ({ pag
   await expect(page).toHaveURL(/cf=seats%3A25/);
   await expect(page.getByRole("link", { name: "Export" })).toHaveAttribute("href", /(?=.*archived=true)(?=.*cf=seats%3A25)/);
 });
+
+/** Holds every client request for the companies list that matches, until release(). */
+async function hold(page: Page, url: RegExp) {
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(url, async (route) => {
+    await held;
+    // A navigation the router dropped may have cancelled the request by now.
+    await route.continue().catch(() => {});
+  });
+  return release;
+}
+
+async function seatsList(page: Page, org: string) {
+  const u = await signUpAndLogIn(page, org);
+  await define(u.email, "company", [{ key: "seats", label: "Seats", type: "number" }]);
+  await page.goto("/directory/companies");
+  await page.getByRole("button", { name: "New company" }).click();
+  const dialog = page.getByRole("dialog", { name: "New company" });
+  await dialog.getByLabel("Name").fill("Acme");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  const panel = page.getByRole("complementary", { name: "Filters" });
+  const exported = page.getByRole("link", { name: "Export" });
+  return { panel, exported, seats: panel.getByLabel("Seats") };
+}
+
+test("a filter dropped by leaving for a record is not shown after Back", async ({ page }) => {
+  const { exported, seats } = await seatsList(page, "DropBack");
+  await hold(page, /\/directory\/companies\?.*cf=/);
+  await seats.fill("25");
+  // Leaving the input asks for the filter; opening the record starts the navigation that drops that request.
+  // By keyboard: the shared table remounts its cells on a re-render, so a mouse click made while leaving is lost.
+  const link = page.getByRole("table", { name: "Companies" }).getByRole("link", { name: "Acme" });
+  await link.focus();
+  await link.press("Enter");
+  await expect(page).toHaveURL(/\/directory\/companies\/[0-9a-f-]+$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/directory\/companies$/);
+  await expect(seats).toHaveValue("");
+  await expect(exported).not.toHaveAttribute("href", /cf=/);
+  await expect(page.getByRole("table", { name: "Companies" }).getByRole("link")).toHaveCount(1);
+});
+
+test("picking the view on screen while a filter loads drops the filter everywhere", async ({ page }) => {
+  const { exported, seats } = await seatsList(page, "DropView");
+  await hold(page, /\/directory\/companies\?.*cf=/);
+  await seats.fill("25");
+  await seats.press("Enter");
+  await expect(exported).toHaveAttribute("href", /cf=seats/);
+  await page.getByRole("button", { name: "Views", exact: true }).click();
+  await page.getByRole("menuitem", { name: "All companies" }).click();
+  await expect(seats).toHaveValue("");
+  await expect(exported).not.toHaveAttribute("href", /cf=/);
+});
+
+test("the empty list's Clear button also empties a refused filter input", async ({ page }) => {
+  const { panel, seats } = await seatsList(page, "ClearEmpty");
+  await panel.getByRole("checkbox", { name: "Archived only" }).click();
+  await expect(page).toHaveURL(/archived=true/);
+  await seats.fill("1,5");
+  await seats.press("Enter");
+  await expect(panel.getByRole("alert")).toHaveCount(1);
+  await page.getByRole("table", { name: "Companies" }).getByRole("button", { name: "Clear filters" }).click();
+  await expect(seats).toHaveValue("");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+});
