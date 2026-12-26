@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { formatAmount, formatTotals } from "@/components/crm/money";
+import type { CustomFields } from "@/components/custom-fields/values";
+import { toSearchParams } from "@/components/directory/parse-view";
+import { useListView } from "@/components/directory/use-list-view";
 import type { Board, BoardCard } from "@orbit/module-crm/service";
 import {
   Button,
@@ -23,6 +26,7 @@ import {
 import { applyMove, findStage, revertMove, type BoardState } from "@/components/crm/board-state";
 import { useToast } from "@/components/toaster";
 import { moveDealAction } from "./actions";
+import { BoardFilters } from "./board-filters";
 import { LostReasonDialog } from "./lost-reason-dialog";
 
 const dateFmt = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
@@ -32,8 +36,14 @@ const withReason = (s: BoardState, id: string, lostReason: string | null | undef
   columns: s.columns.map((c) => ({ ...c, cards: c.cards.map((card) => (card.id === id ? { ...card, lostReason } : card)) })),
 });
 
-export function BoardView({ board, canCreate, filterQuery }: { board: Board; canCreate: boolean; filterQuery: string }) {
+/** What the board's URL holds. */
+type View = { q?: string | undefined; pipeline?: string | undefined; cf?: string[] | undefined };
+
+export function BoardView({ board, canCreate, fields, pipeline, cf }: { board: Board; canCreate: boolean; fields: CustomFields; pipeline: string | undefined; cf: string[] | undefined }) {
   const router = useRouter();
+  // One view for the pipeline switch and the filters: a change made while another loads builds on it.
+  const { view, go } = useListView<View>({ pipeline, cf }, {}, (query) => router.push(query ? `/crm/deals/board?${query}` : "/crm/deals/board"));
+  const filterQuery = toSearchParams({ cf: view.cf }, {});
   const toast = useToast();
   const [state, setState] = useState<BoardState>(board);
   const [synced, setSynced] = useState(board);
@@ -111,9 +121,10 @@ export function BoardView({ board, canCreate, filterQuery }: { board: Board; can
 
   return (
     <div className="flex flex-col gap-4">
+      <BoardFilters fields={fields} value={view.cf} onChange={(next) => go({ ...view, cf: next })} />
       <div className="flex flex-wrap items-center gap-2">
         {board.pipelines.length > 1 && (
-          <Select value={board.pipeline.id} onValueChange={(v) => router.push(`/crm/deals/board?pipeline=${encodeURIComponent(v)}${filterQuery && `&${filterQuery}`}`)}>
+          <Select value={view.pipeline ?? board.pipeline.id} onValueChange={(v) => go({ ...view, pipeline: v })}>
             <SelectTrigger aria-label={t("crm.board.pipeline")} className="w-56">
               <SelectValue />
             </SelectTrigger>

@@ -5,9 +5,8 @@ import { dealViewQuery, getBoard } from "@orbit/module-crm/service";
 import { EmptyState } from "@orbit/ui";
 import { DealTabs } from "@/components/crm/deal-tabs";
 import { loadCustomFields } from "@/components/custom-fields/load";
-import { parseView, toSearchParams } from "@/components/directory/parse-view";
+import { parseView } from "@/components/directory/parse-view";
 import { guardPage } from "@/lib/settings-guard";
-import { BoardFilters } from "./board-filters";
 import { BoardView } from "./board-view";
 
 // Reads the session; instant-navigation validation renders without one and hits the login redirect.
@@ -37,10 +36,13 @@ export default async function DealsBoardPage({ searchParams }: { searchParams: P
       <h1 className="sr-only">{t("crm.deals")}</h1>
       <DealTabs active="board" />
       {board ? (
-        <>
-          <BoardFilters fields={customFields} pipeline={typeof pipeline === "string" ? board.pipeline.id : undefined} cf={cf} />
-          <BoardView board={board} canCreate={can("crm.deal.create")} filterQuery={toSearchParams({ cf }, {})} />
-        </>
+        <BoardView
+          board={board}
+          canCreate={can("crm.deal.create")}
+          fields={customFields}
+          pipeline={typeof pipeline === "string" ? board.pipeline.id : undefined}
+          cf={cf}
+        />
       ) : (
         <EmptyState title={t("crm.board.noPipeline")} />
       )}
