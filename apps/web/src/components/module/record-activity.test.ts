@@ -1,7 +1,7 @@
 import { t } from "@orbit/core/i18n";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { describeAction, describeHomeActivity, fieldLabel, RecordActivity, type ActivityEntity, type ActivityItem } from "./record-activity";
 
 const now = new Date("2026-12-23T12:00:00Z");
@@ -200,4 +200,12 @@ it("shows the reason on a lost deal's entry, as plain text", () => {
     "deal",
   );
   expect(text(html)).toContain("Lost reason: &lt;b&gt;Price&lt;/b&gt;");
+});
+
+describe("fieldLabel for custom fields", () => {
+  it("shows the definition's label for all three kinds, and the generic one without it", () => {
+    for (const entity of ["company", "person", "deal"] as const) expect(fieldLabel("customFields.tier", entity, { tier: "Tier" })).toBe("Tier");
+    expect(fieldLabel("customFields.constructor", "deal", { tier: "Tier" })).toBe("Unknown field");
+    expect(fieldLabel("customFields.tier", "company")).toBe("Unknown field");
+  });
 });

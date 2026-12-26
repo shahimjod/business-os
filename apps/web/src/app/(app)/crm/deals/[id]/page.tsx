@@ -9,6 +9,7 @@ import { Avatar, AvatarFallback, Badge, focusRing } from "@orbit/ui";
 import { formatAmount } from "@/components/crm/money";
 import { RecordNotes } from "@/components/crm/record-notes";
 import { RecordTasks } from "@/components/crm/record-tasks";
+import { loadCustomFieldLabels, loadCustomFields, recordCustomFields } from "@/components/custom-fields/load";
 import { memberNameMap } from "@/components/directory/members";
 import { RecordActivity } from "@/components/module/record-activity";
 import { ModuleRecordPage } from "@/components/module/record-page";
@@ -31,9 +32,11 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
     throw e;
   });
   const subject = { subjectType: "deal", subjectId: id } as const;
-  const [members, currencies, timeline, acts] = await Promise.all([
+  const [members, currencies, customFields, customLabels, timeline, acts] = await Promise.all([
     loadMemberOptions(ctx).catch(() => []),
     loadCurrencies(ctx),
+    loadCustomFields(ctx, "deal"),
+    loadCustomFieldLabels(ctx, "deal"),
     getDealTimeline(ctx, { dealId: id }).catch((e: unknown) => {
       if (e instanceof ForbiddenError || e instanceof NotFoundError) return { items: [] };
       throw e;
@@ -99,6 +102,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
                   person: { id: deal.personId, name: deal.personName },
                 }}
                 stages={stages}
+                custom={recordCustomFields(customFields, deal.customFields as Record<string, unknown>)}
                 ownerName={ownerName}
                 currencies={withDealCurrency(currencies.codes, deal.currency)}
                 canEdit={deal.canChange && !archived}
@@ -181,7 +185,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
             ]
           : []),
       ]}
-      activity={<RecordActivity items={timeline.items} entity="deal" />}
+      activity={<RecordActivity items={timeline.items} entity="deal" customLabels={customLabels} />}
     />
   );
 }

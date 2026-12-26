@@ -1,5 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
 import {
   Button,
@@ -18,11 +19,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@orbit/ui";
-import { unreadableInputs } from "@/components/custom-fields/values";
+import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
+import { createCustomFields, customFieldErrorKeys, customFieldRefused, unreadableInputs, type CustomFields, type CustomForm } from "@/components/custom-fields/values";
 import { amountError, toMinor } from "@/components/crm/money";
 import { useToast } from "@/components/toaster";
 import { searchCompaniesAction } from "../../directory/people/actions";
 import { createDealAction, searchPeopleAction } from "./actions";
+import { hasUnplacedError } from "../../directory/companies/[id]/company-form";
 
 export type DealPipeline = {
   id: string;
@@ -38,9 +41,11 @@ export function NewDealDialog(props: {
   onOpenChange(open: boolean): void;
   pipelines: DealPipeline[];
   currencies: { base: string | null; codes: string[] };
+  customFields: CustomFields;
   onCreated(id: string): void;
 }) {
   const toast = useToast();
+  const router = useRouter();
   const initial = props.pipelines.find((p) => p.isDefault) ?? props.pipelines[0];
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
@@ -50,6 +55,7 @@ export function NewDealDialog(props: {
   const [company, setCompany] = useState<ComboboxOption | null>(null);
   const [person, setPerson] = useState<ComboboxOption | null>(null);
   const [close, setClose] = useState("");
+  const [custom, setCustom] = useState<CustomForm>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -76,13 +82,16 @@ export function NewDealDialog(props: {
         companyId: company?.value ?? null,
         personId: person?.value ?? null,
         expectedCloseDate: close,
+        customFields: createCustomFields(props.customFields, custom),
       });
     } finally {
       setBusy(false);
     }
     if (!r.ok) {
       setErrors(r.fieldErrors ?? {});
-      if (r.toast) toast({ title: r.toast, tone: "danger" });
+      if (customFieldRefused(r.fieldErrors)) router.refresh();
+      const placed = ["name", "amount", "currency", "pipelineId", "stageId", "companyId", "personId", "expectedCloseDate", ...customFieldErrorKeys(props.customFields)];
+      if (r.toast || hasUnplacedError(r.fieldErrors, placed)) toast({ title: r.toast ?? t("errors.invalid"), tone: "danger" });
       return;
     }
     setErrors({});
@@ -92,7 +101,7 @@ export function NewDealDialog(props: {
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent closeLabel={t("common.close")}>
+      <DialogContent closeLabel={t("common.close")} className={props.customFields.defs.length ? "max-h-[calc(100dvh-2rem)] overflow-y-auto" : undefined}>
         <DialogHeader>
           <DialogTitle>{t("crm.deals.new")}</DialogTitle>
         </DialogHeader>
@@ -168,6 +177,7 @@ export function NewDealDialog(props: {
           <FormField label={t("crm.deal.field.expectedCloseDate")} error={errors.expectedCloseDate}>
             {(p) => <Input {...p} name="expectedCloseDate" type="date" className="tabular-nums" value={close} onChange={(e) => setClose(e.target.value)} />}
           </FormField>
+          <CustomFieldInputs fields={props.customFields} form={custom} errors={errors} onChange={setCustom} />
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => props.onOpenChange(false)}>
               {t("crm.deal.cancel")}

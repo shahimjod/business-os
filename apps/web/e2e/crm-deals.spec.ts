@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./helpers/a11y";
 import { signUpAndLogIn } from "./helpers/auth";
 
@@ -139,4 +139,80 @@ test("deals: a decimal comma and an unfinished close date are refused, not guess
   await page.getByLabel("Amount", { exact: true }).filter({ visible: true }).fill("12,50");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(main.getByText(commaError)).toBeVisible();
+});
+
+test("deal custom fields: define, create, edit, timeline label, filter list and board, a11y", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await signUpAndLogIn(page, "DealFields");
+
+  await page.goto("/settings/custom-fields");
+  await page.getByRole("tab", { name: "Deals" }).click();
+  await page.getByRole("button", { name: "New field" }).click();
+  const field = page.getByRole("dialog", { name: "New field" });
+  await field.getByLabel("Label").fill("Tier");
+  await field.getByRole("combobox", { name: "Type" }).click();
+  await page.getByRole("option", { name: "Select", exact: true }).click();
+  await field.getByLabel("Option 1", { exact: true }).fill("Gold");
+  await field.getByRole("button", { name: "Add option" }).click();
+  await field.getByLabel("Option 2", { exact: true }).fill("Silver");
+  await field.getByLabel("Required").check();
+  await field.getByRole("button", { name: "Save" }).click();
+  await expect(field).toBeHidden();
+  await expect(page.getByRole("cell", { name: "Tier", exact: true })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+
+  const pick = async (scope: Locator, option: string) => {
+    await scope.getByRole("combobox", { name: "Tier" }).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  };
+
+  // The dialog shows the required field and refuses a deal without it.
+  await page.goto("/crm/deals?new=1");
+  const dialog = page.getByRole("dialog", { name: "New deal" });
+  await dialog.getByLabel("Name", { exact: true }).fill("Gold deal");
+  await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
+  await expect(dialog.getByText("This field is required.")).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  await pick(dialog, "Gold");
+  await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
+  const main = page.getByRole("main");
+  const tier = main.locator("dl > div").filter({ has: page.getByRole("term").filter({ hasText: "Tier" }) }).locator("dd");
+  await expect(tier).toHaveText("Gold");
+
+  // Edit: only the custom field changes, and the timeline names it.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await pick(main, "Silver");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(tier).toHaveText("Silver");
+  await expect(page.getByText("Changed: Tier").first()).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+
+  // List filter.
+  await page.goto("/crm/deals");
+  const panel = page.getByRole("complementary", { name: "Filters" });
+  const link = page.getByRole("table").getByRole("link", { name: "Gold deal", exact: true });
+  await pick(panel, "Gold");
+  await expect(page).toHaveURL(/cf=tier%3Agold/);
+  await expect(link).toHaveCount(0);
+  await pick(panel, "Silver");
+  await expect(link).toBeVisible();
+  await panel.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/crm\/deals$/);
+  await expectNoSeriousA11yViolations(page);
+
+  // Board filter: cards, counts, and the move still works.
+  await page.goto("/crm/deals/board");
+  const filters = page.getByRole("group", { name: "Filters" });
+  const lead = page.getByRole("region", { name: "Lead", exact: true });
+  await pick(filters, "Gold");
+  await expect(page).toHaveURL(/cf=tier%3Agold/);
+  await expect(lead.getByRole("article")).toHaveCount(0);
+  await expect(lead).toContainText("0 deals");
+  await pick(filters, "Silver");
+  await expect(lead.getByRole("article")).toHaveCount(1);
+  await expect(lead).toContainText("1 deal");
+  await expectNoSeriousA11yViolations(page);
+  await filters.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\/board\?pipeline=[0-9a-f-]+$|\/crm\/deals\/board$/);
 });

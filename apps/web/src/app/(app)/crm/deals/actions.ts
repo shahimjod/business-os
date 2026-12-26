@@ -14,6 +14,7 @@ export type NewDealInput = {
   companyId: string | null;
   personId: string | null;
   expectedCloseDate: string;
+  customFields: Record<string, unknown>;
 };
 
 export async function createDealAction(f: NewDealInput): Promise<ActionResult<{ id: string }>> {
@@ -28,6 +29,7 @@ export async function createDealAction(f: NewDealInput): Promise<ActionResult<{ 
       companyId: f.companyId,
       personId: f.personId,
       expectedCloseDate: f.expectedCloseDate,
+      customFields: f.customFields,
     }),
   );
   return r.ok ? { ok: true, data: { id: r.data.id } } : r;

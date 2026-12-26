@@ -9,6 +9,8 @@ vi.mock("@/components/toaster", () => ({ useToast: () => () => {} }));
 vi.mock("@/components/crm/money", () => import("../../../../../components/crm/money"));
 vi.mock("@/components/module/record-activity", () => import("../../../../../components/module/record-activity"));
 vi.mock("@/components/custom-fields/values", () => import("../../../../../components/custom-fields/values"));
+vi.mock("@/components/custom-fields/custom-field-input", () => ({ CustomFieldInputs: () => null }));
+vi.mock("@/components/custom-fields/custom-field-value", () => ({ CustomFieldValues: () => null }));
 vi.mock("./actions", () => ({}));
 vi.mock("../actions", () => ({}));
 vi.mock("../../../directory/people/actions", () => ({}));
@@ -20,6 +22,7 @@ it("shows the expected close date like the deals list", () => {
       stages: [],
       ownerName: null,
       currencies: ["USD"],
+      custom: { fields: { defs: [], currencies: { base: null, codes: [] }, timeZone: "UTC" }, form: {}, texts: {} },
       canEdit: false,
     }),
   );

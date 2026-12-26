@@ -7,7 +7,7 @@ import { getRecordActivities } from "@orbit/module-crm/service";
 import { getCompany, listPeople } from "@orbit/module-directory/service";
 import { getRecordTimeline } from "@orbit/module-directory/timeline";
 import { Avatar, AvatarFallback, Badge, focusRing } from "@orbit/ui";
-import { loadCustomFields, recordCustomFields } from "@/components/custom-fields/load";
+import { loadCustomFieldLabels, loadCustomFields, recordCustomFields } from "@/components/custom-fields/load";
 import { NO_CUSTOM_FIELDS } from "@/components/custom-fields/values";
 import { ModuleRecordPage } from "@/components/module/record-page";
 import { memberNameMap } from "@/components/directory/members";
@@ -154,7 +154,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
             ]
           : []),
       ]}
-      activity={<RecordActivity items={timeline.items} entity="company" />}
+      activity={<RecordActivity items={timeline.items} entity="company" customLabels={await loadCustomFieldLabels(ctx, "company")} />}
     />
   );
 }

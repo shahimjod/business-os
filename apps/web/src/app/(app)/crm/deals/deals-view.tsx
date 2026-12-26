@@ -6,8 +6,10 @@ import { Plus, X } from "lucide-react";
 import { t, type MessageKey } from "@orbit/core/i18n";
 import { Badge, Button, DataTable, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, focusRing, type DataTableProps } from "@orbit/ui";
 import { formatAmount } from "@/components/crm/money";
+import { CustomFilters } from "@/components/custom-fields/custom-filters";
+import type { CustomFields } from "@/components/custom-fields/values";
 import type { MemberOption } from "@/components/directory/members";
-import { toSearchParams } from "@/components/directory/parse-view";
+import { useListView } from "@/components/directory/use-list-view";
 import { ModuleListPage } from "@/components/module/list-page";
 import { loadMoreDealsAction } from "./actions";
 import { NewDealDialog, type DealPipeline } from "./new-deal-dialog";
@@ -37,6 +39,7 @@ type View = {
   archived: boolean;
   sort: "name" | "created";
   dir: "asc" | "desc";
+  cf?: string[] | undefined;
 };
 type Column = DataTableProps<Item>["columns"][number];
 
@@ -55,13 +58,17 @@ export function DealsView(props: {
   members: MemberOption[];
   pipelines: DealPipeline[];
   currencies: { base: string | null; codes: string[] };
+  customFields: CustomFields;
   companyChip: { id: string; name: string } | null;
   canCreate: boolean;
   openNew: boolean;
   ownerChoices: readonly Owner[];
 }) {
-  const { view } = props;
   const router = useRouter();
+  // Optimistic: a second filter change made before the answer builds on the first.
+  const { view, go } = useListView<View>(props.view, props.defaults, (query, replace) => router[replace ? "replace" : "push"](query ? `${LIST}?${query}` : LIST));
+  // Clear remounts the custom inputs: a refused or unapplied text is not part of the view.
+  const [cleared, setCleared] = useState(0);
   const [, startTransition] = useTransition();
   const [creating, setCreating] = useState(props.openNew);
   const [q, setQ] = useState(view.q ?? "");
@@ -85,14 +92,9 @@ export function DealsView(props: {
   const cursor = extra ? extra.cursor : props.nextCursor;
   const ownerNames = new Map(props.members.map((m) => [m.id, m.name]));
 
-  const go = (next: View) => {
-    const qs = toSearchParams(next, props.defaults);
-    router.push(qs ? `${LIST}?${qs}` : LIST);
-  };
-
   async function loadMore() {
     if (!cursor) return;
-    const page = await loadMoreDealsAction(view, cursor);
+    const page = await loadMoreDealsAction(props.view, cursor);
     setMore({ base: props.items, items: [...(extra?.items ?? []), ...page.items], cursor: page.nextCursor });
   }
 
@@ -146,7 +148,7 @@ export function DealsView(props: {
   ];
 
   const activeFilters =
-    (view.owner !== "any" ? 1 : 0) + (view.status !== "any" ? 1 : 0) + (view.stage ? 1 : 0) + (view.archived ? 1 : 0) + (view.company ? 1 : 0);
+    (view.owner !== "any" ? 1 : 0) + (view.status !== "any" ? 1 : 0) + (view.stage ? 1 : 0) + (view.archived ? 1 : 0) + (view.company ? 1 : 0) + (view.cf?.length ?? 0);
   const filtered = activeFilters > 0 || !!view.q;
   const many = props.pipelines.length > 1;
   const stageOptions = props.pipelines.flatMap((p) => p.stages.map((s) => ({ id: s.id, label: many ? `${p.name} / ${s.name}` : s.name, pipelineId: p.id })));
@@ -188,11 +190,15 @@ export function DealsView(props: {
           </SelectContent>
         </Select>
       </div>
+      <CustomFilters key={cleared} fields={props.customFields} value={view.cf ?? []} onChange={(cf) => go({ ...view, cf })} />
       <label className="flex h-8 items-center gap-2 text-sm">
         <input type="checkbox" checked={view.archived} onChange={(e) => go({ ...view, archived: e.target.checked })} className={`size-4 accent-(--accent) ${focusRing}`} />
         {t("crm.deals.showArchived")}
       </label>
-      <Button variant="ghost" onClick={() => go({ ...view, owner: "any", status: "any", company: undefined, stage: undefined, pipeline: undefined, archived: false })}>
+      <Button variant="ghost" onClick={() => {
+          setCleared((n) => n + 1);
+          go({ ...view, owner: "any", status: "any", company: undefined, stage: undefined, pipeline: undefined, archived: false, cf: undefined });
+        }}>
         {t("crm.deals.clearFilters")}
       </Button>
     </div>
@@ -259,6 +265,7 @@ export function DealsView(props: {
           }}
           pipelines={props.pipelines}
           currencies={props.currencies}
+          customFields={props.customFields}
           onCreated={(id) => startTransition(() => router.push(`${LIST}/${id}`))}
         />
       )}

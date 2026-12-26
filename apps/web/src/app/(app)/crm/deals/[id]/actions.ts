@@ -11,6 +11,7 @@ export type DealFields = {
   expectedCloseDate?: string;
   companyId?: string | null;
   personId?: string | null;
+  customFields?: Record<string, unknown>;
 };
 
 export async function saveDealAction(id: string, fields: DealFields): Promise<ActionResult> {
