@@ -597,10 +597,10 @@ async function existingEmails(tx: AppTx, ctx: RequestContext, rows: ImportPerson
   const scope = can(ctx.grants, "directory.person.read");
   if (!scope || !keys.length) return new Set();
   const found = await tx
-    .select({ email: sql<string>`lower(${people.email})` })
+    .select({ email: people.email })
     .from(people)
-    .where(and(inArray(sql<string>`lower(${people.email})`, keys), visible(ctx, scope, people.ownerId)));
-  return new Set(found.map((r) => r.email));
+    .where(and(inArray(people.email, keys), visible(ctx, scope, people.ownerId)));
+  return new Set(found.flatMap((r) => (r.email ? [r.email] : [])));
 }
 
 /** Among rows without a domain, those whose name a company the caller may read (archived too) already has. */
