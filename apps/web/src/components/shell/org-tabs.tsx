@@ -59,7 +59,8 @@ export function useStaleOrg(tenantId: string): { stale: boolean; org: ShownOrg }
       setStale(announced !== null && announced !== tenantId);
     };
     // Only a switch back in another tab releases a page the server refused.
-    const onStorage = () => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== STORAGE_KEY && e.key !== null) return; // null: everything was cleared
       check();
       if (announcedOrg() === tenantId) setRefused(undefined);
     };
