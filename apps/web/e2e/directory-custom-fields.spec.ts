@@ -363,6 +363,7 @@ test("custom field filters: narrow the list, refuse unreadable input, save and r
   await seats.fill("1,5");
   await seats.press("Enter");
   await expect(panel.getByRole("alert")).toHaveCount(1);
+  await expectNoSeriousA11yViolations(page);
   await seats.fill("");
   await seats.press("Enter");
   const renewal = panel.getByLabel("Renewal");

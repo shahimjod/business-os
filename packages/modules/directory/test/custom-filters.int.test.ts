@@ -50,7 +50,7 @@ beforeAll(async () => {
   await createCompany(other, { name: "Delta", customFields: { region: false } });
   await createPerson(admin, { firstName: "Vera", customFields: { vip: true } });
   await createPerson(admin, { firstName: "Nobody" });
-});
+}, 60_000); // two organizations and their fields: over 10 s when the machine is busy
 
 afterAll(async () => {
   setAppDb(undefined);
