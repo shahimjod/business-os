@@ -60,10 +60,19 @@ const withScheme = (v: unknown) => {
 // A user name or password would be shown to every reader of the company and exported. Unparsable text is z.url's to refuse.
 const noCredentials = (v: string) => !URL.canParse(v) || (new URL(v).username === "" && new URL(v).password === "");
 
+// The URL parser slows down badly on a long international host, so length and host are bounded before anything parses.
+// A host has at most 253 characters; 260 leaves room for a port.
+const BOUNDED_HOST = /^https?:\/\/[^/?#\\]{1,260}([/?#\\]|$)/i;
+const websiteSchema = z
+  .string()
+  .max(WEBSITE_MAX)
+  .refine((v) => BOUNDED_HOST.test(v))
+  .pipe(z.url({ protocol: /^https?$/ }).refine(noNul).refine(noCredentials)); // not reached when a check above failed
+
 const companyFields = {
   name,
   domain: opt(domainSchema),
-  website: opt(z.preprocess(withScheme, z.url({ protocol: /^https?$/ }).max(WEBSITE_MAX).refine(noNul).refine(noCredentials))),
+  website: opt(z.preprocess(withScheme, websiteSchema)),
   phone: opt(text(50)),
   industry: opt(text(100)),
   address: opt(addressSchema),

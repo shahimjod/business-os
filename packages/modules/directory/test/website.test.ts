@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { importCompaniesInput } from "../src/csv/contract";
 import { validateRows } from "../src/csv/rows";
 import { createCompanyInput, updateCompanyInput } from "../src/schemas";
 
@@ -21,11 +22,11 @@ describe("company website", () => {
   });
 
   it.each(["javascript:alert(1)", "data:text/html,x", "mailto:a@example.com", "file:///etc/passwd", "nope", "a@example.com", "//example.com", "my site.com", "N.A.", "n.a", "1.5", "a.com,b.com", "a,b.com", "...", ".example.com"])(
-    "refuses %s as a bad url",
+    "refuses %s as a bad address",
     (given) => {
       const r = website(given);
       expect(r.success).toBe(false);
-      expect(r.error!.issues[0]).toMatchObject({ code: "invalid_format", format: "url", path: ["website"] });
+      expect(r.error!.issues[0]).toMatchObject({ path: ["website"] });
     },
   );
 
@@ -46,6 +47,32 @@ describe("a crafted website", () => {
     const value = `${".".repeat(1_000_000)}@`;
     const start = performance.now();
     expect(website(value).success).toBe(false);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
+describe("a very long international host", () => {
+  // The URL parser slows down faster than linearly with the number of different non-ASCII characters in a host.
+  const host = String.fromCodePoint(...Array.from({ length: 4000 }, (_, i) => 0x4e00 + i));
+
+  it.each([`${host}.com`, `https://${host}.com`, `ftp://${host}.com`])("is refused before anything parses it", (value) => {
+    const start = performance.now();
+    expect(website(value).success).toBe(false);
+    expect(performance.now() - start).toBeLessThan(50);
+  });
+
+  it("does not hold up an import chunk", () => {
+    const rows = Array.from({ length: 78 }, () => ({ name: "A", website: `https://${host}.com` }));
+    const start = performance.now();
+    expect(importCompaniesInput.safeParse({ rows }).success).toBe(false);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  it("has no slow twin in the domain field", () => {
+    const start = performance.now();
+    for (const value of [`${host}.com`, `${".".repeat(1_000_000)}@`, `${":1".repeat(500_000)}x`]) {
+      expect(createCompanyInput.safeParse({ name: "A", domain: value }).success).toBe(false);
+    }
     expect(performance.now() - start).toBeLessThan(500);
   });
 });
