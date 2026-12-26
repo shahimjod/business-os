@@ -59,12 +59,13 @@ test("companies list: create, search, archive/undo, archived filter, sort, valid
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(table.getByRole("link")).toHaveCount(3);
 
-  // Show archived lists an archived company.
+  // Archived only lists the archived company and no active one.
   await table.getByRole("checkbox", { name: "Select Mid Ltd" }).check();
   await page.getByRole("button", { name: "Archive" }).click();
   await expect(table.getByRole("link", { name: "Mid Ltd" })).toBeHidden();
-  await page.getByRole("checkbox", { name: "Show archived" }).first().click(); // URL-driven, so check() would read the state too early
+  await page.getByRole("checkbox", { name: "Archived only" }).first().click(); // URL-driven, so check() would read the state too early
   await expect(page).toHaveURL(/archived=/);
   await expect(table.getByRole("link", { name: "Mid Ltd" })).toBeVisible();
-  await expect(table.getByText("Archived")).toBeVisible();
+  await expect(table.getByText("Archived", { exact: true })).toBeVisible();
+  await expect(table.getByRole("link", { name: "Alpha Ltd" })).toBeHidden();
 });

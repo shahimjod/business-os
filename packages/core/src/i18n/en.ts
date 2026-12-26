@@ -506,7 +506,7 @@ export const en = {
   "directory.restore": "Restore",
   "directory.archived": "Archived",
   "directory.changeOwner": "Change owner",
-  "directory.showArchived": "Show archived",
+  "directory.showArchived": "Archived only",
   "directory.searchPlaceholder": "Search",
   "directory.loadMore": "Load more",
   "directory.columns": "Columns",

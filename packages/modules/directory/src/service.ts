@@ -116,7 +116,7 @@ async function listPage<T extends typeof companies | typeof people>(
       and(
         visible(ctx, scope, t.ownerId),
         input.owner === "any" ? undefined : visible(ctx, input.owner === "me" ? "own" : "team", t.ownerId),
-        input.archived ? undefined : isNull(t.archivedAt),
+        input.archived ? isNotNull(t.archivedAt) : isNull(t.archivedAt),
         input.created === "any" ? undefined : gte(t.createdAt, CREATED_SINCE[input.created]),
         ...extra,
         after
