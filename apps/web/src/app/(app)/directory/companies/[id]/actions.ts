@@ -3,6 +3,7 @@ import { archiveCompany, createPerson, restoreCompany, setCompanyOwner, updateCo
 import { byCustomField } from "@/components/custom-fields/errors";
 import { done, runAction, type ActionResult } from "@/lib/action-result";
 import { getRequestContext } from "@/lib/request-context";
+import { inShownOrg } from "@/lib/shown-org";
 
 /** `fields` holds only changed company fields (see company-form.ts diffCompany); `ownerId` only when the owner changed. */
 /** `saved` tells the form the fields are stored even if the owner step then failed. */
@@ -31,12 +32,13 @@ export async function restoreCompanyAction(id: string): Promise<ActionResult> {
 
 export type NewPersonInput = { firstName: string; lastName: string; email: string; jobTitle: string; companyId: string; customFields: Record<string, unknown> };
 
-export async function addPersonAction(f: NewPersonInput): Promise<ActionResult> {
-  const ctx = await getRequestContext();
-  return done(
-    await runAction(() =>
-      byCustomField(
-        createPerson(ctx, { firstName: f.firstName, lastName: f.lastName, email: f.email, jobTitle: f.jobTitle, companyId: f.companyId, customFields: f.customFields }),
+export async function addPersonAction(shownOrg: unknown, f: NewPersonInput): Promise<ActionResult> {
+  return inShownOrg(shownOrg, async (ctx) =>
+    done(
+      await runAction(() =>
+        byCustomField(
+          createPerson(ctx, { firstName: f.firstName, lastName: f.lastName, email: f.email, jobTitle: f.jobTitle, companyId: f.companyId, customFields: f.customFields }),
+        ),
       ),
     ),
   );

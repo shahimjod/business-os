@@ -21,6 +21,7 @@ import { useListView } from "@/components/directory/use-list-view";
 import { ModuleListPage } from "@/components/module/list-page";
 import { useSelection } from "@/components/module/use-selection";
 import { tableLabels } from "@/components/settings/table-labels";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import {
   bulkArchiveCompaniesAction, bulkRestoreCompaniesAction, bulkSetCompanyOwnerAction, createCompanyAction, loadMoreCompaniesAction,
@@ -313,6 +314,7 @@ function NewCompanyForm(props: { customFields: CustomFields; members: MemberOpti
   const [pending, start] = useTransition();
   const router = useRouter();
   const toast = useToast();
+  const createCompany = useOrgAction(createCompanyAction);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
 
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -320,7 +322,7 @@ function NewCompanyForm(props: { customFields: CustomFields; members: MemberOpti
     const unreadable = unreadableInputs(e.currentTarget);
     if (unreadable) return setErrors(unreadable);
     start(async () => {
-      const r = await createCompanyAction({ ...f, customFields: createCustomFields(props.customFields, custom), ownerId: props.canAssign ? owner : null });
+      const r = await createCompany({ ...f, customFields: createCustomFields(props.customFields, custom), ownerId: props.canAssign ? owner : null });
       if (r.ok) return props.onDone(r.data.ownerError);
       setErrors(r.fieldErrors ?? {});
       if (customFieldRefused(r.fieldErrors)) router.refresh();

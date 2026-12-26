@@ -11,6 +11,7 @@ import {
 import { byCustomField } from "@/components/custom-fields/errors";
 import { runAction, type ActionResult } from "@/lib/action-result";
 import { getRequestContext } from "@/lib/request-context";
+import { inShownOrg } from "@/lib/shown-org";
 import { loadPeoplePage } from "./load";
 
 export type NewPersonInput = {
@@ -23,10 +24,11 @@ export type NewPersonInput = {
   customFields: Record<string, unknown>;
 };
 
-export async function createPersonAction(f: NewPersonInput): Promise<ActionResult<{ id: string }>> {
-  const ctx = await getRequestContext();
-  const r = await runAction(() => byCustomField(createPerson(ctx, { ...f, companyId: f.companyId ?? undefined })));
-  return r.ok ? { ok: true, data: { id: r.data.id } } : r;
+export async function createPersonAction(shownOrg: unknown, f: NewPersonInput): Promise<ActionResult<{ id: string }>> {
+  return inShownOrg(shownOrg, async (ctx) => {
+    const r = await runAction(() => byCustomField(createPerson(ctx, { ...f, companyId: f.companyId ?? undefined })));
+    return r.ok ? { ok: true, data: { id: r.data.id } } : r;
+  });
 }
 
 export async function bulkArchivePeopleAction(ids: string[]): Promise<ActionResult<BulkResult>> {

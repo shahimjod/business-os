@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
 import { Button, Combobox, FormField, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, type ComboboxOption } from "@orbit/ui";
 import { updateOrganizationAction, type OrganizationInput } from "@/app/(app)/settings/organization/actions";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { PageHeader } from "./page-states";
 
@@ -13,6 +14,7 @@ const MONTHS = Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), lab
 export function OrganizationForm({ org, currencies, timeZones, canUpdate }: { org: OrganizationInput; currencies: ComboboxOption[]; timeZones: string[]; canUpdate: boolean }) {
   const router = useRouter();
   const toast = useToast();
+  const updateOrganization = useOrgAction(updateOrganizationAction);
   const [form, setForm] = useState(org);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
@@ -23,7 +25,7 @@ export function OrganizationForm({ org, currencies, timeZones, canUpdate }: { or
   function submit(e: FormEvent) {
     e.preventDefault();
     start(async () => {
-      const res = await updateOrganizationAction(form);
+      const res = await updateOrganization(form);
       setErrors(res.ok ? {} : (res.fieldErrors ?? {}));
       if (res.ok) {
         toast({ title: t("org.saved") });

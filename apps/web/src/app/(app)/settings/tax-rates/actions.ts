@@ -3,6 +3,7 @@ import { t } from "@orbit/core/i18n";
 import { archiveTaxRate, createTaxRate, restoreTaxRate, updateTaxRate } from "@orbit/module-org/service";
 import { done, runAction, type ActionResult } from "@/lib/action-result";
 import { getRequestContext } from "@/lib/request-context";
+import { inShownOrg } from "@/lib/shown-org";
 import { percentToBps } from "@/lib/tax-percent";
 
 export type TaxRateInput = {
@@ -16,20 +17,21 @@ export type TaxRateInput = {
   regionTag: string;
 };
 
-export async function saveTaxRateAction(f: TaxRateInput): Promise<ActionResult<{ id: string }>> {
-  const ctx = await getRequestContext();
-  const rateBps = percentToBps(String(f.rate));
-  if (rateBps === null) return { ok: false, fieldErrors: { rateBps: t("tax.rateInvalid") } };
-  const input = {
-    name: f.name,
-    rateBps,
-    inclusive: f.inclusive === true,
-    compound: f.compound === true,
-    reverseCharge: f.reverseCharge === true,
-    regionTag: String(f.regionTag ?? "").trim() || null,
-  };
-  const r = await runAction(() => (f.id ? updateTaxRate(ctx, { id: f.id, ...input }) : createTaxRate(ctx, input)));
-  return r.ok ? { ok: true, data: { id: r.data.id } } : r;
+export async function saveTaxRateAction(shownOrg: unknown, f: TaxRateInput): Promise<ActionResult<{ id: string }>> {
+  return inShownOrg(shownOrg, async (ctx) => {
+    const rateBps = percentToBps(String(f.rate));
+    if (rateBps === null) return { ok: false, fieldErrors: { rateBps: t("tax.rateInvalid") } };
+    const input = {
+      name: f.name,
+      rateBps,
+      inclusive: f.inclusive === true,
+      compound: f.compound === true,
+      reverseCharge: f.reverseCharge === true,
+      regionTag: String(f.regionTag ?? "").trim() || null,
+    };
+    const r = await runAction(() => (f.id ? updateTaxRate(ctx, { id: f.id, ...input }) : createTaxRate(ctx, input)));
+    return r.ok ? { ok: true, data: { id: r.data.id } } : r;
+  });
 }
 
 export async function archiveTaxRateAction(id: string): Promise<ActionResult> {

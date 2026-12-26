@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@orbit/ui";
 import { switchOrgAction } from "@/app/(app)/actions";
+import type { ShownOrg } from "./shown-org";
 
 const STORAGE_KEY = "orbit-active-org";
 const SWITCHING = "switching"; // matches no organization, so every other tab waits
@@ -35,10 +36,19 @@ export async function switchOrg(tenantId: string): Promise<void> {
   }
 }
 
-/** All tabs share one session: true while this page shows another organization than the one it would save into. */
-export function useStaleOrg(tenantId: string): boolean {
+/**
+ * All tabs share one session: `stale` while this page shows another organization than the one it would save into,
+ * because another tab said so or because the server refused a write (`org.refuse`).
+ */
+export function useStaleOrg(tenantId: string): { stale: boolean; org: ShownOrg } {
   const router = useRouter();
   const [stale, setStale] = useState(false);
+  const [refused, setRefused] = useState<ShownOrg>();
+  // A new object per organization: a late refusal of the one shown before does not block this one.
+  const org = useMemo(() => {
+    const shown: ShownOrg = { tenantId, refuse: () => setRefused(shown) };
+    return shown;
+  }, [tenantId]);
   useEffect(() => {
     const before = announcedOrg();
     announceOrg(tenantId); // login and invitations change the organization too
@@ -48,18 +58,23 @@ export function useStaleOrg(tenantId: string): boolean {
       const announced = announcedOrg();
       setStale(announced !== null && announced !== tenantId);
     };
+    // Only a switch back in another tab releases a page the server refused.
+    const onStorage = () => {
+      check();
+      if (announcedOrg() === tenantId) setRefused(undefined);
+    };
     check();
-    window.addEventListener("storage", check);
+    window.addEventListener("storage", onStorage);
     // A frozen tab or a page restored by the browser may have missed the storage event.
     window.addEventListener("pageshow", check);
     document.addEventListener("visibilitychange", check);
     return () => {
-      window.removeEventListener("storage", check);
+      window.removeEventListener("storage", onStorage);
       window.removeEventListener("pageshow", check);
       document.removeEventListener("visibilitychange", check);
     };
   }, [tenantId, router]);
-  return stale;
+  return { stale: stale || refused === org, org };
 }
 
 /** Blocks a stale page. What was typed stays: switching back closes the dialog. */

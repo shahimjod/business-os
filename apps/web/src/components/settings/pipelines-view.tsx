@@ -31,6 +31,7 @@ import {
   setDefaultPipelineAction,
 } from "@/app/(app)/settings/pipelines/actions";
 import { moveId } from "@/app/(app)/settings/pipelines/helpers";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/action-result";
 import { bpsToPercent } from "@/lib/tax-percent";
@@ -51,6 +52,8 @@ const moveButtonId = (stageId: string, dir: -1 | 1) => `stage-${dir < 0 ? "up" :
 export function PipelinesView({ pipelines }: { pipelines: PipelineView[] }) {
   const router = useRouter();
   const toast = useToast();
+  const createPipeline = useOrgAction(createPipelineAction);
+  const saveStage = useOrgAction(saveStageAction);
   const [mode, setModeState] = useState<Mode | null>(null);
   const [openId, setOpenId] = useState<string | null>(() => (pipelines.find((p) => p.isDefault) ?? pipelines[0])?.id ?? null);
   const [moving, startMove] = useTransition();
@@ -192,7 +195,7 @@ export function PipelinesView({ pipelines }: { pipelines: PipelineView[] }) {
 
       <Dialog open={mode !== null} onOpenChange={(o) => !o && setModeState(null)}>
         <DialogContent closeLabel={t("common.close")} onCloseAutoFocus={focus.onCloseAutoFocus}>
-          {mode?.kind === "create" && <PipelineForm onSubmit={async (name, setErrors) => finish(await createPipelineAction(name), t("pipelines.created"), setErrors)} />}
+          {mode?.kind === "create" && <PipelineForm onSubmit={async (name, setErrors) => finish(await createPipeline(name), t("pipelines.created"), setErrors)} />}
           {mode?.kind === "archive" && (
             <ConfirmForm
               title={t("pipelines.archiveTitle", { name: mode.pipeline.name })}
@@ -206,7 +209,7 @@ export function PipelinesView({ pipelines }: { pipelines: PipelineView[] }) {
               title={mode.kind === "editStage" ? t("pipelines.stage.edit") : t("pipelines.stage.addTo", { name: mode.pipeline.name })}
               stage={mode.kind === "editStage" ? mode.stage : null}
               onSubmit={async (f, setErrors) =>
-                finish(await saveStageAction({ ...f, id: mode.kind === "editStage" ? mode.stage.id : undefined, pipelineId: mode.pipeline.id }), t("pipelines.stage.saved"), setErrors)
+                finish(await saveStage({ ...f, id: mode.kind === "editStage" ? mode.stage.id : undefined, pipelineId: mode.pipeline.id }), t("pipelines.stage.saved"), setErrors)
               }
             />
           )}

@@ -4,6 +4,7 @@ import { t } from "@orbit/core/i18n";
 import { addStage, archivePipeline, archiveStage, createPipeline, reorderStages, setDefaultPipeline, updateStage } from "@orbit/module-crm/service";
 import { done, runAction, type ActionResult } from "@/lib/action-result";
 import { getRequestContext } from "@/lib/request-context";
+import { inShownOrg } from "@/lib/shown-org";
 import { stagePercentToBps } from "./helpers";
 import { serviceConflict } from "./service-errors";
 
@@ -14,9 +15,8 @@ const rethrow = (e: unknown): never => {
   throw serviceConflict(e);
 };
 
-export async function createPipelineAction(name: string): Promise<ActionResult> {
-  const ctx = await getRequestContext();
-  return done(await runAction(() => createPipeline(ctx, { name }).catch(rethrow)));
+export async function createPipelineAction(shownOrg: unknown, name: string): Promise<ActionResult> {
+  return inShownOrg(shownOrg, async (ctx) => done(await runAction(() => createPipeline(ctx, { name }).catch(rethrow))));
 }
 
 export async function setDefaultPipelineAction(id: string): Promise<ActionResult> {
@@ -38,17 +38,18 @@ export async function archivePipelineAction(id: string): Promise<ActionResult> {
 }
 
 /** Adds (no `id`) or updates a stage. `probability` is the percent as typed; stored as basis points. */
-export async function saveStageAction(f: { id?: string; pipelineId: string; name: string; probability: string; kind: StageKind }): Promise<ActionResult> {
-  const ctx = await getRequestContext();
-  const probabilityBps = stagePercentToBps(String(f.probability));
-  if (probabilityBps === null) return { ok: false, fieldErrors: { probabilityBps: t("pipelines.stage.probabilityInvalid") } };
-  return done(
-    await runAction(() =>
-      f.id
-        ? updateStage(ctx, { id: f.id, name: f.name, probabilityBps })
-        : addStage(ctx, { pipelineId: f.pipelineId, name: f.name, probabilityBps, kind: f.kind }).catch(rethrow),
-    ),
-  );
+export async function saveStageAction(shownOrg: unknown, f: { id?: string; pipelineId: string; name: string; probability: string; kind: StageKind }): Promise<ActionResult> {
+  return inShownOrg(shownOrg, async (ctx) => {
+    const probabilityBps = stagePercentToBps(String(f.probability));
+    if (probabilityBps === null) return { ok: false, fieldErrors: { probabilityBps: t("pipelines.stage.probabilityInvalid") } };
+    return done(
+      await runAction(() =>
+        f.id
+          ? updateStage(ctx, { id: f.id, name: f.name, probabilityBps })
+          : addStage(ctx, { pipelineId: f.pipelineId, name: f.name, probabilityBps, kind: f.kind }).catch(rethrow),
+      ),
+    );
+  });
 }
 
 /** `ids` is the pipeline's full new stage order. */

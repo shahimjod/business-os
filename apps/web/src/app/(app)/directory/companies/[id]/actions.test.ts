@@ -7,7 +7,9 @@ vi.mock("@orbit/module-directory/service", () => ({ updateCompany: vi.fn(), setC
 // The root vitest config has no "@/" alias, so each aliased import is pointed at its real file here.
 vi.mock("@/lib/action-result", () => import("../../../../../lib/action-result"));
 vi.mock("@/components/custom-fields/errors", () => import("../../../../../components/custom-fields/errors"));
+vi.mock("@/lib/shown-org", () => import("../../../../../lib/shown-org"));
 vi.mock("@/lib/request-context", () => ({ getRequestContext: vi.fn(async () => ({})) }));
+vi.mock("../../../../../lib/request-context", () => ({ getRequestContext: vi.fn(async () => ({})) }));
 
 describe("saveCompanyAction", () => {
   beforeEach(() => void vi.resetAllMocks());

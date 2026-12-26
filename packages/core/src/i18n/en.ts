@@ -168,6 +168,7 @@ export const en = {
   "errors.view_name_taken": "You already have a view with that name.",
   "errors.view_limit": "You can save up to 50 views per list.",
   "errors.view_invalid": "That view could not be saved.",
+  "errors.orgSwitched": "Nothing was saved: another organization is active now.",
   "errors.conflict": "That change conflicts with the current data. Refresh and try again.",
   "errors.last_owner": "An organization must have at least one owner.",
   "errors.already_member": "This person is already a member.",

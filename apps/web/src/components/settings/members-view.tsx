@@ -26,6 +26,7 @@ import {
   removeMemberAction,
   revokeInvitationAction,
 } from "@/app/(app)/settings/members/actions";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { PageHeader } from "./page-states";
 import { tableLabels } from "./table-labels";
@@ -229,6 +230,7 @@ export function MembersView({ meId, members, roles, invitations, canInvite, canU
 }
 
 function InviteForm({ roles, onDone, onError }: { roles: Role[]; onDone: (ok: boolean, msg?: string) => void; onError: (msg: string) => void }) {
+  const inviteMember = useOrgAction(inviteMemberAction);
   const [email, setEmail] = useState("");
   const [roleId, setRoleId] = useState(roles.find((r) => r.key === "member")?.id ?? roles[0]?.id ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -237,7 +239,7 @@ function InviteForm({ roles, onDone, onError }: { roles: Role[]; onDone: (ok: bo
   function submit(e: FormEvent) {
     e.preventDefault();
     start(async () => {
-      const res = await inviteMemberAction({ email, roleId });
+      const res = await inviteMember({ email, roleId });
       if (res.ok) return onDone(true, t("members.inviteSent"));
       if (res.fieldErrors) return setErrors(res.fieldErrors);
       // Invitation committed but the email failed: close and show why (the pending row allows a revoke).
@@ -279,6 +281,7 @@ function InviteForm({ roles, onDone, onError }: { roles: Role[]; onDone: (ok: bo
 }
 
 function RemoveForm({ member, candidates, defaultTo, onDone, onError }: { member: MemberRowView; candidates: MemberRowView[]; defaultTo: string; onDone: () => void; onError: (msg: string) => void }) {
+  const removeMember = useOrgAction(removeMemberAction);
   const [to, setTo] = useState(defaultTo || candidates[0]?.userId || "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
@@ -286,7 +289,7 @@ function RemoveForm({ member, candidates, defaultTo, onDone, onError }: { member
   function submit(e: FormEvent) {
     e.preventDefault();
     start(async () => {
-      const res = await removeMemberAction(member.userId, to);
+      const res = await removeMember(member.userId, to);
       if (res.ok) return onDone();
       setErrors(res.fieldErrors ?? {});
       if (res.toast) onError(res.toast);

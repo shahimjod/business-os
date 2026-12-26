@@ -22,6 +22,7 @@ import {
 import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
 import { createCustomFields, customFieldErrorKeys, customFieldRefused, unreadableInputs, type CustomFields, type CustomForm } from "@/components/custom-fields/values";
 import { amountError, toMinor } from "@/components/crm/money";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { searchCompaniesAction } from "../../directory/people/actions";
 import { createDealAction, searchPeopleAction } from "./actions";
@@ -46,6 +47,7 @@ export function NewDealDialog(props: {
 }) {
   const toast = useToast();
   const router = useRouter();
+  const createDeal = useOrgAction(createDealAction);
   const initial = props.pipelines.find((p) => p.isDefault) ?? props.pipelines[0];
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
@@ -73,7 +75,7 @@ export function NewDealDialog(props: {
     setBusy(true);
     let r;
     try {
-      r = await createDealAction({
+      r = await createDeal({
         name,
         amount: minor.amount,
         currency,

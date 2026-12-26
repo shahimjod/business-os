@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t } from "@orbit/core/i18n";
 import { chunkRows, type ImportChunkPreview, type ImportKind, type ImportRow } from "@orbit/module-directory/csv";
+import { useOrgAction } from "../../shell/shown-org"; // relative: a unit test loads this file and vitest has no "@/" alias
 import type { ActionResult } from "@/lib/action-result";
 import { checkChunks, importReducer, initialImportState, runChunks, type ImportAction, type ImportResponse } from "./import-state";
 import { MapStep } from "./map-step";
@@ -14,9 +15,9 @@ import { UploadStep } from "./upload-step";
 export type ImportWizardProps = {
   kind: ImportKind;
   /** Server action from B2-2. Receives <= 1000 validated rows; must be called sequentially. */
-  importChunk: (rows: ImportRow[]) => Promise<ImportResponse>;
+  importChunk: (shownOrg: string, rows: ImportRow[]) => Promise<ImportResponse>;
   /** Server action of the check step: the same rows and limits as `importChunk`, but it writes nothing. */
-  checkChunk: (rows: ImportRow[]) => Promise<ActionResult<ImportChunkPreview>>;
+  checkChunk: (shownOrg: string, rows: ImportRow[]) => Promise<ActionResult<ImportChunkPreview>>;
   /** Where "Back to list" / "Cancel" go: "/directory/companies" or "/directory/people". */
   backHref: string;
   requiredFields?: string[];
@@ -33,7 +34,10 @@ const STEPS = {
 export const doneTitle = (failure: string | undefined) =>
   failure === undefined ? "directory.import.done" : "directory.import.stopped";
 
-export function ImportWizard({ kind, importChunk, checkChunk, backHref, requiredFields = [] }: ImportWizardProps) {
+export function ImportWizard({ kind, backHref, requiredFields = [], ...actions }: ImportWizardProps) {
+  // Bound when a run starts: a switch in this tab does not send the rest of the file to the new organization.
+  const importChunk = useOrgAction(actions.importChunk);
+  const checkChunk = useOrgAction(actions.checkChunk);
   const [state, setState] = useState(() => initialImportState(kind));
   const dispatch = (action: ImportAction) => setState((s) => importReducer(s, action));
   const running = useRef(false);

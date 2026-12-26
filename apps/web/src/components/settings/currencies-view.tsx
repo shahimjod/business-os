@@ -3,6 +3,7 @@ import { useState } from "react";
 import { t } from "@orbit/core/i18n";
 import { Badge, cn, EmptyState, focusRing, Input } from "@orbit/ui";
 import { setCurrencyEnabledAction } from "@/app/(app)/settings/currencies/actions";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { PageHeader } from "./page-states";
 
@@ -10,6 +11,7 @@ type Currency = { code: string; name: string; enabled: boolean };
 
 export function CurrenciesView({ currencies, baseCurrency, canManage }: { currencies: Currency[]; baseCurrency: string; canManage: boolean }) {
   const toast = useToast();
+  const setCurrencyEnabled = useOrgAction(setCurrencyEnabledAction);
   const [query, setQuery] = useState("");
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const q = query.trim().toLowerCase();
@@ -17,7 +19,7 @@ export function CurrenciesView({ currencies, baseCurrency, canManage }: { curren
 
   async function toggle(c: Currency, enabled: boolean) {
     setOverrides((o) => ({ ...o, [c.code]: enabled }));
-    const res = await setCurrencyEnabledAction(c.code, enabled);
+    const res = await setCurrencyEnabled(c.code, enabled);
     if (!res.ok) {
       setOverrides((o) => ({ ...o, [c.code]: !enabled }));
       toast({ title: res.toast ?? t("errors.conflict"), tone: "danger" });

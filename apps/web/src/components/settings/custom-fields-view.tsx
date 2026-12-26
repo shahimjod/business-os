@@ -36,6 +36,7 @@ import {
 import { archiveFieldAction, createFieldAction, reorderFieldsAction, restoreFieldAction, updateFieldAction } from "@/app/(app)/settings/custom-fields/actions";
 import { boundText, parseBound } from "@/app/(app)/settings/custom-fields/helpers";
 import { moveId } from "@/app/(app)/settings/pipelines/helpers";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/action-result";
 import { CheckField } from "./check-field";
@@ -257,6 +258,7 @@ function FieldForm({ objectType, types, field, onSaved, onFailed }: { objectType
   const [options, setOptions] = useState<OptionDraft[]>(
     () => field?.options?.options?.map((o, key) => ({ key, value: o.value, label: o.label, archived: !!o.archived })) ?? [{ key: 0, label: "", archived: false }],
   );
+  const createField = useOrgAction(createFieldAction);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
   const [pending, start] = useTransition();
@@ -289,7 +291,7 @@ function FieldForm({ objectType, types, field, onSaved, onFailed }: { objectType
       let res: ActionResult;
       if (!field) {
         const hasOptions = isSelect || min.trim() !== "" || max.trim() !== "";
-        res = await createFieldAction({ objectType, type, label, helpText: help, required, options: hasOptions ? opts : undefined });
+        res = await createField({ objectType, type, label, helpText: help, required, options: hasOptions ? opts : undefined });
       } else {
         // Only what changed, so an edit does not undo another admin's change to the rest.
         const optionsChanged = isSelect
@@ -305,7 +307,7 @@ function FieldForm({ objectType, types, field, onSaved, onFailed }: { objectType
         });
       }
       if (res.ok) return onSaved();
-      onFailed(); // the list may be stale: reopening must show the latest version
+      if (!res.orgSwitched) onFailed(); // the list may be stale: reopening must show the latest version
       const fieldErrors = res.fieldErrors ?? {};
       setErrors(fieldErrors);
       // Everything without a field of its own is shown in the form too.

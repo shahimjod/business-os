@@ -5,6 +5,7 @@ import { t } from "@orbit/core/i18n";
 import type { Note, SubjectRef } from "@orbit/module-crm/service";
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, FormField } from "@orbit/ui";
 import { relativeTime } from "@/components/module/relative-time";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/action-result";
 import { archiveNoteAction, createNoteAction, updateNoteAction } from "@/app/(app)/crm/tasks/actions";
@@ -22,7 +23,7 @@ function useNoteAction() {
       const r = await fn();
       if (!r.ok && (r.toast || !r.fieldErrors?.text)) toast({ title: r.toast ?? t("errors.invalid"), tone: "danger" });
       onDone(r);
-      router.refresh();
+      if (r.ok || !r.orgSwitched) router.refresh(); // that page would replace the message and what was typed
     });
   return { pending, run };
 }
@@ -124,13 +125,14 @@ function NoteRow({ note }: { note: Note }) {
 /** Record Notes section: composer (when allowed and the record is active) and the newest notes, plain text. */
 export function RecordNotes(props: { subject: SubjectRef; notes: Note[]; count: number; canCreate: boolean; archived: boolean }) {
   const { pending, run } = useNoteAction();
+  const createNote = useOrgAction(createNoteAction);
   const [text, setText] = useState("");
   const [error, setError] = useState<string>();
 
   const add = (e: FormEvent) => {
     e.preventDefault();
     run(
-      () => createNoteAction({ ...props.subject, text }),
+      () => createNote({ ...props.subject, text }),
       (r) => {
         setError(r.ok ? undefined : r.fieldErrors?.text);
         if (r.ok) setText("");
