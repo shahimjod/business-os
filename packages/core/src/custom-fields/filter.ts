@@ -1,5 +1,6 @@
 import { sql, type Column, type SQL } from "drizzle-orm";
 import { z } from "zod";
+import { currencyExponent } from "../money/money";
 import type { FieldDefinitionLike, FieldType } from "./types";
 
 export type FilterDefinition = Pick<FieldDefinitionLike, "key" | "type" | "options"> & { archivedAt?: Date | null };
@@ -7,6 +8,14 @@ export type FilterDefinition = Pick<FieldDefinitionLike, "key" | "type" | "optio
 export type CustomFieldFilter = { entry: string; match: Record<string, unknown> };
 
 const date = z.iso.date();
+const isCurrency = (code: string) => {
+  try {
+    currencyExponent(code);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /** The stored form of a filter value, or undefined when no record could match it. */
 function stored(def: FilterDefinition, value: string): unknown {
@@ -21,7 +30,7 @@ function stored(def: FilterDefinition, value: string): unknown {
     // "CUR:minor units"
     money: () => {
       const m = /^([A-Z]{3}):(-?\d{1,18})$/.exec(value);
-      return m ? { amount: BigInt(m[2]!).toString(), currency: m[1] } : undefined;
+      return m && isCurrency(m[1]!) ? { amount: BigInt(m[2]!).toString(), currency: m[1] } : undefined;
     },
   };
   return types[def.type]?.();
