@@ -87,11 +87,19 @@ describe("record_merges", () => {
 
 describe("people email index", () => {
   it("serves an email lookup of the app role under RLS", async () => {
-    const plan = await asTenant(app, A, async (c) => {
-      await c.query("set local enable_seqscan = off");
-      return (await c.query("explain (costs off) select email from people where email = any(array['a@x.com','b@x.com'])")).rows.map((r) => r["QUERY PLAN"]).join("\n");
-    });
-    expect(plan).toMatch(/people_tenant_email_idx/);
-    expect(plan).toMatch(/Index Cond: .*email = ANY/);
+    // Enough rows and fresh statistics, so that the plan does not depend on what other test files left behind.
+    await asTenant(owner, A, (c) =>
+      c.query("insert into people (id, tenant_id, owner_id, first_name, email) select gen_random_uuid(), $1, $2, 'P', 'p' || g || '@x.com' from generate_series(1, 5000) g", [A, U]),
+    );
+    try {
+      await owner.query("analyze people");
+      const plan = await asTenant(app, A, async (c) =>
+        (await c.query("explain (costs off) select email from people where email = any(array['p1@x.com','p2@x.com'])")).rows.map((r) => r["QUERY PLAN"]).join("\n"),
+      );
+      expect(plan).toMatch(/people_tenant_email_idx/);
+      expect(plan).toMatch(/Index Cond: .*email = ANY/);
+    } finally {
+      await asTenant(owner, A, (c) => c.query("delete from people"));
+    }
   });
 });
