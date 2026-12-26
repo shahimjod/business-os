@@ -1,5 +1,5 @@
 "use client";
-import { useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
@@ -32,7 +32,7 @@ const withReason = (s: BoardState, id: string, lostReason: string | null | undef
   columns: s.columns.map((c) => ({ ...c, cards: c.cards.map((card) => (card.id === id ? { ...card, lostReason } : card)) })),
 });
 
-export function BoardView({ board, canCreate }: { board: Board; canCreate: boolean }) {
+export function BoardView({ board, canCreate, filterQuery }: { board: Board; canCreate: boolean; filterQuery: string }) {
   const router = useRouter();
   const toast = useToast();
   const [state, setState] = useState<BoardState>(board);
@@ -49,6 +49,13 @@ export function BoardView({ board, canCreate }: { board: Board; canCreate: boole
 
   const stageName = (id: string) => board.columns.find((c) => c.id === id)?.name ?? "";
 
+  // The board as the server last reported it, and each card's newest move.
+  const server = useRef<BoardState>(board);
+  useEffect(() => {
+    server.current = board;
+  }, [board]);
+  const latest = useRef(new Map<string, symbol>());
+
   async function commit(id: string, to: string, lostReason: string | undefined) {
     const from = findStage(state, id);
     if (!from) return;
@@ -60,15 +67,29 @@ export function BoardView({ board, canCreate }: { board: Board; canCreate: boole
     const toLost = prev.columns.find((c) => c.id === to)?.kind === "lost";
     const next = withReason(moved, id, toLost ? (lostReason ?? deal.lostReason) || null : null);
     setState(next);
+    const token = Symbol();
+    latest.current.set(id, token);
     // Keyboard moves keep focus on the moved card's menu trigger once it re-renders in its new column.
     requestAnimationFrame(() => document.getElementById(`move-${id}`)?.focus());
-    // A thrown action (network, non-domain error) rolls back like a domain failure.
-    const r = await moveDealAction({ id, toStageId: to, expectedStageId: from, lostReason }).catch(() => ({ ok: false as const, toast: undefined }));
-    if (!r.ok) {
-      setState((cur) => withReason(revertMove(cur, next, prev, id, from), id, deal.lostReason));
-      toast({ title: r.toast ?? t("errors.stage_changed"), tone: "danger", action: { label: t("crm.board.refresh"), onClick: () => router.refresh() } });
+    // null: the action threw (no connection, server error), so there is no answer to reload from.
+    const r = await moveDealAction({ id, toStageId: to, expectedStageId: from, lostReason }).catch(() => null);
+    if (!r?.ok) {
+      // A newer move of this card is still pending and settles it.
+      if (latest.current.get(id) === token) {
+        if (r) setState((cur) => withReason(revertMove(cur, next, prev, id, from), id, deal.lostReason));
+        else {
+          const known = server.current;
+          const stage = findStage(known, id);
+          const reason = known.columns.flatMap((c) => c.cards).find((c) => c.id === id)?.lostReason;
+          if (stage) setState((cur) => withReason(applyMove(cur, id, stage), id, reason));
+        }
+      }
+      toast({ title: r?.toast ?? t("errors.stage_changed"), tone: "danger", action: { label: t("crm.board.refresh"), onClick: () => router.refresh() } });
+      // Not without an answer: offline, a refresh replaces the page with the browser's error page.
+      if (r) router.refresh();
       return;
     }
+    server.current = withReason(applyMove(server.current, id, to), id, next.columns.flatMap((c) => c.cards).find((c) => c.id === id)?.lostReason);
     setAnnouncement(t("crm.board.moved", { deal: deal.name, stage: stageName(to) }));
     router.refresh();
   }
@@ -92,7 +113,7 @@ export function BoardView({ board, canCreate }: { board: Board; canCreate: boole
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         {board.pipelines.length > 1 && (
-          <Select value={board.pipeline.id} onValueChange={(v) => router.push(`/crm/deals/board?pipeline=${encodeURIComponent(v)}`)}>
+          <Select value={board.pipeline.id} onValueChange={(v) => router.push(`/crm/deals/board?pipeline=${encodeURIComponent(v)}${filterQuery && `&${filterQuery}`}`)}>
             <SelectTrigger aria-label={t("crm.board.pipeline")} className="w-56">
               <SelectValue />
             </SelectTrigger>
@@ -164,7 +185,7 @@ export function BoardView({ board, canCreate }: { board: Board; canCreate: boole
               {col.count > col.cards.length && (
                 <p className="flex items-center justify-between gap-2 px-1 text-xs text-text-muted">
                   <span className="tabular-nums">{t("crm.board.showing", { shown: col.cards.length, total: col.count })}</span>
-                  <Link href={`/crm/deals?stage=${stage.id}`} className={`rounded-(--radius-sm) text-sm text-accent-text hover:underline ${focusRing}`}>
+                  <Link href={`/crm/deals?stage=${stage.id}${filterQuery && `&${filterQuery}`}`} className={`rounded-(--radius-sm) text-sm text-accent-text hover:underline ${focusRing}`}>
                     {t("crm.board.viewAll")}
                   </Link>
                 </p>

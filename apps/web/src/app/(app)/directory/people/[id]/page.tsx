@@ -6,7 +6,7 @@ import { getRecordActivities } from "@orbit/module-crm/service";
 import { getCompany, getPerson } from "@orbit/module-directory/service";
 import { getRecordTimeline } from "@orbit/module-directory/timeline";
 import { Avatar, AvatarFallback, Badge, EmptyState, focusRing } from "@orbit/ui";
-import { loadCustomFields, recordCustomFields } from "@/components/custom-fields/load";
+import { loadCustomFieldLabels, loadCustomFields, recordCustomFields } from "@/components/custom-fields/load";
 import { ModuleRecordPage } from "@/components/module/record-page";
 import { initials } from "@orbit/core/contact";
 import { memberNameMap } from "@/components/directory/members";
@@ -144,7 +144,7 @@ export default async function PersonPage({ params }: PageProps<"/directory/peopl
             ]
           : []),
       ]}
-     activity={timeline ? <RecordActivity items={timeline.items} entity="person" /> : undefined}
+     activity={timeline ? <RecordActivity items={timeline.items} entity="person" customLabels={await loadCustomFieldLabels(ctx, "person")} /> : undefined}
     />
   );
 }

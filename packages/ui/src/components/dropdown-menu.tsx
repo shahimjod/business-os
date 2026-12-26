@@ -2,15 +2,29 @@ import * as React from "react";
 import * as M from "@radix-ui/react-dropdown-menu";
 import { cn, highlightItem } from "../lib/cn";
 
-export const DropdownMenu = M.Root;
-export const DropdownMenuTrigger = M.Trigger;
+// Radix labels the menu by the trigger id it generated, so an `id` given to the trigger left the menu without a name.
+const TriggerId = React.createContext<[string | undefined, (id: string | undefined) => void]>([undefined, () => {}]);
+
+export function DropdownMenu(props: React.ComponentProps<typeof M.Root>) {
+  return (
+    <TriggerId.Provider value={React.useState<string>()}>
+      <M.Root {...props} />
+    </TriggerId.Provider>
+  );
+}
+export function DropdownMenuTrigger(props: React.ComponentProps<typeof M.Trigger>) {
+  const [, setId] = React.useContext(TriggerId);
+  React.useEffect(() => setId(props.id), [props.id, setId]);
+  return <M.Trigger {...props} />;
+}
 export const DropdownMenuGroup = M.Group;
 export const DropdownMenuRadioGroup = M.RadioGroup;
 
 export function DropdownMenuContent({ className, sideOffset = 4, ...props }: React.ComponentProps<typeof M.Content>) {
+  const [triggerId] = React.useContext(TriggerId);
   return (
     <M.Portal>
-      <M.Content sideOffset={sideOffset} className={cn("orbit-pop z-50 min-w-40 rounded-(--radius-md) border border-border bg-surface-1 p-1 text-text shadow-md", className)} {...props} />
+      <M.Content sideOffset={sideOffset} className={cn("orbit-pop z-50 min-w-40 rounded-(--radius-md) border border-border bg-surface-1 p-1 text-text shadow-md", className)} {...(triggerId && { "aria-labelledby": triggerId })} {...props} />
     </M.Portal>
   );
 }

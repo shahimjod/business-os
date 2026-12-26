@@ -16,7 +16,8 @@ import {
   type RequestContext,
   type Scope,
 } from "@orbit/core";
-import { assertReadable, readableCompanyNames, readablePersonNames, visible } from "@orbit/module-directory/service";
+import { resolveCustomFields } from "@orbit/core/custom-fields";
+import { assertReadable, CUSTOM_FIELDS_MAX, readableCompanyNames, readablePersonNames, visible } from "@orbit/module-directory/service";
 import {
   closeDealInput,
   createDealInput,
@@ -37,7 +38,7 @@ import {
   type CrmDealEvent,
   type CrmDealStageChanged,
 } from "./events";
-import { actor, assertActiveMember, ensureDefaultPipeline, invalid, lockActiveMember, notActiveMember, ownerRuleViolation } from "./internal";
+import { actor, assertActiveMember, dealCustomFilters, ensureDefaultPipeline, invalid, lockActiveMember, notActiveMember, ownerRuleViolation } from "./internal";
 import { loadStages, type PipelineView, type StageKind, type StageView } from "./pipelines-read";
 
 export * from "./deal-schemas";
@@ -215,6 +216,7 @@ export const listDeals = defineQuery({
       input.stage ? eq(deals.stageId, input.stage) : undefined,
       input.company ? eq(deals.companyId, input.company) : undefined,
       input.q ? ilike(deals.name, likePattern(input.q)) : undefined,
+      ...(await dealCustomFilters(tx, input.cf)),
       after
         ? sql`(${key}, ${deals.id}) ${sql.raw(input.dir === "asc" ? ">" : "<")} (${byName ? sql`${after[0]}` : sql`${after[0]}::timestamptz`}, ${after[1]}::uuid)`
         : undefined,
@@ -290,6 +292,7 @@ export const createDeal = defineMutation({
     const pipelineId = await resolvePipeline(tx, ctx, input.pipelineId);
     const stage = await lockStage(tx, pipelineId, input.stageId ? { id: input.stageId } : { kind: "open" });
     if (!stage) throw invalid("stageId", input.stageId ? "unknown stage" : "pipeline has no open stage");
+    const customFields = await resolveCustomFields(tx, "deal", CUSTOM_FIELDS_MAX, input.customFields);
     const [row] = await tx
       .insert(deals)
       .values({
@@ -304,6 +307,7 @@ export const createDeal = defineMutation({
         personId: input.personId ?? null,
         expectedCloseDate: input.expectedCloseDate ?? null,
         ...closedFields(stage.kind),
+        customFields,
       })
       .returning();
     audit({ action: "deal.created", entityType: "deal", entityId: row!.id, after: row });
@@ -339,6 +343,9 @@ export const updateDeal = defineMutation({
     }
     if (patch.currency !== undefined) patch.currency = await resolveCurrency(tx, ctx, patch.currency);
     await assertLinks(tx, ctx, patch);
+    if (patch.customFields !== undefined) {
+      patch.customFields = await resolveCustomFields(tx, "deal", CUSTOM_FIELDS_MAX, patch.customFields, before.customFields as Record<string, unknown>);
+    }
     const after = await writeDeal(tx, id, patch);
     audit({ action: patch.ownerId !== undefined && changed.length === 1 ? "deal.owner_changed" : "deal.updated", entityType: "deal", entityId: id, before, after });
     emit(CRM_DEAL_UPDATED, { tenantId: ctx.tenantId, dealId: id, changed } satisfies CrmDealEvent);

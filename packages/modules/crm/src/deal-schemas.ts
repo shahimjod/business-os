@@ -1,4 +1,5 @@
 import { hasRealYear, noNul, opt } from "@orbit/core/contact";
+import { customFields } from "@orbit/module-directory/service";
 import { z } from "zod";
 import { dealViewQuery } from "./view-schema";
 
@@ -26,6 +27,7 @@ export const createDealInput = z.object({
   pipelineId: z.uuid().optional(), // default: the default pipeline, else the first active one
   stageId: z.uuid().optional(), // default: first open stage
   ...links,
+  customFields: customFields.optional(),
 });
 
 /** No stageId or status: stage changes go through moveDealStage / markDealWon / markDealLost only. */
@@ -36,6 +38,7 @@ export const updateDealInput = z.object({
   currency: currencySchema.optional(),
   ...links,
   ownerId: z.string().trim().min(1).max(200).refine(noNul).optional(),
+  customFields: customFields.optional(),
 });
 
 const lostReason = z.string().trim().max(500).refine(noNul).optional();

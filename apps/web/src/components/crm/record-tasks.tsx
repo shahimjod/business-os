@@ -1,5 +1,5 @@
 "use client";
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
@@ -8,15 +8,17 @@ import { Badge, Button, focusRing } from "@orbit/ui";
 import type { MemberOption } from "@/components/directory/members";
 import { formatDay } from "@/components/module/record-activity";
 import { useToast } from "@/components/toaster";
+import { useReturnFocus } from "@/components/use-return-focus";
 import { setTaskDoneAction } from "@/app/(app)/crm/tasks/actions";
 import { TaskDialog } from "./task-dialog";
 
-function TaskRow(props: { task: Task; subject: SubjectRef; canAssign: boolean; members: MemberOption[]; today: string }) {
+function TaskRow(props: { task: Task; subject: SubjectRef; canAssign: boolean; members: MemberOption[]; today: string; fallback: () => HTMLElement | null }) {
   const { task } = props;
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
+  const focus = useReturnFocus(props.fallback);
   // Ticks at once; falls back to the server state when the transition ends (refresh), so a failure unticks it.
   const [checked, setChecked] = useOptimistic(!!task.completedAt);
   const toggle = (done: boolean) =>
@@ -48,7 +50,7 @@ function TaskRow(props: { task: Task; subject: SubjectRef; canAssign: boolean; m
       </div>
       {task.canChange && (
         <>
-          <Button size="sm" variant="ghost" disabled={pending} onClick={() => setEditing(true)}>
+          <Button size="sm" variant="ghost" disabled={pending} onClick={() => { focus.remember(); setEditing(true); }}>
             {t("crm.task.edit")}
           </Button>
           {/* Mounted only while open, so the form always starts from the current task. */}
@@ -62,6 +64,7 @@ function TaskRow(props: { task: Task; subject: SubjectRef; canAssign: boolean; m
               members={props.members}
               today={props.today}
               onSaved={() => router.refresh()}
+              onCloseAutoFocus={focus.onCloseAutoFocus}
             />
           )}
         </>
@@ -83,13 +86,16 @@ export function RecordTasks(props: {
 }) {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
+  // Takes the focus when the opener, a row or the New task button, has left under its open dialog.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focus = useReturnFocus(() => heading.current);
   return (
     <div>
       <div className="flex h-11 items-center justify-between px-4">
-        <h2 className="text-sm font-medium">{t("module.section.tasks")}</h2>
+        <h2 ref={heading} tabIndex={-1} className={`rounded-(--radius-sm) text-sm font-medium ${focusRing}`}>{t("module.section.tasks")}</h2>
         <div className="flex items-center gap-2">
           {props.canCreate && !props.archived && (
-            <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
+            <Button size="sm" variant="secondary" onClick={() => { focus.remember(); setAdding(true); }}>
               {t("crm.tasks.new")}
             </Button>
           )}
@@ -103,7 +109,7 @@ export function RecordTasks(props: {
       ) : (
         <ul aria-label={t("module.section.tasks")} className="divide-y divide-border border-t border-border">
           {props.tasks.map((task) => (
-            <TaskRow key={task.id} task={task} subject={props.subject} canAssign={props.canAssign} members={props.members} today={props.today} />
+            <TaskRow key={task.id} task={task} subject={props.subject} canAssign={props.canAssign} members={props.members} today={props.today} fallback={() => heading.current} />
           ))}
         </ul>
       )}
@@ -116,6 +122,7 @@ export function RecordTasks(props: {
           members={props.members}
           today={props.today}
           onSaved={() => router.refresh()}
+          onCloseAutoFocus={focus.onCloseAutoFocus}
         />
       )}
     </div>

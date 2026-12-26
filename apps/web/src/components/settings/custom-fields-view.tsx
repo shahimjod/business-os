@@ -41,7 +41,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { CheckField } from "./check-field";
 import { PageHeader } from "./page-states";
 import { tableLabels } from "./table-labels";
-import { useReturnFocus } from "./use-return-focus";
+import { useReturnFocus } from "@/components/use-return-focus";
 
 export type FieldRow = { id: string; label: string; type: FieldType; helpText: string | null; required: boolean; options: FieldOptions; archived: boolean; updatedAt: string };
 /** A row as the table gets it, with its place among the active fields. */
@@ -51,7 +51,7 @@ type RowHandlers = { busy: boolean; move: (id: string, dir: -1 | 1) => void; edi
 const Handlers = createContext<RowHandlers | null>(null);
 type Column = DataTableProps<TableRow>["columns"][number];
 
-const OBJECT_TYPES: FieldObjectType[] = ["company", "person"];
+const OBJECT_TYPES: FieldObjectType[] = ["company", "person", "deal"];
 const MAX_OPTIONS = 100;
 const MAX_LABEL = 100;
 const menuId = (id: string) => `field-menu-${id}`;

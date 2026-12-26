@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-25, afternoon (import fixes, amount and date input, custom fields settings second round, and import and export limits merged; list filters for custom fields in progress)_
+_Last updated: 2026-12-27 (custom field filters, stable table rows, small screen fixes and import follow-ups merged; custom fields on deals and merging duplicates in progress)_
 
 **Current phase:** 1 — CRM (Directory done; CRM Deals T1–T9 merged; Tasks and Notes, CRM Overview, CSV import/export and custom fields for companies and people merged). 0A done (`v0.1.0-phase0a`); 0B items run alongside
 **Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
@@ -35,6 +35,8 @@ _Last updated: 2026-12-25, afternoon (import fixes, amount and date input, custo
 - None.
 
 ## Next step
+
+_2026-12-27:_ merged since the last entry: table rows that keep their identity (#153), small screen problems found by the simulated company (#151), custom field filters in the lists (#154), leftovers from the reviews (#155) and import follow-ups (#156). In progress: custom fields on deals (plan item 3) and the server part of merging duplicates (plan item 2, migration 0022). Then the merge screens, the organization check on every create (ORG-2) and the measurement for search and filters with 500,000 people, which is still required before the filter item counts as closed. Nothing is deployed.
 
 _2026-12-25:_ merged today: import problems found by the simulated company (#147), amounts and unfinished dates (#148), the second round on the custom fields settings page (#149), and hourly limits for import and export with migration 0021 (#150). In progress: small screen problems (#151, in review), custom field filters in the lists, and stable row ids in the shared table. Then custom fields on deals, merging duplicates (migration 0022) and the search measurement. The demo version (tag `demo-2026-12-25`) is unchanged. Nothing is deployed.
 

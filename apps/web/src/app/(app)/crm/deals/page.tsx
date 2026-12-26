@@ -1,8 +1,10 @@
 import { can as scopeOf } from "@orbit/core";
+import { customFieldFilters } from "@orbit/core/custom-fields";
 import { t } from "@orbit/core/i18n";
 import { dealViewQuery, listPipelines } from "@orbit/module-crm/service";
 import { getCompany } from "@orbit/module-directory/service";
 import { DealTabs } from "@/components/crm/deal-tabs";
+import { loadCustomFields } from "@/components/custom-fields/load";
 import { parseView } from "@/components/directory/parse-view";
 import { loadMemberOptions } from "@/lib/directory";
 import { guardPage } from "@/lib/settings-guard";
@@ -15,7 +17,11 @@ export const instant = false;
 export default async function DealsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, can } = await guardPage("crm.deal.read");
   const sp = await searchParams;
-  const view = parseView(dealViewQuery, sp);
+  const parsed = parseView(dealViewQuery, sp);
+  const customFields = await loadCustomFields(ctx, "deal");
+  // Only the filters the service applies are shown as active.
+  const cf = customFieldFilters(customFields.defs, parsed.cf).map((f) => f.entry);
+  const view = { ...parsed, cf: cf.length ? cf : undefined };
   const [page, members, pipelines, currencies, company] = await Promise.all([
     loadDealsPage(ctx, view),
     loadMemberOptions(ctx).catch(() => []), // no org.member.read: page renders with an empty owner list
@@ -36,6 +42,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
         members={members}
         pipelines={pipelines}
         currencies={currencies}
+        customFields={customFields}
         companyChip={company ? { id: company.id, name: company.name } : null}
         canCreate={can("crm.deal.create")}
         openNew={sp.new === "1"}

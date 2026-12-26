@@ -4,11 +4,15 @@ import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { Button, Combobox, type ComboboxOption, FormField, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@orbit/ui";
-import { unreadableInputs } from "@/components/custom-fields/values";
+import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
+import { CustomFieldValues } from "@/components/custom-fields/custom-field-value";
+import type { RecordCustomFields } from "@/components/custom-fields/load";
+import { adoptNewFields, customFieldErrorKeys, customFieldRefused, diffCustomFields, unreadableInputs } from "@/components/custom-fields/values";
 import { amountError, formatAmount, fromMinor, toMinor } from "@/components/crm/money";
 import { formatDay } from "@/components/module/record-activity";
 import { useToast } from "@/components/toaster";
 import { searchCompaniesAction } from "../../../directory/people/actions";
+import { hasUnplacedError } from "../../../directory/companies/[id]/company-form";
 import { searchPeopleAction } from "../actions";
 import { moveStageAction, saveDealAction } from "./actions";
 import { diffDeal, type DealValues } from "./deal-form";
@@ -40,9 +44,10 @@ export function DealDetails(props: {
   stages: { id: string; name: string }[];
   ownerName: string | null;
   currencies: string[];
+  custom: RecordCustomFields;
   canEdit: boolean;
 }) {
-  const { deal } = props;
+  const { deal, custom } = props;
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
@@ -56,6 +61,14 @@ export function DealDetails(props: {
   const [company, setCompany] = useState(toOption(deal.company));
   const [person, setPerson] = useState(toOption(deal.person));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Custom fields follow the same rule as `base`, per field.
+  const [customBase, setCustomBase] = useState(custom.form);
+  const [customForm, setCustomForm] = useState(custom.form);
+  // A field restored while the form is open. Set during render, so it is never shown blank.
+  const adoptedBase = adoptNewFields(custom.form, customBase);
+  if (adoptedBase !== customBase) setCustomBase(adoptedBase);
+  const adoptedForm = adoptNewFields(custom.form, customForm);
+  if (adoptedForm !== customForm) setCustomForm(adoptedForm);
 
   function begin() {
     setBase(valuesOf(deal));
@@ -65,6 +78,8 @@ export function DealDetails(props: {
     setClose(deal.expectedCloseDate ?? "");
     setCompany(toOption(deal.company));
     setPerson(toOption(deal.person));
+    setCustomBase(custom.form);
+    setCustomForm(custom.form);
     setErrors({});
     setEditing(true);
   }
@@ -77,6 +92,8 @@ export function DealDetails(props: {
     if (!minor.ok) return setErrors({ amount: amountError(amount) });
     const next = { name, amount: minor.amount, currency, expectedCloseDate: close, companyId: company?.value ?? null, personId: person?.value ?? null };
     const f = diffDeal(base, next);
+    const customChanges = diffCustomFields(custom.fields, customBase, customForm);
+    if (Object.keys(customChanges).length) f.customFields = customChanges;
     start(async () => {
       const r = Object.keys(f).length ? await saveDealAction(deal.id, f) : ({ ok: true, data: undefined } as const);
       if (r.ok) {
@@ -84,8 +101,11 @@ export function DealDetails(props: {
         router.refresh();
         return;
       }
+      // A refused custom field can mean its definition changed: get the current ones. What the user typed stays.
+      if (customFieldRefused(r.fieldErrors)) router.refresh();
       setErrors(r.fieldErrors ?? {});
-      if (r.toast) toast({ title: r.toast, tone: "danger" });
+      const placed = ["name", "amount", "currency", "companyId", "personId", "expectedCloseDate", ...customFieldErrorKeys(custom.fields)];
+      if (r.toast || hasUnplacedError(r.fieldErrors, placed)) toast({ title: r.toast ?? t("errors.invalid"), tone: "danger" });
     });
   }
 
@@ -136,10 +156,11 @@ export function DealDetails(props: {
           {rows.map(([label, value]) => (
             <div key={label} className="min-w-0">
               <dt className="text-text-muted">{label}</dt>
-              <dd className="truncate">{value || "—"}</dd>
+              <dd>{value || "—"}</dd>
             </div>
           ))}
         </dl>
+        <CustomFieldValues custom={custom} className="px-4 pb-4" />
       </>
     );
   }
@@ -179,6 +200,14 @@ export function DealDetails(props: {
             {(p) => <Combobox {...p} aria-label={t("crm.deal.field.person")} options={person ? [person] : []} value={person?.value ?? null} onValueChange={(_, o) => setPerson(o)} onSearch={searchPeopleAction} loadingText={t("common.loading")} errorText={t("auth.genericError")} />}
           </FormField>
         </div>
+        {custom.fields.defs.length > 0 && (
+          <fieldset className="flex min-w-0 flex-col gap-1">
+            <legend className="mb-2 text-sm font-medium">{t("customFields.title")}</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <CustomFieldInputs fields={custom.fields} form={customForm} base={customBase} errors={errors} onChange={setCustomForm} />
+            </div>
+          </fieldset>
+        )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={() => setEditing(false)} disabled={pending}>
             {t("crm.deal.cancel")}

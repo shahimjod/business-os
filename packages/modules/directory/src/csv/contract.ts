@@ -73,8 +73,11 @@ export type RowIssue = { row: number; field: ImportField; code: "required" | "in
 /** What the server returns per chunk. Row numbers refer to `row` of the sent rows. */
 export type ImportChunkResult = { created: number; duplicateRows: number[]; unlinkedRows: number[] };
 
-/** What importing a chunk would do, without writing: rows skipped as existing, name matches (companies without a domain), people left unlinked. */
-export type ImportChunkPreview = { existingRows: number[]; nameExistsRows: number[]; unlinkedRows: number[] };
+/**
+ * What importing a chunk would do, without writing: rows skipped as existing, name matches (companies without a domain), people left unlinked.
+ * `nameKeys`: the compared form of each such company name, to find one used twice anywhere in the file.
+ */
+export type ImportChunkPreview = { existingRows: number[]; nameExistsRows: number[]; unlinkedRows: number[]; nameKeys: { row: number; key: string }[] };
 
 /** Export input shapes (B2 maps service rows to these; B1 formats them). */
 export type ExportCompany = {

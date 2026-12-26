@@ -20,6 +20,7 @@ vi.mock("@/components/crm/record-notes", () => ({ RecordNotes: () => null }));
 vi.mock("@/components/crm/record-tasks", () => ({ RecordTasks: () => null }));
 vi.mock("../load", () => ({ loadCurrencies: async () => ({ codes: ["USD"] }) }));
 vi.mock("./deal-actions", () => ({ DealActions: () => null }));
+vi.mock("@/components/custom-fields/load", () => ({ loadCustomFields: async () => ({ defs: [] }), loadCustomFieldLabels: async () => ({}), recordCustomFields: () => ({}) }));
 vi.mock("./deal-details", () => ({ DealDetails: () => null }));
 
 const stage = { id: "s", name: "Lost" };

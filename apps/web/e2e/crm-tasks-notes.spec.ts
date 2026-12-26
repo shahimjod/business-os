@@ -194,4 +194,88 @@ test("an open task dialog stays with its task when the list changes under it", a
   await expect(dialog).toHaveCount(0);
   await expect(table).toBeFocused();
   await expect(table.getByText("Fourth", { exact: true })).toBeVisible();
+
+  // Taking focus must not scroll: the user has scrolled the table out of view when its row leaves.
+  await completeAndHoldRefresh("Fourth");
+  await table.evaluate((el) => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "3000px";
+    el.parentElement!.after(spacer);
+    spacer.scrollIntoView(false);
+  });
+  await expect(table).not.toBeInViewport();
+  release();
+  await expect(table).toBeFocused();
+  await expect(table).not.toBeInViewport();
+});
+
+test("record page task dialogs return focus to what opened them", async ({ page, context }) => {
+  await signUpAndLogIn(page, "TaskFocus");
+  await page.goto("/directory/companies");
+  await page.getByRole("button", { name: "New company" }).click();
+  const create = page.getByRole("dialog", { name: "New company" });
+  await create.getByLabel("Name").fill("Umbrella");
+  await create.getByRole("button", { name: /^(Save|Create)/ }).click();
+  await page.getByRole("link", { name: "Umbrella", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Umbrella", level: 1 })).toBeVisible();
+  await addTask(page, "Alpha", utcDay(0));
+  await addTask(page, "Beta", utcDay(1));
+  await addTask(page, "Gamma", utcDay(2));
+
+  const list = page.getByRole("list", { name: "Tasks", exact: true });
+  const edit = list.getByRole("listitem").filter({ hasText: "Alpha" }).getByRole("button", { name: "Edit task" });
+  const add = page.getByRole("button", { name: "New task", exact: true });
+  const dialog = page.getByRole("dialog");
+  for (const opener of [edit, add]) {
+    await opener.click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await opener.click();
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(opener).toBeFocused();
+  }
+
+  // The row leaves under its open dialog: focus goes to the section heading.
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await other.getByRole("checkbox", { name: "Mark Alpha done" }).check();
+  await expect(other.getByRole("checkbox", { name: "Mark Alpha done" })).toHaveCount(0);
+  await other.close();
+  await page.bringToFront();
+  let release = () => {};
+  let held = new Promise<void>((resolve) => (release = resolve));
+  const path = new URL(page.url()).pathname;
+  const isRefresh = (url: URL, method: string, h: Record<string, string>) => url.pathname === path && method === "GET" && !!h["rsc"] && !h["next-router-prefetch"];
+  await page.route((url) => url.pathname === path, async (route) => {
+    if (isRefresh(new URL(route.request().url()), route.request().method(), route.request().headers())) await held;
+    await route.continue();
+  });
+  const refresh = page.waitForRequest((r) => isRefresh(new URL(r.url()), r.method(), r.headers()));
+  await page.getByRole("checkbox", { name: "Mark Beta done" }).check();
+  await refresh;
+  await edit.click();
+  await expect(dialog).toBeVisible();
+  release();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Tasks", level: 2, exact: true })).toBeFocused();
+
+  // Someone else archives the record while the New task dialog is open: its button is gone, so the heading takes focus.
+  const archiver = await context.newPage();
+  await archiver.goto(page.url());
+  await archiver.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(archiver.getByText("Archived", { exact: true })).toBeVisible();
+  await archiver.close();
+  await page.bringToFront();
+  held = new Promise<void>((resolve) => (release = resolve));
+  const reload = page.waitForRequest((r) => isRefresh(new URL(r.url()), r.method(), r.headers()));
+  await page.getByRole("checkbox", { name: "Mark Gamma done" }).check();
+  await reload;
+  await add.click();
+  await expect(dialog).toBeVisible();
+  release();
+  await expect(dialog).toHaveCount(0);
+  await expect(add).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Tasks", level: 2, exact: true })).toBeFocused();
 });

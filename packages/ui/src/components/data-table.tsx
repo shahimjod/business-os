@@ -77,7 +77,7 @@ export function DataTable<TData>({
     // After the closing dialog's own focus return, which Radix runs in a timeout.
     setTimeout(() => {
       focusedRow.current = null;
-      if (document.activeElement === document.body) tableRef.current?.focus();
+      if (document.activeElement === document.body) tableRef.current?.focus({ preventScroll: true });
     });
   });
 

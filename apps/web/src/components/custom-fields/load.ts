@@ -24,6 +24,12 @@ export async function loadCustomFields(ctx: RequestContext, objectType: FieldObj
   };
 }
 
+/** Key to label for the timeline, archived fields included. */
+export async function loadCustomFieldLabels(ctx: RequestContext, objectType: FieldObjectType): Promise<Record<string, string>> {
+  const defs = await listFieldDefinitions(ctx, { objectType, includeArchived: true });
+  return Object.fromEntries(defs.map((d) => [d.key, d.label]));
+}
+
 /** One record's custom fields: `form` to edit, `texts` to read (formatted here, the formatter is server only). */
 export type RecordCustomFields = { fields: CustomFields; form: CustomForm; texts: Record<string, string> };
 

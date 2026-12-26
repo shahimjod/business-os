@@ -49,10 +49,14 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | DEAL-INPUT | Decimal comma, unfinished close date | engineer (sonnet) | done | PR #148, approved after 1 fix round |
 | CF-2 | Custom fields settings page, second round | engineer (sonnet) | done | PR #149. CI found a page bug: `DataTable` keys rows by position, so an open row menu passed to another field |
 | LIMITS | Import and export limits (plan item 6, migration 0021) | engineer (sonnet), security-reviewer (opus) | done | PR #150, approved after 1 fix round |
-| ROW-ID | Stable row ids in `DataTable` for every table | engineer (sonnet) | in progress | Root cause of the CF-2 bug; the task list has the same weakness |
-| SIM-UI | F-6 (timeline), F-7, F-15, F-19, F-20 | engineer (sonnet), security-reviewer (opus) | in review | PR #151. The review found a slow pattern in the website check (one request could block the server); fixed on the branch, never merged. Waits for the Technical Lead: may everyone who sees a deal read earlier lost reasons? |
-| FILTERS | Custom field filters (plan item 1), F-10, F-11, "New company" and "New person" in Ctrl+K | engineer (sonnet) | in progress | No migration |
-| Next | Custom fields on deals (item 3), then merging duplicates (item 2, migration 0022), search measurement (item 4), ORG-2 | engineers | planned | Merging changes the same Directory files as the filters |
+| ROW-ID | Stable row ids in `DataTable` for every table | engineer (sonnet) | done | PR #153, approved after 1 fix round. Root cause of the CF-2 bug |
+| SIM-UI | F-6 (timeline), F-7, F-15, F-19, F-20 | engineer (sonnet), security-reviewer (opus) | done | PR #151, approved after 2 fix rounds. The review found a slow pattern in the website check (one request could block the server); fixed before the merge. The Technical Lead decided on 2026-12-26 that everyone who can open a deal may read its earlier lost reasons |
+| FILTERS | Custom field filters (plan item 1), F-10, F-11, "New company" and "New person" in Ctrl+K | engineer (sonnet), security-reviewer (opus) | done | PR #154, approved after 3 fix rounds, no migration. The Ctrl+K entries moved to DEAL-CF. Still open: the measurement with 500,000 people |
+| UI-2 | Leftovers from the reviews: phone layout of record pages, focus after dialogs, board after a failed move | engineer (sonnet) | done | PR #155, approved after 1 fix round |
+| IMPORT-2 | Import follow-ups: rows with errors by number, repeated company names, clearer text after a second import | engineer (sonnet) | done | PR #156. Not fixed, older: the same file imported twice at the same time can save rows without a domain or email twice (the lock is held per chunk). Needs a proposal and probably a migration |
+| DEAL-CF | Custom fields on deals (item 3), "New company" and "New person" in Ctrl+K | engineer (sonnet) | in progress | No migration |
+| MERGE | Find and merge duplicate companies and people, server part (item 2) | engineer (opus) | in progress | Migration 0022. The screens follow as their own task |
+| Next | Merge screens (item 2), ORG-2, measurement for search and filters (item 4) | engineers | planned | Migration 0023 is not decided |
 
 ## Current work (2026-12-23)
 

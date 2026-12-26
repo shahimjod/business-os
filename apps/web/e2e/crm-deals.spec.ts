@@ -1,8 +1,69 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./helpers/a11y";
 import { signUpAndLogIn } from "./helpers/auth";
 
 const STAGES = ["Lead", "Qualified", "Proposal", "Negotiation", "Won", "Lost"];
+
+test("deals board: the move menu is named, and two quick failed moves leave the card where it was", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await signUpAndLogIn(page, "DealFail");
+  await page.goto("/crm/deals?new=1");
+  const dialog = page.getByRole("dialog", { name: "New deal" });
+  await dialog.getByLabel("Name", { exact: true }).fill("Beta");
+  await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
+  await page.goto("/crm/deals/board");
+
+  // Each server action is held until released; the browser is offline, as with a dropped connection.
+  const gates: (() => void)[] = [];
+  await page.route(
+    (url) => url.pathname === "/crm/deals/board",
+    async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const offline = await new Promise<boolean>((resolve) => gates.push(() => resolve(true)));
+      await (offline ? route.abort("internetdisconnected") : route.continue());
+    },
+  );
+  const column = (name: string) => page.getByRole("region", { name, exact: true }).getByRole("article");
+  const move = async (to: string) => {
+    await page.getByRole("button", { name: "Move to… Beta", exact: true }).click();
+    await expect(page.getByRole("menu", { name: "Move to… Beta" })).toBeVisible();
+    await page.getByRole("menuitem", { name: to, exact: true }).click();
+    await expect(column(to)).toHaveCount(1);
+  };
+  const errors = page.getByRole("button", { name: "Refresh" });
+  await page.evaluate(() => void (document.body.dataset.sameDocument = "yes"));
+  await page.context().setOffline(true);
+  await move("Qualified");
+  await move("Proposal");
+  await expect.poll(() => gates.length).toBe(1);
+  gates[0]!();
+  await expect(errors).toHaveCount(1);
+  // The second move is still pending: the first failure must not undo it.
+  await expect.poll(() => gates.length).toBe(2);
+  await expect(column("Proposal")).toHaveCount(1);
+  gates[1]!();
+  await expect(errors).toHaveCount(2);
+  await expect(column("Lead")).toHaveCount(1);
+  // A refresh without a connection would have replaced the page with the browser's error page, a moment later.
+  await page.waitForTimeout(2000);
+  await expect(page.locator("body[data-same-document]")).toHaveCount(1);
+  await expect(column("Lead")).toHaveCount(1);
+
+  // A move the server refuses (someone else moved the deal) still reloads the board.
+  await page.context().setOffline(false);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  const other = await page.context().newPage();
+  await other.goto("/crm/deals/board");
+  await other.getByRole("button", { name: "Move to… Beta", exact: true }).click();
+  await other.getByRole("menuitem", { name: "Negotiation", exact: true }).click();
+  await expect(other.getByText("Beta moved to Negotiation", { exact: true })).toBeAttached();
+  await other.close();
+  await page.bringToFront();
+  await page.getByRole("button", { name: "Move to… Beta", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Won", exact: true }).click();
+  await expect(column("Negotiation")).toHaveCount(1);
+});
 
 test("deals: create, move by drag and by keyboard, won, a11y", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 }); // six 288px columns, so no drop target is off-screen
@@ -139,4 +200,80 @@ test("deals: a decimal comma and an unfinished close date are refused, not guess
   await page.getByLabel("Amount", { exact: true }).filter({ visible: true }).fill("12,50");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(main.getByText(commaError)).toBeVisible();
+});
+
+test("deal custom fields: define, create, edit, timeline label, filter list and board, a11y", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await signUpAndLogIn(page, "DealFields");
+
+  await page.goto("/settings/custom-fields");
+  await page.getByRole("tab", { name: "Deals" }).click();
+  await page.getByRole("button", { name: "New field" }).click();
+  const field = page.getByRole("dialog", { name: "New field" });
+  await field.getByLabel("Label").fill("Tier");
+  await field.getByRole("combobox", { name: "Type" }).click();
+  await page.getByRole("option", { name: "Select", exact: true }).click();
+  await field.getByLabel("Option 1", { exact: true }).fill("Gold");
+  await field.getByRole("button", { name: "Add option" }).click();
+  await field.getByLabel("Option 2", { exact: true }).fill("Silver");
+  await field.getByLabel("Required").check();
+  await field.getByRole("button", { name: "Save" }).click();
+  await expect(field).toBeHidden();
+  await expect(page.getByRole("cell", { name: "Tier", exact: true })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+
+  const pick = async (scope: Locator, option: string) => {
+    await scope.getByRole("combobox", { name: "Tier" }).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  };
+
+  // The dialog shows the required field and refuses a deal without it.
+  await page.goto("/crm/deals?new=1");
+  const dialog = page.getByRole("dialog", { name: "New deal" });
+  await dialog.getByLabel("Name", { exact: true }).fill("Gold deal");
+  await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
+  await expect(dialog.getByText("This field is required.")).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  await pick(dialog, "Gold");
+  await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
+  const main = page.getByRole("main");
+  const tier = main.locator("dl > div").filter({ has: page.getByRole("term").filter({ hasText: "Tier" }) }).locator("dd");
+  await expect(tier).toHaveText("Gold");
+
+  // Edit: only the custom field changes, and the timeline names it.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await pick(main, "Silver");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(tier).toHaveText("Silver");
+  await expect(page.getByText("Changed: Tier").first()).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+
+  // List filter.
+  await page.goto("/crm/deals");
+  const panel = page.getByRole("complementary", { name: "Filters" });
+  const link = page.getByRole("table").getByRole("link", { name: "Gold deal", exact: true });
+  await pick(panel, "Gold");
+  await expect(page).toHaveURL(/cf=tier%3Agold/);
+  await expect(link).toHaveCount(0);
+  await pick(panel, "Silver");
+  await expect(link).toBeVisible();
+  await panel.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/crm\/deals$/);
+  await expectNoSeriousA11yViolations(page);
+
+  // Board filter: cards, counts, and the move still works.
+  await page.goto("/crm/deals/board");
+  const filters = page.getByRole("group", { name: "Filters" });
+  const lead = page.getByRole("region", { name: "Lead", exact: true });
+  await pick(filters, "Gold");
+  await expect(page).toHaveURL(/cf=tier%3Agold/);
+  await expect(lead.getByRole("article")).toHaveCount(0);
+  await expect(lead).toContainText("0 deals");
+  await pick(filters, "Silver");
+  await expect(lead.getByRole("article")).toHaveCount(1);
+  await expect(lead).toContainText("1 deal");
+  await expectNoSeriousA11yViolations(page);
+  await filters.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\/board\?pipeline=[0-9a-f-]+$|\/crm\/deals\/board$/);
 });

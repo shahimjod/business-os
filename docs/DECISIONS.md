@@ -59,3 +59,4 @@ Newest first. Each entry: date · decision · why · who.
 - 2026-12-24 · Custom fields exist on companies, people and deals only, not on tasks and notes (amends spec §7) · user
 - 2026-12-24 · Migration 0022 approved: table `record_merges` (makes a merge undoable) and a people index on `(tenant_id, email)` instead of `lower(email)` · user
 - 2026-12-24 · ⌘K search stays on `ILIKE` until it is measured on a large tenant; functions that read past the tenant protection need a separate decision · user
+- 2026-12-26 · The timeline of a deal shows the reason it was lost to everyone who may read the deal, and earlier reasons stay readable there after the deal is reopened or the reason changes. This is an exception to the `org.audit.values` ruling of 2026-12-20 for this one value; every other old and new value still needs that permission (PR #151) · Technical Lead
