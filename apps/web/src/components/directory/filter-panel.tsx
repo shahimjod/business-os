@@ -35,6 +35,8 @@ export function FilterPanel<V extends FilterView>(props: {
   industries?: string[];
   /** Field definitions to filter by; omitted or empty shows none. */
   customFields?: CustomFields;
+  /** Raise it to empty the inputs from outside, as the panel's own Clear does. */
+  resetKey?: number;
   onChange(next: V): void;
 }) {
   const { view, onChange } = props;
@@ -74,7 +76,7 @@ export function FilterPanel<V extends FilterView>(props: {
           </Select>
         </div>
       )}
-      {props.customFields && <CustomFilters key={cleared} fields={props.customFields} value={view.cf ?? []} onChange={(cf) => onChange({ ...view, cf })} />}
+      {props.customFields && <CustomFilters key={`${cleared}-${props.resetKey ?? 0}`} fields={props.customFields} value={view.cf ?? []} onChange={(cf) => onChange({ ...view, cf })} />}
       <label className="flex h-8 items-center gap-2 text-sm">
         <input type="checkbox" checked={view.archived} onChange={(e) => onChange({ ...view, archived: e.target.checked })} className={`size-4 accent-(--accent) ${focusRing}`} />
         {t("directory.showArchived")}

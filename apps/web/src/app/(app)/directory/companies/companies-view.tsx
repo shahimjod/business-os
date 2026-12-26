@@ -86,7 +86,9 @@ export function CompaniesView(props: {
     setCreating(false);
     if (props.openNew) router.replace(listUrl(toSearchParams(view, DEFAULT_VIEW)));
   };
+  const [cleared, setCleared] = useState(0);
   const clear = () => {
+    setCleared((n) => n + 1);
     box.reset();
     go({ ...view, q: undefined, owner: "any", created: "any", industry: undefined, archived: false, cf: undefined });
   };
@@ -221,7 +223,7 @@ export function CompaniesView(props: {
             onToggle={cols.toggle}
           />
         }
-        filters={<FilterPanel view={view} ownerOptions={props.ownerOptions} industries={props.industries} customFields={props.customFields} onChange={go} />}
+        filters={<FilterPanel resetKey={cleared} view={view} ownerOptions={props.ownerOptions} industries={props.industries} customFields={props.customFields} onChange={go} />}
         activeFilterCount={activeFilters}
         selection={{
           count: sel.selected.size,
