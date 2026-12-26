@@ -8,14 +8,18 @@ import { toSearchParams } from "./parse-view";
  */
 export function useListView<V extends { q?: string | undefined }>(served: V, defaults: object, navigate: (query: string, replace: boolean) => void) {
   const [view, setView] = useOptimistic(served);
-  const [, startNavigation] = useTransition();
+  const [pending, startNavigation] = useTransition();
+  const pushed = useRef(false);
 
   const go = (next: V, replace = false) => {
     const query = toSearchParams(next, defaults);
     if (query === toSearchParams(view, defaults)) return;
+    // The router drops a push still loading: replacing then would overwrite the entry of the view before it.
+    const push = !replace || (pending && pushed.current);
+    pushed.current = push;
     startNavigation(() => {
       setView(next);
-      navigate(query, replace);
+      navigate(query, !push);
     });
   };
 
