@@ -7,6 +7,8 @@ export const companyViewQuery = z.object({
   owner: z.enum(["any", "me", "team"]).default("any"),
   created: z.enum(["any", "7d", "30d", "year"]).default("any"),
   industry: z.string().trim().max(100).refine(noNul).optional(),
+  /** Custom field filters, "key:value"; @orbit/core/custom-fields drops the ones no field can match. */
+  cf: z.array(z.string().max(120).refine(noNul)).max(5).optional(),
   archived: z.boolean().default(false),
   sort: z.enum(["name", "created"]).default("name"),
   dir: z.enum(["asc", "desc"]).default("asc"),

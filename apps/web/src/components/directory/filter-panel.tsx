@@ -1,10 +1,13 @@
 "use client";
+import { useState } from "react";
 import { t, type MessageKey } from "@orbit/core/i18n";
 import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, focusRing } from "@orbit/ui";
+import { CustomFilters } from "../custom-fields/custom-filters";
+import type { CustomFields } from "../custom-fields/values";
 
 type Owner = "any" | "me" | "team";
 type Created = "any" | "7d" | "30d" | "year";
-export type FilterView = { owner: Owner; created: Created; industry?: string | undefined; archived: boolean };
+export type FilterView = { owner: Owner; created: Created; industry?: string | undefined; archived: boolean; cf?: string[] | undefined };
 
 const CREATED: readonly Created[] = ["any", "7d", "30d", "year"];
 const ANY = "__any";
@@ -30,9 +33,15 @@ export function FilterPanel<V extends FilterView>(props: {
   ownerOptions: readonly Owner[];
   /** Industry values; the Industry field is omitted when undefined. */
   industries?: string[];
+  /** Field definitions to filter by; omitted or empty shows none. */
+  customFields?: CustomFields;
+  /** Raise it to empty the inputs from outside, as the panel's own Clear does. */
+  resetKey?: number;
   onChange(next: V): void;
 }) {
   const { view, onChange } = props;
+  // Clear remounts the inputs: a refused or unapplied text is not part of the view.
+  const [cleared, setCleared] = useState(0);
   return (
     <div className="flex flex-col gap-4">
       <Radios
@@ -67,11 +76,15 @@ export function FilterPanel<V extends FilterView>(props: {
           </Select>
         </div>
       )}
+      {props.customFields && <CustomFilters key={`${cleared}-${props.resetKey ?? 0}`} fields={props.customFields} value={view.cf ?? []} onChange={(cf) => onChange({ ...view, cf })} />}
       <label className="flex h-8 items-center gap-2 text-sm">
         <input type="checkbox" checked={view.archived} onChange={(e) => onChange({ ...view, archived: e.target.checked })} className={`size-4 accent-(--accent) ${focusRing}`} />
         {t("directory.showArchived")}
       </label>
-      <Button variant="ghost" onClick={() => onChange({ ...view, owner: "any", created: "any", industry: undefined, archived: false })}>
+      <Button variant="ghost" onClick={() => {
+          setCleared((n) => n + 1);
+          onChange({ ...view, owner: "any", created: "any", industry: undefined, archived: false, cf: undefined });
+        }}>
         {t("directory.filter.clear")}
       </Button>
     </div>

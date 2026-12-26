@@ -1,8 +1,8 @@
 import { can as scopeOf } from "@orbit/core";
 import { t } from "@orbit/core/i18n";
+import { customFieldFilters } from "@orbit/core/custom-fields";
 import { getCompany, personViewQuery } from "@orbit/module-directory/service";
 import { loadCustomFields } from "@/components/custom-fields/load";
-import { NO_CUSTOM_FIELDS } from "@/components/custom-fields/values";
 import { DirectoryTabs } from "@/components/directory/directory-tabs";
 import { parseView } from "@/components/directory/parse-view";
 import { guardPage } from "@/lib/settings-guard";
@@ -16,16 +16,20 @@ export const instant = false;
 
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, can } = await guardPage("directory.person.read");
-  const parsed = parseView(personViewQuery, await searchParams);
+  const params = await searchParams;
+  const parsed = parseView(personViewQuery, params);
   // An unknown or invisible company is ignored: no filter, no chip.
   const company = parsed.company ? await getCompany(ctx, { id: parsed.company }).catch(() => null) : null;
-  const view = company ? parsed : { ...parsed, company: undefined };
+  const known = company ? parsed : { ...parsed, company: undefined };
   const [page, members, menu, customFields] = await Promise.all([
-    loadPeoplePage(ctx, view),
+    loadPeoplePage(ctx, known),
     loadMemberOptions(ctx).catch(() => []), // no org.member.read: page renders with an empty owner list
     loadMenuViews(ctx, "directory.person", personViewQuery.parse({})),
-    can("directory.person.create") ? loadCustomFields(ctx, "person") : NO_CUSTOM_FIELDS,
+    loadCustomFields(ctx, "person"),
   ]);
+  // Filters the list ignored (unknown or archived field or option) are not shown as active.
+  const cf = customFieldFilters(customFields.defs, parsed.cf).map((f) => f.entry);
+  const view = { ...known, cf: cf.length ? cf : undefined };
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">{t("directory.people")}</h1>
@@ -43,6 +47,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         company={company ? { id: company.id, name: company.name } : null}
         customFields={customFields}
         canCreate={can("directory.person.create")}
+        openNew={params.new === "1" && can("directory.person.create")}
         canArchive={can("directory.person.archive")}
         canUpdate={can("directory.person.update")}
         ownerChoices={scopeOf(ctx.grants, "directory.person.read") === "own" ? (["any", "me"] as const) : (["any", "me", "team"] as const)}

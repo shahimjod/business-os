@@ -1,21 +1,25 @@
 "use client";
 import * as React from "react";
-import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
+import { getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Button } from "./button";
 import { EmptyState, type EmptyStateProps } from "./empty-state";
 import { Skeleton } from "./skeleton";
 import { cn, focusRing } from "../lib/cn";
 import { pageRange } from "../lib/page-range";
+import { uniqueRows } from "../lib/unique-rows";
 
 export type SortState = { id: string; desc: boolean } | null;
 
 export type DataTableProps<TData> = {
   /** Visually hidden table caption; names the table for assistive tech. */
   caption: string;
+  /** `header` and `cell` are called, not mounted: no hooks in them and no component as the value; return `<X />`. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- column value types vary per column
   columns: ColumnDef<TData, any>[];
   rows: TData[];
+  /** The record's own id. Row state (open menus and dialogs, focus) follows it, not the row's position. */
+  getRowId: (row: TData) => string;
   total: number;
   /** 1-based page number. */
   page: number;
@@ -38,15 +42,22 @@ export type DataTableLabels = {
   lastPage: string;
 };
 
+// Calls the header or cell instead of mounting it (TanStack's flexRender): views rebuild their columns on every
+// render, so a mounted function is a new component type each time and loses its open dialog and focus. No hooks in them.
+const renderColumn = <P,>(content: string | ((props: P) => React.ReactNode) | undefined, props: P) =>
+  typeof content === "function" ? content(props) : content;
+
 const defaultLabels: DataTableLabels = { previous: "Previous", next: "Next", outOfRangeTitle: "This page no longer exists", lastPage: "Go to last page", range: (a: number, b: number, t: number) => `${a}–${b} of ${t}` };
 
 export function DataTable<TData>({
-  caption, columns, rows, total, page, pageSize, onPageChange, sort, onSortChange, loading = false,
+  caption, columns, rows, getRowId, total, page, pageSize, onPageChange, sort, onSortChange, loading = false,
   empty = { title: "Nothing here yet" }, labels = defaultLabels, footer,
 }: DataTableProps<TData>) {
+  const data = uniqueRows(rows, getRowId);
   const table = useReactTable({
-    data: rows,
+    data,
     columns,
+    getRowId,
     getCoreRowModel: getCoreRowModel(),
     manualPagination: true,
     manualSorting: true,
@@ -56,12 +67,26 @@ export function DataTable<TData>({
   const { from, to, lastPage, outOfRange } = pageRange(page, pageSize, total);
   const colCount = table.getVisibleLeafColumns().length;
 
+  // A row that leaves (archived, filtered out) takes focus with it to <body>; the table takes it instead.
+  // Focus events bubble through portals, so a dialog a cell opened counts as its row.
+  const tableRef = React.useRef<HTMLTableElement>(null);
+  const focusedRow = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const id = focusedRow.current;
+    if (loading || id === null || rows.some((r) => getRowId(r) === id)) return;
+    // After the closing dialog's own focus return, which Radix runs in a timeout.
+    setTimeout(() => {
+      focusedRow.current = null;
+      if (document.activeElement === document.body) tableRef.current?.focus();
+    });
+  });
+
   const toggleSort = (id: string) =>
     onSortChange(!sort || sort.id !== id ? { id, desc: false } : sort.desc ? null : { id, desc: true });
 
   return (
     <div className="rounded-(--radius-md) border border-border bg-surface-1">
-      <table className="w-full border-collapse text-sm" aria-busy={loading}>
+      <table ref={tableRef} tabIndex={-1} className={cn("w-full border-collapse text-sm", focusRing)} aria-busy={loading}>
         <caption className="sr-only">{caption}</caption>
         <thead>
           {table.getHeaderGroups().map((hg) => (
@@ -73,12 +98,12 @@ export function DataTable<TData>({
                   <th key={h.id} scope="col" aria-sort={sortable ? dir : undefined} className="h-8 px-3 font-medium">
                     {h.isPlaceholder ? null : sortable ? (
                       <button type="button" onClick={() => toggleSort(h.column.id)} className={cn("inline-flex items-center gap-1 rounded-(--radius-sm) hover:text-text", focusRing)}>
-                        {flexRender(h.column.columnDef.header, h.getContext())}
+                        {renderColumn(h.column.columnDef.header, h.getContext())}
                         {dir === "ascending" && <ArrowUp aria-hidden className="size-3" />}
                         {dir === "descending" && <ArrowDown aria-hidden className="size-3" />}
                       </button>
                     ) : (
-                      flexRender(h.column.columnDef.header, h.getContext())
+                      renderColumn(h.column.columnDef.header, h.getContext())
                     )}
                   </th>
                 );
@@ -110,9 +135,9 @@ export function DataTable<TData>({
             </tr>
           ) : (
             table.getRowModel().rows.map((row) => (
-              <tr key={row.id} className="orbit-transition border-b border-border last:border-0 hover:bg-surface-2">
+              <tr key={row.id} onFocus={() => (focusedRow.current = row.id)} className="orbit-transition border-b border-border last:border-0 hover:bg-surface-2">
                 {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id} className="h-10 px-3">{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
+                  <td key={cell.id} className="h-10 px-3">{renderColumn(cell.column.columnDef.cell, cell.getContext())}</td>
                 ))}
               </tr>
             ))

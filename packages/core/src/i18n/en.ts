@@ -158,6 +158,7 @@ export const en = {
 
   "errors.required": "This field is required.",
   "errors.email": "Enter a valid email address.",
+  "errors.website": "Enter a web address such as example.com.",
   "errors.invalid": "Check this value.",
   "errors.amount_comma": "Use a point for decimals, for example 12.50. A comma or space only separates thousands.",
   "errors.forbidden": "You do not have permission to do that.",
@@ -506,7 +507,7 @@ export const en = {
   "directory.restore": "Restore",
   "directory.archived": "Archived",
   "directory.changeOwner": "Change owner",
-  "directory.showArchived": "Show archived",
+  "directory.showArchived": "Archived only",
   "directory.searchPlaceholder": "Search",
   "directory.loadMore": "Load more",
   "directory.columns": "Columns",
@@ -652,6 +653,7 @@ export const en = {
   "crm.deal.activityList": "Deal activity",
   "crm.deal.activitySystem": "System",
   "crm.deal.activityChanged": "Changed: {fields}",
+  "crm.deal.activityLostReason": "Lost reason: {reason}",
   "crm.board.moveTo": "Move to…",
   "crm.board.moved": "{deal} moved to {stage}",
   "crm.board.refresh": "Refresh board",
@@ -733,7 +735,7 @@ export const en = {
   "pipelines.makeDefaultLabel": "Make default: {name}",
   "pipelines.archiveLabel": "Archive pipeline {name}",
   "pipelines.archiveTitle": "Archive {name}?",
-  "pipelines.archiveBody": "Its stages are archived too. A pipeline with deals, open or closed, cannot be archived. Archive its deals first.",
+  "pipelines.archiveBody": "Its stages are archived too. A pipeline with deals, open or closed, cannot be archived. Archive its deals first. Archived deals do not count.",
   "pipelines.archive": "Archive",
   "pipelines.showStages": "Stages of {name}",
   "pipelines.created": "Pipeline created",
@@ -760,7 +762,7 @@ export const en = {
   "pipelines.stage.editLabel": "Edit stage {name}",
   "pipelines.stage.archiveLabel": "Archive stage {name}",
   "pipelines.stage.archiveTitle": "Archive stage {name}?",
-  "pipelines.stage.archiveBody": "A stage with deals, open or closed, cannot be archived. Move or archive its deals first.",
+  "pipelines.stage.archiveBody": "A stage with deals, open or closed, cannot be archived. Move or archive its deals first. Archived deals do not count.",
   "pipelines.stage.saved": "Stage saved",
   "pipelines.stage.moved": "Stage order saved",
   "pipelines.stage.archived": "Stage archived",
@@ -838,6 +840,10 @@ export const en = {
   "customFields.currency": "{field} currency",
   "customFields.timeZone": "Time zone: {zone}",
   "customFields.archivedOption": "{option} (archived)",
+  "customFields.filter.any": "Any",
+  "customFields.filter.yes": "Yes",
+  "customFields.filter.no": "No",
+  "customFields.filter.limit": "At most {max} field filters at a time.",
 } as const satisfies Record<string, string | { one: string; other: string }>;
 
 export type MessageKey = keyof typeof en;

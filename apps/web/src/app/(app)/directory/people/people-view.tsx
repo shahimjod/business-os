@@ -23,6 +23,7 @@ import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { toSearchParams } from "@/components/directory/parse-view";
 import { useColumns } from "@/components/directory/use-columns";
+import { useListView } from "@/components/directory/use-list-view";
 import type { CustomFields } from "@/components/custom-fields/values";
 import type { MenuView } from "@/components/module/views-menu";
 import { DirectoryViewsMenu } from "../directory-views-menu";
@@ -59,6 +60,7 @@ type View = {
   sort: "name" | "created";
   dir: "asc" | "desc";
   company?: string | undefined;
+  cf?: string[] | undefined;
   columns?: string[] | undefined;
 };
 type Bulk = { changed: string[]; skipped: number };
@@ -83,28 +85,31 @@ export function PeopleView(props: {
   companyNames: Record<string, string>;
   members: MemberOption[];
   company: { id: string; name: string } | null;
-  /** Person fields of the New person form. */
+  /** Person fields of the filter panel and the New person form. */
   customFields: CustomFields;
   canCreate: boolean;
+  /** Open the New person dialog. */
+  openNew: boolean;
   canArchive: boolean;
   canUpdate: boolean;
   ownerChoices: readonly ("any" | "me" | "team")[];
 }) {
-  const { view } = props;
   const router = useRouter();
+  const listUrl = (query: string) => (query ? `${LIST}?${query}` : LIST);
+  // `view` is the one asked for while it loads; `props.view` is the one the rows belong to. Typing replaces the history entry.
+  const { view, go, search } = useListView(props.view, props.defaults, (query, replace) => router[replace ? "replace" : "push"](listUrl(query)));
   const toast = useToast();
   const [, startTransition] = useTransition();
   const cols = useColumns("people", OPTIONAL, DEFAULT_COLUMNS);
-  const [creating, setCreating] = useState(false);
+  // ?new=1 (Ctrl+K) arrives by client navigation too.
+  const [creating, setCreating] = useState(props.openNew);
+  const [seenNew, setSeenNew] = useState(props.openNew);
+  if (seenNew !== props.openNew) {
+    setSeenNew(props.openNew);
+    if (props.openNew) setCreating(true);
+  }
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [newOwner, setNewOwner] = useState<string | null>(null);
-  const [q, setQ] = useState(view.q ?? "");
-  // Back/forward changes ?q= without remounting: follow the URL.
-  const [seenQ, setSeenQ] = useState(view.q);
-  if (seenQ !== view.q) {
-    setSeenQ(view.q);
-    setQ(view.q ?? "");
-  }
   // Extra pages belong to the server page they were loaded after; a refreshed page drops them.
   const [more, setMore] = useState<{ base: Item[]; items: Item[]; cursor: string | null; names: Record<string, string> } | null>(null);
   const extra = more && more.base === props.items ? more : null;
@@ -116,15 +121,11 @@ export function PeopleView(props: {
   const sel = useSelection(ids);
   const chosen = items.filter((i) => sel.selected.has(i.id));
 
-  const go = (next: View) => {
-    const qs = toSearchParams(next, props.defaults);
-    router.push(qs ? `${LIST}?${qs}` : LIST);
-  };
   const refresh = () => startTransition(() => router.refresh());
 
   async function loadMore() {
     if (!cursor) return;
-    const page = await loadMorePeopleAction(view, cursor);
+    const page = await loadMorePeopleAction(props.view, cursor);
     setMore({ base: props.items, items: [...(extra?.items ?? []), ...page.items], cursor: page.nextCursor, names: { ...extra?.names, ...page.companyNames } });
   }
 
@@ -175,7 +176,7 @@ export function PeopleView(props: {
     { key: "owner", label: t("directory.field.owner") },
     { key: "created", label: t("directory.field.created") },
   ];
-  const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.archived ? 1 : 0) + (view.company ? 1 : 0);
+  const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.archived ? 1 : 0) + (view.company ? 1 : 0) + (view.cf?.length ?? 0);
 
   const columns: Column[] = [
     {
@@ -287,15 +288,15 @@ export function PeopleView(props: {
             role="search"
             onSubmit={(e) => {
               e.preventDefault();
-              go({ ...view, q: q.trim() || undefined });
+              search.submit();
             }}
             className="w-64"
           >
-            <Input type="search" aria-label={t("directory.people.search")} placeholder={t("directory.people.searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} />
+            <Input type="search" aria-label={t("directory.people.search")} placeholder={t("directory.people.searchPlaceholder")} value={search.q} onChange={(e) => search.onType(e.target.value)} onBlur={search.submit} />
           </form>
         }
         columnsMenu={<ColumnsMenu columns={colList} visible={cols.visible} onToggle={cols.toggle} />}
-        filters={<FilterPanel view={view} ownerOptions={props.ownerChoices} onChange={(next) => go(next)} />}
+        filters={<FilterPanel view={view} ownerOptions={props.ownerChoices} customFields={props.customFields} onChange={(next) => go(next)} />}
         activeFilterCount={activeFilters}
         selection={{
           count: sel.selected.size,
@@ -330,6 +331,7 @@ export function PeopleView(props: {
           caption={t("directory.people")}
           columns={columns}
           rows={items}
+          getRowId={(row) => row.id}
           total={items.length}
           page={1}
           pageSize={Math.max(items.length, 1)}
@@ -344,7 +346,11 @@ export function PeopleView(props: {
         />
       </ModuleListPage>
       {props.canCreate && (
-        <NewPersonDialog open={creating} onOpenChange={setCreating} presetCompany={props.company} customFields={props.customFields} onCreated={refresh} />
+        <NewPersonDialog open={creating} onOpenChange={(o) => {
+          setCreating(o);
+          // Drops ?new=1, so that reload and Back do not reopen the dialog.
+          if (!o && props.openNew) router.replace(listUrl(toSearchParams(view, props.defaults)));
+        }} presetCompany={props.company} customFields={props.customFields} onCreated={refresh} />
       )}
       <Dialog open={ownerOpen} onOpenChange={setOwnerOpen}>
         <DialogContent closeLabel={t("common.close")}>

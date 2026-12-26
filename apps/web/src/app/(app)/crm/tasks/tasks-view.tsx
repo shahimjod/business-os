@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
@@ -33,6 +33,7 @@ import type { MemberOption } from "@/components/directory/members";
 import { ModuleListPage } from "@/components/module/list-page";
 import { formatDay } from "@/components/module/record-activity";
 import { TaskTabs } from "@/components/crm/task-tabs";
+import { useReturnFocus } from "@/components/settings/use-return-focus";
 import { useToast } from "@/components/toaster";
 import { archiveTaskAction, setTaskDoneAction } from "./actions";
 import { loadMoreTasksAction } from "./more-actions";
@@ -78,6 +79,14 @@ function RowMenu(props: { task: Task; members: MemberOption[]; canAssign: boolea
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pending, start] = useTransition();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const focus = useReturnFocus();
+  // From a row menu the focused item unmounts, so return focus to the menu's button instead.
+  const open = (show: (v: boolean) => void) => {
+    trigger.current?.focus();
+    focus.remember();
+    show(true);
+  };
   if (!task.canChange && !task.canArchive) return null;
   const archive = () =>
     start(async () => {
@@ -90,14 +99,15 @@ function RowMenu(props: { task: Task; members: MemberOption[]; canAssign: boolea
       {/* Non-modal: the edit/confirm dialog opens from an item without a stuck pointer-events lock. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
+          ref={trigger}
           aria-label={`${t("members.actions")}: ${task.title}`}
           className={`orbit-transition inline-flex size-7 items-center justify-center rounded-(--radius-sm) text-text-muted hover:bg-surface-2 hover:text-text ${focusRing}`}
         >
           <MoreHorizontal aria-hidden className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {task.canChange && <DropdownMenuItem onSelect={() => setEditing(true)}>{t("crm.task.edit")}</DropdownMenuItem>}
-          {task.canArchive && <DropdownMenuItem onSelect={() => setConfirming(true)}>{t("crm.task.archive")}</DropdownMenuItem>}
+          {task.canChange && <DropdownMenuItem onSelect={() => open(setEditing)}>{t("crm.task.edit")}</DropdownMenuItem>}
+          {task.canArchive && <DropdownMenuItem onSelect={() => open(setConfirming)}>{t("crm.task.archive")}</DropdownMenuItem>}
         </DropdownMenuContent>
       </DropdownMenu>
       {/* Mounted only while open, so the form always starts from the current task. */}
@@ -111,10 +121,11 @@ function RowMenu(props: { task: Task; members: MemberOption[]; canAssign: boolea
           members={props.members}
           today={props.today}
           onSaved={() => router.refresh()}
+          onCloseAutoFocus={focus.onCloseAutoFocus}
         />
       )}
       <Dialog open={confirming} onOpenChange={setConfirming}>
-        <DialogContent closeLabel={t("common.close")}>
+        <DialogContent closeLabel={t("common.close")} onCloseAutoFocus={focus.onCloseAutoFocus}>
           <DialogHeader>
             <DialogTitle>{t("crm.task.archive")}</DialogTitle>
           </DialogHeader>
@@ -269,6 +280,7 @@ export function TasksView(props: {
           caption={t("crm.tasks")}
           columns={columns}
           rows={items}
+          getRowId={(row) => row.id}
           total={items.length}
           page={1}
           pageSize={Math.max(items.length, 1)}

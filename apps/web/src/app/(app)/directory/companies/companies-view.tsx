@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
+import { useMemo, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { Upload } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -17,6 +17,7 @@ import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { toSearchParams } from "@/components/directory/parse-view";
 import { useColumns } from "@/components/directory/use-columns";
+import { useListView } from "@/components/directory/use-list-view";
 import { ModuleListPage } from "@/components/module/list-page";
 import { useSelection } from "@/components/module/use-selection";
 import { tableLabels } from "@/components/settings/table-labels";
@@ -48,58 +49,48 @@ export function CompaniesView(props: {
   names: Record<string, string>;
   me: string | null;
   ownerOptions: readonly ("any" | "me" | "team")[];
-  /** Company fields of the New company form. */
+  /** Company fields of the filter panel and the New company form. */
   customFields: CustomFields;
   canCreate: boolean;
+  /** Open the New company dialog. */
+  openNew: boolean;
   canArchive: boolean;
   canAssign: boolean;
 }) {
-  const { view } = props;
   const router = useRouter();
   const pathname = usePathname();
+  const listUrl = (query: string) => (query ? `${pathname}?${query}` : pathname);
+  // `view` is the one asked for while it loads; `props.view` is the one the rows belong to.
+  const { view, go, search: box } = useListView(props.view, DEFAULT_VIEW, (query) => router.replace(listUrl(query)));
   const toast = useToast();
-  const [extra, setExtra] = useState<CompanyRow[]>([]);
-  const [cursor, setCursor] = useState(props.nextCursor);
-  const [creating, setCreating] = useState(false);
+  // Extra rows belong to the server page they were loaded after; a new filter, sort or refresh drops them.
+  const [more, setMore] = useState<{ base: CompanyRow[]; rows: CompanyRow[]; cursor: string | null } | null>(null);
+  const extra = more && more.base === props.rows ? more : null;
+  const cursor = extra ? extra.cursor : props.nextCursor;
+  // ?new=1 (Ctrl+K) arrives by client navigation too.
+  const [creating, setCreating] = useState(props.openNew);
+  const [seenNew, setSeenNew] = useState(props.openNew);
+  if (seenNew !== props.openNew) {
+    setSeenNew(props.openNew);
+    if (props.openNew) setCreating(true);
+  }
   const [ownerDialog, setOwnerDialog] = useState(false);
   const [loading, startLoad] = useTransition();
-  const rows = useMemo(() => [...props.rows, ...extra], [props.rows, extra]);
+  const rows = useMemo(() => (extra ? [...props.rows, ...extra.rows] : props.rows), [props.rows, extra]);
   const sel = useSelection(useMemo(() => rows.map((r) => r.id), [rows]));
   const cols = useColumns("companies", OPTIONAL, OPTIONAL);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const viewRef = useRef(view);
-  const typed = useRef(view.q ?? "");
-  useEffect(() => {
-    viewRef.current = view;
-  });
-  const [q, setQ] = useState(view.q ?? "");
-  const [seenQ, setSeenQ] = useState(view.q);
-  if (seenQ !== view.q) {
-    // Back/forward changed ?q=; skip our own debounced echo of what is already typed.
-    setSeenQ(view.q);
-    if ((view.q ?? "") !== q.trim()) setQ(view.q ?? "");
-  }
-  useEffect(() => {
-    // A URL change that is not our own echo cancels a pending debounce.
-    if ((view.q ?? "") !== typed.current.trim()) {
-      clearTimeout(timer.current);
-      typed.current = view.q ?? "";
-    }
-  }, [view.q]);
-  const [seen, setSeen] = useState(props.rows);
-  if (seen !== props.rows) {
-    // New server page (filter, sort or refresh): drop the appended rows.
-    setSeen(props.rows);
-    setExtra([]);
-    setCursor(props.nextCursor);
-  }
-
-  const go = (next: ListView) => router.replace(`${pathname}?${toSearchParams(next, DEFAULT_VIEW)}`.replace(/\?$/, ""));
-  const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.industry ? 1 : 0) + (view.archived ? 1 : 0);
+  const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.industry ? 1 : 0) + (view.archived ? 1 : 0) + (view.cf?.length ?? 0);
   const hasQuery = activeFilters > 0 || !!view.q;
+  // Drops ?new=1, so that reload and Back do not reopen the dialog.
+  const closeNew = () => {
+    setCreating(false);
+    if (props.openNew) router.replace(listUrl(toSearchParams(view, DEFAULT_VIEW)));
+  };
+  const [cleared, setCleared] = useState(0);
   const clear = () => {
-    setQ("");
-    go({ ...view, q: undefined, owner: "any", created: "any", industry: undefined, archived: false });
+    setCleared((n) => n + 1);
+    box.reset();
+    go({ ...view, q: undefined, owner: "any", created: "any", industry: undefined, archived: false, cf: undefined });
   };
 
   const picked = rows.filter((r) => sel.selected.has(r.id));
@@ -108,10 +99,9 @@ export function CompaniesView(props: {
   function loadMore() {
     if (!cursor) return;
     startLoad(async () => {
-      const r = await loadMoreCompaniesAction(view, cursor);
+      const r = await loadMoreCompaniesAction(props.view, cursor);
       if (!r.ok) return toast({ title: r.toast ?? t("errors.conflict"), tone: "danger" });
-      setExtra((e) => [...e, ...r.data.rows]);
-      setCursor(r.data.nextCursor);
+      setMore({ base: props.rows, rows: [...(extra?.rows ?? []), ...r.data.rows], cursor: r.data.nextCursor });
     });
   }
 
@@ -200,15 +190,10 @@ export function CompaniesView(props: {
       type="search"
       aria-label={t("directory.searchPlaceholder")}
       placeholder={t("directory.searchPlaceholder")}
-      value={q}
+      value={box.q}
       className="w-64"
-      onChange={(e) => {
-        const v = e.target.value;
-        setQ(v);
-        typed.current = v;
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => go({ ...viewRef.current, q: v.trim() || undefined }), 300);
-      }}
+      onChange={(e) => box.onType(e.target.value)}
+      onBlur={box.submit}
     />
   );
 
@@ -239,7 +224,7 @@ export function CompaniesView(props: {
             onToggle={cols.toggle}
           />
         }
-        filters={<FilterPanel view={view} ownerOptions={props.ownerOptions} industries={props.industries} onChange={go} />}
+        filters={<FilterPanel resetKey={cleared} view={view} ownerOptions={props.ownerOptions} industries={props.industries} customFields={props.customFields} onChange={go} />}
         activeFilterCount={activeFilters}
         selection={{
           count: sel.selected.size,
@@ -263,6 +248,7 @@ export function CompaniesView(props: {
           caption={t("directory.companies.table")}
           columns={columns}
           rows={rows}
+          getRowId={(row) => row.id}
           total={rows.length}
           page={1}
           pageSize={Math.max(rows.length, 1)}
@@ -279,7 +265,7 @@ export function CompaniesView(props: {
         />
       </ModuleListPage>
 
-      <Dialog open={creating} onOpenChange={setCreating}>
+      <Dialog open={creating} onOpenChange={(o) => (o ? setCreating(true) : closeNew())}>
         <DialogContent closeLabel={t("common.close")} className={props.customFields.defs.length ? "max-h-[calc(100dvh-2rem)] overflow-y-auto" : undefined}>
           {creating && (
             <NewCompanyForm
@@ -288,7 +274,7 @@ export function CompaniesView(props: {
               me={props.me}
               canAssign={props.canAssign}
               onDone={(ownerError) => {
-                setCreating(false);
+                closeNew();
                 toast({ title: t("directory.companies.created") });
                 if (ownerError) toast({ title: ownerError, tone: "danger" });
                 router.refresh();

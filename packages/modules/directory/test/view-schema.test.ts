@@ -12,3 +12,15 @@ describe("directory view query", () => {
     expect(companyViewQuery.parse({ q: " ab ", industry: "IT" })).toMatchObject({ q: "ab", industry: "IT" });
   });
 });
+
+describe("custom field filters in the view query", () => {
+  it("takes at most 5 entries, without NUL bytes", () => {
+    const five = ["a:1", "b:1", "c:1", "d:1", "e:1"];
+    for (const schema of [companyViewQuery, personViewQuery]) {
+      expect(schema.parse({ cf: five }).cf).toEqual(five);
+      expect(badKeys(schema.safeParse({ cf: [...five, "f:1"] }))).toEqual(["cf"]);
+      expect(badKeys(schema.safeParse({ cf: ["a:\u0000"] }))).toEqual(["cf"]);
+      expect(badKeys(schema.safeParse({ cf: ["a:".padEnd(200, "x")] }))).toEqual(["cf"]);
+    }
+  });
+});
