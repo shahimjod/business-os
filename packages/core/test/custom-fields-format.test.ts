@@ -34,6 +34,12 @@ describe("formatCustomFieldValue", () => {
     expect(formatCustomFieldValue(def("number"), 12345.5)).toBe("12,345.5");
   });
 
+  it("shows every stored decimal, with thousands separators", () => {
+    expect(formatCustomFieldValue(def("number"), 1234567.23456)).toBe("1,234,567.23456");
+    expect(formatCustomFieldValue(def("number"), 0.0000001)).toBe("0.0000001");
+    expect(formatCustomFieldValue(def("number"), 0.1)).toBe("0.1");
+  });
+
   it("formats zero and decimal numbers correctly", () => {
     expect(formatCustomFieldValue(def("number"), 0)).toBe("0");
     expect(formatCustomFieldValue(def("number"), 1234.5, { locale: "en-GB" })).toBe("1,234.5");

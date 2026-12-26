@@ -2,9 +2,9 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t } from "@orbit/core/i18n";
-import { chunkRows, type ImportChunkPreview, type ImportChunkResult, type ImportKind, type ImportRow } from "@orbit/module-directory/csv";
+import { chunkRows, type ImportChunkPreview, type ImportKind, type ImportRow } from "@orbit/module-directory/csv";
 import type { ActionResult } from "@/lib/action-result";
-import { checkChunks, importReducer, initialImportState, runChunks, type ImportAction } from "./import-state";
+import { checkChunks, importReducer, initialImportState, runChunks, type ImportAction, type ImportResponse } from "./import-state";
 import { MapStep } from "./map-step";
 import { PreviewStep } from "./preview-step";
 import { ImportProgress, ResultStep } from "./result-step";
@@ -14,7 +14,7 @@ import { UploadStep } from "./upload-step";
 export type ImportWizardProps = {
   kind: ImportKind;
   /** Server action from B2-2. Receives <= 1000 validated rows; must be called sequentially. */
-  importChunk: (rows: ImportRow[]) => Promise<ActionResult<ImportChunkResult>>;
+  importChunk: (rows: ImportRow[]) => Promise<ImportResponse>;
   /** Server action of the check step: the same rows and limits as `importChunk`, but it writes nothing. */
   checkChunk: (rows: ImportRow[]) => Promise<ActionResult<ImportChunkPreview>>;
   /** Where "Back to list" / "Cancel" go: "/directory/companies" or "/directory/people". */
@@ -138,7 +138,7 @@ export function ImportWizard({ kind, importChunk, checkChunk, backHref, required
       {state.step === "importing" && (
         <ImportProgress done={rowCount(state.chunks.slice(0, state.done))} total={rowCount(state.chunks)} />
       )}
-      {state.step === "done" && <ResultStep totals={state.totals} failure={state.failure} backHref={backHref} />}
+      {state.step === "done" && <ResultStep totals={state.totals} failure={state.failure} lastRow={state.lastRow} lost={state.lost} backHref={backHref} />}
     </div>
   );
 }

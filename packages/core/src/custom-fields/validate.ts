@@ -14,7 +14,8 @@ const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 const url = z.string().trim().pipe(z.url({ protocol: /^https?$/ }).max(2048).refine(noNul));
 const phone = z.string().trim().max(50).regex(/^\+?[0-9][0-9 ().-]*$/, "invalid phone");
 
-function valueSchema(def: FieldDefinitionLike, currencies: readonly string[]): z.ZodType {
+/** `stored` is the record's value before this write. */
+function valueSchema(def: FieldDefinitionLike, currencies: readonly string[], stored: unknown): z.ZodType {
   const active = new Set((def.options?.options ?? []).filter((o) => !o.archived).map((o) => o.value));
   const option = z.string().refine((v) => active.has(v), "unknown or archived option");
   switch (def.type) {
@@ -42,11 +43,14 @@ function valueSchema(def: FieldDefinitionLike, currencies: readonly string[]): z
       return z.boolean();
     case "select":
       return option;
-    case "multi_select":
+    case "multi_select": {
+      // An archived option already on the record may stay while the others change.
+      const held = new Set<unknown>(Array.isArray(stored) ? stored : []);
       return z
-        .array(option)
+        .array(z.string().refine((v) => active.has(v) || held.has(v), "unknown or archived option"))
         .max(50)
         .refine((a) => new Set(a).size === a.length, "duplicate values");
+    }
     case "email":
       return email;
     case "url":
@@ -66,7 +70,7 @@ export function buildCustomFieldsSchema(
   opts: { mode: "create" | "update"; currencies: readonly string[]; current?: Record<string, unknown> },
 ) {
   const byKey = new Map(defs.map((d) => [d.key, d]));
-  const schemas = new Map(defs.filter((d) => !d.archivedAt).map((d) => [d.key, blankToNull(valueSchema(d, opts.currencies))]));
+  const schemas = new Map(defs.filter((d) => !d.archivedAt).map((d) => [d.key, blankToNull(valueSchema(d, opts.currencies, opts.current && Object.hasOwn(opts.current, d.key) ? opts.current[d.key] : undefined))]));
   return z.record(z.string(), z.unknown()).transform((input, ctx) => {
     const out: Record<string, unknown> = {};
     for (const [key, raw] of Object.entries(input)) {

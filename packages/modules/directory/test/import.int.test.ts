@@ -1,8 +1,8 @@
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import { appDb, auditLog, companies, outboxEvents, people, type Db } from "@orbit/db";
-import { defaultRoleGrants, ForbiddenError, ValidationError, withTenant, type RequestContext } from "@orbit/core";
+import { defaultRoleGrants, ForbiddenError, lockUsage, UsageBusyError, UsageLimitError, ValidationError, withTenant, type RequestContext } from "@orbit/core";
 import { createFieldDefinition } from "@orbit/core/custom-fields";
 import { setAppDb } from "@orbit/core/testing";
 import { createOrganization } from "@orbit/module-org/service";
@@ -519,5 +519,63 @@ describe("import check with required custom fields", () => {
   it("refuses like the import does, for both kinds", async () => {
     expect(await errPaths(previewImport(requiredAdmin, "companies", [{ name: "X", row: 2 }]))).toContain("customFields.import_code");
     expect((await errPaths(previewImport(requiredAdmin, "people", [{ firstName: "X", row: 2 }])))[0]).toMatch(/^customFields\./);
+  });
+});
+
+describe("import row limit", () => {
+  const LIMIT = 50_000;
+  const rows = (n: number, tag: string) => Array.from({ length: n }, (_, i) => ({ row: i + 2, name: `Limit ${tag} ${i}` }));
+  const counter = (c: RequestContext) => sql`user_id = ${c.userId} and action = 'directory.import'`;
+  const setUsed = (c: RequestContext, used: number) =>
+    withTenant(c.tenantId, (tx) =>
+      tx.execute(sql`insert into usage_counters (tenant_id, user_id, action, window_start, used) values (${c.tenantId}, ${c.userId}, 'directory.import', now(), ${used})
+        on conflict (tenant_id, user_id, action) do update set window_start = excluded.window_start, used = excluded.used`),
+    );
+  const used = (c: RequestContext) =>
+    withTenant(c.tenantId, async (tx) => ((await tx.execute(sql`select used from usage_counters where ${counter(c)}`)).rows[0] as { used: number } | undefined)?.used ?? 0);
+
+  it("counts the rows of companies and people together, and refuses a chunk that would pass the limit", async () => {
+    await setUsed(m1, LIMIT - 3);
+    await importCompanies(m1, { rows: rows(2, "a") });
+    expect(await used(m1)).toBe(LIMIT - 1);
+    const before = await companyCount(m1.tenantId);
+    await expect(importCompanies(m1, { rows: rows(2, "b") })).rejects.toBeInstanceOf(UsageLimitError);
+    await expect(importPeople(m1, { rows: [{ row: 2, firstName: "A" }, { row: 3, firstName: "B" }] })).rejects.toBeInstanceOf(UsageLimitError);
+    expect(await companyCount(m1.tenantId)).toBe(before);
+    expect(await used(m1)).toBe(LIMIT - 1);
+    await importPeople(m1, { rows: [{ row: 2, firstName: "Last" }] });
+    expect(await used(m1)).toBe(LIMIT);
+  });
+
+  it("checking a file uses nothing", async () => {
+    await setUsed(m1, LIMIT);
+    await previewImport(m1, "companies", rows(3, "preview"));
+    await previewImport(m1, "people", [{ row: 2, firstName: "A" }]);
+    expect(await used(m1)).toBe(LIMIT);
+  });
+
+  it("a failed chunk uses nothing", async () => {
+    await expect(importCompanies(requiredAdmin, { rows: rows(5, "failed") })).rejects.toBeInstanceOf(ValidationError);
+    await expect(importCompanies(viewer, { rows: rows(5, "viewer") })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await used(requiredAdmin)).toBe(0);
+    expect(await used(viewer)).toBe(0);
+  });
+
+  it("refuses a second chunk of the same user while one runs, and no one else's", async () => {
+    await setUsed(m1, 0);
+    await withTenant(m1.tenantId, async (tx) => {
+      await lockUsage(tx, m1, "directory.import");
+      await expect(importCompanies(m1, { rows: rows(1, "busy") })).rejects.toBeInstanceOf(UsageBusyError);
+      await expect(importPeople(m1, { rows: [{ row: 2, firstName: "Busy" }] })).rejects.toBeInstanceOf(UsageBusyError);
+      await importCompanies(m2, { rows: rows(1, "m2") });
+    });
+    expect(await used(m1)).toBe(0);
+  });
+
+  it("parallel chunks cannot pass the limit together", async () => {
+    await setUsed(m1, LIMIT - 10);
+    const results = await Promise.allSettled(Array.from({ length: 4 }, (_, i) => importCompanies(m1, { rows: rows(6, `par${i}`) })));
+    expect(results.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect(await used(m1)).toBe(LIMIT - 4);
   });
 });

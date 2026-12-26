@@ -37,6 +37,7 @@ const factories: Record<string, (t: string) => string> = {
   companies: (t) => `insert into companies (id, tenant_id, owner_id, name) values (gen_random_uuid(), '${t}', '${U}', 'c')`,
   people: (t) => `insert into people (id, tenant_id, owner_id, first_name) values (gen_random_uuid(), '${t}', '${U}', 'p')`,
   saved_views: (t) => `insert into saved_views (id, tenant_id, owner_id, module, name, query) values (gen_random_uuid(), '${t}', '${U}', 'directory.company', 'v', '{}')`,
+  usage_counters: (t) => `insert into usage_counters (tenant_id, user_id, action, window_start, used) values ('${t}', '${U}', 'a', now(), 1)`,
   pipelines: (t) => `insert into pipelines (id, tenant_id, name) values ('${P}', '${t}', 'p')`,
   pipeline_stages: (t) =>
     `insert into pipeline_stages (id, tenant_id, pipeline_id, name, position, probability_bps, kind) values ('${S}', '${t}', '${P}', 's', 0, 0, 'open')`,

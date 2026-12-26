@@ -21,6 +21,11 @@ describe("fetchExport", () => {
     expect(await answer(new Response(null, { status: 401 }))).toEqual({ kind: "signedOut" });
   });
 
+  it("says how long to wait once the export limit is reached", async () => {
+    expect(await answer(new Response(null, { status: 429, headers: { "retry-after": "125" } }))).toEqual({ kind: "limited", minutes: 3 });
+    expect(await answer(new Response(null, { status: 429 }))).toEqual({ kind: "failed" });
+  });
+
   it("never hands over anything that is not a CSV answer", async () => {
     expect(await answer(new Response("<html>", { headers: { "content-type": "text/html" } }))).toEqual({ kind: "failed" });
     expect(await answer(new Response(null, { status: 500 }))).toEqual({ kind: "failed" });

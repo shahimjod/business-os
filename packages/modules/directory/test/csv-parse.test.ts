@@ -155,3 +155,17 @@ describe("UTF-16 file", () => {
     }
   });
 });
+
+describe("damaged UTF-16 file", () => {
+  it("is reported as damaged instead of being read with replacement characters", async () => {
+    // "Name\nA" followed by a lone high surrogate, or cut in the middle of a character.
+    for (const bytes of [
+      [0xff, 0xfe, 0x4e, 0, 0x0a, 0, 0x00, 0xd8, 0x41, 0],
+      [0xfe, 0xff, 0, 0x4e, 0, 0x0a, 0xd8, 0x00, 0, 0x41],
+      [0xff, 0xfe, 0x4e, 0, 0x0a, 0, 0x41],
+      [0xfe, 0xff, 0, 0x4e, 0, 0x0a, 0],
+    ]) {
+      expect(await parseCsvFile(new Blob([new Uint8Array(bytes)]))).toEqual({ ok: false, code: "damaged" });
+    }
+  });
+});

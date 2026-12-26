@@ -6,3 +6,4 @@ export * from "./settings";
 export * from "./directory";
 export * from "./views";
 export * from "./crm";
+export * from "./usage";
