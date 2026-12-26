@@ -79,6 +79,8 @@ export function CompaniesView(props: {
   const rows = useMemo(() => (extra ? [...props.rows, ...extra.rows] : props.rows), [props.rows, extra]);
   const sel = useSelection(useMemo(() => rows.map((r) => r.id), [rows]));
   const cols = useColumns("companies", OPTIONAL, OPTIONAL);
+  const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.industry ? 1 : 0) + (view.archived ? 1 : 0) + (view.cf?.length ?? 0);
+  const hasQuery = activeFilters > 0 || !!view.q;
   // Drops ?new=1, so that reload and Back do not reopen the dialog.
   const closeNew = () => {
     setCreating(false);
