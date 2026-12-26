@@ -212,7 +212,7 @@ export function CompaniesView(props: {
                 </Link>
               </Button>
             ) : null}
-            <ExportButton href={`/directory/companies/export?${toSearchParams(view, DEFAULT_VIEW)}`} />
+            <ExportButton list={`/directory/companies/export?${toSearchParams(view, DEFAULT_VIEW)}`} />
           </>
         }
         primaryAction={props.canCreate ? <Button onClick={() => setCreating(true)}>{t("directory.newCompany")}</Button> : undefined}

@@ -10,7 +10,7 @@ import {
 } from "@orbit/module-directory/service";
 import { parseView } from "../components/directory/parse-view";
 import { loadMemberOptions } from "./directory";
-import { getRequestContext } from "./request-context";
+import { inShownOrg } from "./shown-org";
 
 /** The query string as the list page sees it (first value wins); null for a NUL byte, which Postgres rejects. */
 function searchRecord(request: Request): Record<string, string> | null {
@@ -56,19 +56,24 @@ async function allRows<T>(
 /** 499 "client closed request": nobody is left to read it. */
 const aborted = () => new Response(null, { status: 499 });
 
+/** The page shows another organization than the active one: its button then offers to reload. */
+const orgSwitched = () => new Response(null, { status: 403, headers: { "X-Orbit-Org-Switched": "1" } });
+
 /** The caller and query of a request that may export, or the response that ends it. */
 async function admit(request: Request, kind: "companies" | "people") {
   const permission = kind === "companies" ? "directory.company.read" : "directory.person.read";
   // Another site must not be able to start a download (and its audit entry). Older clients send no header.
   if (request.headers.get("sec-fetch-site") === "cross-site") return new Response(null, { status: 403 });
   // A redirect to the login page would be saved as the .csv file.
-  // Only a missing session is 401 (the button then opens the login page); any other redirect is a refusal.
-  const ctx = await getRequestContext().catch((e: unknown) => {
+  // Only a missing session is 401 (the button then opens the login page); any other redirect: removed from the shown organization.
+  const found = await inShownOrg(new URL(request.url).searchParams.get("org"), async (ctx) => ({ ok: true as const, ctx })).catch((e: unknown) => {
     const digest = String((e as { digest?: unknown }).digest);
-    if (digest.startsWith("NEXT_REDIRECT")) return digest.includes(";/login;") ? 401 : 403;
+    if (digest.startsWith("NEXT_REDIRECT")) return digest.includes(";/login;") ? new Response(null, { status: 401 }) : orgSwitched();
     throw e;
   });
-  if (typeof ctx === "number") return new Response(null, { status: ctx });
+  if (found instanceof Response) return found;
+  if (!found.ok) return orgSwitched();
+  const { ctx } = found;
   if (!can(ctx.grants, permission)) return new Response(null, { status: 403 });
   // Next answers HEAD by running GET: no file is delivered, so nothing is exported or audited.
   if (request.method === "HEAD") return new Response(null);

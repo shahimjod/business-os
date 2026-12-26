@@ -272,7 +272,7 @@ export function PeopleView(props: {
                 </Link>
               </Button>
             ) : null}
-            <ExportButton href={`${LIST}/export?${toSearchParams(view, props.defaults)}`} />
+            <ExportButton list={`${LIST}/export?${toSearchParams(view, props.defaults)}`} />
           </>
         }
         primaryAction={
