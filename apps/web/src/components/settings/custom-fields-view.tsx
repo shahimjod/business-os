@@ -95,7 +95,7 @@ function RowActions({ f }: { f: TableRow }) {
   );
 }
 
-// Module-level on purpose: DataTable mounts each `cell` as a component, so a new function per render would remount the row and close its menu.
+// Module-level; row controls reach the view through context. DataTable calls each `cell`, so no hooks inside one.
 const COLUMNS: Column[] = [
   {
     id: "label",

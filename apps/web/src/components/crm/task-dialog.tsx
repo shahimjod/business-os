@@ -23,6 +23,7 @@ export function TaskDialog(props: {
   members: MemberOption[];
   today: string;
   onSaved(): void;
+  onCloseAutoFocus?: (e: Event) => void;
 }) {
   const toast = useToast();
   const { task } = props;
@@ -65,7 +66,7 @@ export function TaskDialog(props: {
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent closeLabel={t("common.close")}>
+      <DialogContent closeLabel={t("common.close")} {...(props.onCloseAutoFocus && { onCloseAutoFocus: props.onCloseAutoFocus })}>
         <DialogHeader>
           <DialogTitle>{task ? t("crm.task.edit") : t("crm.tasks.new")}</DialogTitle>
         </DialogHeader>

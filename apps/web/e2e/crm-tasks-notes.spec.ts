@@ -154,6 +154,7 @@ test("an open task dialog stays with its task when the list changes under it", a
     await refresh;
   };
   const openFromMenu = async (title: string, item: string) => {
+    await expect(page.locator("[role=menu]")).toHaveCount(0); // the last one may still be animating out
     await page.getByRole("button", { name: `Actions: ${title}` }).click();
     await page.getByRole("menuitem", { name: item }).click();
   };
