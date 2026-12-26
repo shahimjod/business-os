@@ -256,3 +256,23 @@ test("erasing the shown lost reason clears it", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Acme renewal", level: 1 })).toBeVisible();
   await expect(page.getByText("Lost reason", { exact: true })).toHaveCount(0);
 });
+
+test("a second move before the board has reloaded shows the reason just given", async ({ page }) => {
+  await dealWithTwoLostStages(page);
+  await page.goto("/crm/deals/board");
+  const prompt = page.getByRole("dialog");
+  const reason = prompt.getByLabel("Lost reason");
+  await moveTo(page, "Lost");
+  await reason.fill("Budget");
+  await prompt.getByRole("button", { name: "Mark lost" }).click();
+  await moved(page, "Lost");
+  await page.waitForLoadState("networkidle");
+  // From here on the board cannot reload: its requests are never answered.
+  await page.route(/\/crm\/deals\/board/, (route) => (route.request().method() === "GET" ? undefined : route.continue()));
+  await moveTo(page, "Ghosted");
+  await reason.fill("Timing");
+  await prompt.getByRole("button", { name: "Mark lost" }).click();
+  await moved(page, "Ghosted");
+  await moveTo(page, "Lost");
+  await expect(reason).toHaveValue("Timing");
+});
