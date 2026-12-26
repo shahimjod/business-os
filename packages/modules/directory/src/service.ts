@@ -16,7 +16,6 @@ import {
   likePattern,
   lockUsage,
   NotFoundError,
-  scopeFilter,
   type AppTx,
   type AuditEntry,
   type RequestContext,
@@ -34,6 +33,7 @@ import {
   DIRECTORY_PERSON_RESTORED,
   DIRECTORY_PERSON_UPDATED,
 } from "./events";
+import { readableCompanyNames, visible } from "./read";
 import {
   bulkIdsInput,
   bulkSetOwnerInput,
@@ -58,6 +58,8 @@ import {
 } from "./csv/contract";
 import { companyViewQuery, personViewQuery, type CompanyViewQuery, type PersonViewQuery } from "./view-schema";
 
+export { findDuplicateCompanies, findDuplicatePeople, type DuplicateGroup } from "./merge";
+export { readableCompanyNames, visible } from "./read";
 export * from "./schemas";
 export * from "./view-schema";
 
@@ -65,10 +67,6 @@ export type Company = typeof companies.$inferSelect;
 export type Person = typeof people.$inferSelect;
 
 const actor = actorFor("directory");
-
-/** Row filter for a grant scope; a context without a user matches nothing below scope "all". */
-export const visible = (ctx: RequestContext, scope: Scope, ownerColumn: AnyPgColumn): SQL | undefined =>
-  scope === "all" ? undefined : ctx.userId ? scopeFilter({ userId: ctx.userId, teamUserIds: ctx.teamUserIds }, scope, ownerColumn) : sql`false`;
 
 type Sort = "name" | "created";
 type Dir = "asc" | "desc";
@@ -150,17 +148,6 @@ async function readableCompany(tx: AppTx, ctx: RequestContext, companyId: string
     .from(companies)
     .where(and(eq(companies.id, companyId), visible(ctx, scope, companies.ownerId)));
   return c ?? null;
-}
-
-/** Names of the companies among ids the caller may read (RLS + company read scope), in the caller's transaction. */
-export async function readableCompanyNames(tx: AppTx, ctx: RequestContext, ids: string[]): Promise<Map<string, string>> {
-  const scope = can(ctx.grants, "directory.company.read");
-  if (!scope || !ids.length) return new Map();
-  const rows = await tx
-    .select({ id: companies.id, name: companies.name })
-    .from(companies)
-    .where(and(inArray(companies.id, [...new Set(ids)]), visible(ctx, scope, companies.ownerId)));
-  return new Map(rows.map((c) => [c.id, c.name]));
 }
 
 /** Display names ("first last") of the people among ids the caller may read (RLS + person read scope). */
