@@ -10,3 +10,9 @@ export const DIRECTORY_PERSON_RESTORED = "directory.person.restored";
 /** `changed` (field names) is set on *.updated only; an owner change is an update with changed = ["ownerId"]. */
 export type DirectoryCompanyEvent = { tenantId: string; companyId: string; changed?: string[] };
 export type DirectoryPersonEvent = { tenantId: string; personId: string; changed?: string[] };
+
+export const DIRECTORY_COMPANY_MERGED = "directory.company.merged";
+export const DIRECTORY_PERSON_MERGED = "directory.person.merged";
+
+/** One event per merge, also for the archived record and all moved links. Both ids name companies, or both people. */
+export type DirectoryMergeEvent = { tenantId: string; keptId: string; mergedId: string };

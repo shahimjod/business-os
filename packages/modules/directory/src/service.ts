@@ -58,7 +58,7 @@ import {
 } from "./csv/contract";
 import { companyViewQuery, personViewQuery, type CompanyViewQuery, type PersonViewQuery } from "./view-schema";
 
-export { findDuplicateCompanies, findDuplicatePeople, type DuplicateGroup } from "./merge";
+export { findDuplicateCompanies, findDuplicatePeople, mergeRecords, type DuplicateGroup, type MergeKind, type MergePair } from "./merge";
 export { readableCompanyNames, visible } from "./read";
 export * from "./schemas";
 export * from "./view-schema";
