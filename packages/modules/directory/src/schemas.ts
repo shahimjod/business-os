@@ -53,7 +53,7 @@ const withScheme = (v: unknown) => {
   if (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(s)) return s;
   // Without a scheme it must look like a host, so that "N.A.", "1.5" or "a.com,b.com" stay refused.
   const labels = s.split(/[/?#]/, 1)[0]!.split(":", 1)[0]!.replace(/\.$/, "").split(".");
-  const isHost = labels.length > 1 && labels.every((l) => /^[^\s@,]+$/.test(l)) && /^(\p{L}{2,}|xn--[a-z0-9-]+)$/iu.test(labels.at(-1)!);
+  const isHost = labels.length > 1 && labels.every((l) => /^[^\s@,]+$/.test(l)) && /^([\p{L}\p{M}]{2,}|xn--[a-z0-9-]+)$/iu.test(labels.at(-1)!);
   return isHost ? `https://${s}` : s;
 };
 
