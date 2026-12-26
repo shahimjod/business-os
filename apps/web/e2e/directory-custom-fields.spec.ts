@@ -451,6 +451,8 @@ async function seatsList(page: Page, org: string) {
   await dialog.getByLabel("Name").fill("Acme");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
+  // The row arrives with the refresh after saving, which a filter navigation would drop.
+  await expect(page.getByRole("table", { name: "Companies" }).getByRole("link", { name: "Acme" })).toBeVisible();
   const panel = page.getByRole("complementary", { name: "Filters" });
   const exported = page.getByRole("link", { name: "Export" });
   return { panel, exported, seats: panel.getByLabel("Seats") };
