@@ -25,8 +25,9 @@ export function ModuleRecordPage(props: {
   activity?: ReactNode;
 }) {
   const { breadcrumb, title, avatar, badge, summary, actions, sections, activity } = props;
+  // wrap-anywhere is inherited: a name with no place to wrap breaks instead of pushing the page sideways on a phone.
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-4">
+    <div className="mx-auto flex max-w-7xl flex-col gap-4 wrap-anywhere">
       <nav aria-label={t("module.breadcrumb")} className="text-sm text-text-muted">
         <ol className="flex items-center gap-1.5">
           <li>
@@ -40,11 +41,11 @@ export function ModuleRecordPage(props: {
       </nav>
 
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
           {avatar}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-xl font-semibold">{title}</h1>
+              <h1 className="text-xl font-semibold">{title}</h1>
               {badge}
             </div>
             {summary.length > 0 && (
