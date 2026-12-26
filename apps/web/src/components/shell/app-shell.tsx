@@ -123,12 +123,13 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
           </div>
         </header>
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-6 outline-hidden">
-          <ShownOrgProvider value={org}>{children}</ShownOrgProvider>
+          {/* The key: no form or dialog of the organization shown before is filled in here, also not from a page Next kept. */}
+          <ShownOrgProvider key={org.tenantId} value={org}>{children}</ShownOrgProvider>
         </main>
       </div>
       {panel && (
         <aside className="hidden w-80 shrink-0 border-l border-border bg-surface-1 lg:block">
-          <ShownOrgProvider value={org}>{panel}</ShownOrgProvider>
+          <ShownOrgProvider key={org.tenantId} value={org}>{panel}</ShownOrgProvider>
         </aside>
       )}
       <CommandPalette open={paletteOpen && !stale} onOpenChange={setPaletteOpen} commands={commands} />
