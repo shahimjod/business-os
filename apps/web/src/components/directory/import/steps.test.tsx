@@ -177,8 +177,8 @@ describe("a stopped import", () => {
   it("names the rows that are done, so nobody imports them twice", () => {
     expect(render(1001)).toContain("Saved up to row 1001. Continue from row 1002");
     expect(render(1001)).toContain("keep the column names and the rows with errors");
-    // Speaks about this try only: an earlier, stopped import of the same file may have saved rows.
-    expect(render(null)).toContain("This try saved no rows. Rows saved by an earlier, stopped import are still there.");
+    // Speaks about this try only: another import of the same file, stopped or still running, may have saved rows.
+    expect(render(null)).toContain("This try saved no rows. Rows saved by another import are still there.");
   });
 
   it("does not promise anything about the rows after a lost answer", () => {

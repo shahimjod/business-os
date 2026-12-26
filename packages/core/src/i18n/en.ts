@@ -486,7 +486,7 @@ export const en = {
   "directory.import.failedPartial": "The import stopped. Some rows may already be saved. Check the list before you import this file again.",
   "directory.import.savedUpTo": "Saved up to row {row}. Continue from row {next}: delete the rows above it, but keep the column names and the rows with errors. Then upload the file again.",
   "directory.import.savedUpToUnsure": "Saved up to row {row}, except rows with errors. Rows after it may be saved too. Check the list before you import this file again.",
-  "directory.import.savedNone": "This try saved no rows. Rows saved by an earlier, stopped import are still there.",
+  "directory.import.savedNone": "This try saved no rows. Rows saved by another import are still there.",
   "directory.import.busy": "Another import of yours is still running. Wait for it to finish, then try again.",
   "directory.import.limitReached": { one: "This part of the file would pass the limit of {limit} imported rows per hour. Try again in {count} minute.", other: "This part of the file would pass the limit of {limit} imported rows per hour. Try again in {count} minutes." },
   "directory.import.orgSwitched": "Your organization changed during the import. Switch back to the first organization, check its list, then import again.",
