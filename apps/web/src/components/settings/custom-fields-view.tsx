@@ -122,8 +122,7 @@ const COLUMNS: Column[] = [
   {
     id: "actions",
     header: () => <span className="sr-only">{t("members.actions")}</span>,
-    // Keyed by field: DataTable keys rows by position, so an open menu would pass to the field that moves in.
-    cell: ({ row }) => <RowActions key={row.original.id} f={row.original} />,
+    cell: ({ row }) => <RowActions f={row.original} />,
   },
 ];
 
