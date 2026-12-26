@@ -7,7 +7,7 @@ import { getRecordActivities } from "@orbit/module-crm/service";
 import { getCompany, listPeople } from "@orbit/module-directory/service";
 import { getRecordTimeline } from "@orbit/module-directory/timeline";
 import { Avatar, AvatarFallback, Badge, focusRing } from "@orbit/ui";
-import { loadCustomFieldLabels, loadCustomFields, recordCustomFields } from "@/components/custom-fields/load";
+import { loadCustomFields, loadCustomFieldsAndLabels, recordCustomFields } from "@/components/custom-fields/load";
 import { NO_CUSTOM_FIELDS } from "@/components/custom-fields/values";
 import { ModuleRecordPage } from "@/components/module/record-page";
 import { memberNameMap } from "@/components/directory/members";
@@ -35,7 +35,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const subject = { subjectType: "company", subjectId: id } as const;
   const archived = !!company.archivedAt;
   const canAddPerson = company.peopleCount !== null && can("directory.person.create") && !archived;
-  const [ownerOptions, peopleShown, timeline, acts, customFields, personFields] = await Promise.all([
+  const [ownerOptions, peopleShown, timeline, acts, { fields: customFields, labels: customLabels }, personFields] = await Promise.all([
     loadMemberOptions(ctx).catch(() => []),
     company.peopleCount === null ? [] : listPeople(ctx, { company: id, limit: 5 }).then((r) => r.items),
     getRecordTimeline(ctx, { entityType: "company", entityId: id }).catch((e: unknown) => {
@@ -46,7 +46,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
       if (e instanceof NotFoundError) return null;
       throw e;
     }),
-    loadCustomFields(ctx, "company"),
+    loadCustomFieldsAndLabels(ctx, "company"),
     canAddPerson ? loadCustomFields(ctx, "person") : NO_CUSTOM_FIELDS,
   ]);
   const ownerName = memberNameMap(ownerOptions).get(company.ownerId) ?? null;
@@ -154,7 +154,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
             ]
           : []),
       ]}
-      activity={<RecordActivity items={timeline.items} entity="company" customLabels={await loadCustomFieldLabels(ctx, "company")} />}
+      activity={<RecordActivity items={timeline.items} entity="company" customLabels={customLabels} />}
     />
   );
 }

@@ -6,7 +6,7 @@ import { getRecordActivities } from "@orbit/module-crm/service";
 import { getCompany, getPerson } from "@orbit/module-directory/service";
 import { getRecordTimeline } from "@orbit/module-directory/timeline";
 import { Avatar, AvatarFallback, Badge, EmptyState, focusRing } from "@orbit/ui";
-import { loadCustomFieldLabels, loadCustomFields, recordCustomFields } from "@/components/custom-fields/load";
+import { loadCustomFieldsAndLabels, recordCustomFields } from "@/components/custom-fields/load";
 import { ModuleRecordPage } from "@/components/module/record-page";
 import { initials } from "@orbit/core/contact";
 import { memberNameMap } from "@/components/directory/members";
@@ -32,7 +32,7 @@ export default async function PersonPage({ params }: PageProps<"/directory/peopl
   });
   // Independent reads run together. Without org.member.read the owner list is empty; the page still renders.
   const subject = { subjectType: "person", subjectId: id } as const;
-  const [memberOptions, company, timeline, acts, customFields] = await Promise.all([
+  const [memberOptions, company, timeline, acts, { fields: customFields, labels: customLabels }] = await Promise.all([
     orNull(loadMemberOptions(ctx)),
     person.companyId && can("directory.company.read") ? orNull(getCompany(ctx, { id: person.companyId })) : null,
     orNull(getRecordTimeline(ctx, { entityType: "person", entityId: id })),
@@ -40,7 +40,7 @@ export default async function PersonPage({ params }: PageProps<"/directory/peopl
       if (e instanceof NotFoundError) return null;
       throw e;
     }),
-    loadCustomFields(ctx, "person"),
+    loadCustomFieldsAndLabels(ctx, "person"),
   ]);
   const owners = memberOptions ?? [];
   const ownerName = memberNameMap(owners).get(person.ownerId) ?? null;
@@ -144,7 +144,7 @@ export default async function PersonPage({ params }: PageProps<"/directory/peopl
             ]
           : []),
       ]}
-     activity={timeline ? <RecordActivity items={timeline.items} entity="person" customLabels={await loadCustomFieldLabels(ctx, "person")} /> : undefined}
+     activity={timeline ? <RecordActivity items={timeline.items} entity="person" customLabels={customLabels} /> : undefined}
     />
   );
 }
