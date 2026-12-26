@@ -263,6 +263,7 @@ export function CompaniesView(props: {
           caption={t("directory.companies.table")}
           columns={columns}
           rows={rows}
+          getRowId={(row) => row.id}
           total={rows.length}
           page={1}
           pageSize={Math.max(rows.length, 1)}

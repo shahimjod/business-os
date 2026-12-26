@@ -269,6 +269,7 @@ export function TasksView(props: {
           caption={t("crm.tasks")}
           columns={columns}
           rows={items}
+          getRowId={(row) => row.id}
           total={items.length}
           page={1}
           pageSize={Math.max(items.length, 1)}

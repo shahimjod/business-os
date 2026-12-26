@@ -198,6 +198,7 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
                     caption={t("settings.customFields.table", { object: t(`settings.customFields.tab.${o}`) })}
                     columns={COLUMNS}
                     rows={rows}
+                    getRowId={(row) => row.id}
                     total={rows.length}
                     page={1}
                     pageSize={Math.max(rows.length, 1)}
