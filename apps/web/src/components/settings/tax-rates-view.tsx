@@ -102,6 +102,7 @@ export function TaxRatesView({ rates, canManage, initialEditId }: { rates: TaxRa
         caption={t("tax.table")}
         columns={columns}
         rows={visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)}
+        getRowId={(row) => row.id}
         total={visible.length}
         page={page}
         pageSize={PAGE_SIZE}

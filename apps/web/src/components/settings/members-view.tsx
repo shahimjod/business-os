@@ -161,6 +161,7 @@ export function MembersView({ meId, members, roles, invitations, canInvite, canU
         caption={t("members.table")}
         columns={columns}
         rows={members.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)}
+        getRowId={(row) => row.userId}
         total={members.length}
         page={page}
         pageSize={PAGE_SIZE}

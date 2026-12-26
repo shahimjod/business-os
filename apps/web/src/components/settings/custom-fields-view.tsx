@@ -95,7 +95,7 @@ function RowActions({ f }: { f: TableRow }) {
   );
 }
 
-// Module-level on purpose: DataTable mounts each `cell` as a component, so a new function per render would remount the row and close its menu.
+// Module-level; row controls reach the view through context. DataTable calls each `cell`, so no hooks inside one.
 const COLUMNS: Column[] = [
   {
     id: "label",
@@ -122,8 +122,7 @@ const COLUMNS: Column[] = [
   {
     id: "actions",
     header: () => <span className="sr-only">{t("members.actions")}</span>,
-    // Keyed by field: DataTable keys rows by position, so an open menu would pass to the field that moves in.
-    cell: ({ row }) => <RowActions key={row.original.id} f={row.original} />,
+    cell: ({ row }) => <RowActions f={row.original} />,
   },
 ];
 
@@ -206,6 +205,7 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
                     caption={t("settings.customFields.table", { object: t(`settings.customFields.tab.${o}`) })}
                     columns={COLUMNS}
                     rows={rows}
+                    getRowId={(row) => row.id}
                     total={rows.length}
                     page={1}
                     pageSize={Math.max(rows.length, 1)}
