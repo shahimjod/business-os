@@ -1,8 +1,8 @@
 import { can } from "@orbit/core";
 import { t } from "@orbit/core/i18n";
+import { customFieldFilters } from "@orbit/core/custom-fields";
 import { companyViewQuery, listCompanies, listIndustries } from "@orbit/module-directory/service";
 import { loadCustomFields } from "@/components/custom-fields/load";
-import { NO_CUSTOM_FIELDS } from "@/components/custom-fields/values";
 import { DirectoryTabs } from "@/components/directory/directory-tabs";
 import { parseView } from "@/components/directory/parse-view";
 import { memberNameMap } from "@/components/directory/members";
@@ -17,15 +17,19 @@ export const instant = false;
 
 export default async function CompaniesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, can: allowed } = await guardPage("directory.company.read");
-  const view = parseView(companyViewQuery, await searchParams);
+  const params = await searchParams;
+  const parsed = parseView(companyViewQuery, params);
   const [page, industries, members, menu, customFields] = await Promise.all([
-    listCompanies(ctx, view),
+    listCompanies(ctx, parsed),
     listIndustries(ctx),
     // Without org.member.read the owner list is empty; owner names then fall back to a dash.
     loadMemberOptions(ctx).catch(() => []),
     loadMenuViews(ctx, "directory.company", companyViewQuery.parse({})),
-    allowed("directory.company.create") ? loadCustomFields(ctx, "company") : NO_CUSTOM_FIELDS,
+    loadCustomFields(ctx, "company"),
   ]);
+  // Filters the list ignored (unknown or archived field or option) are not shown as active.
+  const cf = customFieldFilters(customFields.defs, parsed.cf).map((f) => f.entry);
+  const view = { ...parsed, cf: cf.length ? cf : undefined };
   const updateScope = can(ctx.grants, "directory.company.update");
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-4">
@@ -45,6 +49,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
         ownerOptions={can(ctx.grants, "directory.company.read") === "own" ? ["any", "me"] : ["any", "me", "team"]}
         customFields={customFields}
         canCreate={!!allowed("directory.company.create")}
+        openNew={params.new === "1" && !!allowed("directory.company.create")}
         canArchive={!!allowed("directory.company.archive")}
         canAssign={updateScope === "all" || updateScope === "team"}
       />

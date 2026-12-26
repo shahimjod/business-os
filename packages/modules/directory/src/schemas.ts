@@ -44,10 +44,35 @@ const customFields = z
   .record(z.string(), z.unknown())
   .refine((v) => (jsonLength(v) ?? Infinity) <= CUSTOM_FIELDS_MAX, `custom fields must be at most ${CUSTOM_FIELDS_MAX} characters of JSON`);
 
+// "example.com" means https://example.com. A value with its own scheme (javascript: and so on) is left for z.url to judge.
+const WEBSITE_MAX = 2048;
+const withScheme = (v: unknown) => {
+  if (typeof v !== "string") return v;
+  const s = v.trim();
+  if (s.length > WEBSITE_MAX) return s; // .max refuses it; no pattern runs on unbounded input (they must stay linear)
+  if (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(s)) return s;
+  // Without a scheme it must look like a host, so that "N.A.", "1.5" or "a.com,b.com" stay refused.
+  const labels = s.split(/[/?#]/, 1)[0]!.split(":", 1)[0]!.replace(/\.$/, "").split(".");
+  const isHost = labels.length > 1 && labels.every((l) => /^[^\s@,]+$/.test(l)) && /^([\p{L}\p{M}]{2,}|xn--[a-z0-9-]+)$/iu.test(labels.at(-1)!);
+  return isHost ? `https://${s}` : s;
+};
+
+// A user name or password would be shown to every reader of the company and exported. Unparsable text is z.url's to refuse.
+const noCredentials = (v: string) => !URL.canParse(v) || (new URL(v).username === "" && new URL(v).password === "");
+
+// The URL parser slows down badly on a long international host, so length and host are bounded before anything parses.
+// A host has at most 253 characters; 260 leaves room for a port.
+const BOUNDED_HOST = /^https?:\/\/[^/?#\\]{1,260}([/?#\\]|$)/i;
+const websiteSchema = z
+  .string()
+  .max(WEBSITE_MAX)
+  .refine((v) => BOUNDED_HOST.test(v))
+  .pipe(z.url({ protocol: /^https?$/ }).refine(noNul).refine(noCredentials)); // not reached when a check above failed
+
 const companyFields = {
   name,
   domain: opt(domainSchema),
-  website: opt(z.url({ protocol: /^https?$/ }).max(2048).refine(noNul)),
+  website: opt(z.preprocess(withScheme, websiteSchema)),
   phone: opt(text(50)),
   industry: opt(text(100)),
   address: opt(addressSchema),

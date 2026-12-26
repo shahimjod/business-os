@@ -14,7 +14,7 @@ test("directory: company CRUD as owner", async ({ page, loginAs }) => {
   await dialog.getByLabel("Name").fill(name);
   await dialog.getByLabel("Website").fill("not a url");
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByText("Check this value.")).toBeVisible();
+  await expect(dialog.getByText("Enter a web address such as example.com.")).toBeVisible();
   await dialog.getByLabel("Website").fill("https://qa-journey.example");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();

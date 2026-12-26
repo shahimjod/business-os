@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentLink, navRegistry, SHELL_PERMISSIONS, visibleNav } from "./nav-registry";
+import { currentLink, navPages, navRegistry, SHELL_PERMISSIONS, visibleNav } from "./nav-registry";
 
 const ids = (allowed: string[]) =>
   visibleNav(allowed).map((g) => ({ group: g.id, items: g.items.map((i) => [i.id, ...(i.children ?? []).map((c) => c.href)]) }));
@@ -108,4 +108,15 @@ it("Overview is active only on /crm", () => {
     expect(currentLink(home, "/")).toBe("parent");
     expect(currentLink(home, "/settings/teams")).toBeNull();
   });
+});
+
+it("lists every sidebar page once for the palette, each with its own permission", () => {
+  const pages = navPages();
+  expect(pages.map((p) => p.href)).toEqual(
+    navRegistry.flatMap((g) => g.items).flatMap((i) => (i.children ?? [i]).map((x) => x.href)),
+  );
+  expect(new Set(pages.map((p) => p.href)).size).toBe(pages.length);
+  expect(pages.find((p) => p.href === "/crm/tasks")).toMatchObject({ label: "nav.tasks", permission: "crm.task.read", section: "nav.crm" });
+  expect(pages.find((p) => p.href === "/settings/members")).toMatchObject({ permission: "org.member.read", section: "nav.settings" });
+  expect(SHELL_PERMISSIONS).toContain("crm.deal.create");
 });
