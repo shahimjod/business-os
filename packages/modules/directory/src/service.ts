@@ -17,13 +17,12 @@ import {
   lockUsage,
   NotFoundError,
   scopeFilter,
-  ValidationError,
   type AppTx,
   type AuditEntry,
   type RequestContext,
   type Scope,
 } from "@orbit/core";
-import { resolveCustomFields } from "@orbit/core/custom-fields";
+import { customFieldConditions, loadFieldDefinitions, resolveCustomFields, type FieldObjectType } from "@orbit/core/custom-fields";
 import { z } from "zod";
 import {
   DIRECTORY_COMPANY_ARCHIVED,
@@ -189,6 +188,10 @@ async function assertLinkableCompany(tx: AppTx, ctx: RequestContext, companyId: 
   if (companyId) await assertReadable(tx, ctx, "company", companyId);
 }
 
+/** The `cf` filters of a list query as conditions; definitions are read (RLS-scoped) only when there are any. */
+const customFilters = async (tx: AppTx, objectType: FieldObjectType, column: AnyPgColumn, cf: string[] | undefined): Promise<SQL[]> =>
+  cf?.length ? customFieldConditions(column, await loadFieldDefinitions(tx, objectType), cf) : [];
+
 type Effects = { emit: (type: string, payload: unknown) => void; audit: (e: AuditEntry) => void };
 /** Bulk actions are partial-success. `skipped` never says why, so ids the caller cannot see are not revealed. */
 export type BulkResult = { changed: string[]; skipped: number };
@@ -348,6 +351,7 @@ export const listCompanies = defineQuery({
     return listPage(tx, ctx, scope, companies, "company", input, [
       q ? or(ilike(companies.name, q), ilike(companies.domain, q)) : undefined,
       input.industry ? eq(companies.industry, input.industry) : undefined,
+      ...(await customFilters(tx, "company", companies.customFields, input.cf)),
     ]);
   },
 });
@@ -441,6 +445,7 @@ export const listPeople = defineQuery({
     const q = input.q ? likePattern(input.q) : undefined;
     const page = await listPage(tx, ctx, scope, people, "person", input, [
       input.company ? eq(people.companyId, input.company) : undefined,
+      ...(await customFilters(tx, "person", people.customFields, input.cf)),
       q ? or(ilike(sql`${people.firstName} || ' ' || coalesce(${people.lastName}, '')`, q), ilike(people.email, q)) : undefined,
     ]);
     // One query for the page's company names, same rule as readableCompany (getPerson).

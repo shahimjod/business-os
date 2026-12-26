@@ -48,7 +48,7 @@ export function CompaniesView(props: {
   names: Record<string, string>;
   me: string | null;
   ownerOptions: readonly ("any" | "me" | "team")[];
-  /** Company fields of the New company form. */
+  /** Company fields of the filter panel and the New company form. */
   customFields: CustomFields;
   canCreate: boolean;
   canArchive: boolean;
@@ -95,11 +95,11 @@ export function CompaniesView(props: {
   }
 
   const go = (next: ListView) => router.replace(`${pathname}?${toSearchParams(next, DEFAULT_VIEW)}`.replace(/\?$/, ""));
-  const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.industry ? 1 : 0) + (view.archived ? 1 : 0);
+  const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.industry ? 1 : 0) + (view.archived ? 1 : 0) + (view.cf?.length ?? 0);
   const hasQuery = activeFilters > 0 || !!view.q;
   const clear = () => {
     setQ("");
-    go({ ...view, q: undefined, owner: "any", created: "any", industry: undefined, archived: false });
+    go({ ...view, q: undefined, owner: "any", created: "any", industry: undefined, archived: false, cf: undefined });
   };
 
   const picked = rows.filter((r) => sel.selected.has(r.id));
@@ -239,7 +239,7 @@ export function CompaniesView(props: {
             onToggle={cols.toggle}
           />
         }
-        filters={<FilterPanel view={view} ownerOptions={props.ownerOptions} industries={props.industries} onChange={go} />}
+        filters={<FilterPanel view={view} ownerOptions={props.ownerOptions} industries={props.industries} customFields={props.customFields} onChange={go} />}
         activeFilterCount={activeFilters}
         selection={{
           count: sel.selected.size,

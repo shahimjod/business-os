@@ -332,3 +332,68 @@ test("person custom fields: both dialogs, the record page, and a viewer who only
   await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
   await expect(page.getByLabel("Level")).toHaveCount(0);
 });
+
+test("custom field filters: narrow the list, refuse unreadable input, save and reopen as a view, axe", async ({ page }) => {
+  const u = await signUpAndLogIn(page, "FilterCo");
+  await define(u.email, "company", [
+    { key: "tier", label: "Tier", type: "select", options: ["Gold", "Silver"] },
+    { key: "seats", label: "Seats", type: "number" },
+    { key: "renewal", label: "Renewal", type: "date" },
+  ]);
+  await page.goto("/directory/companies");
+  for (const [name, tier, seats] of [["Gold Ltd", "Gold", "25"], ["Silver Ltd", "Silver", "3"]] as const) {
+    await page.getByRole("button", { name: "New company" }).click();
+    const dialog = page.getByRole("dialog", { name: "New company" });
+    await dialog.getByLabel("Name").fill(name);
+    await pick(dialog, page, "Tier", tier);
+    await dialog.getByLabel("Seats").fill(seats);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+  }
+  const rows = page.getByRole("table", { name: "Companies" }).getByRole("link");
+  const panel = page.getByRole("complementary", { name: "Filters" });
+  await expect(rows).toHaveCount(2);
+
+  await pick(panel, page, "Tier", "Gold");
+  await expect(page).toHaveURL(/cf=tier%3Agold/);
+  await expect(rows).toHaveText(["Gold Ltd"]);
+
+  // A decimal comma and a half-typed date are refused at the input and do not change the filter.
+  const seats = panel.getByLabel("Seats");
+  await seats.fill("1,5");
+  await seats.press("Enter");
+  await expect(panel.getByRole("alert")).toHaveCount(1);
+  await seats.fill("");
+  await seats.press("Enter");
+  const renewal = panel.getByLabel("Renewal");
+  await renewal.focus();
+  await page.keyboard.type("12");
+  await renewal.blur();
+  await expect(panel.getByRole("alert")).toHaveText("Check this value.");
+  await expect(page).toHaveURL(/cf=tier%3Agold$/);
+  await seats.fill("25");
+  await seats.press("Enter");
+  await expect(page).toHaveURL(/seats%3A25/);
+  await expect(rows).toHaveText(["Gold Ltd"]);
+  await expectNoSeriousA11yViolations(page);
+
+  await page.getByRole("button", { name: "Views", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Save current view…" }).click();
+  const save = page.getByRole("dialog", { name: "Save current view…" });
+  await save.getByLabel("View name").fill("Big gold");
+  await save.getByRole("button", { name: "Save" }).click();
+  await expect(save).toBeHidden();
+  await page.goto("/directory/companies");
+  await expect(rows).toHaveCount(2);
+  await page.getByRole("button", { name: "Views", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Big gold" }).click();
+  await expect(rows).toHaveText(["Gold Ltd"]);
+  await expect(panel.getByRole("combobox", { name: "Tier" })).toHaveText("Gold");
+  await expect(panel.getByLabel("Seats")).toHaveValue("25");
+
+  // Hostile or stale entries are ignored and not shown as active.
+  await page.goto("/directory/companies?cf=nope:1,tier:platinum,seats:x");
+  await expect(rows).toHaveCount(2);
+  await expect(panel.getByRole("combobox", { name: "Tier" })).toHaveText("Any");
+  await expect(panel.getByLabel("Seats")).toHaveValue("");
+});
