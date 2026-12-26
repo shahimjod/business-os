@@ -208,6 +208,84 @@ describe("undoMerge", () => {
   });
 });
 
+describe("a person merge that filled the company, and a merge of that company", () => {
+  /** P of company A merged into Q, who had no company; then A merged into B. Q is at B. */
+  async function start() {
+    const [a, b] = [await co("A"), await co("B")];
+    const [p, q] = [await pe("P", { companyId: a.id }), await pe("Q")];
+    await mergePeople(owner, { keptId: q.id, mergedId: p.id });
+    const companies = await mergeCo(b.id, a.id);
+    expect((await person(q.id)).companyId).toBe(b.id);
+    return { a, b, p, q, companies, people: { kind: "person" as const, keptId: q.id, mergedId: p.id } };
+  }
+  const places = async (s: { p: { id: string }; q: { id: string } }) => [(await person(s.p.id)).companyId, (await person(s.q.id)).companyId];
+
+  it("undone person first: Q ends without a company", async () => {
+    const s = await start();
+    expect((await undoMerge(owner, s.people)).reverted).toEqual(["companyId"]);
+    expect(await places(s)).toEqual([s.b.id, null]);
+    await undoMerge(owner, s.companies);
+    expect(await places(s)).toEqual([s.a.id, null]);
+  });
+
+  it("undone company first: the same end", async () => {
+    const s = await start();
+    await undoMerge(owner, s.companies);
+    expect(await places(s)).toEqual([s.a.id, s.a.id]);
+    expect((await undoMerge(owner, s.people)).reverted).toEqual(["companyId"]);
+    expect(await places(s)).toEqual([s.a.id, null]);
+  });
+
+  it.each([0, 1, 2])("a chain A into B into C: the person merge undone after %i of the company merges", async (before) => {
+    const s = await start();
+    const c = await co("C");
+    const undos = [await mergeCo(c.id, s.b.id), s.companies].map((ref) => () => undoMerge(owner, ref));
+    undos.splice(before, 0, async () => {
+      const r = await undoMerge(owner, s.people);
+      expect(r.reverted).toEqual(["companyId"]);
+      return r;
+    });
+    for (const undo of undos) await undo();
+    expect(await places(s)).toEqual([s.a.id, null]);
+  });
+
+  it("never reverts a company that a user set, not even the one the filled company went to", async () => {
+    // Set to another company after the company merge.
+    const s = await start();
+    const other = await co("Other");
+    await updatePerson(owner, { id: s.q.id, companyId: other.id });
+    expect((await undoMerge(owner, s.people)).reverted).toEqual([]);
+    expect((await person(s.q.id)).companyId).toBe(other.id);
+
+    // Set to B before A was merged into B: the merge did not bring Q there.
+    const [a, b] = [await co("A"), await co("B")];
+    const [p, q] = [await pe("P", { companyId: a.id }), await pe("Q")];
+    await mergePeople(owner, { keptId: q.id, mergedId: p.id });
+    await updatePerson(owner, { id: q.id, companyId: b.id });
+    await mergeCo(b.id, a.id);
+    expect((await undoMerge(owner, { kind: "person", keptId: q.id, mergedId: p.id })).reverted).toEqual([]);
+    expect((await person(q.id)).companyId).toBe(b.id);
+
+    // Moved to B with A, set to C by a user, and C then merged into B: the last way to B began at the user's choice.
+    const t = await start();
+    const c = await co("C");
+    await updatePerson(owner, { id: t.q.id, companyId: c.id });
+    await mergeCo(t.b.id, c.id);
+    expect((await undoMerge(owner, t.people)).reverted).toEqual([]);
+    expect((await person(t.q.id)).companyId).toBe(t.b.id);
+  });
+
+  it("is not misled by a company merge from before the person merge", async () => {
+    const [x, a] = [await co("X"), await co("A")];
+    const [p, q] = [await pe("P", { companyId: a.id }), await pe("Q", { companyId: x.id })];
+    await mergeCo(a.id, x.id);
+    await updatePerson(owner, { id: q.id, companyId: null });
+    await mergePeople(owner, { keptId: q.id, mergedId: p.id });
+    expect((await undoMerge(owner, { kind: "person", keptId: q.id, mergedId: p.id })).reverted).toEqual(["companyId"]);
+    expect((await person(q.id)).companyId).toBeNull();
+  });
+});
+
 describe("restore of a merged record", () => {
   it("is refused one by one and skipped in bulk; other archived records are still restored", async () => {
     const [kept, merged, archived] = [await co("K"), await co("M"), await co("Archived")];

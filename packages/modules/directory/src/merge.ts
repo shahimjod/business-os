@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { and, asc, count, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { companies, people, recordMerges } from "@orbit/db";
 import { actorFor, can, ConflictError, defineQuery, NotFoundError, type AppTx, type AuditEntry, type RequestContext, type Scope } from "@orbit/core";
@@ -241,6 +241,22 @@ function revert(kept: Row, filled: Filled): { reverted: string[]; set: Record<st
 }
 
 /**
+ * The company this person would have now without the company merges after `mergeId`: those that moved the person here, walked back from
+ * the newest. A company that a user set was not reached by such a move, so the walk stops there.
+ * Ids are time ordered and made while the person is locked, unlike created_at (the start of the transaction).
+ */
+async function companyBeforeMerges(tx: AppTx, person: Row, mergeId: string): Promise<unknown> {
+  const later = await tx
+    .select({ from: recordMerges.mergedId, to: recordMerges.keptId })
+    .from(recordMerges)
+    .where(
+      and(eq(recordMerges.kind, "company"), isNull(recordMerges.undoneAt), gt(recordMerges.id, mergeId), sql`${recordMerges.moved}->'people' ? ${person.id}`),
+    )
+    .orderBy(desc(recordMerges.id));
+  return later.reduce<unknown>((at, m) => (at === m.to ? m.from : at), person.companyId);
+}
+
+/**
  * Undoes the merge of this pair, with the same contract as mergeRecords. Only links that still point to the kept record move back;
  * `moveLinkedBack` gets the ids that the merge moved.
  */
@@ -261,7 +277,9 @@ export async function undoMergeRecords(
   if (!stored) throw new ConflictError("not_merged");
   if ((await mergedAmong(tx, [kept.id])).size) throw new ConflictError("kept_record_merged");
 
-  const { reverted, set } = revert(kept, stored.filled);
+  // A merge of the filled company moved the kept person along: that is no edit, so the field still counts as filled.
+  const compared = stored.filled.companyId ? { ...kept, companyId: await companyBeforeMerges(tx, kept, stored.id) } : kept;
+  const { reverted, set } = revert(compared, stored.filled);
   const keptAfter = Object.keys(set).length ? await write(tx, kind, kept.id, set) : kept;
   const movedPeople = await movePeople(tx, fx, kept.id, merged.id, stored.moved.people);
   const moved = { people: movedPeople, ...(await moveLinkedBack(stored.moved)) };
