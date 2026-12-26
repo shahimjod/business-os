@@ -58,7 +58,7 @@ export const en = {
   "shell.orgSwitcher": "Organization: {name}",
   "shell.switchTo": "Switch organization",
   "shell.staleOrg.title": "The active organization changed",
-  "shell.staleOrg.body": "This page still shows {name}. Reload it to continue in the active organization. To keep what you typed here, first switch back to {name} in another tab.",
+  "shell.staleOrg.body": "This page still shows {name}. Reload it to continue in the active organization. If you still belong to {name}, you can keep what you typed here: first switch back to {name} in another tab.",
   "shell.staleOrg.reload": "Reload page",
   "shell.signOut": "Sign out",
   "shell.theme": "Theme",
