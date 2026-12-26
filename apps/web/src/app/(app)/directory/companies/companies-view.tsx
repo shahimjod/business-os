@@ -193,6 +193,7 @@ export function CompaniesView(props: {
       value={box.q}
       className="w-64"
       onChange={(e) => box.onType(e.target.value)}
+      onBlur={box.submit}
     />
   );
 

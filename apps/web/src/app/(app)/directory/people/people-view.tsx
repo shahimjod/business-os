@@ -292,7 +292,7 @@ export function PeopleView(props: {
             }}
             className="w-64"
           >
-            <Input type="search" aria-label={t("directory.people.search")} placeholder={t("directory.people.searchPlaceholder")} value={search.q} onChange={(e) => search.onType(e.target.value)} />
+            <Input type="search" aria-label={t("directory.people.search")} placeholder={t("directory.people.searchPlaceholder")} value={search.q} onChange={(e) => search.onType(e.target.value)} onBlur={search.submit} />
           </form>
         }
         columnsMenu={<ColumnsMenu columns={colList} visible={cols.visible} onToggle={cols.toggle} />}
