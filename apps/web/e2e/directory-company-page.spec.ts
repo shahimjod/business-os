@@ -21,7 +21,7 @@ test("company record: edit, people, archive, activity", async ({ page }) => {
   await page.getByLabel("Website").fill("ftp://x");
   await page.getByLabel("Domain").fill("acme-e2e.com");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Check this value.")).toBeVisible();
+  await expect(page.getByText("Enter a web address such as example.com.")).toBeVisible();
   await page.getByLabel("Website").fill("https://acme-e2e.com");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Company saved").first()).toBeVisible();
