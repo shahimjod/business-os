@@ -60,8 +60,8 @@ export function CompaniesView(props: {
   const router = useRouter();
   const pathname = usePathname();
   const listUrl = (query: string) => (query ? `${pathname}?${query}` : pathname);
-  // `view` is the latest one asked for; `props.view` is the one the rows belong to.
-  const { latest: view, go, search: box } = useListView(props.view, DEFAULT_VIEW, (query) => router.replace(listUrl(query)));
+  // `view` is the one asked for while it loads; `props.view` is the one the rows belong to.
+  const { view, go, search: box } = useListView(props.view, DEFAULT_VIEW, (query) => router.replace(listUrl(query)));
   const toast = useToast();
   // Extra rows belong to the server page they were loaded after; a new filter, sort or refresh drops them.
   const [more, setMore] = useState<{ base: CompanyRow[]; rows: CompanyRow[]; cursor: string | null } | null>(null);

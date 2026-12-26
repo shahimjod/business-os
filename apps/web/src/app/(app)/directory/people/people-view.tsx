@@ -96,8 +96,8 @@ export function PeopleView(props: {
 }) {
   const router = useRouter();
   const listUrl = (query: string) => (query ? `${LIST}?${query}` : LIST);
-  // `view` is the latest one asked for; `props.view` is the one the rows belong to. Typing replaces the history entry.
-  const { latest: view, go, search } = useListView(props.view, props.defaults, (query, replace) => router[replace ? "replace" : "push"](listUrl(query)));
+  // `view` is the one asked for while it loads; `props.view` is the one the rows belong to. Typing replaces the history entry.
+  const { view, go, search } = useListView(props.view, props.defaults, (query, replace) => router[replace ? "replace" : "push"](listUrl(query)));
   const toast = useToast();
   const [, startTransition] = useTransition();
   const cols = useColumns("people", OPTIONAL, DEFAULT_COLUMNS);
