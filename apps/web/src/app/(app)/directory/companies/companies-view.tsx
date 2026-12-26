@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
+import { useMemo, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { Upload } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -17,6 +17,7 @@ import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { toSearchParams } from "@/components/directory/parse-view";
 import { useColumns } from "@/components/directory/use-columns";
+import { useDebouncedSearch } from "@/components/directory/use-debounced-search";
 import { ModuleListPage } from "@/components/module/list-page";
 import { useSelection } from "@/components/module/use-selection";
 import { tableLabels } from "@/components/settings/table-labels";
@@ -66,26 +67,6 @@ export function CompaniesView(props: {
   const rows = useMemo(() => [...props.rows, ...extra], [props.rows, extra]);
   const sel = useSelection(useMemo(() => rows.map((r) => r.id), [rows]));
   const cols = useColumns("companies", OPTIONAL, OPTIONAL);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const viewRef = useRef(view);
-  const typed = useRef(view.q ?? "");
-  useEffect(() => {
-    viewRef.current = view;
-  });
-  const [q, setQ] = useState(view.q ?? "");
-  const [seenQ, setSeenQ] = useState(view.q);
-  if (seenQ !== view.q) {
-    // Back/forward changed ?q=; skip our own debounced echo of what is already typed.
-    setSeenQ(view.q);
-    if ((view.q ?? "") !== q.trim()) setQ(view.q ?? "");
-  }
-  useEffect(() => {
-    // A URL change that is not our own echo cancels a pending debounce.
-    if ((view.q ?? "") !== typed.current.trim()) {
-      clearTimeout(timer.current);
-      typed.current = view.q ?? "";
-    }
-  }, [view.q]);
   const [seen, setSeen] = useState(props.rows);
   if (seen !== props.rows) {
     // New server page (filter, sort or refresh): drop the appended rows.
@@ -95,10 +76,11 @@ export function CompaniesView(props: {
   }
 
   const go = (next: ListView) => router.replace(`${pathname}?${toSearchParams(next, DEFAULT_VIEW)}`.replace(/\?$/, ""));
+  const { q, onType, reset } = useDebouncedSearch(view.q, (q) => go({ ...view, q }));
   const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.industry ? 1 : 0) + (view.archived ? 1 : 0) + (view.cf?.length ?? 0);
   const hasQuery = activeFilters > 0 || !!view.q;
   const clear = () => {
-    setQ("");
+    reset();
     go({ ...view, q: undefined, owner: "any", created: "any", industry: undefined, archived: false, cf: undefined });
   };
 
@@ -202,13 +184,7 @@ export function CompaniesView(props: {
       placeholder={t("directory.searchPlaceholder")}
       value={q}
       className="w-64"
-      onChange={(e) => {
-        const v = e.target.value;
-        setQ(v);
-        typed.current = v;
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => go({ ...viewRef.current, q: v.trim() || undefined }), 300);
-      }}
+      onChange={(e) => onType(e.target.value)}
     />
   );
 

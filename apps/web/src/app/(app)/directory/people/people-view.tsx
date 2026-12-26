@@ -23,6 +23,7 @@ import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { toSearchParams } from "@/components/directory/parse-view";
 import { useColumns } from "@/components/directory/use-columns";
+import { useDebouncedSearch } from "@/components/directory/use-debounced-search";
 import type { CustomFields } from "@/components/custom-fields/values";
 import type { MenuView } from "@/components/module/views-menu";
 import { DirectoryViewsMenu } from "../directory-views-menu";
@@ -99,13 +100,6 @@ export function PeopleView(props: {
   const [creating, setCreating] = useState(false);
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [newOwner, setNewOwner] = useState<string | null>(null);
-  const [q, setQ] = useState(view.q ?? "");
-  // Back/forward changes ?q= without remounting: follow the URL.
-  const [seenQ, setSeenQ] = useState(view.q);
-  if (seenQ !== view.q) {
-    setSeenQ(view.q);
-    setQ(view.q ?? "");
-  }
   // Extra pages belong to the server page they were loaded after; a refreshed page drops them.
   const [more, setMore] = useState<{ base: Item[]; items: Item[]; cursor: string | null; names: Record<string, string> } | null>(null);
   const extra = more && more.base === props.items ? more : null;
@@ -117,10 +111,13 @@ export function PeopleView(props: {
   const sel = useSelection(ids);
   const chosen = items.filter((i) => sel.selected.has(i.id));
 
-  const go = (next: View) => {
+  const url = (next: View) => {
     const qs = toSearchParams(next, props.defaults);
-    router.push(qs ? `${LIST}?${qs}` : LIST);
+    return qs ? `${LIST}?${qs}` : LIST;
   };
+  const go = (next: View) => router.push(url(next));
+  // Replace, not push: typing must not fill the history.
+  const search = useDebouncedSearch(view.q, (q) => router.replace(url({ ...view, q })));
   const refresh = () => startTransition(() => router.refresh());
 
   async function loadMore() {
@@ -288,11 +285,11 @@ export function PeopleView(props: {
             role="search"
             onSubmit={(e) => {
               e.preventDefault();
-              go({ ...view, q: q.trim() || undefined });
+              search.submit();
             }}
             className="w-64"
           >
-            <Input type="search" aria-label={t("directory.people.search")} placeholder={t("directory.people.searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} />
+            <Input type="search" aria-label={t("directory.people.search")} placeholder={t("directory.people.searchPlaceholder")} value={search.q} onChange={(e) => search.onType(e.target.value)} />
           </form>
         }
         columnsMenu={<ColumnsMenu columns={colList} visible={cols.visible} onToggle={cols.toggle} />}

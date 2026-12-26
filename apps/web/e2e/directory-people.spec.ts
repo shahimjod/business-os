@@ -40,6 +40,11 @@ test("people: create linked to a company, search, validation, company filter, bu
   await expect(dialog.getByText("Enter a valid email address.")).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
+  // the list filters while typing, without Enter
+  await page.getByRole("searchbox", { name: "Search people" }).fill(`nobody${stamp}`);
+  await expect(page).toHaveURL(/q=nobody/);
+  await expect(page.getByRole("row", { name: new RegExp(`Ada${stamp}`) })).toHaveCount(0);
+
   // search by email
   await page.getByRole("searchbox", { name: "Search people" }).fill(email);
   await page.keyboard.press("Enter");
