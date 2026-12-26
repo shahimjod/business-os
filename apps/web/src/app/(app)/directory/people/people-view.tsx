@@ -330,6 +330,7 @@ export function PeopleView(props: {
           caption={t("directory.people")}
           columns={columns}
           rows={items}
+          getRowId={(row) => row.id}
           total={items.length}
           page={1}
           pageSize={Math.max(items.length, 1)}

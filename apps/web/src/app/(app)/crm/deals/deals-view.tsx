@@ -239,6 +239,7 @@ export function DealsView(props: {
           caption={t("crm.deals")}
           columns={columns}
           rows={items}
+          getRowId={(row) => row.id}
           total={items.length}
           page={1}
           pageSize={Math.max(items.length, 1)}

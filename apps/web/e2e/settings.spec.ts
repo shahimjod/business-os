@@ -49,6 +49,7 @@ test("organization, teams, tax rate archive/undo and currencies", async ({ page 
   await expect(page.getByRole("table")).toContainText("7.25%");
   await page.getByRole("button", { name: "Archive Sales tax" }).click();
   await expect(page.getByRole("table")).not.toContainText("Sales tax");
+  await expect(page.getByRole("table")).toBeFocused();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("table")).toContainText("Sales tax");
 

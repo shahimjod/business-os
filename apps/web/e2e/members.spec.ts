@@ -67,4 +67,16 @@ test("owner invites a member; the member joins via the emailed link; last owner 
   await page.getByRole("option", { name: "Member" }).click();
   await expect(page.getByText(/at least one owner/).first()).toBeVisible();
   await expect(myRole).toContainText("Owner");
+
+  // Removing a member: cancelling returns focus to the row's button; once the row is gone focus stays in the table.
+  await page.keyboard.press("Escape");
+  const remove = page.getByRole("button", { name: "Remove Bea Member" });
+  const confirm = page.getByRole("dialog");
+  await remove.click();
+  await page.keyboard.press("Escape");
+  await expect(remove).toBeFocused();
+  await remove.click();
+  await confirm.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByRole("table")).not.toContainText(bEmail);
+  await expect(page.getByRole("table")).toBeFocused();
 });

@@ -176,16 +176,19 @@ test("admin manages custom fields; a viewer is forbidden", async ({ page, browse
   await page.getByRole("heading", { name: "Custom fields", level: 1 }).click();
   await expect(page.getByRole("menu")).toHaveCount(0);
 
-  // The menu of a row that moves closes: it must never pass to the field that takes its place.
+  // The menu of a row that moves stays with its field: it never passes to the field that takes its place.
   release = await holdRefresh(page);
   await page.getByRole("button", { name: "Move up: Account tier" }).click();
   await expect(page.getByRole("button", { name: "Move up: Account tier" })).toHaveAttribute("aria-disabled", "true");
   await page.getByRole("button", { name: "Actions: Account tier" }).click();
   await expect(page.getByRole("menu")).toBeVisible();
   await release();
-  await expect(labels(page)).toHaveText(["Sales region", "Account tier", "Seats"]);
+  await expect(page.getByRole("menuitem", { name: "Edit" })).toBeEnabled();
+  await expect(page.getByRole("menu")).toBeFocused();
+  await expect(page.getByRole("button", { name: "Actions: Account tier", includeHidden: true })).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("heading", { name: "Custom fields", level: 1 }).click();
   await expect(page.getByRole("menu")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Move up: Account tier" })).toBeFocused();
+  await expect(labels(page)).toHaveText(["Sales region", "Account tier", "Seats"]);
 
   // Archive (with Undo), then restore from the row menu.
   await menu(page, "Seats", "Archive");

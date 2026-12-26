@@ -118,3 +118,80 @@ test("tasks and notes: add on records, complete, calendar, home, a11y", async ({
   await expect(page.getByText("No notes yet")).toBeVisible();
   await expect(timeline.getByText("added a note")).toHaveCount(0);
 });
+
+test("an open task dialog stays with its task when the list changes under it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signUpAndLogIn(page, "TaskRows");
+  await page.goto("/directory/companies");
+  await page.getByRole("button", { name: "New company" }).click();
+  const create = page.getByRole("dialog", { name: "New company" });
+  await create.getByLabel("Name").fill("Initech");
+  await create.getByRole("button", { name: /^(Save|Create)/ }).click();
+  await page.getByRole("link", { name: "Initech", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Initech", level: 1 })).toBeVisible();
+  // Distinct due dates fix the list order.
+  for (const [i, title] of ["First", "Second", "Third", "Fourth"].entries()) await addTask(page, title, utcDay(i));
+
+  await page.goto("/crm/tasks");
+  const table = page.getByRole("table");
+  await expect(table.getByRole("row")).toHaveCount(5);
+
+  // Holds the list refresh (not the server action) until released, so a dialog can be opened in between.
+  let release = () => {};
+  let held = Promise.resolve();
+  await page.route(
+    (url) => url.pathname === "/crm/tasks",
+    async (route) => {
+      const h = route.request().headers();
+      if (route.request().method() === "GET" && h["rsc"] && !h["next-router-prefetch"]) await held;
+      await route.continue();
+    },
+  );
+  const completeAndHoldRefresh = async (title: string) => {
+    held = new Promise<void>((resolve) => (release = resolve));
+    const refresh = page.waitForRequest((r) => new URL(r.url()).pathname === "/crm/tasks" && r.method() === "GET" && !!r.headers()["rsc"] && !r.headers()["next-router-prefetch"]);
+    await page.getByRole("checkbox", { name: `Mark ${title} done` }).check();
+    await refresh;
+  };
+  const openFromMenu = async (title: string, item: string) => {
+    await expect(page.locator("[role=menu]")).toHaveCount(0); // the last one may still be animating out
+    await page.getByRole("button", { name: `Actions: ${title}` }).click();
+    await page.getByRole("menuitem", { name: item }).click();
+  };
+
+  const dialog = page.getByRole("dialog");
+
+  // Closing a dialog returns focus to the row's menu button.
+  const menuButton = page.getByRole("button", { name: "Actions: Second" });
+  for (const item of ["Edit task", "Archive task"]) {
+    await openFromMenu("Second", item);
+    await page.keyboard.press("Escape");
+    await expect(menuButton).toBeFocused();
+    await openFromMenu("Second", item);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(menuButton).toBeFocused();
+  }
+
+  // The list loses a row above the dialog's task: the dialog keeps its task.
+  await completeAndHoldRefresh("First");
+  await openFromMenu("Second", "Archive task");
+  await expect(dialog.getByRole("paragraph")).toHaveText("Second");
+  release();
+  await expect(page.getByRole("checkbox", { name: "Mark First done", includeHidden: true })).toHaveCount(0);
+  await expect(dialog.getByRole("paragraph")).toHaveText("Second");
+  await dialog.getByRole("button", { name: "Archive task", exact: true }).click();
+  await expect(table.getByText("Second", { exact: true })).toBeHidden();
+  await expect(table.getByText("Third", { exact: true })).toBeVisible();
+  // Its row is gone: focus stays in the list.
+  await expect(table).toBeFocused();
+
+  // The dialog's own task leaves the list: the dialog closes and does not move to the next task.
+  await completeAndHoldRefresh("Third");
+  await openFromMenu("Third", "Edit task");
+  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue("Third");
+  release();
+  await expect(page.getByRole("checkbox", { name: "Mark Third done", includeHidden: true })).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  await expect(table).toBeFocused();
+  await expect(table.getByText("Fourth", { exact: true })).toBeVisible();
+});
