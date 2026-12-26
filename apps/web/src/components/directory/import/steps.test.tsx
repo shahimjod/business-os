@@ -6,7 +6,7 @@ import { ImportProgress, ResultStep } from "./result-step";
 import { onlyLatest, UploadStep } from "./upload-step";
 import { doneTitle, ImportWizard } from "./import-wizard";
 
-const totals = { created: 3, duplicates: 1, inFileDuplicates: 1, invalid: 1, unlinked: 2 };
+const totals = { created: 3, duplicates: 1, inFileDuplicates: 1, errorRows: [3], unlinked: 2 };
 const noop = () => {};
 
 const upload = renderToStaticMarkup(<UploadStep error={{ code: "malformed" }} backHref="/directory/people" onParsed={noop} />);
@@ -36,7 +36,7 @@ const checked = renderToStaticMarkup(
     valid={[{ row: 2, firstName: "A" }, { row: 3, firstName: "B" }, { row: 4, firstName: "C" }]}
     issues={[]}
     inFileDuplicateRows={[]}
-    check={{ existing: 1, nameExists: 2, linked: 1, unlinked: 1 }}
+    check={{ existing: 1, nameExists: 2, linked: 1, unlinked: 1, repeatedNames: [] }}
     onBack={noop}
     onStart={noop}
   />,
@@ -177,8 +177,8 @@ describe("a stopped import", () => {
   it("names the rows that are done, so nobody imports them twice", () => {
     expect(render(1001)).toContain("Saved up to row 1001. Continue from row 1002");
     expect(render(1001)).toContain("keep the column names and the rows with errors");
-    // Speaks about this try only: an earlier, stopped import of the same file may have saved rows.
-    expect(render(null)).toContain("This try saved no rows. Rows saved by an earlier, stopped import are still there.");
+    // Speaks about this try only: another import of the same file, stopped or still running, may have saved rows.
+    expect(render(null)).toContain("This try saved no rows. Rows saved by any other import are still there.");
   });
 
   it("does not promise anything about the rows after a lost answer", () => {
@@ -193,5 +193,59 @@ describe("a damaged file", () => {
     const html = renderToStaticMarkup(<UploadStep error={{ code: "damaged" }} backHref="/x" onParsed={noop} />);
     expect(html).toContain("The file is damaged and could not be read.");
     expect(html).not.toContain("quote");
+  });
+});
+
+describe("rows with errors on the result screen", () => {
+  const render = (errorRows: number[]) =>
+    renderToStaticMarkup(<ResultStep totals={{ ...totals, errorRows }} backHref="/directory/people" />);
+
+  it("are named by their row in the file", () => {
+    expect(render([3])).toContain("Row number in your file: 3<");
+    expect(render([3, 5, 9])).toContain("Row numbers in your file: 3, 5, 9<");
+    expect(render([])).not.toContain("in your file");
+  });
+
+  it("says how many more there are when the list is long", () => {
+    const rows = Array.from({ length: 57 }, (_, i) => i + 2);
+    expect(render(rows)).toContain(`${rows.slice(0, 20).join(", ")} and 37 more<`);
+  });
+});
+
+describe("a name used twice in the file", () => {
+  const render = (repeatedNames: number[]) =>
+    renderToStaticMarkup(
+      <PreviewStep
+        mapping={["name"]}
+        valid={[{ row: 2, name: "Acme" }, { row: 3, name: "Acme" }]}
+        issues={[]}
+        inFileDuplicateRows={[]}
+        check={{ existing: 0, nameExists: 0, linked: 0, unlinked: 0, repeatedNames }}
+        onBack={noop}
+        onStart={noop}
+      />,
+    );
+
+  it("is a warning with the row numbers, and the import still starts", () => {
+    expect(render([2, 3])).toContain("2 rows in this file have no domain and share a name with another row. Each is imported as its own company. Row numbers in your file: 2, 3<");
+    expect(render([2, 3])).not.toMatch(/<button[^>]*disabled=""[^>]*>Import 2 rows/);
+    expect(render([])).not.toContain("share a name");
+  });
+});
+
+describe("error rows of a stopped import", () => {
+  const errorRows = Array.from({ length: 30 }, (_, i) => i + 2);
+  const render = (lastRow: number | null, lost?: boolean) =>
+    renderToStaticMarkup(
+      <ResultStep totals={{ ...totals, errorRows }} failure="Limit" lastRow={lastRow} lost={lost} backHref="/directory/people" />,
+    );
+
+  it("are all named when the text says which rows to delete and which to keep", () => {
+    expect(render(1001)).toContain(`${errorRows.join(", ")}<`);
+    expect(render(1001, true)).toContain(`${errorRows.join(", ")}<`);
+  });
+
+  it("are shortened when no row was saved", () => {
+    expect(render(null)).toContain("and 10 more<");
   });
 });
