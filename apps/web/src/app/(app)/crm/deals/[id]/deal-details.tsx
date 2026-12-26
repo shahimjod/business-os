@@ -10,6 +10,7 @@ import type { RecordCustomFields } from "@/components/custom-fields/load";
 import { adoptNewFields, customFieldErrorKeys, customFieldRefused, diffCustomFields, unreadableInputs } from "@/components/custom-fields/values";
 import { amountError, formatAmount, fromMinor, toMinor } from "@/components/crm/money";
 import { formatDay } from "@/components/module/record-activity";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { searchCompaniesAction } from "../../../directory/people/actions";
 import { hasUnplacedError } from "../../../directory/companies/[id]/company-form";
@@ -60,6 +61,8 @@ export function DealDetails(props: {
   const [close, setClose] = useState(deal.expectedCloseDate ?? "");
   const [company, setCompany] = useState(toOption(deal.company));
   const [person, setPerson] = useState(toOption(deal.person));
+  const saveDeal = useOrgAction(saveDealAction);
+  const moveStage = useOrgAction(moveStageAction);
   const [errors, setErrors] = useState<Record<string, string>>({});
   // Custom fields follow the same rule as `base`, per field.
   const [customBase, setCustomBase] = useState(custom.form);
@@ -95,7 +98,7 @@ export function DealDetails(props: {
     const customChanges = diffCustomFields(custom.fields, customBase, customForm);
     if (Object.keys(customChanges).length) f.customFields = customChanges;
     start(async () => {
-      const r = Object.keys(f).length ? await saveDealAction(deal.id, f) : ({ ok: true, data: undefined } as const);
+      const r = Object.keys(f).length ? await saveDeal(deal.id, f) : ({ ok: true, data: undefined } as const);
       if (r.ok) {
         setEditing(false);
         router.refresh();
@@ -111,9 +114,9 @@ export function DealDetails(props: {
 
   function move(toStageId: string) {
     start(async () => {
-      const r = await moveStageAction(deal.id, toStageId, deal.stageId);
+      const r = await moveStage(deal.id, toStageId, deal.stageId);
       if (!r.ok) toast({ title: r.toast ?? t("errors.conflict"), tone: "danger" });
-      router.refresh();
+      if (r.ok || !r.orgSwitched) router.refresh();
     });
   }
 

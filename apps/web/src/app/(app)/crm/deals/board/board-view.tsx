@@ -21,6 +21,7 @@ import {
   focusRing,
 } from "@orbit/ui";
 import { applyMove, findStage, revertMove, type BoardState } from "@/components/crm/board-state";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { moveDealAction } from "./actions";
 import { LostReasonDialog } from "./lost-reason-dialog";
@@ -40,6 +41,7 @@ export function BoardView({ board, canCreate, filterQuery }: { board: Board; can
   const [over, setOver] = useState<string | null>(null);
   const [lostMove, setLostMove] = useState<{ id: string; to: string } | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const moveDeal = useOrgAction(moveDealAction);
 
   // Fresh server data (router.refresh, pipeline switch) replaces the local board.
   if (board !== synced) {
@@ -72,7 +74,7 @@ export function BoardView({ board, canCreate, filterQuery }: { board: Board; can
     // Keyboard moves keep focus on the moved card's menu trigger once it re-renders in its new column.
     requestAnimationFrame(() => document.getElementById(`move-${id}`)?.focus());
     // null: the action threw (no connection, server error), so there is no answer to reload from.
-    const r = await moveDealAction({ id, toStageId: to, expectedStageId: from, lostReason }).catch(() => null);
+    const r = await moveDeal({ id, toStageId: to, expectedStageId: from, lostReason }).catch(() => null);
     if (!r?.ok) {
       // A newer move of this card is still pending and settles it.
       if (latest.current.get(id) === token) {
@@ -86,7 +88,7 @@ export function BoardView({ board, canCreate, filterQuery }: { board: Board; can
       }
       toast({ title: r?.toast ?? t("errors.stage_changed"), tone: "danger", action: { label: t("crm.board.refresh"), onClick: () => router.refresh() } });
       // Not without an answer: offline, a refresh replaces the page with the browser's error page.
-      if (r) router.refresh();
+      if (r && !r.orgSwitched) router.refresh();
       return;
     }
     server.current = withReason(applyMove(server.current, id, to), id, next.columns.flatMap((c) => c.cards).find((c) => c.id === id)?.lostReason);

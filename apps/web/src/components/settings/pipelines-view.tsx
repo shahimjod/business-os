@@ -54,6 +54,10 @@ export function PipelinesView({ pipelines }: { pipelines: PipelineView[] }) {
   const toast = useToast();
   const createPipeline = useOrgAction(createPipelineAction);
   const saveStage = useOrgAction(saveStageAction);
+  const reorderStages = useOrgAction(reorderStagesAction);
+  const setDefaultPipeline = useOrgAction(setDefaultPipelineAction);
+  const archivePipeline = useOrgAction(archivePipelineAction);
+  const archiveStage = useOrgAction(archiveStageAction);
   const [mode, setModeState] = useState<Mode | null>(null);
   const [openId, setOpenId] = useState<string | null>(() => (pipelines.find((p) => p.isDefault) ?? pipelines[0])?.id ?? null);
   const [moving, startMove] = useTransition();
@@ -89,15 +93,15 @@ export function PipelinesView({ pipelines }: { pipelines: PipelineView[] }) {
     const ids = moveId(pipeline.stages.map((s) => s.id), stage.id, dir);
     if (!ids || moving) return; // not disabled while saving: a disabled button would drop keyboard focus
     startMove(async () => {
-      const res = await reorderStagesAction(pipeline.id, ids);
+      const res = await reorderStages(pipeline.id, ids);
       if (res.ok) refocus.current = { stageId: stage.id, dir };
-      else router.refresh(); // the list may be stale (another admin changed the stages)
+      else if (!res.orgSwitched) router.refresh(); // the list may be stale (another admin changed the stages)
       finish(res, t("pipelines.stage.moved"));
     });
   }
 
   async function makeDefault(p: PipelineView) {
-    finish(await setDefaultPipelineAction(p.id), t("pipelines.defaultSet", { name: p.name }));
+    finish(await setDefaultPipeline(p.id), t("pipelines.defaultSet", { name: p.name }));
   }
 
   return (
@@ -200,7 +204,7 @@ export function PipelinesView({ pipelines }: { pipelines: PipelineView[] }) {
             <ConfirmForm
               title={t("pipelines.archiveTitle", { name: mode.pipeline.name })}
               body={t("pipelines.archiveBody")}
-              onConfirm={async () => finish(await archivePipelineAction(mode.pipeline.id), t("pipelines.archived"))}
+              onConfirm={async () => finish(await archivePipeline(mode.pipeline.id), t("pipelines.archived"))}
             />
           )}
           {(mode?.kind === "addStage" || mode?.kind === "editStage") && (
@@ -217,7 +221,7 @@ export function PipelinesView({ pipelines }: { pipelines: PipelineView[] }) {
             <ConfirmForm
               title={t("pipelines.stage.archiveTitle", { name: mode.stage.name })}
               body={t("pipelines.stage.archiveBody")}
-              onConfirm={async () => finish(await archiveStageAction(mode.stage.id), t("pipelines.stage.archived"))}
+              onConfirm={async () => finish(await archiveStage(mode.stage.id), t("pipelines.stage.archived"))}
             />
           )}
         </DialogContent>

@@ -4,7 +4,6 @@ import { createView, deleteView, renameView } from "@orbit/module-directory/view
 import { parseView } from "@/components/directory/parse-view";
 import { t } from "@orbit/core/i18n";
 import { runAction, done, type ActionResult } from "@/lib/action-result";
-import { getRequestContext } from "@/lib/request-context";
 import { inShownOrg } from "@/lib/shown-org";
 import { resolveViewModule, VIEW_MODULE } from "./view-module";
 
@@ -21,12 +20,10 @@ export async function saveViewAction(shownOrg: unknown, moduleArg: string, name:
   });
 }
 
-export async function renameViewAction(id: string, name: string): Promise<ActionResult> {
-  const ctx = await getRequestContext();
-  return done(await runAction(() => renameView(ctx, { id, name })));
+export async function renameViewAction(shownOrg: unknown, id: string, name: string): Promise<ActionResult> {
+  return inShownOrg(shownOrg, async (ctx) => done(await runAction(() => renameView(ctx, { id, name }))));
 }
 
-export async function deleteViewAction(id: string): Promise<ActionResult> {
-  const ctx = await getRequestContext();
-  return done(await runAction(() => deleteView(ctx, { id })));
+export async function deleteViewAction(shownOrg: unknown, id: string): Promise<ActionResult> {
+  return inShownOrg(shownOrg, async (ctx) => done(await runAction(() => deleteView(ctx, { id }))));
 }

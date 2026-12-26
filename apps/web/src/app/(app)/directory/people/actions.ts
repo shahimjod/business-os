@@ -31,19 +31,16 @@ export async function createPersonAction(shownOrg: unknown, f: NewPersonInput): 
   });
 }
 
-export async function bulkArchivePeopleAction(ids: string[]): Promise<ActionResult<BulkResult>> {
-  const ctx = await getRequestContext();
-  return runAction(() => bulkArchivePeople(ctx, { ids }));
+export async function bulkArchivePeopleAction(shownOrg: unknown, ids: string[]): Promise<ActionResult<BulkResult>> {
+  return inShownOrg(shownOrg, (ctx) => runAction(() => bulkArchivePeople(ctx, { ids })));
 }
 
-export async function bulkRestorePeopleAction(ids: string[]): Promise<ActionResult<BulkResult>> {
-  const ctx = await getRequestContext();
-  return runAction(() => bulkRestorePeople(ctx, { ids }));
+export async function bulkRestorePeopleAction(shownOrg: unknown, ids: string[]): Promise<ActionResult<BulkResult>> {
+  return inShownOrg(shownOrg, (ctx) => runAction(() => bulkRestorePeople(ctx, { ids })));
 }
 
-export async function bulkSetPersonOwnerAction(ids: string[], ownerId: string): Promise<ActionResult<BulkResult>> {
-  const ctx = await getRequestContext();
-  return runAction(() => bulkSetPersonOwner(ctx, { ids, ownerId }));
+export async function bulkSetPersonOwnerAction(shownOrg: unknown, ids: string[], ownerId: string): Promise<ActionResult<BulkResult>> {
+  return inShownOrg(shownOrg, (ctx) => runAction(() => bulkSetPersonOwner(ctx, { ids, ownerId })));
 }
 
 /** Company picker search (name or domain); empty when the caller cannot read companies. */

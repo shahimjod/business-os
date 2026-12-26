@@ -10,6 +10,7 @@ import type { RecordCustomFields } from "@/components/custom-fields/load";
 import { adoptNewFields, customFieldErrorKeys, diffCustomFields, unreadableInputs } from "@/components/custom-fields/values";
 import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { archivePersonAction, restorePersonAction, savePersonAction } from "./actions";
 import { hasUnplacedError } from "../../companies/[id]/company-form";
@@ -35,9 +36,10 @@ export function ArchiveButton({ id, archived }: { id: string; archived: boolean 
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
+  const setArchived = useOrgAction(archived ? restorePersonAction : archivePersonAction);
   const run = () =>
     start(async () => {
-      const res = await (archived ? restorePersonAction(id) : archivePersonAction(id));
+      const res = await setArchived(id);
       if (!res.ok) return toast({ title: res.toast ?? t("errors.conflict"), tone: "danger" });
       toast({ title: archived ? t("directory.person.restored") : t("directory.person.archivedToast") });
       router.refresh();
@@ -128,6 +130,7 @@ function PersonForm({ person, custom, owners, onDone }: { person: PersonData; cu
   // null = untouched: follows the server value, so a refresh after a teammate's owner change is not reverted on Save.
   const [ownerChoice, setOwnerChoice] = useState<string | null>(null);
   const ownerId = ownerChoice ?? person.ownerId;
+  const savePerson = useOrgAction(savePersonAction);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
 
@@ -143,7 +146,7 @@ function PersonForm({ person, custom, owners, onDone }: { person: PersonData; cu
     const owner = ownerChoice && ownerChoice !== person.ownerId ? ownerId : undefined;
     if (!Object.keys(changes).length && !owner) return onDone();
     start(async () => {
-      const res = await savePersonAction(person.id, changes, owner);
+      const res = await savePerson(person.id, changes, owner);
       if (res.saved) {
         setBase(next);
         setCustomBase(customForm);
@@ -155,7 +158,7 @@ function PersonForm({ person, custom, owners, onDone }: { person: PersonData; cu
         return;
       }
       setErrors(res.fieldErrors ?? {});
-      router.refresh(); // any failed save may follow a partly saved update (e.g. owner step): show the saved state
+      if (!res.orgSwitched) router.refresh(); // any failed save may follow a partly saved update (e.g. owner step): show the saved state
       const placed = [...Object.keys(next), ...(owners.length > 0 ? ["ownerId"] : []), ...customFieldErrorKeys(custom.fields)];
       if (res.toast || hasUnplacedError(res.fieldErrors, placed)) toast({ title: res.toast ?? t("errors.invalid"), tone: "danger" });
     });

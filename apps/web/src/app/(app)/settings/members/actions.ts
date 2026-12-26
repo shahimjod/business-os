@@ -4,7 +4,6 @@ import { changeMemberRole, inviteMember, listMyOrganizations, removeMember, revo
 import { done, runAction, type ActionResult } from "@/lib/action-result";
 import { sendInviteEmail } from "@/lib/invite-mail";
 import { sendMail } from "@/lib/mailer";
-import { getRequestContext } from "@/lib/request-context";
 import { inShownOrg } from "@/lib/shown-org";
 
 /** Creates the invitation, then (after commit) emails the link. The token never reaches the client or logs. */
@@ -24,14 +23,12 @@ export async function inviteMemberAction(shownOrg: unknown, f: { email: string; 
   });
 }
 
-export async function revokeInvitationAction(invitationId: string): Promise<ActionResult> {
-  const ctx = await getRequestContext();
-  return done(await runAction(() => revokeInvitation(ctx, { invitationId })));
+export async function revokeInvitationAction(shownOrg: unknown, invitationId: string): Promise<ActionResult> {
+  return inShownOrg(shownOrg, async (ctx) => done(await runAction(() => revokeInvitation(ctx, { invitationId }))));
 }
 
-export async function changeMemberRoleAction(userId: string, roleId: string): Promise<ActionResult> {
-  const ctx = await getRequestContext();
-  return done(await runAction(() => changeMemberRole(ctx, { userId, roleId })));
+export async function changeMemberRoleAction(shownOrg: unknown, userId: string, roleId: string): Promise<ActionResult> {
+  return inShownOrg(shownOrg, async (ctx) => done(await runAction(() => changeMemberRole(ctx, { userId, roleId }))));
 }
 
 /** User ids are the same in every organization, so the check is needed here too. */

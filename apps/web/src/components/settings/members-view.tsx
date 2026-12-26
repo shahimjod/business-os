@@ -54,6 +54,8 @@ type Props = {
 export function MembersView({ meId, members, roles, invitations, canInvite, canUpdate, canRemove }: Props) {
   const router = useRouter();
   const toast = useToast();
+  const changeMemberRole = useOrgAction(changeMemberRoleAction);
+  const revokeInvitation = useOrgAction(revokeInvitationAction);
   const params = useSearchParams();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [removing, setRemoving] = useState<MemberRowView | null>(null);
@@ -77,7 +79,7 @@ export function MembersView({ meId, members, roles, invitations, canInvite, canU
 
   async function changeRole(m: MemberRowView, roleId: string, previous: string, undoable = true) {
     setRoleOverrides((o) => ({ ...o, [m.userId]: roleId }));
-    const res = await changeMemberRoleAction(m.userId, roleId);
+    const res = await changeMemberRole(m.userId, roleId);
     if (!res.ok) {
       setRoleOverrides((o) => ({ ...o, [m.userId]: previous }));
       toast({ title: res.toast ?? t("errors.conflict"), tone: "danger" });
@@ -93,7 +95,7 @@ export function MembersView({ meId, members, roles, invitations, canInvite, canU
   }
 
   async function revoke(inv: Invitation) {
-    const res = await revokeInvitationAction(inv.id);
+    const res = await revokeInvitation(inv.id);
     if (!res.ok) return toast({ title: res.toast ?? t("errors.conflict"), tone: "danger" });
     toast({ title: t("members.revoked") });
     router.refresh();

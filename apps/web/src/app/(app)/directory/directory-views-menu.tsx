@@ -20,6 +20,8 @@ const BUILT_INS = {
 /** Binds the saved-views menu to the Directory server actions. `currentQuery` and `views[].query` use the same canonical form (defaults omitted). */
 export function DirectoryViewsMenu(props: { module: "companies" | "people"; views: MenuView[]; currentQuery: string; canShare: boolean; scope: string }) {
   const saveView = useOrgAction(saveViewAction);
+  const renameView = useOrgAction(renameViewAction);
+  const deleteView = useOrgAction(deleteViewAction);
   return (
     <ViewsMenu
       module={props.module}
@@ -29,8 +31,8 @@ export function DirectoryViewsMenu(props: { module: "companies" | "people"; view
       currentQuery={props.currentQuery}
       canShare={props.canShare}
       onSave={(name, shared) => saveView(props.module, name, shared, props.currentQuery)}
-      onRename={renameViewAction}
-      onDelete={deleteViewAction}
+      onRename={renameView}
+      onDelete={deleteView}
     />
   );
 }

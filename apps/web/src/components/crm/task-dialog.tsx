@@ -28,6 +28,7 @@ export function TaskDialog(props: {
 }) {
   const toast = useToast();
   const createTask = useOrgAction(createTaskAction);
+  const updateTask = useOrgAction(updateTaskAction);
   const { task } = props;
   const [title, setTitle] = useState(task?.title ?? "");
   const [dueDate, setDueDate] = useState(task?.dueDate ?? props.today);
@@ -43,7 +44,7 @@ export function TaskDialog(props: {
     let r;
     try {
       r = task
-        ? await updateTaskAction({ id: task.id, title, dueDate, text: text.trim() ? text : null, ...owner })
+        ? await updateTask({ id: task.id, title, dueDate, text: text.trim() ? text : null, ...owner })
         : await createTask({ ...props.subject, title, dueDate, ...(text.trim() ? { text } : {}), ...owner });
     } finally {
       setBusy(false);

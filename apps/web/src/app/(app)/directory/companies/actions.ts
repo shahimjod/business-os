@@ -2,16 +2,16 @@
 import { bulkArchiveCompanies, bulkRestoreCompanies, bulkSetCompanyOwner, createCompany, listCompanies, setCompanyOwner } from "@orbit/module-directory/service";
 import { byCustomField } from "@/components/custom-fields/errors";
 import { runAction, type ActionResult } from "@/lib/action-result";
-import { getRequestContext } from "@/lib/request-context";
 import { inShownOrg } from "@/lib/shown-org";
 import { toRow, type CompanyRow, type ListView } from "./rows";
 
 type Bulk = { changed: string[]; skipped: number };
 
-export async function loadMoreCompaniesAction(view: ListView, cursor: string): Promise<ActionResult<{ rows: CompanyRow[]; nextCursor: string | null }>> {
-  const ctx = await getRequestContext();
-  const r = await runAction(() => listCompanies(ctx, { ...view, cursor }));
-  return r.ok ? { ok: true, data: { rows: r.data.items.map(toRow), nextCursor: r.data.nextCursor } } : r;
+export async function loadMoreCompaniesAction(shownOrg: unknown, view: ListView, cursor: string): Promise<ActionResult<{ rows: CompanyRow[]; nextCursor: string | null }>> {
+  return inShownOrg(shownOrg, async (ctx) => {
+    const r = await runAction(() => listCompanies(ctx, { ...view, cursor }));
+    return r.ok ? { ok: true, data: { rows: r.data.items.map(toRow), nextCursor: r.data.nextCursor } } : r;
+  });
 }
 
 export type NewCompany = { name: string; domain: string; website: string; phone: string; industry: string; customFields: Record<string, unknown>; ownerId: string | null };
@@ -28,17 +28,14 @@ export async function createCompanyAction(shownOrg: unknown, f: NewCompany): Pro
   });
 }
 
-export async function bulkArchiveCompaniesAction(ids: string[]): Promise<ActionResult<Bulk>> {
-  const ctx = await getRequestContext();
-  return runAction(() => bulkArchiveCompanies(ctx, { ids }));
+export async function bulkArchiveCompaniesAction(shownOrg: unknown, ids: string[]): Promise<ActionResult<Bulk>> {
+  return inShownOrg(shownOrg, (ctx) => runAction(() => bulkArchiveCompanies(ctx, { ids })));
 }
 
-export async function bulkRestoreCompaniesAction(ids: string[]): Promise<ActionResult<Bulk>> {
-  const ctx = await getRequestContext();
-  return runAction(() => bulkRestoreCompanies(ctx, { ids }));
+export async function bulkRestoreCompaniesAction(shownOrg: unknown, ids: string[]): Promise<ActionResult<Bulk>> {
+  return inShownOrg(shownOrg, (ctx) => runAction(() => bulkRestoreCompanies(ctx, { ids })));
 }
 
-export async function bulkSetCompanyOwnerAction(ids: string[], ownerId: string): Promise<ActionResult<Bulk>> {
-  const ctx = await getRequestContext();
-  return runAction(() => bulkSetCompanyOwner(ctx, { ids, ownerId }));
+export async function bulkSetCompanyOwnerAction(shownOrg: unknown, ids: string[], ownerId: string): Promise<ActionResult<Bulk>> {
+  return inShownOrg(shownOrg, (ctx) => runAction(() => bulkSetCompanyOwner(ctx, { ids, ownerId })));
 }

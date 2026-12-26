@@ -5,13 +5,14 @@ import { DealDetails } from "./deal-details";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("@/components/toaster", () => ({ useToast: () => () => {} }));
+vi.mock("@/components/shell/shown-org", () => import("../../../../../components/shell/shown-org"));
 // The unit project has no "@/" alias, so point the real modules at their files.
 vi.mock("@/components/crm/money", () => import("../../../../../components/crm/money"));
 vi.mock("@/components/module/record-activity", () => import("../../../../../components/module/record-activity"));
 vi.mock("@/components/custom-fields/values", () => import("../../../../../components/custom-fields/values"));
 vi.mock("@/components/custom-fields/custom-field-input", () => ({ CustomFieldInputs: () => null }));
 vi.mock("@/components/custom-fields/custom-field-value", () => ({ CustomFieldValues: () => null }));
-vi.mock("./actions", () => ({}));
+vi.mock("./actions", () => ({ saveDealAction: null, moveStageAction: null }));
 vi.mock("../actions", () => ({}));
 vi.mock("../../../directory/people/actions", () => ({}));
 

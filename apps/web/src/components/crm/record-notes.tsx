@@ -30,6 +30,8 @@ function useNoteAction() {
 
 function NoteRow({ note }: { note: Note }) {
   const { pending, run } = useNoteAction();
+  const updateNote = useOrgAction(updateNoteAction);
+  const archiveNote = useOrgAction(archiveNoteAction);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(note.text);
   const [error, setError] = useState<string>();
@@ -39,7 +41,7 @@ function NoteRow({ note }: { note: Note }) {
   const save = (e: FormEvent) => {
     e.preventDefault();
     run(
-      () => updateNoteAction({ id: note.id, text: draft }),
+      () => updateNote({ id: note.id, text: draft }),
       (r) => {
         setError(r.ok ? undefined : r.fieldErrors?.text);
         if (r.ok) setEditing(false);
@@ -110,7 +112,7 @@ function NoteRow({ note }: { note: Note }) {
               disabled={pending}
               onClick={() => {
                 setConfirming(false);
-                run(() => archiveNoteAction({ id: note.id }));
+                run(() => archiveNote({ id: note.id }));
               }}
             >
               {t("crm.note.archive")}

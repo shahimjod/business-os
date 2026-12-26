@@ -4,7 +4,7 @@ import { appDb, auditLog, memberships, type Db } from "@orbit/db";
 import { defaultRoleGrants, withTenant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { t } from "@orbit/core/i18n";
-import { listPipelines } from "@orbit/module-crm/service";
+import { createDeal, listPipelines } from "@orbit/module-crm/service";
 import { createCompany } from "@orbit/module-directory/service";
 import { createOrganization, listRoles } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -23,14 +23,15 @@ vi.mock("@/components/custom-fields/errors", () => import("../components/custom-
 vi.mock("@/components/directory/parse-view", () => import("../components/directory/parse-view"));
 
 const { createDealAction } = await import("../app/(app)/crm/deals/actions");
+const { archiveDealAction, saveDealAction } = await import("../app/(app)/crm/deals/[id]/actions");
 const { createNoteAction, createTaskAction } = await import("../app/(app)/crm/tasks/actions");
-const { createCompanyAction } = await import("../app/(app)/directory/companies/actions");
-const { addPersonAction } = await import("../app/(app)/directory/companies/[id]/actions");
+const { bulkSetCompanyOwnerAction, createCompanyAction } = await import("../app/(app)/directory/companies/actions");
+const { addPersonAction, saveCompanyAction } = await import("../app/(app)/directory/companies/[id]/actions");
 const { createPersonAction } = await import("../app/(app)/directory/people/actions");
 const { saveViewAction } = await import("../app/(app)/directory/views-actions");
 const { setCurrencyEnabledAction } = await import("../app/(app)/settings/currencies/actions");
 const { createFieldAction } = await import("../app/(app)/settings/custom-fields/actions");
-const { inviteMemberAction, removeMemberAction } = await import("../app/(app)/settings/members/actions");
+const { changeMemberRoleAction, inviteMemberAction, removeMemberAction } = await import("../app/(app)/settings/members/actions");
 const { updateOrganizationAction } = await import("../app/(app)/settings/organization/actions");
 const { createPipelineAction, saveStageAction } = await import("../app/(app)/settings/pipelines/actions");
 const { saveTaxRateAction } = await import("../app/(app)/settings/tax-rates/actions");
@@ -44,6 +45,7 @@ let active: RequestContext;
 let shown: string;
 let colleague: string;
 let companyId: string;
+let dealId: string;
 let pipelineId: string;
 let roleId: string;
 
@@ -62,6 +64,7 @@ beforeAll(async () => {
   active = { userId, tenantId: await newOrg("Active"), grants: defaultRoleGrants("owner"), teamUserIds: [], via: "ui" };
   session.ctx = active;
   companyId = (await createCompany(active, { name: "Subject" })).id;
+  dealId = (await createDeal(active, { name: "Deal" })).id;
   pipelineId = (await listPipelines(active, {}))[0]!.id;
   roleId = (await listRoles(active, {})).find((r) => r.key === "member")!.id;
 });
@@ -98,6 +101,12 @@ const ACTIONS: [string, (org: string) => Promise<ActionResult<unknown>>][] = [
   ["an invitation", (org) => inviteMemberAction(org, { email: `stray-${Date.now()}@x.com`, roleId })],
   ["a currency, named by its code", (org) => setCurrencyEnabledAction(org, "JPY", true)],
   ["the organization profile", (org) => updateOrganizationAction(org, { name: "Renamed", baseCurrency: "USD", timeZone: "UTC", fiscalYearStartMonth: 4 })],
+  // Records of the active organization: a page can show them under the header of the other one.
+  ["a company's fields", (org) => saveCompanyAction(org, companyId, { phone: "+44 1" })],
+  ["a company's owner, in bulk", (org) => bulkSetCompanyOwnerAction(org, [companyId], colleague)],
+  ["a deal's fields", (org) => saveDealAction(org, dealId, { name: "Changed" })],
+  ["a deal's archive", (org) => archiveDealAction(org, dealId)],
+  ["a member's role", (org) => changeMemberRoleAction(org, colleague, roleId)],
   ["a membership, named by the user", (org) => removeMemberAction(org, colleague, active.userId!)],
 ];
 

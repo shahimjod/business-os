@@ -2,32 +2,30 @@
 import { archiveCompany, createPerson, restoreCompany, setCompanyOwner, updateCompany } from "@orbit/module-directory/service";
 import { byCustomField } from "@/components/custom-fields/errors";
 import { done, runAction, type ActionResult } from "@/lib/action-result";
-import { getRequestContext } from "@/lib/request-context";
 import { inShownOrg } from "@/lib/shown-org";
 
 /** `fields` holds only changed company fields (see company-form.ts diffCompany); `ownerId` only when the owner changed. */
 /** `saved` tells the form the fields are stored even if the owner step then failed. */
-export async function saveCompanyAction(id: string, fields: Record<string, unknown>, ownerId?: string): Promise<ActionResult & { saved?: boolean }> {
-  const ctx = await getRequestContext();
-  let saved = false;
-  const r = await runAction(async () => {
-    if (Object.keys(fields).length) {
-      await byCustomField(updateCompany(ctx, { ...fields, id }));
-      saved = true;
-    }
-    if (ownerId) await setCompanyOwner(ctx, { id, ownerId });
+export async function saveCompanyAction(shownOrg: unknown, id: string, fields: Record<string, unknown>, ownerId?: string): Promise<ActionResult & { saved?: boolean }> {
+  return inShownOrg(shownOrg, async (ctx) => {
+    let saved = false;
+    const r = await runAction(async () => {
+      if (Object.keys(fields).length) {
+        await byCustomField(updateCompany(ctx, { ...fields, id }));
+        saved = true;
+      }
+      if (ownerId) await setCompanyOwner(ctx, { id, ownerId });
+    });
+    return { ...done(r), saved };
   });
-  return { ...done(r), saved };
 }
 
-export async function archiveCompanyAction(id: string): Promise<ActionResult> {
-  const ctx = await getRequestContext();
-  return done(await runAction(() => archiveCompany(ctx, { id })));
+export async function archiveCompanyAction(shownOrg: unknown, id: string): Promise<ActionResult> {
+  return inShownOrg(shownOrg, async (ctx) => done(await runAction(() => archiveCompany(ctx, { id }))));
 }
 
-export async function restoreCompanyAction(id: string): Promise<ActionResult> {
-  const ctx = await getRequestContext();
-  return done(await runAction(() => restoreCompany(ctx, { id })));
+export async function restoreCompanyAction(shownOrg: unknown, id: string): Promise<ActionResult> {
+  return inShownOrg(shownOrg, async (ctx) => done(await runAction(() => restoreCompany(ctx, { id }))));
 }
 
 export type NewPersonInput = { firstName: string; lastName: string; email: string; jobTitle: string; companyId: string; customFields: Record<string, unknown> };

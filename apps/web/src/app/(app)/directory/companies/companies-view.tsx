@@ -75,6 +75,10 @@ export function CompaniesView(props: {
     setSeenNew(props.openNew);
     if (props.openNew) setCreating(true);
   }
+  const loadMoreCompanies = useOrgAction(loadMoreCompaniesAction);
+  const bulkArchiveCompanies = useOrgAction(bulkArchiveCompaniesAction);
+  const bulkRestoreCompanies = useOrgAction(bulkRestoreCompaniesAction);
+  const bulkSetCompanyOwner = useOrgAction(bulkSetCompanyOwnerAction);
   const [ownerDialog, setOwnerDialog] = useState(false);
   const [loading, startLoad] = useTransition();
   const rows = useMemo(() => (extra ? [...props.rows, ...extra.rows] : props.rows), [props.rows, extra]);
@@ -100,7 +104,7 @@ export function CompaniesView(props: {
   function loadMore() {
     if (!cursor) return;
     startLoad(async () => {
-      const r = await loadMoreCompaniesAction(props.view, cursor);
+      const r = await loadMoreCompanies(props.view, cursor);
       if (!r.ok) return toast({ title: r.toast ?? t("errors.conflict"), tone: "danger" });
       setMore({ base: props.rows, rows: [...(extra?.rows ?? []), ...r.data.rows], cursor: r.data.nextCursor });
     });
@@ -119,10 +123,10 @@ export function CompaniesView(props: {
 
   async function bulk(kind: "archive" | "restore") {
     const ids = [...sel.selected];
-    const r = await (kind === "archive" ? bulkArchiveCompaniesAction(ids) : bulkRestoreCompaniesAction(ids));
+    const r = await (kind === "archive" ? bulkArchiveCompanies(ids) : bulkRestoreCompanies(ids));
     if (!r.ok) return toast({ title: r.toast ?? t("errors.forbidden"), tone: "danger" });
     sel.clear();
-    const inverse = kind === "archive" ? bulkRestoreCompaniesAction : bulkArchiveCompaniesAction;
+    const inverse = kind === "archive" ? bulkRestoreCompanies : bulkArchiveCompanies;
     report(r.data, kind === "archive" ? "archived" : "restored", async () => {
       const u = await inverse(r.data.changed);
       if (!u.ok) return toast({ title: u.toast ?? t("errors.conflict"), tone: "danger" });
@@ -291,7 +295,7 @@ export function CompaniesView(props: {
             <OwnerForm
               members={props.members}
               onSubmit={async (ownerId) => {
-                const r = await bulkSetCompanyOwnerAction([...sel.selected], ownerId);
+                const r = await bulkSetCompanyOwner([...sel.selected], ownerId);
                 if (!r.ok) return toast({ title: r.toast ?? t("errors.forbidden"), tone: "danger" });
                 setOwnerDialog(false);
                 sel.clear();

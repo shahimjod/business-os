@@ -23,6 +23,8 @@ export function TaxRatesView({ rates, canManage, initialEditId }: { rates: TaxRa
   const pathname = usePathname();
   const toast = useToast();
   const [editing, setEditing] = useState<TaxRateRow | "new" | null>(() => rates.find((r) => r.id === initialEditId) ?? null);
+  const archiveTaxRate = useOrgAction(archiveTaxRateAction);
+  const restoreTaxRate = useOrgAction(restoreTaxRateAction);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [page, setPage] = useState(1);
   const focus = useReturnFocus();
@@ -47,7 +49,7 @@ export function TaxRatesView({ rates, canManage, initialEditId }: { rates: TaxRa
 
   async function archive(r: TaxRateRow) {
     setHiddenFor(r.id, true);
-    const res = await archiveTaxRateAction(r.id);
+    const res = await archiveTaxRate(r.id);
     if (!res.ok) {
       setHiddenFor(r.id, false);
       toast({ title: res.toast ?? t("errors.conflict"), tone: "danger" });
@@ -58,7 +60,7 @@ export function TaxRatesView({ rates, canManage, initialEditId }: { rates: TaxRa
       action: {
         label: t("common.undo"),
         onClick: async () => {
-          const u = await restoreTaxRateAction(r.id);
+          const u = await restoreTaxRate(r.id);
           if (!u.ok) return toast({ title: u.toast ?? t("errors.conflict"), tone: "danger" });
           setHiddenFor(r.id, false);
           router.refresh();
