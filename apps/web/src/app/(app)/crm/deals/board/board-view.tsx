@@ -67,6 +67,8 @@ export function BoardView({ board, canCreate }: { board: Board; canCreate: boole
     if (!r.ok) {
       setState((cur) => withReason(revertMove(cur, next, prev, id, from), id, deal.lostReason));
       toast({ title: r.toast ?? t("errors.stage_changed"), tone: "danger", action: { label: t("crm.board.refresh"), onClick: () => router.refresh() } });
+      // Two quick failures revert onto each other; only the server knows the column.
+      router.refresh();
       return;
     }
     setAnnouncement(t("crm.board.moved", { deal: deal.name, stage: stageName(to) }));

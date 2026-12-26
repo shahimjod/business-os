@@ -4,6 +4,42 @@ import { signUpAndLogIn } from "./helpers/auth";
 
 const STAGES = ["Lead", "Qualified", "Proposal", "Negotiation", "Won", "Lost"];
 
+test("deals board: the move menu is named, and two quick failed moves leave the card where it was", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await signUpAndLogIn(page, "DealFail");
+  await page.goto("/crm/deals?new=1");
+  const dialog = page.getByRole("dialog", { name: "New deal" });
+  await dialog.getByLabel("Name", { exact: true }).fill("Beta");
+  await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
+  await page.goto("/crm/deals/board");
+
+  // Server actions are held, then fail as a dropped connection does.
+  let fail = () => {};
+  const held = new Promise<void>((resolve) => (fail = resolve));
+  await page.route(
+    (url) => url.pathname === "/crm/deals/board",
+    async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await held;
+      await route.abort();
+    },
+  );
+  const column = (name: string) => page.getByRole("region", { name, exact: true }).getByRole("article");
+  const move = async (to: string) => {
+    await page.getByRole("button", { name: "Move to… Beta", exact: true }).click();
+    await expect(page.getByRole("menu", { name: "Move to… Beta" })).toBeVisible();
+    await page.getByRole("menuitem", { name: to, exact: true }).click();
+    await expect(column(to)).toHaveCount(1);
+  };
+  await move("Qualified");
+  await move("Proposal");
+  fail();
+  // Both errors are shown before the card is checked.
+  await expect(page.getByRole("button", { name: "Refresh" })).toHaveCount(2);
+  await expect(column("Lead")).toHaveCount(1);
+});
+
 test("deals: create, move by drag and by keyboard, won, a11y", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 }); // six 288px columns, so no drop target is off-screen
   await signUpAndLogIn(page, "Deals");
