@@ -220,6 +220,7 @@ test("record page task dialogs return focus to what opened them", async ({ page,
   await expect(page.getByRole("heading", { name: "Umbrella", level: 1 })).toBeVisible();
   await addTask(page, "Alpha", utcDay(0));
   await addTask(page, "Beta", utcDay(1));
+  await addTask(page, "Gamma", utcDay(2));
 
   const list = page.getByRole("list", { name: "Tasks", exact: true });
   const edit = list.getByRole("listitem").filter({ hasText: "Alpha" }).getByRole("button", { name: "Edit task" });
@@ -244,7 +245,7 @@ test("record page task dialogs return focus to what opened them", async ({ page,
   await other.close();
   await page.bringToFront();
   let release = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
+  let held = new Promise<void>((resolve) => (release = resolve));
   const path = new URL(page.url()).pathname;
   const isRefresh = (url: URL, method: string, h: Record<string, string>) => url.pathname === path && method === "GET" && !!h["rsc"] && !h["next-router-prefetch"];
   await page.route((url) => url.pathname === path, async (route) => {
@@ -258,5 +259,23 @@ test("record page task dialogs return focus to what opened them", async ({ page,
   await expect(dialog).toBeVisible();
   release();
   await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Tasks", level: 2, exact: true })).toBeFocused();
+
+  // Someone else archives the record while the New task dialog is open: its button is gone, so the heading takes focus.
+  const archiver = await context.newPage();
+  await archiver.goto(page.url());
+  await archiver.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(archiver.getByText("Archived", { exact: true })).toBeVisible();
+  await archiver.close();
+  await page.bringToFront();
+  held = new Promise<void>((resolve) => (release = resolve));
+  const reload = page.waitForRequest((r) => isRefresh(new URL(r.url()), r.method(), r.headers()));
+  await page.getByRole("checkbox", { name: "Mark Gamma done" }).check();
+  await reload;
+  await add.click();
+  await expect(dialog).toBeVisible();
+  release();
+  await expect(dialog).toHaveCount(0);
+  await expect(add).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Tasks", level: 2, exact: true })).toBeFocused();
 });

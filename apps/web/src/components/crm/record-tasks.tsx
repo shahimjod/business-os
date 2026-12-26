@@ -86,9 +86,9 @@ export function RecordTasks(props: {
 }) {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
-  const focus = useReturnFocus();
-  // Takes the focus when a row leaves under its open dialog.
+  // Takes the focus when the opener, a row or the New task button, has left under its open dialog.
   const heading = useRef<HTMLHeadingElement>(null);
+  const focus = useReturnFocus(() => heading.current);
   return (
     <div>
       <div className="flex h-11 items-center justify-between px-4">
