@@ -63,8 +63,10 @@ export function CompaniesView(props: {
   // `view` is the latest one asked for; `props.view` is the one the rows belong to.
   const { latest: view, go, search: box } = useListView(props.view, DEFAULT_VIEW, (query) => router.replace(listUrl(query)));
   const toast = useToast();
-  const [extra, setExtra] = useState<CompanyRow[]>([]);
-  const [cursor, setCursor] = useState(props.nextCursor);
+  // Extra rows belong to the server page they were loaded after; a new filter, sort or refresh drops them.
+  const [more, setMore] = useState<{ base: CompanyRow[]; rows: CompanyRow[]; cursor: string | null } | null>(null);
+  const extra = more && more.base === props.rows ? more : null;
+  const cursor = extra ? extra.cursor : props.nextCursor;
   // ?new=1 (Ctrl+K) arrives by client navigation too.
   const [creating, setCreating] = useState(props.openNew);
   const [seenNew, setSeenNew] = useState(props.openNew);
@@ -74,19 +76,9 @@ export function CompaniesView(props: {
   }
   const [ownerDialog, setOwnerDialog] = useState(false);
   const [loading, startLoad] = useTransition();
-  const rows = useMemo(() => [...props.rows, ...extra], [props.rows, extra]);
+  const rows = useMemo(() => (extra ? [...props.rows, ...extra.rows] : props.rows), [props.rows, extra]);
   const sel = useSelection(useMemo(() => rows.map((r) => r.id), [rows]));
   const cols = useColumns("companies", OPTIONAL, OPTIONAL);
-  const [seen, setSeen] = useState(props.rows);
-  if (seen !== props.rows) {
-    // New server page (filter, sort or refresh): drop the appended rows.
-    setSeen(props.rows);
-    setExtra([]);
-    setCursor(props.nextCursor);
-  }
-
-  const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.industry ? 1 : 0) + (view.archived ? 1 : 0) + (view.cf?.length ?? 0);
-  const hasQuery = activeFilters > 0 || !!view.q;
   // Drops ?new=1, so that reload and Back do not reopen the dialog.
   const closeNew = () => {
     setCreating(false);
@@ -105,8 +97,7 @@ export function CompaniesView(props: {
     startLoad(async () => {
       const r = await loadMoreCompaniesAction(props.view, cursor);
       if (!r.ok) return toast({ title: r.toast ?? t("errors.conflict"), tone: "danger" });
-      setExtra((e) => [...e, ...r.data.rows]);
-      setCursor(r.data.nextCursor);
+      setMore({ base: props.rows, rows: [...(extra?.rows ?? []), ...r.data.rows], cursor: r.data.nextCursor });
     });
   }
 
