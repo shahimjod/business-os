@@ -1,6 +1,6 @@
 # Architecture (as built)
 
-_Last updated: 2026-12-24 (CSV import/export pages, audit IP source)._
+_Last updated: 2026-12-25 (usage counters for import and export limits)._
 
 This describes what exists in the code today. The binding design is `docs/specs/2026-12-16-business-os-design.md`; decisions and their reasons are in `docs/DECISIONS.md`. When the code and this file disagree, fix this file in the same commit.
 
@@ -36,6 +36,8 @@ Module boundaries: each module's `package.json` `exports` map exposes only `./se
 - Money: `bigint` minor units + `char(3)` currency; tax rates in basis points.
 
 Migrations so far: `0000` base schema · `0001` audit append-only · `0002` tenant indexes · `0003` currencies read-only · `0004` outbox NOTIFY trigger · `0005` outbox `available_at` (backoff) · `0006` `user_memberships` · `0007` trimmed lowercase email CHECK · `0008` `invitation_by_token_hash` + trimmed invitation email CHECK · `0009` unique `tax_rates (tenant_id, lower(name))` where active and `teams (tenant_id, lower(name))`.
+
+Usage limits: `usage_counters` (migration `0021`, forced RLS, no worker access) counts per tenant, user and action in a fixed one-hour window by the database clock. `packages/core/src/kernel/usage.ts` increases the counter in the same transaction as the write it pays for, so a failed import chunk uses nothing. Two limits use it: 50,000 imported rows and 20 exports per user and hour. A fixed window lets almost twice the limit through around its end. RLS separates tenants; separation between users of one tenant is in code.
 
 ## Write path (mutation kernel)
 

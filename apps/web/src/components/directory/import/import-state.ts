@@ -24,6 +24,9 @@ export type Totals = { created: number; duplicates: number; inFileDuplicates: nu
 /** What the server said the import would do; `failure` when it could not be asked. */
 export type ImportCheck = { existing: number; nameExists: number; linked: number; unlinked: number } | { failure: string; blocked?: true };
 
+/** A chunk's answer. `busy`: another chunk of this user is running, so this one saved nothing and can be sent again. */
+export type ImportResponse<T = ImportChunkResult> = ActionResult<T> & { busy?: true };
+
 export type ImportState =
   | { step: "upload"; kind: ImportKind; error?: { code: ParseErrorCode; row?: number } }
   | { step: "map"; kind: ImportKind; csv: ParsedCsv; mapping: ColumnMapping }
@@ -40,7 +43,11 @@ export type ImportState =
     }
   /** `done` counts finished chunks. */
   | { step: "importing"; kind: ImportKind; chunks: ImportRow[][]; done: number; totals: Totals }
-  | { step: "done"; kind: ImportKind; totals: Totals; failure?: string };
+  /**
+   * `lastRow`: the file row up to which a stopped import got; null when no chunk was saved.
+   * `lost`: no answer came for the next chunk, so it may be saved as well.
+   */
+  | { step: "done"; kind: ImportKind; totals: Totals; failure?: string; lastRow?: number | null; lost?: boolean };
 
 export type ImportAction =
   | { type: "parsed"; outcome: ParseOutcome }
@@ -50,7 +57,7 @@ export type ImportAction =
   | { type: "checked"; valid: ImportRow[]; check: ImportCheck }
   | { type: "start" }
   | { type: "chunkDone"; result: ImportChunkResult }
-  | { type: "chunkFailed"; message: string }
+  | { type: "chunkFailed"; message: string; lost?: boolean }
   | { type: "reset" };
 
 export const initialImportState = (kind: ImportKind): ImportState => ({ step: "upload", kind });
@@ -110,7 +117,14 @@ export function importReducer(state: ImportState, action: ImportAction): ImportS
     }
     case "chunkFailed":
       if (state.step !== "importing") return state;
-      return { step: "done", kind, totals: state.totals, failure: action.message };
+      return {
+        step: "done",
+        kind,
+        totals: state.totals,
+        failure: action.message,
+        lastRow: state.chunks[state.done - 1]?.at(-1)?.row ?? null,
+        lost: action.lost,
+      };
     case "reset":
       return initialImportState(kind);
   }
@@ -148,21 +162,31 @@ export async function checkChunks(
   return total;
 }
 
+/** How long to wait before each new try of a chunk the server was too busy for. */
+const BUSY_WAITS = [1000, 2000, 4000, 8000];
+
 /** Sends the chunks one at a time and stops at the first failure, whether returned or thrown (network loss). */
 export async function runChunks(
   chunks: ImportRow[][],
-  importChunk: (rows: ImportRow[]) => Promise<ActionResult<ImportChunkResult>>,
+  importChunk: (rows: ImportRow[]) => Promise<ImportResponse>,
   dispatch: (action: ImportAction) => void,
+  wait: (ms: number) => Promise<unknown> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 ): Promise<void> {
   for (const rows of chunks) {
-    let response: ActionResult<ImportChunkResult>;
-    try {
-      response = await importChunk(rows);
-    } catch {
-      response = { ok: false };
+    let response: ImportResponse;
+    let lost = false;
+    for (let tries = 0; ; tries++) {
+      try {
+        response = await importChunk(rows);
+      } catch {
+        response = { ok: false };
+        lost = true;
+      }
+      if (response.ok || !response.busy || tries === BUSY_WAITS.length) break;
+      await wait(BUSY_WAITS[tries]!);
     }
     if (!response.ok) {
-      dispatch({ type: "chunkFailed", message: response.toast ?? t("errors.page.title") });
+      dispatch({ type: "chunkFailed", message: response.toast ?? t("errors.page.title"), ...(lost && { lost }) });
       return;
     }
     dispatch({ type: "chunkDone", result: response.data });
