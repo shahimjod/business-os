@@ -9,13 +9,14 @@ import { optionsFor, unreadableInputs, type CustomFieldDef, type CustomFields } 
 const MAX = 5;
 const ANY = "__any";
 const TYPES = new Set(["select", "multi_select", "boolean", "date", "number", "money"]);
+export const canFilter = (def: CustomFieldDef) => TYPES.has(def.type);
 
 type ControlProps = { def: CustomFieldDef; value: string | undefined; disabled: boolean; onChange(value: string | undefined): void };
 
 /** One equality filter per field; `value` holds the active "key:value" entries. */
 export function CustomFilters(props: { fields: CustomFields; value: readonly string[]; onChange(next: string[] | undefined): void }) {
   const { fields, value } = props;
-  const defs = fields.defs.filter((d) => TYPES.has(d.type));
+  const defs = fields.defs.filter(canFilter);
   if (!defs.length) return null;
   return (
     <>
