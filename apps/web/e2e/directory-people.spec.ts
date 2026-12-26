@@ -74,3 +74,19 @@ test("people: create linked to a company, search, validation, company filter, bu
 
   await expectNoSeriousA11yViolations(page);
 });
+
+test("people: ?new=1 opens the New person dialog once", async ({ page }) => {
+  await signUpAndLogIn(page, "NewLink");
+  const dialog = page.getByRole("dialog", { name: "New person" });
+  await page.goto("/directory/people");
+  await page.goto("/directory/people?new=1");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/directory\/people$/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "New person" })).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await page.goBack();
+  await expect(dialog).toBeHidden();
+});

@@ -52,6 +52,8 @@ export function CompaniesView(props: {
   /** Company fields of the filter panel and the New company form. */
   customFields: CustomFields;
   canCreate: boolean;
+  /** Open the New company dialog. */
+  openNew: boolean;
   canArchive: boolean;
   canAssign: boolean;
 }) {
@@ -61,7 +63,13 @@ export function CompaniesView(props: {
   const toast = useToast();
   const [extra, setExtra] = useState<CompanyRow[]>([]);
   const [cursor, setCursor] = useState(props.nextCursor);
-  const [creating, setCreating] = useState(false);
+  // ?new=1 (Ctrl+K) arrives by client navigation too.
+  const [creating, setCreating] = useState(props.openNew);
+  const [seenNew, setSeenNew] = useState(props.openNew);
+  if (seenNew !== props.openNew) {
+    setSeenNew(props.openNew);
+    if (props.openNew) setCreating(true);
+  }
   const [ownerDialog, setOwnerDialog] = useState(false);
   const [loading, startLoad] = useTransition();
   const rows = useMemo(() => [...props.rows, ...extra], [props.rows, extra]);
@@ -79,6 +87,11 @@ export function CompaniesView(props: {
   const { q, onType, reset } = useDebouncedSearch(view.q, (q) => go({ ...view, q }));
   const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.industry ? 1 : 0) + (view.archived ? 1 : 0) + (view.cf?.length ?? 0);
   const hasQuery = activeFilters > 0 || !!view.q;
+  // Drops ?new=1, so that reload and Back do not reopen the dialog.
+  const closeNew = () => {
+    setCreating(false);
+    if (props.openNew) go(view);
+  };
   const clear = () => {
     reset();
     go({ ...view, q: undefined, owner: "any", created: "any", industry: undefined, archived: false, cf: undefined });
@@ -255,7 +268,7 @@ export function CompaniesView(props: {
         />
       </ModuleListPage>
 
-      <Dialog open={creating} onOpenChange={setCreating}>
+      <Dialog open={creating} onOpenChange={(o) => (o ? setCreating(true) : closeNew())}>
         <DialogContent closeLabel={t("common.close")} className={props.customFields.defs.length ? "max-h-[calc(100dvh-2rem)] overflow-y-auto" : undefined}>
           {creating && (
             <NewCompanyForm
@@ -264,7 +277,7 @@ export function CompaniesView(props: {
               me={props.me}
               canAssign={props.canAssign}
               onDone={(ownerError) => {
-                setCreating(false);
+                closeNew();
                 toast({ title: t("directory.companies.created") });
                 if (ownerError) toast({ title: ownerError, tone: "danger" });
                 router.refresh();

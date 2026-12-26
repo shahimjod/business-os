@@ -16,7 +16,8 @@ export const instant = false;
 
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, can } = await guardPage("directory.person.read");
-  const parsed = parseView(personViewQuery, await searchParams);
+  const params = await searchParams;
+  const parsed = parseView(personViewQuery, params);
   // An unknown or invisible company is ignored: no filter, no chip.
   const company = parsed.company ? await getCompany(ctx, { id: parsed.company }).catch(() => null) : null;
   const known = company ? parsed : { ...parsed, company: undefined };
@@ -46,6 +47,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         company={company ? { id: company.id, name: company.name } : null}
         customFields={customFields}
         canCreate={can("directory.person.create")}
+        openNew={params.new === "1" && can("directory.person.create")}
         canArchive={can("directory.person.archive")}
         canUpdate={can("directory.person.update")}
         ownerChoices={scopeOf(ctx.grants, "directory.person.read") === "own" ? (["any", "me"] as const) : (["any", "me", "team"] as const)}

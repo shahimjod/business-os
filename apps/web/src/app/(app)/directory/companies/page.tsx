@@ -17,7 +17,8 @@ export const instant = false;
 
 export default async function CompaniesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, can: allowed } = await guardPage("directory.company.read");
-  const parsed = parseView(companyViewQuery, await searchParams);
+  const params = await searchParams;
+  const parsed = parseView(companyViewQuery, params);
   const [page, industries, members, menu, customFields] = await Promise.all([
     listCompanies(ctx, parsed),
     listIndustries(ctx),
@@ -48,6 +49,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
         ownerOptions={can(ctx.grants, "directory.company.read") === "own" ? ["any", "me"] : ["any", "me", "team"]}
         customFields={customFields}
         canCreate={!!allowed("directory.company.create")}
+        openNew={params.new === "1" && !!allowed("directory.company.create")}
         canArchive={!!allowed("directory.company.archive")}
         canAssign={updateScope === "all" || updateScope === "team"}
       />

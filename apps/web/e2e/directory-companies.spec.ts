@@ -69,3 +69,19 @@ test("companies list: create, search, archive/undo, archived filter, sort, valid
   await expect(table.getByText("Archived", { exact: true })).toBeVisible();
   await expect(table.getByRole("link", { name: "Alpha Ltd" })).toBeHidden();
 });
+
+test("companies: ?new=1 opens the New company dialog once", async ({ page }) => {
+  await signUpAndLogIn(page, "NewLink");
+  const dialog = page.getByRole("dialog", { name: "New company" });
+  await page.goto("/directory/companies");
+  await page.goto("/directory/companies?new=1");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/directory\/companies$/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "New company" })).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await page.goBack();
+  await expect(dialog).toBeHidden();
+});

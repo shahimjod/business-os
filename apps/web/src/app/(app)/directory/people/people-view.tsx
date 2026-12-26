@@ -88,6 +88,8 @@ export function PeopleView(props: {
   /** Person fields of the filter panel and the New person form. */
   customFields: CustomFields;
   canCreate: boolean;
+  /** Open the New person dialog. */
+  openNew: boolean;
   canArchive: boolean;
   canUpdate: boolean;
   ownerChoices: readonly ("any" | "me" | "team")[];
@@ -97,7 +99,13 @@ export function PeopleView(props: {
   const toast = useToast();
   const [, startTransition] = useTransition();
   const cols = useColumns("people", OPTIONAL, DEFAULT_COLUMNS);
-  const [creating, setCreating] = useState(false);
+  // ?new=1 (Ctrl+K) arrives by client navigation too.
+  const [creating, setCreating] = useState(props.openNew);
+  const [seenNew, setSeenNew] = useState(props.openNew);
+  if (seenNew !== props.openNew) {
+    setSeenNew(props.openNew);
+    if (props.openNew) setCreating(true);
+  }
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [newOwner, setNewOwner] = useState<string | null>(null);
   // Extra pages belong to the server page they were loaded after; a refreshed page drops them.
@@ -342,7 +350,11 @@ export function PeopleView(props: {
         />
       </ModuleListPage>
       {props.canCreate && (
-        <NewPersonDialog open={creating} onOpenChange={setCreating} presetCompany={props.company} customFields={props.customFields} onCreated={refresh} />
+        <NewPersonDialog open={creating} onOpenChange={(o) => {
+          setCreating(o);
+          // Drops ?new=1, so that reload and Back do not reopen the dialog.
+          if (!o && props.openNew) router.replace(url(view));
+        }} presetCompany={props.company} customFields={props.customFields} onCreated={refresh} />
       )}
       <Dialog open={ownerOpen} onOpenChange={setOwnerOpen}>
         <DialogContent closeLabel={t("common.close")}>
