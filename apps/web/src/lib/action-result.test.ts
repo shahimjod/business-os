@@ -17,6 +17,20 @@ describe("runAction", () => {
     expect(r).toEqual({ ok: false, fieldErrors: { email: "Enter a valid email address.", name: "This field is required." } });
   });
 
+  it("names the problem of a refused website, and only of the website field", async () => {
+    const r = await runAction(async () => {
+      throw new ValidationError([issue("website", "invalid_format", { format: "url" }), issue("customFields", "invalid_format", { format: "url" })]);
+    });
+    expect(r).toEqual({ ok: false, fieldErrors: { website: "Enter a web address such as example.com.", customFields: "Check this value." } });
+  });
+
+  it("names the problem of a website refused for another reason than its form", async () => {
+    const r = await runAction(async () => {
+      throw new ValidationError([issue("website", "custom")]);
+    });
+    expect(r).toEqual({ ok: false, fieldErrors: { website: "Enter a web address such as example.com." } });
+  });
+
   it("maps conflicts to their catalog message", async () => {
     const r = await runAction(async () => {
       throw new ConflictError("last_owner");

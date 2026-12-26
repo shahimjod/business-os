@@ -1,6 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./helpers/a11y";
-import { signUpAndLogIn } from "./helpers/auth";
+import { fillSignup, signUpAndLogIn, uniqueStamp, verifyAndLogIn } from "./helpers/auth";
+import { latestEmailTo } from "./helpers/mailpit";
+import { openPalette } from "./helpers/palette";
 
 test("sidebar: groups, active row, nested settings pages, keyboard navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -98,4 +100,179 @@ test.describe("mobile", () => {
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
   });
+});
+test("375px: a long organization name leaves the top bar inside the screen, light and dark", async ({ page }) => {
+  const stamp = uniqueStamp();
+  const email = `e2e-longorg-${stamp}@example.com`;
+  await page.goto("/signup");
+  await fillSignup(page, { name: "Long Org", email, orgName: `Northwind Traders and Sons International Holdings ${stamp}` });
+  await verifyAndLogIn(page, email);
+  await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(async () => {
+    await page.getByRole("button", { name: /^Organization: / }).click();
+    await expect(page.getByRole("menu")).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  const menu = (await page.getByRole("menu").boundingBox())!;
+  expect(menu.x).toBeGreaterThanOrEqual(0);
+  expect(menu.x + menu.width).toBeLessThanOrEqual(375);
+  await page.keyboard.press("Escape");
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((t) => localStorage.setItem("orbit-theme", t), theme);
+    for (const [path, heading] of [["/", "Home"], ["/directory/companies", "Companies"], ["/crm/deals/board", "Deals"]] as const) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      for (const button of await page.locator("header").first().getByRole("button").all()) {
+        const box = (await button.boundingBox())!;
+        expect(box.x + box.width, `${path} ${theme}`).toBeLessThanOrEqual(375);
+      }
+      expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector("header")!.scrollWidth)), `${path} ${theme}`).toBeLessThanOrEqual(375);
+    }
+  }
+});
+
+test("palette: Go to pages and New deal; Back and reload do not reopen the dialog", async ({ page }) => {
+  await signUpAndLogIn(page, "ShellPalette");
+  await openPalette(page, "Go to Tasks");
+  await page.getByRole("option", { name: "Go to Tasks" }).click();
+  await expect(page).toHaveURL(/\/crm\/tasks$/);
+
+  const dialog = page.getByRole("dialog", { name: "New deal" });
+  await openPalette(page, "New deal");
+  await page.getByRole("option", { name: "New deal", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/crm\/deals$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Deals", level: 1 }).last()).toBeVisible();
+  await expect(dialog).toBeHidden();
+
+  // Back closes the dialog when the user was already on the list.
+  await openPalette(page, "New deal");
+  await page.getByRole("option", { name: "New deal", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/crm\/deals$/);
+  await expect(dialog).toBeHidden();
+
+  // Saving leaves no ?new=1 behind in history either.
+  await openPalette(page, "New deal");
+  await page.getByRole("option", { name: "New deal", exact: true }).click();
+  await dialog.getByLabel("Name").fill("Palette deal");
+  await dialog.getByRole("button", { name: "Create deal" }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Deals", level: 1 }).last()).toBeVisible();
+  await expect(dialog).toBeHidden();
+});
+
+test("a page without permission says so in words", async ({ page, browser }) => {
+  await signUpAndLogIn(page, "ShellForbidden");
+  const email = `e2e-forbidden-${uniqueStamp()}@example.com`;
+  await page.goto("/settings/members?invite=1");
+  const invite = page.getByRole("dialog", { name: "Invite member" });
+  await invite.getByLabel("Email").fill(email);
+  await invite.getByRole("button", { name: "Send invitation" }).click();
+  await expect(invite).toBeHidden();
+  const link = (await latestEmailTo(email)).links.find((l) => /\/invite\/[A-Za-z0-9_-]+$/.test(l));
+  const context = await browser.newContext();
+  const viewer = await context.newPage();
+  await viewer.goto(link!);
+  await viewer.getByRole("link", { name: "Create an account" }).click();
+  await fillSignup(viewer, { name: "Vera Viewer", email, orgName: `Own ${uniqueStamp()}` });
+  await verifyAndLogIn(viewer, email);
+  await viewer.getByRole("button", { name: "Accept invitation" }).click();
+  await expect(viewer).toHaveURL(/\/$/);
+  await page.goto("/settings/members");
+  await page.getByRole("combobox", { name: "Role for Vera Viewer" }).click();
+  await page.getByRole("option", { name: "Viewer" }).click();
+  await expect(page.getByRole("combobox", { name: "Role for Vera Viewer" })).toContainText("Viewer");
+  // The picker shows the new role before the save has committed, so load the page until the role is in force.
+  await expect(async () => {
+    await viewer.goto("/directory/import/companies");
+    await expect(viewer.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await context.close();
+});
+
+/** A new organization with a second Lost stage, "Ghosted", and one deal, "Acme renewal". Returns the deal page's URL. */
+async function dealWithTwoLostStages(page: Page): Promise<string> {
+  await page.setViewportSize({ width: 1900, height: 900 }); // seven 288px columns
+  await signUpAndLogIn(page, "ShellLost");
+  await page.goto("/settings/pipelines");
+  await page.getByRole("button", { name: "Add stage to Sales" }).click();
+  const stage = page.getByRole("dialog", { name: "Add stage to Sales" });
+  await stage.getByLabel("Stage name").fill("Ghosted");
+  await stage.getByLabel("Win probability (%)").fill("0");
+  await stage.getByLabel("Type").click();
+  await page.getByRole("option", { name: "Lost", exact: true }).click();
+  await stage.getByRole("button", { name: "Save" }).click();
+  await expect(stage).toBeHidden();
+
+  await page.goto("/crm/deals?new=1");
+  const create = page.getByRole("dialog", { name: "New deal" });
+  await create.getByLabel("Name", { exact: true }).fill("Acme renewal");
+  await create.getByRole("button", { name: "Create deal" }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
+
+  return page.url();
+}
+
+async function moveTo(page: Page, stage: string) {
+  await page.getByRole("button", { name: "Move to… Acme renewal", exact: true }).click();
+  await page.getByRole("menuitem", { name: stage, exact: true }).click();
+}
+
+const moved = (page: Page, stage: string) => expect(page.getByText(`Acme renewal moved to ${stage}`, { exact: true })).toBeAttached();
+
+test("a lost deal moved to another Lost stage shows the saved reason", async ({ page }) => {
+  await dealWithTwoLostStages(page);
+  await page.goto("/crm/deals/board");
+  const prompt = page.getByRole("dialog");
+  const reason = prompt.getByLabel("Lost reason");
+  for (const [to, saved] of [["Lost", ""], ["Ghosted", "Budget"]] as const) {
+    await moveTo(page, to);
+    await expect(reason).toHaveValue(saved);
+    if (!saved) await reason.fill("Budget");
+    await prompt.getByRole("button", { name: "Mark lost" }).click();
+    await moved(page, to);
+  }
+});
+
+test("erasing the shown lost reason clears it", async ({ page }) => {
+  const deal = await dealWithTwoLostStages(page);
+  await page.goto("/crm/deals/board");
+  const prompt = page.getByRole("dialog");
+  const reason = prompt.getByLabel("Lost reason");
+  for (const [to, typed] of [["Lost", "Budget"], ["Ghosted", ""]] as const) {
+    await moveTo(page, to);
+    await reason.fill(typed);
+    await prompt.getByRole("button", { name: "Mark lost" }).click();
+    await moved(page, to);
+  }
+  await page.goto(deal);
+  await expect(page.getByRole("heading", { name: "Acme renewal", level: 1 })).toBeVisible();
+  await expect(page.getByText("Lost reason", { exact: true })).toHaveCount(0);
+});
+
+test("a second move before the board has reloaded shows the reason just given", async ({ page }) => {
+  await dealWithTwoLostStages(page);
+  await page.goto("/crm/deals/board");
+  const prompt = page.getByRole("dialog");
+  const reason = prompt.getByLabel("Lost reason");
+  await moveTo(page, "Lost");
+  await reason.fill("Budget");
+  await prompt.getByRole("button", { name: "Mark lost" }).click();
+  await moved(page, "Lost");
+  await page.waitForLoadState("networkidle");
+  // From here on the board cannot reload: its requests are never answered.
+  await page.route(/\/crm\/deals\/board/, (route) => (route.request().method() === "GET" ? undefined : route.continue()));
+  await moveTo(page, "Ghosted");
+  await reason.fill("Timing");
+  await prompt.getByRole("button", { name: "Mark lost" }).click();
+  await moved(page, "Ghosted");
+  await moveTo(page, "Lost");
+  await expect(reason).toHaveValue("Timing");
 });

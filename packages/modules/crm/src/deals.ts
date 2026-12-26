@@ -141,7 +141,7 @@ async function lockStage(tx: AppTx, pipelineId: string, by: { id: string } | { k
 const closedFields = (kind: StageKind, before?: Pick<Deal, "status" | "closedAt">, lostReason?: string) => ({
   status: kind,
   closedAt: kind === "open" ? null : before && before.status === kind ? before.closedAt : new Date(),
-  lostReason: kind === "lost" ? (lostReason ?? null) : null,
+  lostReason: kind === "lost" ? lostReason || null : null, // "" means the reason was erased
 });
 
 /**
@@ -157,7 +157,7 @@ async function applyStage(
   lostReason: string | undefined,
 ): Promise<Deal> {
   if (before.stageId === toStage.id) return before;
-  const after = await writeDeal(tx, before.id, { stageId: toStage.id, ...closedFields(toStage.kind, before, lostReason) });
+  const after = await writeDeal(tx, before.id, { stageId: toStage.id, ...closedFields(toStage.kind, before, lostReason ?? before.lostReason ?? undefined) });
   const becameClosed = toStage.kind !== "open" && before.status !== toStage.kind;
   fx.audit({ action: becameClosed ? `deal.${toStage.kind}` : "deal.stage_changed", entityType: "deal", entityId: before.id, before, after });
   fx.emit(CRM_DEAL_STAGE_CHANGED, {

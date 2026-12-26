@@ -18,6 +18,7 @@ function fieldMessage(i: Issue): string {
   if (x.code === "invalid_format" && x.format === "email") return t("errors.email");
   if (x.code === "too_small" && Number(x.minimum) === 1 && x.origin === "string") return t("errors.required");
   if (x.code === "too_small" && Number(x.minimum) === 1 && x.origin === undefined) return t("errors.required");
+  if (i.path[0] === "website" && (x.format === "url" || x.code === "custom")) return t("errors.website");
   return t("errors.invalid");
 }
 
