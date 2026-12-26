@@ -19,7 +19,15 @@ import {
 } from "@orbit/module-directory/csv";
 import type { ActionResult } from "@/lib/action-result";
 
-export type Totals = { created: number; duplicates: number; inFileDuplicates: number; invalid: number; unlinked: number };
+export type Totals = { created: number; duplicates: number; inFileDuplicates: number; errorRows: number[]; unlinked: number };
+
+const SHOWN_ROWS = 20;
+
+/** Row numbers of the user's file, for a sentence; a long list is cut and says how many it leaves out. */
+export function rowList(rows: number[]): string {
+  const shown = rows.slice(0, SHOWN_ROWS).join(", ");
+  return rows.length > SHOWN_ROWS ? t("directory.import.andMore", { rows: shown, count: rows.length - SHOWN_ROWS }) : shown;
+}
 
 /** What the server said the import would do; `failure` when it could not be asked. */
 export type ImportCheck = { existing: number; nameExists: number; linked: number; unlinked: number } | { failure: string; blocked?: true };
@@ -99,7 +107,7 @@ export function importReducer(state: ImportState, action: ImportAction): ImportS
         duplicates: 0,
         unlinked: 0,
         inFileDuplicates: state.inFileDuplicateRows.length,
-        invalid: new Set(state.issues.map((i) => i.row)).size,
+        errorRows: [...new Set(state.issues.map((i) => i.row))],
       };
       return { step: "importing", kind, chunks: chunkRows(state.valid), done: 0, totals };
     }

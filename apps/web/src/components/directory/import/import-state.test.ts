@@ -76,14 +76,14 @@ describe("importReducer", () => {
     expect(state).toEqual({
       step: "done",
       kind: "people",
-      totals: { created: 2497, duplicates: 3, inFileDuplicates: 0, invalid: 0, unlinked: 1 },
+      totals: { created: 2497, duplicates: 3, inFileDuplicates: 0, errorRows: [], unlinked: 1 },
     });
   });
 
   it("carries invalid and in-file duplicates from the preview", () => {
     expect(run(parsed, { type: "toPreview" }, { type: "start" }, chunk(2))).toMatchObject({
       step: "done",
-      totals: { created: 2, invalid: 1, inFileDuplicates: 1 },
+      totals: { created: 2, errorRows: [3], inFileDuplicates: 1 },
     });
   });
 

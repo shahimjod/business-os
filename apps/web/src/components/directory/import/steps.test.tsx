@@ -6,7 +6,7 @@ import { ImportProgress, ResultStep } from "./result-step";
 import { onlyLatest, UploadStep } from "./upload-step";
 import { doneTitle, ImportWizard } from "./import-wizard";
 
-const totals = { created: 3, duplicates: 1, inFileDuplicates: 1, invalid: 1, unlinked: 2 };
+const totals = { created: 3, duplicates: 1, inFileDuplicates: 1, errorRows: [3], unlinked: 2 };
 const noop = () => {};
 
 const upload = renderToStaticMarkup(<UploadStep error={{ code: "malformed" }} backHref="/directory/people" onParsed={noop} />);
@@ -193,5 +193,21 @@ describe("a damaged file", () => {
     const html = renderToStaticMarkup(<UploadStep error={{ code: "damaged" }} backHref="/x" onParsed={noop} />);
     expect(html).toContain("The file is damaged and could not be read.");
     expect(html).not.toContain("quote");
+  });
+});
+
+describe("rows with errors on the result screen", () => {
+  const render = (errorRows: number[]) =>
+    renderToStaticMarkup(<ResultStep totals={{ ...totals, errorRows }} backHref="/directory/people" />);
+
+  it("are named by their row in the file", () => {
+    expect(render([3])).toContain("Row number in your file: 3<");
+    expect(render([3, 5, 9])).toContain("Row numbers in your file: 3, 5, 9<");
+    expect(render([])).not.toContain("in your file");
+  });
+
+  it("says how many more there are when the list is long", () => {
+    const rows = Array.from({ length: 57 }, (_, i) => i + 2);
+    expect(render(rows)).toContain(`${rows.slice(0, 20).join(", ")} and 37 more<`);
   });
 });

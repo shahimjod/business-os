@@ -481,6 +481,8 @@ export const en = {
   "directory.import.created": { one: "{count} record created", other: "{count} records created" },
   "directory.import.duplicates": { one: "{count} already existed (skipped)", other: "{count} already existed (skipped)" },
   "directory.import.unlinked": { one: "{count} person not linked: no single matching company", other: "{count} people not linked: no single matching company" },
+  "directory.import.errorRows": { one: "Row number in your file: {rows}", other: "Row numbers in your file: {rows}" },
+  "directory.import.andMore": "{rows} and {count} more",
   "directory.import.failedPartial": "The import stopped. Some rows may already be saved. Check the list before you import this file again.",
   "directory.import.savedUpTo": "Saved up to row {row}. Continue from row {next}: delete the rows above it, but keep the column names and the rows with errors. Then upload the file again.",
   "directory.import.savedUpToUnsure": "Saved up to row {row}, except rows with errors. Rows after it may be saved too. Check the list before you import this file again.",

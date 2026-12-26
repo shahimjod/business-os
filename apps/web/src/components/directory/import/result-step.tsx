@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { t } from "@orbit/core/i18n";
 import { Button } from "@orbit/ui";
-import type { Totals } from "./import-state";
+import { rowList, type Totals } from "./import-state";
 
 export function ImportProgress({ done, total }: { done: number; total: number }) {
   return (
@@ -58,13 +58,18 @@ export function ResultStep({
         {totals.duplicates > 0 && <li>{t("directory.import.duplicates", { count: totals.duplicates })}</li>}
         {totals.unlinked > 0 && <li>{t("directory.import.unlinked", { count: totals.unlinked })}</li>}
       </ul>
-      {totals.invalid + totals.inFileDuplicates > 0 && (
+      {totals.errorRows.length + totals.inFileDuplicates > 0 && (
         <dl className="grid w-fit grid-cols-[auto_auto] gap-x-4 gap-y-1 text-sm">
           <dt className="text-text-muted">{t("directory.import.withErrors")}</dt>
-          <dd className="tabular-nums">{totals.invalid}</dd>
+          <dd className="tabular-nums">{totals.errorRows.length}</dd>
           <dt className="text-text-muted">{t("directory.import.inFileDuplicates")}</dt>
           <dd className="tabular-nums">{totals.inFileDuplicates}</dd>
         </dl>
+      )}
+      {totals.errorRows.length > 0 && (
+        <p className="text-sm tabular-nums">
+          {t("directory.import.errorRows", { count: totals.errorRows.length, rows: rowList(totals.errorRows) })}
+        </p>
       )}
       <div>
         <Button asChild>

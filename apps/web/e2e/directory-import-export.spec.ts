@@ -48,6 +48,8 @@ test("import companies: map, preview, import, list, a11y", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Import finished" })).toBeVisible();
   await expect(page.getByText("2 records created")).toBeVisible();
   await expect(page.getByText("1 already existed (skipped)")).toBeVisible();
+  // The header is line 1, so the row without a name is line 4.
+  await expect(page.getByText("Row number in your file: 4")).toBeVisible();
   await expectNoSeriousA11yViolations(page);
 
   await page.getByRole("link", { name: "Back to list" }).click();
