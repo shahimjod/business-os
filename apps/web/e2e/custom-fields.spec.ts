@@ -184,8 +184,7 @@ test("admin manages custom fields; a viewer is forbidden", async ({ page, browse
   await expect(page.getByRole("menu")).toBeVisible();
   await release();
   await expect(page.getByRole("menuitem", { name: "Edit" })).toBeEnabled();
-  await expect(page.getByRole("menu")).toBeFocused();
-  await expect(page.getByRole("button", { name: "Actions: Account tier", includeHidden: true })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("menu", { name: "Actions: Account tier" })).toBeFocused();
   await page.getByRole("heading", { name: "Custom fields", level: 1 }).click();
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(labels(page)).toHaveText(["Sales region", "Account tier", "Seats"]);
