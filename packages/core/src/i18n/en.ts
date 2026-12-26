@@ -507,7 +507,7 @@ export const en = {
   "directory.restore": "Restore",
   "directory.archived": "Archived",
   "directory.changeOwner": "Change owner",
-  "directory.showArchived": "Show archived",
+  "directory.showArchived": "Archived only",
   "directory.searchPlaceholder": "Search",
   "directory.loadMore": "Load more",
   "directory.columns": "Columns",
@@ -840,6 +840,10 @@ export const en = {
   "customFields.currency": "{field} currency",
   "customFields.timeZone": "Time zone: {zone}",
   "customFields.archivedOption": "{option} (archived)",
+  "customFields.filter.any": "Any",
+  "customFields.filter.yes": "Yes",
+  "customFields.filter.no": "No",
+  "customFields.filter.limit": "At most {max} field filters at a time.",
 } as const satisfies Record<string, string | { one: string; other: string }>;
 
 export type MessageKey = keyof typeof en;

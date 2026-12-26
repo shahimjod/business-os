@@ -42,3 +42,12 @@ describe("toSearchParams", () => {
     expect(toSearchParams({ columns: ["a", "b"] }, {})).toBe("columns=a%2Cb");
   });
 });
+
+describe("custom field filters", () => {
+  it("round-trips cf through the URL as one comma-separated list", () => {
+    const anything: ViewSchema<{ cf?: string[] }> = { safeParse: (i) => ({ success: true, data: i as { cf?: string[] } }), parse: (i) => i as { cf?: string[] } };
+    const cf = ["tier:gold", "budget:USD:100"];
+    const qs = toSearchParams({ cf }, {});
+    expect(parseView(anything, Object.fromEntries(new URLSearchParams(qs))).cf).toEqual(cf);
+  });
+});

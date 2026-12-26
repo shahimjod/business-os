@@ -59,12 +59,43 @@ test("companies list: create, search, archive/undo, archived filter, sort, valid
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(table.getByRole("link")).toHaveCount(3);
 
-  // Show archived lists an archived company.
+  // Archived only lists the archived company and no active one.
   await table.getByRole("checkbox", { name: "Select Mid Ltd" }).check();
   await page.getByRole("button", { name: "Archive" }).click();
   await expect(table.getByRole("link", { name: "Mid Ltd" })).toBeHidden();
-  await page.getByRole("checkbox", { name: "Show archived" }).first().click(); // URL-driven, so check() would read the state too early
+  await page.getByRole("checkbox", { name: "Archived only" }).first().click(); // URL-driven, so check() would read the state too early
   await expect(page).toHaveURL(/archived=/);
   await expect(table.getByRole("link", { name: "Mid Ltd" })).toBeVisible();
-  await expect(table.getByText("Archived")).toBeVisible();
+  await expect(table.getByText("Archived", { exact: true })).toBeVisible();
+  await expect(table.getByRole("link", { name: "Alpha Ltd" })).toBeHidden();
+});
+
+test("companies: ?new=1 opens the New company dialog once", async ({ page }) => {
+  await signUpAndLogIn(page, "NewLink");
+  const dialog = page.getByRole("dialog", { name: "New company" });
+  await page.goto("/directory/companies");
+  await page.goto("/directory/companies?new=1");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/directory\/companies$/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "New company" })).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await page.goBack();
+  await expect(dialog).toBeHidden();
+});
+
+test("companies: leaving the search box applies what was typed", async ({ page }) => {
+  await signUpAndLogIn(page, "SearchBlur");
+  await page.addInitScript(() => {
+    const real = window.setTimeout.bind(window);
+    window.setTimeout = ((f: TimerHandler, ms?: number, ...a: unknown[]) => real(f, ms === 300 ? 30_000 : ms, ...a)) as typeof window.setTimeout;
+  });
+  await page.goto("/directory/companies");
+  const box = page.getByRole("searchbox", { name: "Search" });
+  await box.fill("zz");
+  await box.blur();
+  await expect(page).toHaveURL(/q=zz/);
+  await expect(box).toHaveValue("zz");
 });
