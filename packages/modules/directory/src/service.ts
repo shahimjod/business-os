@@ -603,18 +603,22 @@ async function existingEmails(tx: AppTx, ctx: RequestContext, rows: ImportPerson
   return new Set(found.map((r) => r.email));
 }
 
-/** Among rows without a domain, those whose name a company the caller may read (archived too) already has. */
-async function nameExistsRows(tx: AppTx, ctx: RequestContext, rows: ImportCompanyRow[]): Promise<number[]> {
+/**
+ * For rows without a domain: the compared form of each name, and the rows whose name a company the caller may read
+ * (archived too) already has.
+ */
+async function compareNames(tx: AppTx, ctx: RequestContext, rows: ImportCompanyRow[]): Promise<Pick<ImportChunkPreview, "nameExistsRows" | "nameKeys">> {
   const named = rows.filter((r) => !r.domain);
-  const scope = can(ctx.grants, "directory.company.read");
-  if (!scope || !named.length) return [];
   const keys = await matchNames(tx, [...new Set(named.map((r) => r.name))]);
+  const nameKeys = named.map((r) => ({ row: r.row, key: keys.get(r.name)! }));
+  const scope = can(ctx.grants, "directory.company.read");
+  if (!scope || !named.length) return { nameExistsRows: [], nameKeys };
   const found = await tx
     .select({ name: matchNameColumn })
     .from(companies)
     .where(and(inArray(matchNameColumn, [...keys.values()]), visible(ctx, scope, companies.ownerId)));
   const names = new Set(found.map((r) => r.name));
-  return named.filter((r) => names.has(keys.get(r.name) ?? "")).map((r) => r.row);
+  return { nameExistsRows: nameKeys.filter((n) => names.has(n.key)).map((n) => n.row), nameKeys };
 }
 
 const previewCompanies = defineQuery({
@@ -626,7 +630,7 @@ const previewCompanies = defineQuery({
     const existing = await existingDomains(tx, ctx, input.rows);
     return {
       existingRows: input.rows.filter((r) => r.domain && existing.has(r.domain)).map((r) => r.row),
-      nameExistsRows: await nameExistsRows(tx, ctx, input.rows),
+      ...(await compareNames(tx, ctx, input.rows)),
       unlinkedRows: [],
     };
   },
@@ -645,6 +649,7 @@ const previewPeople = defineQuery({
     return {
       existingRows: skipped.map((r) => r.row),
       nameExistsRows: [],
+      nameKeys: [],
       unlinkedRows: candidates.filter((r, i) => (r.companyDomain || r.companyName) && !companyIds[i]).map((r) => r.row),
     };
   },

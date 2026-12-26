@@ -9,7 +9,7 @@ import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/action-result";
 import { CheckField } from "./check-field";
 import { PageHeader } from "./page-states";
-import { useReturnFocus } from "./use-return-focus";
+import { useReturnFocus } from "@/components/use-return-focus";
 
 type Team = { id: string; name: string; userIds: string[] };
 type Member = { userId: string; name: string; email: string };

@@ -33,7 +33,7 @@ import type { MemberOption } from "@/components/directory/members";
 import { ModuleListPage } from "@/components/module/list-page";
 import { formatDay } from "@/components/module/record-activity";
 import { TaskTabs } from "@/components/crm/task-tabs";
-import { useReturnFocus } from "@/components/settings/use-return-focus";
+import { useReturnFocus } from "@/components/use-return-focus";
 import { useToast } from "@/components/toaster";
 import { archiveTaskAction, setTaskDoneAction } from "./actions";
 import { loadMoreTasksAction } from "./more-actions";

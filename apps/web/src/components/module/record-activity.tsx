@@ -130,7 +130,7 @@ export function RecordActivity({ items, entity, now = new Date() }: { items: Act
               <Avatar aria-hidden className="size-6 rounded-(--radius-sm)">
                 <AvatarFallback className="text-xs">{initials(actor)}</AvatarFallback>
               </Avatar>
-              <p className="min-w-0 truncate">
+              <p className="min-w-0">
                 {act ? (
                   activitySentence(act, actor)
                 ) : entity === "company" ? (

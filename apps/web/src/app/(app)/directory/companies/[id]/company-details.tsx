@@ -130,7 +130,7 @@ export function CompanyDetails({ id, initial, custom, ownerId, ownerName, ownerO
           {rows.map(([label, value]) => (
             <div key={label} className="min-w-0">
               <dt className="text-text-muted">{label}</dt>
-              <dd className="truncate">{value || "—"}</dd>
+              <dd>{value || "—"}</dd>
             </div>
           ))}
         </dl>
