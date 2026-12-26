@@ -76,14 +76,14 @@ describe("importReducer", () => {
     expect(state).toEqual({
       step: "done",
       kind: "people",
-      totals: { created: 2497, duplicates: 3, inFileDuplicates: 0, invalid: 0, unlinked: 1 },
+      totals: { created: 2497, duplicates: 3, inFileDuplicates: 0, errorRows: [], unlinked: 1 },
     });
   });
 
   it("carries invalid and in-file duplicates from the preview", () => {
     expect(run(parsed, { type: "toPreview" }, { type: "start" }, chunk(2))).toMatchObject({
       step: "done",
-      totals: { created: 2, invalid: 1, inFileDuplicates: 1 },
+      totals: { created: 2, errorRows: [3], inFileDuplicates: 1 },
     });
   });
 
@@ -145,7 +145,7 @@ describe("check step", () => {
   it("keeps a check result only for the rows it was made for", () => {
     const state = preview();
     if (state.step !== "preview") throw new Error(state.step);
-    const check = { existing: 1, nameExists: 0, linked: 0, unlinked: 0 };
+    const check = { existing: 1, nameExists: 0, linked: 0, unlinked: 0, repeatedNames: [] };
     expect(importReducer(state, { type: "checked", valid: state.valid, check })).toMatchObject({ check });
     expect(importReducer(state, { type: "checked", valid: [...state.valid], check })).toBe(state);
   });
@@ -157,9 +157,9 @@ describe("check step", () => {
     ];
     const check = vi
       .fn()
-      .mockResolvedValueOnce({ ok: true, data: { existingRows: [2], nameExistsRows: [], unlinkedRows: [] } })
-      .mockResolvedValueOnce({ ok: true, data: { existingRows: [], nameExistsRows: [], unlinkedRows: [4] } });
-    expect(await checkChunks(chunks, check)).toEqual({ existing: 1, nameExists: 0, linked: 1, unlinked: 1 });
+      .mockResolvedValueOnce({ ok: true, data: { existingRows: [2], nameExistsRows: [], unlinkedRows: [], nameKeys: [] } })
+      .mockResolvedValueOnce({ ok: true, data: { existingRows: [], nameExistsRows: [], unlinkedRows: [4], nameKeys: [] } });
+    expect(await checkChunks(chunks, check)).toEqual({ existing: 1, nameExists: 0, linked: 1, unlinked: 1, repeatedNames: [] });
   });
 
   it("reports a refused or lost call as a failed check", async () => {
@@ -181,7 +181,7 @@ describe("an abandoned check", () => {
     let stale = false;
     const check = vi.fn().mockImplementation(async () => {
       stale = true;
-      return { ok: true, data: { existingRows: [], nameExistsRows: [], unlinkedRows: [] } };
+      return { ok: true, data: { existingRows: [], nameExistsRows: [], unlinkedRows: [], nameKeys: [] } };
     });
     await checkChunks([[{ row: 2, firstName: "A" }], [{ row: 3, firstName: "B" }]], check, () => stale);
     expect(check).toHaveBeenCalledTimes(1);
@@ -235,5 +235,17 @@ describe("where a stopped import got to", () => {
     const actions: ImportAction[] = [];
     await runChunks([[{ row: 2, firstName: "a" }]], () => Promise.reject(new TypeError("offline")), (a) => actions.push(a));
     expect(actions).toEqual([{ type: "chunkFailed", message: "Something went wrong", lost: true }]);
+  });
+});
+
+describe("a company name used twice in one file", () => {
+  it("is found across chunks, with every row that has it", async () => {
+    const answer = (nameKeys: { row: number; key: string }[]) => ({ ok: true as const, data: { existingRows: [], nameExistsRows: [], unlinkedRows: [], nameKeys } });
+    const check = vi
+      .fn()
+      .mockResolvedValueOnce(answer([{ row: 2, key: "acme" }, { row: 3, key: "other" }]))
+      .mockResolvedValueOnce(answer([{ row: 4, key: "acme" }]));
+    const result = await checkChunks([[{ row: 2, name: "Acme" }, { row: 3, name: "Other" }], [{ row: 4, name: "ACME" }]], check);
+    expect(result).toMatchObject({ repeatedNames: [2, 4] });
   });
 });

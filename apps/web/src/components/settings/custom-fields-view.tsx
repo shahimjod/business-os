@@ -41,7 +41,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { CheckField } from "./check-field";
 import { PageHeader } from "./page-states";
 import { tableLabels } from "./table-labels";
-import { useReturnFocus } from "./use-return-focus";
+import { useReturnFocus } from "@/components/use-return-focus";
 
 export type FieldRow = { id: string; label: string; type: FieldType; helpText: string | null; required: boolean; options: FieldOptions; archived: boolean; updatedAt: string };
 /** A row as the table gets it, with its place among the active fields. */

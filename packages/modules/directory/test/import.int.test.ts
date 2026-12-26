@@ -473,7 +473,8 @@ describe("import check (read only)", () => {
       { name: "Check Theirs", row: 6 },
       { name: "Check Mine", domain: "check-new.example", row: 7 },
     ]);
-    expect(r).toEqual({ existingRows: [2], nameExistsRows: [3], unlinkedRows: [] });
+    const nameKeys = [{ row: 3, key: "check named" }, { row: 6, key: "check theirs" }];
+    expect(r).toEqual({ existingRows: [2], nameExistsRows: [3], unlinkedRows: [], nameKeys });
     expect(await writes()).toEqual(before);
   });
 
@@ -488,7 +489,7 @@ describe("import check (read only)", () => {
       { firstName: "Ck3", companyName: "Check Secret Employer", row: 4 },
     ];
     const before = await writes();
-    expect(await previewImport(ownRead(), "people", rows)).toEqual({ existingRows: [2], nameExistsRows: [], unlinkedRows: [4] });
+    expect(await previewImport(ownRead(), "people", rows)).toEqual({ existingRows: [2], nameExistsRows: [], unlinkedRows: [4], nameKeys: [] });
     expect(await writes()).toEqual(before);
     expect(await importPeople(ownRead(), { rows })).toEqual({ created: 2, duplicateRows: [2], unlinkedRows: [4] });
   });
@@ -512,6 +513,13 @@ describe("company names are lower-cased by the database on both sides", () => {
     expect((await importPeople(admin, { rows })).unlinkedRows).toEqual([]);
     const linked = await withTenant(admin.tenantId, (tx) => tx.select({ n: people.firstName, c: people.companyId }).from(people));
     expect(sent.map((_, i) => linked.find((p) => p.n === `Lc${i}`)?.c)).toEqual(ids);
+  });
+
+  it("gives names of one file the same form that it compares with existing records", async () => {
+    // JavaScript would keep these two apart: it lower-cases the last capital sigma differently.
+    const sent = ["\u03a3\u039f\u03a6\u039f\u03a3", "\u03c3\u03bf\u03c6\u03bf\u03c3"];
+    const { nameKeys } = await previewImport(admin, "companies", sent.map((name, i) => ({ name, row: i + 2 })));
+    expect(new Set(nameKeys.map((n) => n.key)).size).toBe(1);
   });
 });
 
