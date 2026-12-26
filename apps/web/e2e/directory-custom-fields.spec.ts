@@ -127,10 +127,10 @@ test("company custom fields: create, read, edit one without touching the others"
     await tx.execute(sql`update companies set custom_fields = custom_fields || '{"seats": 99}'::jsonb`);
     await tx.execute(sql`update field_definitions set options = jsonb_set(options, '{options,0,archived}', 'true') where key in ('tier', 'regions')`);
   });
-  await expect(page.getByLabel("Renewal")).toHaveValue("2027-03-01");
+  await expect(page.getByLabel("Renewal").filter({ visible: true })).toHaveValue("2027-03-01");
   // Only the main area scrolls: nothing in the form may stretch the document behind it.
   expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBe(0);
-  await page.getByLabel("Renewal").fill("2027-04-01");
+  await page.getByLabel("Renewal").filter({ visible: true }).fill("2027-04-01");
   await expectNoSeriousA11yViolations(page);
   await saveDetails(page, "Company saved");
   await expect(shown(page, "Renewal")).toHaveText("1 Apr 2027");
@@ -146,7 +146,7 @@ test("company custom fields: create, read, edit one without touching the others"
   await expect(shown(page, "Regions")).toHaveText("North, South, East");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await regions.getByLabel("North (archived)").uncheck();
-  await page.getByLabel("Remarks").fill("");
+  await page.getByLabel("Remarks").filter({ visible: true }).fill("");
   await saveDetails(page, "Company saved");
   await expect(shown(page, "Tier")).toHaveText("Gold");
   await expect(shown(page, "Regions")).toHaveText("South, East");
@@ -158,7 +158,7 @@ test("company custom fields: create, read, edit one without touching the others"
   await expect(shown(page, "Seats")).toHaveText("99");
   await expect(page.getByText("Renewal", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByLabel("Seats").fill("100");
+  await page.getByLabel("Seats").filter({ visible: true }).fill("100");
   await saveDetails(page, "Company saved");
   expect(await storedCompany(u.email)).toMatchObject({ renewal: "2027-04-01", seats: 100, tier: "gold" });
 });
@@ -189,18 +189,18 @@ test("an unfinished date is refused, not saved as empty", async ({ page }) => {
 
   // Parts: month and day in the order of the locale, year, hour, minute, AM/PM.
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByLabel("Kickoff").focus();
+  await page.getByLabel("Kickoff").filter({ visible: true }).focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Delete");
-  await page.getByLabel("Renewal").focus();
+  await page.getByLabel("Renewal").filter({ visible: true }).focus();
   await page.keyboard.press("Delete"); // the day or the month, by locale
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator("form").getByText("Check this value.")).toHaveCount(2);
   expect(await storedCompany(u.email)).toEqual(before);
 
   // Emptying every part removes the value.
-  await page.getByLabel("Renewal").fill("2027-03-01");
-  await page.getByLabel("Kickoff").focus();
+  await page.getByLabel("Renewal").filter({ visible: true }).fill("2027-03-01");
+  await page.getByLabel("Kickoff").filter({ visible: true }).focus();
   for (let i = 0; i < 6; i++) {
     await page.keyboard.press("Delete");
     await page.keyboard.press("ArrowRight");
@@ -234,10 +234,10 @@ test("a field archived while a form is open does not block saving", async ({ pag
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const industry = page.locator("form").getByLabel("Industry"); // the hidden list page behind has an Industry filter
   await industry.fill("Retail");
-  await page.getByLabel("VIP").check();
+  await page.getByLabel("VIP").filter({ visible: true }).check();
   await archive(true);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByLabel("VIP")).toHaveCount(0);
+  await expect(page.getByLabel("VIP").filter({ visible: true })).toHaveCount(0);
   await expect(industry).toHaveValue("Retail");
   await saveDetails(page, "Company saved");
   await expect(page.locator("dl").getByText("Retail")).toBeVisible();
@@ -262,11 +262,11 @@ test("a field restored while a form is open shows its stored value", async ({ pa
   await page.getByRole("link", { name }).click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const nameInput = page.locator("form").getByLabel("Name");
-  await expect(page.getByLabel("Seats")).toHaveCount(0);
+  await expect(page.getByLabel("Seats").filter({ visible: true })).toHaveCount(0);
   await archive(false);
   await nameInput.fill("");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByLabel("Seats")).toHaveValue("10");
+  await expect(page.getByLabel("Seats").filter({ visible: true })).toHaveValue("10");
   // Another field is edited, then a teammate changes the restored one: the old 10 must not be sent back.
   await page.locator("form").getByLabel("Memo", { exact: true }).filter({ visible: true }).fill("x");
   await inTenant(u.email, async (tx) => {
@@ -302,7 +302,7 @@ test("person custom fields: both dialogs, the record page, and a viewer who only
   await expect(shown(page, "Birthday")).toHaveText("10 Dec 1990");
 
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByLabel("Birthday").fill("");
+  await page.getByLabel("Birthday").filter({ visible: true }).fill("");
   await expectNoSeriousA11yViolations(page);
   await saveDetails(page, "Changes saved");
   await expect(shown(page, "Birthday")).toHaveText("—");
@@ -330,7 +330,7 @@ test("person custom fields: both dialogs, the record page, and a viewer who only
   await page.goto(personUrl);
   await expect(shown(page, "Level")).toHaveText("Senior");
   await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
-  await expect(page.getByLabel("Level")).toHaveCount(0);
+  await expect(page.getByLabel("Level").filter({ visible: true })).toHaveCount(0);
 });
 
 test("custom field filters: narrow the list, refuse unreadable input, save and reopen as a view, axe", async ({ page }) => {
@@ -386,7 +386,7 @@ test("custom field filters: narrow the list, refuse unreadable input, save and r
   await expect(save).toBeHidden();
   await page.goto("/directory/companies");
   await expect(rows).toHaveCount(2);
-  await page.getByRole("button", { name: "Views", exact: true }).click();
+  await page.getByRole("button", { name: "All companies" }).click();
   await page.getByRole("menuitem", { name: "Big gold" }).click();
   await expect(rows).toHaveText(["Gold Ltd"]);
   await expect(panel.getByRole("combobox", { name: "Tier" })).toHaveText("Gold");
