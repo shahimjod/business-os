@@ -178,7 +178,7 @@ describe("a stopped import", () => {
     expect(render(1001)).toContain("Saved up to row 1001. Continue from row 1002");
     expect(render(1001)).toContain("keep the column names and the rows with errors");
     // Speaks about this try only: another import of the same file, stopped or still running, may have saved rows.
-    expect(render(null)).toContain("This try saved no rows. Rows saved by another import are still there.");
+    expect(render(null)).toContain("This try saved no rows. Rows saved by any other import are still there.");
   });
 
   it("does not promise anything about the rows after a lost answer", () => {
@@ -230,5 +230,22 @@ describe("a name used twice in the file", () => {
     expect(render([2, 3])).toContain("2 rows in this file have no domain and share a name with another row. Each is imported as its own company. Row numbers in your file: 2, 3<");
     expect(render([2, 3])).not.toMatch(/<button[^>]*disabled=""[^>]*>Import 2 rows/);
     expect(render([])).not.toContain("share a name");
+  });
+});
+
+describe("error rows of a stopped import", () => {
+  const errorRows = Array.from({ length: 30 }, (_, i) => i + 2);
+  const render = (lastRow: number | null, lost?: boolean) =>
+    renderToStaticMarkup(
+      <ResultStep totals={{ ...totals, errorRows }} failure="Limit" lastRow={lastRow} lost={lost} backHref="/directory/people" />,
+    );
+
+  it("are all named when the text says which rows to delete and which to keep", () => {
+    expect(render(1001)).toContain(`${errorRows.join(", ")}<`);
+    expect(render(1001, true)).toContain(`${errorRows.join(", ")}<`);
+  });
+
+  it("are shortened when no row was saved", () => {
+    expect(render(null)).toContain("and 10 more<");
   });
 });

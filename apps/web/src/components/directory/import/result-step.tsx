@@ -68,7 +68,11 @@ export function ResultStep({
       )}
       {totals.errorRows.length > 0 && (
         <p className="text-sm tabular-nums">
-          {t("directory.import.errorRows", { count: totals.errorRows.length, rows: rowList(totals.errorRows) })}
+          {/* After a stop with saved rows the user deletes rows by hand, so every row to keep is named. */}
+          {t("directory.import.errorRows", {
+            count: totals.errorRows.length,
+            rows: lastRow ? totals.errorRows.join(", ") : rowList(totals.errorRows),
+          })}
         </p>
       )}
       <div>
