@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { companies, memberships, people, tenantCurrencies } from "@orbit/db";
+import { companies, memberships, people } from "@orbit/db";
 import {
   actorFor,
   can,
@@ -23,7 +23,7 @@ import {
   type RequestContext,
   type Scope,
 } from "@orbit/core";
-import { buildCustomFieldsSchema, loadFieldDefinitions } from "@orbit/core/custom-fields";
+import { resolveCustomFields } from "@orbit/core/custom-fields";
 import { z } from "zod";
 import {
   DIRECTORY_COMPANY_ARCHIVED,
@@ -42,7 +42,6 @@ import {
   createCompanyInput,
   createPersonInput,
   idInput,
-  jsonLength,
   listCompaniesInput,
   listPeopleInput,
   setOwnerInput,
@@ -188,30 +187,6 @@ export async function assertReadable(tx: AppTx, ctx: RequestContext, kind: "comp
 /** A person may only link to a company the caller can read; the composite FK (0013) is the cross-tenant backstop. */
 async function assertLinkableCompany(tx: AppTx, ctx: RequestContext, companyId: string | null | undefined): Promise<void> {
   if (companyId) await assertReadable(tx, ctx, "company", companyId);
-}
-
-/**
- * Validates customFields against the tenant's definitions (RLS-scoped) in the caller's transaction.
- * create: the full object (required fields enforced). update: merges the sent keys into `current`, null clears;
- * returns undefined when nothing was sent. Stored keys without a definition are dropped; the merged result is size-capped.
- */
-async function resolveCustomFields(
-  tx: AppTx,
-  objectType: "company" | "person",
-  sent: Record<string, unknown> | undefined,
-  current?: Record<string, unknown>,
-): Promise<Record<string, unknown> | undefined> {
-  if (current && sent === undefined) return undefined;
-  const defs = await loadFieldDefinitions(tx, objectType);
-  const currencies = defs.some((d) => d.type === "money")
-    ? (await tx.select({ code: tenantCurrencies.code }).from(tenantCurrencies).where(eq(tenantCurrencies.enabled, true))).map((c) => c.code)
-    : [];
-  const r = buildCustomFieldsSchema(defs, { mode: current ? "update" : "create", currencies, current }).safeParse(sent ?? {});
-  if (!r.success) throw new ValidationError(r.error.issues.map((i) => ({ ...i, path: ["customFields", ...i.path] })));
-  const keys = new Set(defs.map((d) => d.key)); // archived included: their stored values are kept
-  const merged = Object.fromEntries(Object.entries({ ...current, ...r.data }).filter(([k, v]) => v !== null && keys.has(k)));
-  if ((jsonLength(merged) ?? Infinity) > CUSTOM_FIELDS_MAX) throw invalid("customFields", `custom fields must be at most ${CUSTOM_FIELDS_MAX} characters of JSON`);
-  return merged;
 }
 
 type Effects = { emit: (type: string, payload: unknown) => void; audit: (e: AuditEntry) => void };
@@ -417,7 +392,7 @@ export const createCompany = defineMutation({
   permission: "directory.company.create",
   input: createCompanyInput,
   run: async ({ tx, ctx, input, emit, audit }) => {
-    const customFields = await resolveCustomFields(tx, "company", input.customFields);
+    const customFields = await resolveCustomFields(tx, "company", CUSTOM_FIELDS_MAX, input.customFields);
     const [row] = await tx
       .insert(companies)
       .values({ ...input, customFields, tenantId: ctx.tenantId, ownerId: actor(ctx) })
@@ -439,7 +414,7 @@ export const updateCompany = defineMutation({
     const patch = defined(rest);
     const changed = Object.keys(patch);
     if (!changed.length) return before;
-    patch.customFields = await resolveCustomFields(tx, "company", patch.customFields, before.customFields as Record<string, unknown>);
+    patch.customFields = await resolveCustomFields(tx, "company", CUSTOM_FIELDS_MAX, patch.customFields, before.customFields as Record<string, unknown>);
     const after = await company.write(tx, id, defined(patch));
     audit({ action: "company.updated", entityType: "company", entityId: id, before, after });
     emit(DIRECTORY_COMPANY_UPDATED, { tenantId: ctx.tenantId, companyId: id, changed });
@@ -491,7 +466,7 @@ export const createPerson = defineMutation({
   input: createPersonInput,
   run: async ({ tx, ctx, input, emit, audit }) => {
     await assertLinkableCompany(tx, ctx, input.companyId);
-    const customFields = await resolveCustomFields(tx, "person", input.customFields);
+    const customFields = await resolveCustomFields(tx, "person", CUSTOM_FIELDS_MAX, input.customFields);
     const [row] = await tx
       .insert(people)
       .values({ ...input, customFields, tenantId: ctx.tenantId, ownerId: actor(ctx) })
@@ -514,7 +489,7 @@ export const updatePerson = defineMutation({
     const changed = Object.keys(patch);
     if (!changed.length) return before;
     await assertLinkableCompany(tx, ctx, patch.companyId);
-    patch.customFields = await resolveCustomFields(tx, "person", patch.customFields, before.customFields as Record<string, unknown>);
+    patch.customFields = await resolveCustomFields(tx, "person", CUSTOM_FIELDS_MAX, patch.customFields, before.customFields as Record<string, unknown>);
     const after = await person.write(tx, id, defined(patch));
     audit({ action: "person.updated", entityType: "person", entityId: id, before, after });
     emit(DIRECTORY_PERSON_UPDATED, { tenantId: ctx.tenantId, personId: id, changed });
@@ -642,7 +617,7 @@ const previewCompanies = defineQuery({
   permission: "directory.company.create",
   input: importCompaniesInput,
   run: async ({ tx, ctx, input }): Promise<ImportChunkPreview> => {
-    await resolveCustomFields(tx, "company", {});
+    await resolveCustomFields(tx, "company", CUSTOM_FIELDS_MAX, {});
     const existing = await existingDomains(tx, ctx, input.rows);
     return {
       existingRows: input.rows.filter((r) => r.domain && existing.has(r.domain)).map((r) => r.row),
@@ -657,7 +632,7 @@ const previewPeople = defineQuery({
   permission: "directory.person.create",
   input: importPeopleInput,
   run: async ({ tx, ctx, input }): Promise<ImportChunkPreview> => {
-    await resolveCustomFields(tx, "person", {});
+    await resolveCustomFields(tx, "person", CUSTOM_FIELDS_MAX, {});
     const existing = await existingEmails(tx, ctx, input.rows);
     const skipped = input.rows.filter((r) => r.email && existing.has(r.email));
     const candidates = input.rows.filter((r) => !skipped.includes(r));
@@ -702,7 +677,7 @@ export const importCompanies: (ctx: RequestContext, input: z.input<typeof import
     input: importCompaniesInput,
     run: async ({ tx, ctx, input, auditMany, emit }): Promise<ImportChunkResult> => {
       await countImport(tx, ctx, input.rows.length);
-      const customFields = (await resolveCustomFields(tx, "company", {})) ?? {};
+      const customFields = (await resolveCustomFields(tx, "company", CUSTOM_FIELDS_MAX, {})) ?? {};
       const { unique, duplicateRows } = dropInFileDuplicates(input.rows, (r) => r.domain ?? null);
       const existing = await existingDomains(tx, ctx, unique);
       const toCreate: ImportCompanyRow[] = [];
@@ -744,7 +719,7 @@ export const importPeople: (ctx: RequestContext, input: z.input<typeof importPeo
     input: importPeopleInput,
     run: async ({ tx, ctx, input, auditMany, emit }): Promise<ImportChunkResult> => {
       await countImport(tx, ctx, input.rows.length);
-      const customFields = (await resolveCustomFields(tx, "person", {})) ?? {};
+      const customFields = (await resolveCustomFields(tx, "person", CUSTOM_FIELDS_MAX, {})) ?? {};
       const { unique, duplicateRows } = dropInFileDuplicates(input.rows, (r) => r.email ?? null);
       const existing = await existingEmails(tx, ctx, unique);
       const candidates: ImportPersonRow[] = [];
