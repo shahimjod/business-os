@@ -154,6 +154,9 @@ describe("lost reason on a move between Lost stages", () => {
     expect(board.columns.find((c) => c.id === other.id)!.cards.find((c) => c.id === d.id)!.lostReason).toBe("Budget");
     const given = await moveDealStage(m1, { id: d.id, expectedStageId: other.id, toStageId: stage("Lost"), lostReason: "Timing" });
     expect(given.lostReason).toBe("Timing");
+    const erased = await moveDealStage(m1, { id: d.id, expectedStageId: stage("Lost"), toStageId: other.id, lostReason: "" });
+    expect(erased.lostReason).toBeNull();
+    await moveDealStage(m1, { id: d.id, expectedStageId: other.id, toStageId: stage("Lost") });
     const open = await moveDealStage(m1, { id: d.id, expectedStageId: stage("Lost"), toStageId: stage("Lead") });
     expect(open.lostReason).toBeNull();
   });

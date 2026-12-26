@@ -141,7 +141,7 @@ async function lockStage(tx: AppTx, pipelineId: string, by: { id: string } | { k
 const closedFields = (kind: StageKind, before?: Pick<Deal, "status" | "closedAt">, lostReason?: string) => ({
   status: kind,
   closedAt: kind === "open" ? null : before && before.status === kind ? before.closedAt : new Date(),
-  lostReason: kind === "lost" ? (lostReason ?? null) : null,
+  lostReason: kind === "lost" ? lostReason || null : null, // "" means the reason was erased
 });
 
 /**

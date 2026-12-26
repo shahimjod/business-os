@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./helpers/a11y";
 import { fillSignup, signUpAndLogIn, uniqueStamp, verifyAndLogIn } from "./helpers/auth";
 import { latestEmailTo } from "./helpers/mailpit";
@@ -197,7 +197,8 @@ test("a page without permission says so in words", async ({ page, browser }) => 
   await context.close();
 });
 
-test("a lost deal moved to another Lost stage shows the saved reason", async ({ page }) => {
+/** A new organization with a second Lost stage, "Ghosted", and one deal, "Acme renewal". Returns the deal page's URL. */
+async function dealWithTwoLostStages(page: Page): Promise<string> {
   await page.setViewportSize({ width: 1900, height: 900 }); // seven 288px columns
   await signUpAndLogIn(page, "ShellLost");
   await page.goto("/settings/pipelines");
@@ -216,15 +217,42 @@ test("a lost deal moved to another Lost stage shows the saved reason", async ({ 
   await create.getByRole("button", { name: "Create deal" }).click();
   await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
 
+  return page.url();
+}
+
+async function moveTo(page: Page, stage: string) {
+  await page.getByRole("button", { name: "Move to… Acme renewal", exact: true }).click();
+  await page.getByRole("menuitem", { name: stage, exact: true }).click();
+}
+
+const moved = (page: Page, stage: string) => expect(page.getByText(`Acme renewal moved to ${stage}`, { exact: true })).toBeAttached();
+
+test("a lost deal moved to another Lost stage shows the saved reason", async ({ page }) => {
+  await dealWithTwoLostStages(page);
   await page.goto("/crm/deals/board");
   const prompt = page.getByRole("dialog");
   const reason = prompt.getByLabel("Lost reason");
   for (const [to, saved] of [["Lost", ""], ["Ghosted", "Budget"]] as const) {
-    await page.getByRole("button", { name: "Move to… Acme renewal", exact: true }).click();
-    await page.getByRole("menuitem", { name: to, exact: true }).click();
+    await moveTo(page, to);
     await expect(reason).toHaveValue(saved);
     if (!saved) await reason.fill("Budget");
     await prompt.getByRole("button", { name: "Mark lost" }).click();
-    await expect(page.getByText(`Acme renewal moved to ${to}`, { exact: true })).toBeAttached();
+    await moved(page, to);
   }
+});
+
+test("erasing the shown lost reason clears it", async ({ page }) => {
+  const deal = await dealWithTwoLostStages(page);
+  await page.goto("/crm/deals/board");
+  const prompt = page.getByRole("dialog");
+  const reason = prompt.getByLabel("Lost reason");
+  for (const [to, typed] of [["Lost", "Budget"], ["Ghosted", ""]] as const) {
+    await moveTo(page, to);
+    await reason.fill(typed);
+    await prompt.getByRole("button", { name: "Mark lost" }).click();
+    await moved(page, to);
+  }
+  await page.goto(deal);
+  await expect(page.getByRole("heading", { name: "Acme renewal", level: 1 })).toBeVisible();
+  await expect(page.getByText("Lost reason", { exact: true })).toHaveCount(0);
 });

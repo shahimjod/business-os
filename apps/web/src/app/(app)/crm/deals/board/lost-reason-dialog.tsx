@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { t } from "@orbit/core/i18n";
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, FormField, Input } from "@orbit/ui";
 
-/** Asks for an optional lost reason. Confirm passes the trimmed reason (undefined when blank); Cancel, close or Escape aborts. */
+/** Asks for an optional lost reason. Confirm passes the trimmed reason ("" when a shown one was erased, else undefined when blank); Cancel, close or Escape aborts. */
 export function LostReasonDialog(props: { open: boolean; saved?: string; onCancel(): void; onConfirm(reason: string | undefined): void }) {
   const [reason, setReason] = useState("");
   // A deal that is already lost opens with its saved reason.
@@ -22,7 +22,8 @@ export function LostReasonDialog(props: { open: boolean; saved?: string; onCance
     e.preventDefault();
     const r = reason.trim();
     setReason("");
-    props.onConfirm(r || undefined);
+    // Erasing a shown reason clears it; blank with nothing shown says nothing.
+    props.onConfirm(r || (props.saved ? "" : undefined));
   }
 
   return (
