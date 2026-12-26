@@ -3,7 +3,7 @@
 import { t } from "@orbit/core/i18n";
 import type { ColumnMapping, ImportField, ImportRow, RowIssue } from "@orbit/module-directory/csv";
 import { Button, focusRing } from "@orbit/ui";
-import type { ImportCheck } from "./import-state";
+import { rowList, type ImportCheck } from "./import-state";
 import { fieldLabel } from "./map-step";
 
 /** The validated value of one mapped field; company address fields are nested on the row. */
@@ -66,6 +66,9 @@ export function PreviewStep({
         {!check && valid.length > 0 && <p className="text-text-muted">{t("directory.import.checking")}</p>}
         {check && "failure" in check && <p className="text-danger">{!check.blocked && `${t("directory.import.checkFailed")} `}{check.failure}</p>}
         {found && found.nameExists > 0 && <p>{t("directory.import.nameExists", { count: found.nameExists })}</p>}
+        {found && found.repeatedNames.length > 0 && (
+          <p>{t("directory.import.repeatedNames", { count: found.repeatedNames.length, rows: rowList(found.repeatedNames) })}</p>
+        )}
         {found && found.unlinked > 0 && <p>{t("directory.import.unlinkedHint")}</p>}
       </div>
       {issues.length > 0 && (

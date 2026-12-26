@@ -33,20 +33,22 @@ test("import companies: map, preview, import, list, a11y", async ({ page }) => {
   await expectNoSeriousA11yViolations(page);
   await upload(
     page,
-    "Company,Domain\nAcme,acme.example.com\nDup,existing.example.com\n,nobody.example.com\n=Evil,evil.example.com\n",
+    "Company,Domain\nAcme,acme.example.com\nDup,existing.example.com\n,nobody.example.com\n=Evil,evil.example.com\nTwin,\ntwin,\n",
   );
   await expect(page.getByRole("combobox", { name: "Import Company as" })).toHaveText("Name");
   await expectNoSeriousA11yViolations(page);
 
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(figure(page, "Ready to import")).toHaveText("2");
+  await expect(figure(page, "Ready to import")).toHaveText("4");
   await expect(figure(page, "Already in Orbit (skipped)")).toHaveText("1");
   await expect(figure(page, "Rows with errors")).toHaveText("1");
   await expectNoSeriousA11yViolations(page);
 
-  await page.getByRole("button", { name: "Import 2 rows" }).click();
+  await expect(page.getByText("2 rows in this file have no domain and share a name")).toContainText("Row numbers in your file: 6, 7");
+
+  await page.getByRole("button", { name: "Import 4 rows" }).click();
   await expect(page.getByRole("heading", { name: "Import finished" })).toBeVisible();
-  await expect(page.getByText("2 records created")).toBeVisible();
+  await expect(page.getByText("4 records created")).toBeVisible();
   await expect(page.getByText("1 already existed (skipped)")).toBeVisible();
   // The header is line 1, so the row without a name is line 4.
   await expect(page.getByText("Row number in your file: 4")).toBeVisible();

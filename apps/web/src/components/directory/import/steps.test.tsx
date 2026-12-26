@@ -36,7 +36,7 @@ const checked = renderToStaticMarkup(
     valid={[{ row: 2, firstName: "A" }, { row: 3, firstName: "B" }, { row: 4, firstName: "C" }]}
     issues={[]}
     inFileDuplicateRows={[]}
-    check={{ existing: 1, nameExists: 2, linked: 1, unlinked: 1 }}
+    check={{ existing: 1, nameExists: 2, linked: 1, unlinked: 1, repeatedNames: [] }}
     onBack={noop}
     onStart={noop}
   />,
@@ -209,5 +209,26 @@ describe("rows with errors on the result screen", () => {
   it("says how many more there are when the list is long", () => {
     const rows = Array.from({ length: 57 }, (_, i) => i + 2);
     expect(render(rows)).toContain(`${rows.slice(0, 20).join(", ")} and 37 more<`);
+  });
+});
+
+describe("a name used twice in the file", () => {
+  const render = (repeatedNames: number[]) =>
+    renderToStaticMarkup(
+      <PreviewStep
+        mapping={["name"]}
+        valid={[{ row: 2, name: "Acme" }, { row: 3, name: "Acme" }]}
+        issues={[]}
+        inFileDuplicateRows={[]}
+        check={{ existing: 0, nameExists: 0, linked: 0, unlinked: 0, repeatedNames }}
+        onBack={noop}
+        onStart={noop}
+      />,
+    );
+
+  it("is a warning with the row numbers, and the import still starts", () => {
+    expect(render([2, 3])).toContain("2 rows in this file have no domain and share a name with another row. Each is imported as its own company. Row numbers in your file: 2, 3<");
+    expect(render([2, 3])).not.toMatch(/<button[^>]*disabled=""[^>]*>Import 2 rows/);
+    expect(render([])).not.toContain("share a name");
   });
 });

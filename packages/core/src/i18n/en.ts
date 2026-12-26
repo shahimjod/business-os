@@ -462,6 +462,7 @@ export const en = {
   "directory.import.willNotLink": "Not linked to a company",
   "directory.import.unlinkedHint": "A person is linked when a company has that domain or, for a row without a domain, when exactly one active company has that name.",
   "directory.import.nameExists": { one: "{count} row has the name of a company that already exists. It is imported as a new company.", other: "{count} rows have the name of a company that already exists. They are imported as new companies." },
+  "directory.import.repeatedNames": "{count} rows in this file have no domain and share a name with another row. Each is imported as its own company. Row numbers in your file: {rows}",
   "directory.import.checking": "Comparing with your records…",
   "directory.import.checkFailed": "Could not compare with your records.",
   "directory.import.issues": "Problems",

@@ -30,7 +30,10 @@ export function rowList(rows: number[]): string {
 }
 
 /** What the server said the import would do; `failure` when it could not be asked. */
-export type ImportCheck = { existing: number; nameExists: number; linked: number; unlinked: number } | { failure: string; blocked?: true };
+export type ImportCheck =
+  /** `repeatedNames`: rows without a domain whose company name another such row of the file has too. */
+  | { existing: number; nameExists: number; linked: number; unlinked: number; repeatedNames: number[] }
+  | { failure: string; blocked?: true };
 
 /** A chunk's answer. `busy`: another chunk of this user is running, so this one saved nothing and can be sent again. */
 export type ImportResponse<T = ImportChunkResult> = ActionResult<T> & { busy?: true };
@@ -145,6 +148,7 @@ export async function checkChunks(
   abandoned: () => boolean = () => false,
 ): Promise<ImportCheck> {
   const total = { existing: 0, nameExists: 0, linked: 0, unlinked: 0 };
+  const names: ImportChunkPreview["nameKeys"] = [];
   for (const rows of chunks) {
     // Server actions of one page run one after another: a left check would delay the next. Its result is dropped anyway.
     if (abandoned()) break;
@@ -159,7 +163,8 @@ export async function checkChunks(
       // A required custom field: the import would be refused too.
       return response.fieldErrors?.customFields ? { failure, blocked: true } : { failure };
     }
-    const { existingRows, nameExistsRows, unlinkedRows } = response.data;
+    const { existingRows, nameExistsRows, unlinkedRows, nameKeys } = response.data;
+    names.push(...nameKeys);
     const skipped = new Set(existingRows);
     const named = rows.filter((r) => ("companyName" in r && r.companyName) || ("companyDomain" in r && r.companyDomain));
     total.existing += existingRows.length;
@@ -167,7 +172,9 @@ export async function checkChunks(
     total.unlinked += unlinkedRows.length;
     total.linked += named.filter((r) => !skipped.has(r.row)).length - unlinkedRows.length;
   }
-  return total;
+  const uses = new Map<string, number>();
+  for (const { key } of names) uses.set(key, (uses.get(key) ?? 0) + 1);
+  return { ...total, repeatedNames: names.filter((n) => uses.get(n.key)! > 1).map((n) => n.row) };
 }
 
 /** How long to wait before each new try of a chunk the server was too busy for. */
