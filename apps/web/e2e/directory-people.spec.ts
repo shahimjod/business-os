@@ -90,3 +90,25 @@ test("people: ?new=1 opens the New person dialog once", async ({ page }) => {
   await page.goBack();
   await expect(dialog).toBeHidden();
 });
+
+test("people search keeps what is typed while an earlier search is still loading", async ({ page }) => {
+  await signUpAndLogIn(page, "SlowSearch");
+  await page.goto("/directory/people");
+  // The answer for "ab" arrives after "c" was typed.
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/directory\/people\?.*q=ab(&|$)/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const box = page.getByRole("searchbox", { name: "Search people" });
+  const first = page.waitForRequest(/q=ab(&|$)/);
+  await box.pressSequentially("ab");
+  await first;
+  await box.pressSequentially("c");
+  release(); // within the 300 ms before "abc" is asked for
+  await expect(page).toHaveURL(/q=abc/);
+  await page.waitForTimeout(2000);
+  await expect(box).toHaveValue("abc");
+  await expect(page).toHaveURL(/q=abc/);
+});

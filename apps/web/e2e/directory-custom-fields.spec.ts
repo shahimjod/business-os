@@ -398,3 +398,18 @@ test("custom field filters: narrow the list, refuse unreadable input, save and r
   await expect(panel.getByRole("combobox", { name: "Tier" })).toHaveText("Any");
   await expect(panel.getByLabel("Seats")).toHaveValue("");
 });
+
+test("custom field filters: a second change keeps the pending one", async ({ page }) => {
+  const u = await signUpAndLogIn(page, "FilterBoth");
+  await define(u.email, "company", [{ key: "seats", label: "Seats", type: "number" }]);
+  await page.goto("/directory/companies");
+  const panel = page.getByRole("complementary", { name: "Filters" });
+  const seats = panel.getByLabel("Seats");
+
+  // Leaving the input applies its filter; the click that leaves it makes a second change at once.
+  await seats.fill("25");
+  await panel.getByRole("checkbox", { name: "Archived only" }).click();
+  await expect(page).toHaveURL(/archived=true/);
+  await expect(page).toHaveURL(/cf=seats%3A25/);
+  await expect(page.getByRole("link", { name: "Export" })).toHaveAttribute("href", /(?=.*archived=true)(?=.*cf=seats%3A25)/);
+});

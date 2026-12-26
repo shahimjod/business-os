@@ -23,7 +23,7 @@ import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { toSearchParams } from "@/components/directory/parse-view";
 import { useColumns } from "@/components/directory/use-columns";
-import { useDebouncedSearch } from "@/components/directory/use-debounced-search";
+import { useListView } from "@/components/directory/use-list-view";
 import type { CustomFields } from "@/components/custom-fields/values";
 import type { MenuView } from "@/components/module/views-menu";
 import { DirectoryViewsMenu } from "../directory-views-menu";
@@ -94,8 +94,10 @@ export function PeopleView(props: {
   canUpdate: boolean;
   ownerChoices: readonly ("any" | "me" | "team")[];
 }) {
-  const { view } = props;
   const router = useRouter();
+  const listUrl = (query: string) => (query ? `${LIST}?${query}` : LIST);
+  // `view` is the latest one asked for; `props.view` is the one the rows belong to. Typing replaces the history entry.
+  const { latest: view, go, search } = useListView(props.view, props.defaults, (query, replace) => router[replace ? "replace" : "push"](listUrl(query)));
   const toast = useToast();
   const [, startTransition] = useTransition();
   const cols = useColumns("people", OPTIONAL, DEFAULT_COLUMNS);
@@ -119,18 +121,11 @@ export function PeopleView(props: {
   const sel = useSelection(ids);
   const chosen = items.filter((i) => sel.selected.has(i.id));
 
-  const url = (next: View) => {
-    const qs = toSearchParams(next, props.defaults);
-    return qs ? `${LIST}?${qs}` : LIST;
-  };
-  const go = (next: View) => router.push(url(next));
-  // Replace, not push: typing must not fill the history.
-  const search = useDebouncedSearch(view.q, (q) => router.replace(url({ ...view, q })));
   const refresh = () => startTransition(() => router.refresh());
 
   async function loadMore() {
     if (!cursor) return;
-    const page = await loadMorePeopleAction(view, cursor);
+    const page = await loadMorePeopleAction(props.view, cursor);
     setMore({ base: props.items, items: [...(extra?.items ?? []), ...page.items], cursor: page.nextCursor, names: { ...extra?.names, ...page.companyNames } });
   }
 
@@ -353,7 +348,7 @@ export function PeopleView(props: {
         <NewPersonDialog open={creating} onOpenChange={(o) => {
           setCreating(o);
           // Drops ?new=1, so that reload and Back do not reopen the dialog.
-          if (!o && props.openNew) router.replace(url(view));
+          if (!o && props.openNew) router.replace(listUrl(toSearchParams(view, props.defaults)));
         }} presetCompany={props.company} customFields={props.customFields} onCreated={refresh} />
       )}
       <Dialog open={ownerOpen} onOpenChange={setOwnerOpen}>

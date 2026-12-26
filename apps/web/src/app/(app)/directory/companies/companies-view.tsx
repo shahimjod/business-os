@@ -17,7 +17,7 @@ import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { toSearchParams } from "@/components/directory/parse-view";
 import { useColumns } from "@/components/directory/use-columns";
-import { useDebouncedSearch } from "@/components/directory/use-debounced-search";
+import { useListView } from "@/components/directory/use-list-view";
 import { ModuleListPage } from "@/components/module/list-page";
 import { useSelection } from "@/components/module/use-selection";
 import { tableLabels } from "@/components/settings/table-labels";
@@ -57,9 +57,11 @@ export function CompaniesView(props: {
   canArchive: boolean;
   canAssign: boolean;
 }) {
-  const { view } = props;
   const router = useRouter();
   const pathname = usePathname();
+  const listUrl = (query: string) => (query ? `${pathname}?${query}` : pathname);
+  // `view` is the latest one asked for; `props.view` is the one the rows belong to.
+  const { latest: view, go, search: box } = useListView(props.view, DEFAULT_VIEW, (query) => router.replace(listUrl(query)));
   const toast = useToast();
   const [extra, setExtra] = useState<CompanyRow[]>([]);
   const [cursor, setCursor] = useState(props.nextCursor);
@@ -83,17 +85,15 @@ export function CompaniesView(props: {
     setCursor(props.nextCursor);
   }
 
-  const go = (next: ListView) => router.replace(`${pathname}?${toSearchParams(next, DEFAULT_VIEW)}`.replace(/\?$/, ""));
-  const { q, onType, reset } = useDebouncedSearch(view.q, (q) => go({ ...view, q }));
   const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.industry ? 1 : 0) + (view.archived ? 1 : 0) + (view.cf?.length ?? 0);
   const hasQuery = activeFilters > 0 || !!view.q;
   // Drops ?new=1, so that reload and Back do not reopen the dialog.
   const closeNew = () => {
     setCreating(false);
-    if (props.openNew) go(view);
+    if (props.openNew) router.replace(listUrl(toSearchParams(view, DEFAULT_VIEW)));
   };
   const clear = () => {
-    reset();
+    box.reset();
     go({ ...view, q: undefined, owner: "any", created: "any", industry: undefined, archived: false, cf: undefined });
   };
 
@@ -103,7 +103,7 @@ export function CompaniesView(props: {
   function loadMore() {
     if (!cursor) return;
     startLoad(async () => {
-      const r = await loadMoreCompaniesAction(view, cursor);
+      const r = await loadMoreCompaniesAction(props.view, cursor);
       if (!r.ok) return toast({ title: r.toast ?? t("errors.conflict"), tone: "danger" });
       setExtra((e) => [...e, ...r.data.rows]);
       setCursor(r.data.nextCursor);
@@ -195,9 +195,9 @@ export function CompaniesView(props: {
       type="search"
       aria-label={t("directory.searchPlaceholder")}
       placeholder={t("directory.searchPlaceholder")}
-      value={q}
+      value={box.q}
       className="w-64"
-      onChange={(e) => onType(e.target.value)}
+      onChange={(e) => box.onType(e.target.value)}
     />
   );
 
