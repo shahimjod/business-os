@@ -30,7 +30,8 @@ export function ModuleRecordPage(props: {
     <div className="mx-auto flex max-w-7xl flex-col gap-4 wrap-anywhere">
       <nav aria-label={t("module.breadcrumb")} className="text-sm text-text-muted">
         <ol className="flex items-center gap-1.5">
-          <li>
+          {/* shrink-0: the inherited wrap-anywhere would otherwise split the label for a long title. */}
+          <li className="shrink-0">
             <Link href={breadcrumb.href} className={`orbit-transition rounded-(--radius-sm) hover:text-text ${focusRing}`}>
               {breadcrumb.label}
             </Link>

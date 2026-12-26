@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fillSignup, uniqueStamp, verifyAndLogIn } from "./helpers/auth";
+import { fillSignup, signUpAndLogIn, uniqueStamp, verifyAndLogIn } from "./helpers/auth";
 
 // A member name without a place to wrap must not make a record page scroll sideways on a phone.
 const NAME = "Wolfeschlegelsteinhausenbergerdorffvoralternwarengewissenhaft";
@@ -61,5 +61,22 @@ test("record pages at 375 px do not scroll sideways for a long member name", asy
       return { scroll: Math.max(...scroll), cut: cut.map((e) => e.outerHTML.slice(0, 120)) };
     }, NAME);
     expect(overflow, url).toEqual({ scroll: 0, cut: [] });
+  }
+});
+
+test("the breadcrumb label never breaks inside the word, however long the record's name", async ({ page }) => {
+  await signUpAndLogIn(page, "Crumbs");
+  for (const name of ["Unbroken".repeat(25), "Several words ".repeat(14).trim()]) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await create(page, "/directory/companies", "New company", { Name: name }, /^(Save|Create)/);
+    await page.getByRole("link", { name, exact: true }).click();
+    await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      const label = page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Companies" });
+      // One box per line of an inline link.
+      expect(await label.evaluate((e) => e.getClientRects().length), `${width}px`).toBe(1);
+      expect(await page.evaluate(() => Math.max(...[document.documentElement, document.querySelector("main")!].map((e) => e.scrollWidth - e.clientWidth))), `${width}px`).toBe(0);
+    }
   }
 });
