@@ -88,7 +88,7 @@ export const recordMerges = pgTable(
     mergedId: uuid("merged_id").notNull(),
     mergedBy: text("merged_by").notNull().references(() => user.id),
     /** Ids of the records whose link moved from the merged to the kept record. */
-    moved: jsonb("moved").$type<{ people?: string[]; deals?: string[]; activities?: string[] }>().notNull(),
+    moved: jsonb("moved").$type<{ people: string[]; deals: string[]; activities: string[] }>().notNull(),
     /** Empty fields of the kept record that got a value; custom fields as `customFields.<key>`. */
     filled: jsonb("filled").$type<Record<string, { old: unknown; new: unknown }>>().notNull(),
     undoneAt: timestamp("undone_at", { withTimezone: true }),

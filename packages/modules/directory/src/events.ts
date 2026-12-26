@@ -13,6 +13,8 @@ export type DirectoryPersonEvent = { tenantId: string; personId: string; changed
 
 export const DIRECTORY_COMPANY_MERGED = "directory.company.merged";
 export const DIRECTORY_PERSON_MERGED = "directory.person.merged";
+export const DIRECTORY_COMPANY_MERGE_UNDONE = "directory.company.merge_undone";
+export const DIRECTORY_PERSON_MERGE_UNDONE = "directory.person.merge_undone";
 
-/** One event per merge, also for the archived record and all moved links. Both ids name companies, or both people. */
+/** One event per merge or undo, also for the archived (restored) record and all moved links. Both ids name companies, or both people. */
 export type DirectoryMergeEvent = { tenantId: string; keptId: string; mergedId: string };

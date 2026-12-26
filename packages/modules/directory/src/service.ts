@@ -33,7 +33,8 @@ import {
   DIRECTORY_PERSON_RESTORED,
   DIRECTORY_PERSON_UPDATED,
 } from "./events";
-import { readableCompanyNames, visible } from "./read";
+import { mergedAmong } from "./merge";
+import { readableCompanyNames, readablePersonNames, visible } from "./read";
 import {
   bulkIdsInput,
   bulkSetOwnerInput,
@@ -58,8 +59,20 @@ import {
 } from "./csv/contract";
 import { companyViewQuery, personViewQuery, type CompanyViewQuery, type PersonViewQuery } from "./view-schema";
 
-export { findDuplicateCompanies, findDuplicatePeople, mergeRecords, type DuplicateGroup, type MergeKind, type MergePair } from "./merge";
-export { readableCompanyNames, visible } from "./read";
+export {
+  findDuplicateCompanies,
+  findDuplicatePeople,
+  getCompanyMerge,
+  getPersonMerge,
+  idAmong,
+  mergeRecords,
+  undoMergeRecords,
+  type DuplicateGroup,
+  type MergeInfo,
+  type MergeKind,
+  type MergePair,
+} from "./merge";
+export { readableCompanyNames, readablePersonNames, visible } from "./read";
 export * from "./schemas";
 export * from "./view-schema";
 
@@ -150,17 +163,6 @@ async function readableCompany(tx: AppTx, ctx: RequestContext, companyId: string
   return c ?? null;
 }
 
-/** Display names ("first last") of the people among ids the caller may read (RLS + person read scope). */
-export async function readablePersonNames(tx: AppTx, ctx: RequestContext, ids: string[]): Promise<Map<string, string>> {
-  const scope = can(ctx.grants, "directory.person.read");
-  if (!scope || !ids.length) return new Map();
-  const rows = await tx
-    .select({ id: people.id, name: sql<string>`trim(${people.firstName} || ' ' || coalesce(${people.lastName}, ''))` })
-    .from(people)
-    .where(and(inArray(people.id, [...new Set(ids)]), visible(ctx, scope, people.ownerId)));
-  return new Map(rows.map((p) => [p.id, p.name]));
-}
-
 /**
  * Other modules link records only to companies/people the caller can read: else ValidationError on `<kind>Id` ("unknown <kind>").
  * The composite FK is the cross-tenant backstop.
@@ -230,6 +232,7 @@ function lifecycle<T extends typeof companies | typeof people>(
       run: async ({ tx, ctx, input, scope, ...fx }) => {
         const before = await load(tx, ctx, scope, input.id, true);
         if (archive === !!before.archivedAt) throw new ConflictError(archive ? "archived" : "not_archived");
+        if (!archive && (await mergedAmong(tx, [before.id])).size) throw new ConflictError("merged"); // only undoing the merge brings it back
         return applyArchive(tx, ctx, fx, before, archive);
       },
     });
@@ -241,8 +244,10 @@ function lifecycle<T extends typeof companies | typeof people>(
       run: async ({ tx, ctx, input, scope, ...fx }): Promise<BulkResult> => {
         const ids = [...new Set(input.ids)];
         const changed: string[] = [];
-        for (const before of await lockVisible(tx, ctx, scope, ids)) {
-          if (archive === !!before.archivedAt) continue; // already in the target state
+        const found = await lockVisible(tx, ctx, scope, ids);
+        const merged = archive ? new Set<string>() : await mergedAmong(tx, found.map((r) => r.id));
+        for (const before of found) {
+          if (archive === !!before.archivedAt || merged.has(before.id)) continue; // already in the target state, or merged away
           await applyArchive(tx, ctx, fx, before, archive);
           changed.push(before.id);
         }

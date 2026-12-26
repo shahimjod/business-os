@@ -1,11 +1,18 @@
+import { isDeepStrictEqual } from "node:util";
 import { and, asc, count, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { companies, people, recordMerges } from "@orbit/db";
 import { actorFor, can, ConflictError, defineQuery, NotFoundError, type AppTx, type AuditEntry, type RequestContext, type Scope } from "@orbit/core";
 import { z } from "zod";
-import { DIRECTORY_COMPANY_MERGED, DIRECTORY_PERSON_MERGED, type DirectoryMergeEvent } from "./events";
-import { readableCompanyNames, visible } from "./read";
-import { CUSTOM_FIELDS_MAX } from "./schemas";
+import {
+  DIRECTORY_COMPANY_MERGE_UNDONE,
+  DIRECTORY_COMPANY_MERGED,
+  DIRECTORY_PERSON_MERGE_UNDONE,
+  DIRECTORY_PERSON_MERGED,
+  type DirectoryMergeEvent,
+} from "./events";
+import { readableCompanyNames, readablePersonNames, visible } from "./read";
+import { CUSTOM_FIELDS_MAX, idInput } from "./schemas";
 
 const GROUPS_MAX = 50;
 const RECORDS_PER_GROUP = 20;
@@ -142,9 +149,12 @@ async function write(tx: AppTx, kind: MergeKind, id: string, set: Record<string,
   return row!;
 }
 
-/** The people of one company to another. Locked in id order first, as the bulk actions do. */
-async function movePeople(tx: AppTx, fx: Effects, fromId: string, toId: string): Promise<string[]> {
-  const where = eq(people.companyId, fromId);
+/** One array parameter, so any number of ids fits in a statement. */
+export const idAmong = (column: AnyPgColumn, ids: string[]): SQL => sql`${column} = any(${sql.param(ids)}::uuid[])`;
+
+/** The people of one company (undo: those among `only`) to another. Locked in id order first, as the bulk actions do. */
+async function movePeople(tx: AppTx, fx: Effects, fromId: string, toId: string, only?: string[]): Promise<string[]> {
+  const where = and(eq(people.companyId, fromId), only && idAmong(people.id, only));
   await tx.select({ id: people.id }).from(people).where(where).orderBy(people.id).for("no key update");
   const rows = await tx.update(people).set({ companyId: toId, updatedAt: sql`now()` }).where(where).returning({ id: people.id });
   fx.auditMany(rows.map((r) => ({ action: "person.updated", entityType: "person", entityId: r.id, before: { companyId: fromId }, after: { companyId: toId } })));
@@ -182,7 +192,7 @@ export async function mergeRecords(
   kind: MergeKind,
   pair: MergePair,
   moveLinked: () => Promise<Omit<Moved, "people">>,
-): Promise<{ filled: string[]; moved: Required<Moved> }> {
+): Promise<{ filled: string[]; moved: Moved }> {
   const { kept, merged } = await lockPair(tx, ctx, kind, pair);
   if ((await mergedAmong(tx, [kept.id, merged.id])).size) throw new ConflictError("merged");
   if (kept.archivedAt || merged.archivedAt) throw new ConflictError("archived");
@@ -190,7 +200,7 @@ export async function mergeRecords(
   const { filled, set } = fill(kind, kept, merged);
   const keptAfter = Object.keys(set).length ? await write(tx, kind, kept.id, set) : kept;
   const movedPeople = kind === "company" ? await movePeople(tx, fx, merged.id, kept.id) : [];
-  const moved = { people: movedPeople, deals: [], activities: [], ...(await moveLinked()) };
+  const moved = { people: movedPeople, ...(await moveLinked()) };
   const mergedAfter = await write(tx, kind, merged.id, { archivedAt: new Date() });
   await tx.insert(recordMerges).values({ tenantId: ctx.tenantId, kind, keptId: kept.id, mergedId: merged.id, mergedBy: actor(ctx), moved, filled });
 
@@ -200,3 +210,80 @@ export async function mergeRecords(
   fx.emit(kind === "company" ? DIRECTORY_COMPANY_MERGED : DIRECTORY_PERSON_MERGED, { tenantId: ctx.tenantId, ...pair } satisfies DirectoryMergeEvent);
   return { filled: Object.keys(filled), moved };
 }
+
+/** The update that empties the filled fields again, except those that were changed after the merge. */
+function revert(kept: Row, filled: Filled): { reverted: string[]; set: Record<string, unknown> } {
+  const custom = { ...kept.customFields };
+  const set: Record<string, unknown> = {};
+  const reverted: string[] = [];
+  for (const [name, { old, new: value }] of Object.entries(filled)) {
+    const key = name.startsWith(CUSTOM) ? name.slice(CUSTOM.length) : null;
+    if (!isDeepStrictEqual(key === null ? kept[name] : own(custom, key), value)) continue;
+    reverted.push(name);
+    if (key === null) set[name] = old;
+    else delete custom[key];
+  }
+  if (Object.keys(custom).length !== Object.keys(kept.customFields).length) set.customFields = custom;
+  return { reverted, set };
+}
+
+/**
+ * Undoes the merge of this pair, with the same contract as mergeRecords. Only links that still point to the kept record move back;
+ * `moveLinkedBack` gets the ids that the merge moved.
+ */
+export async function undoMergeRecords(
+  tx: AppTx,
+  ctx: RequestContext,
+  fx: Effects,
+  kind: MergeKind,
+  pair: MergePair,
+  moveLinkedBack: (moved: Moved) => Promise<Omit<Moved, "people">>,
+): Promise<{ reverted: string[]; moved: Moved }> {
+  const { kept, merged } = await lockPair(tx, ctx, kind, pair);
+  // The record locks also serialize this row: every merge, undo and restore of the merged record takes them first.
+  const [stored] = await tx
+    .select()
+    .from(recordMerges)
+    .where(and(eq(recordMerges.mergedId, merged.id), eq(recordMerges.keptId, kept.id), isNull(recordMerges.undoneAt)));
+  if (!stored) throw new ConflictError("not_merged");
+  if ((await mergedAmong(tx, [kept.id])).size) throw new ConflictError("kept_record_merged");
+
+  const { reverted, set } = revert(kept, stored.filled);
+  const keptAfter = Object.keys(set).length ? await write(tx, kind, kept.id, set) : kept;
+  const movedPeople = await movePeople(tx, fx, kept.id, merged.id, stored.moved.people);
+  const moved = { people: movedPeople, ...(await moveLinkedBack(stored.moved)) };
+  const mergedAfter = await write(tx, kind, merged.id, { archivedAt: null });
+  await tx.update(recordMerges).set({ undoneAt: new Date() }).where(eq(recordMerges.id, stored.id));
+
+  const entry = { action: `${kind}.merge_undone`, entityType: kind };
+  fx.audit({ ...entry, entityId: kept.id, before: { ...kept, mergedFrom: merged.id }, after: { ...keptAfter, mergedFrom: null } });
+  fx.audit({ ...entry, entityId: merged.id, before: { ...merged, mergedInto: kept.id }, after: { ...mergedAfter, mergedInto: null } });
+  fx.emit(kind === "company" ? DIRECTORY_COMPANY_MERGE_UNDONE : DIRECTORY_PERSON_MERGE_UNDONE, { tenantId: ctx.tenantId, ...pair } satisfies DirectoryMergeEvent);
+  return { reverted, moved };
+}
+
+/** `kept` is null when the caller may not read the kept record. */
+export type MergeInfo = { mergedAt: Date; kept: { id: string; name: string } | null };
+
+const mergeInfo = (kind: MergeKind) =>
+  defineQuery({
+    name: `directory.getMerge.${kind}`,
+    permission: `directory.${kind}.read`,
+    input: idInput,
+    run: async ({ tx, ctx, input, scope }): Promise<MergeInfo | null> => {
+      const t = tableOf(kind);
+      const [record] = await tx.select({ id: t.id }).from(t).where(and(eq(t.id, input.id), visible(ctx, scope, t.ownerId)));
+      if (!record) throw new NotFoundError(kind);
+      const [m] = await tx
+        .select({ keptId: recordMerges.keptId, mergedAt: recordMerges.createdAt })
+        .from(recordMerges)
+        .where(and(eq(recordMerges.mergedId, record.id), isNull(recordMerges.undoneAt)));
+      if (!m) return null;
+      const name = (await (kind === "company" ? readableCompanyNames : readablePersonNames)(tx, ctx, [m.keptId])).get(m.keptId);
+      return { mergedAt: m.mergedAt, kept: name === undefined ? null : { id: m.keptId, name } };
+    },
+  });
+
+/** Where a merged record went, or null when the record is not merged. */
+export const getCompanyMerge = mergeInfo("company");
+export const getPersonMerge = mergeInfo("person");

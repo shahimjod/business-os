@@ -1,0 +1,254 @@
+import { randomUUID } from "node:crypto";
+import { ConflictError, ForbiddenError, NotFoundError, type RequestContext } from "@orbit/core";
+import { createFieldDefinition } from "@orbit/core/custom-fields";
+import {
+  archiveCompany,
+  bulkRestoreCompanies,
+  bulkRestorePeople,
+  createCompany,
+  createPerson,
+  getCompany,
+  getCompanyMerge,
+  getPerson,
+  getPersonMerge,
+  restoreCompany,
+  restorePerson,
+  updateCompany,
+  updatePerson,
+} from "@orbit/module-directory/service";
+import { createOrganization } from "@orbit/module-org/service";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDeal, createNote, createTask, getDeal, mergeCompanies, mergePeople, undoMerge, updateDeal } from "../src/service";
+import { addMember, asTenant, mk, startEnv, stopEnv, type Env } from "./helpers";
+
+let env: Env;
+let owner: RequestContext;
+let m1: RequestContext;
+let outsider: RequestContext;
+
+const rows = (sql: string, params: unknown[] = []) => asTenant(env.owner, owner.tenantId, async (c) => (await c.query(sql, params)).rows);
+const co = (name: string, extra: object = {}, ctx = owner) => createCompany(ctx, { name, ...extra });
+const pe = (firstName: string, extra: object = {}, ctx = owner) => createPerson(ctx, { firstName, ...extra });
+const note = (subjectType: "company" | "person", subjectId: string, ctx = owner) => createNote(ctx, { subjectType, subjectId, text: "n" });
+const subject = async (id: string) => (await rows("select subject_id from activities where id = $1", [id]))[0]!.subject_id as string;
+const company = (id: string) => getCompany(owner, { id });
+const person = (id: string) => getPerson(owner, { id });
+const mergeCo = async (keptId: string, mergedId: string) => {
+  await mergeCompanies(owner, { keptId, mergedId });
+  return { kind: "company" as const, keptId, mergedId };
+};
+const snapshot = async () =>
+  JSON.stringify(
+    await Promise.all(
+      ["companies", "people", "deals", "activities", "record_merges", "audit_log", "outbox_events"].map((t) =>
+        rows(`select md5(coalesce(string_agg(x::text, '|' order by x.id), '')) as h from ${t} x`),
+      ),
+    ),
+  );
+async function refused(p: Promise<unknown>, type: abstract new (...a: never[]) => Error, message: string) {
+  const e = await p.then(
+    () => null,
+    (x: unknown) => x,
+  );
+  expect(e).toBeInstanceOf(type);
+  expect((e as Error).message).toBe(message);
+}
+
+beforeAll(async () => {
+  env = await startEnv(["mru-owner", "mru-m1", "mru-out"]);
+  const t = await createOrganization({ userId: "mru-owner", name: "Undo A" });
+  const tb = await createOrganization({ userId: "mru-out", name: "Undo B" });
+  await addMember(env.owner, t.tenantId, "mru-m1");
+  owner = mk("mru-owner", t.tenantId, "owner");
+  m1 = mk("mru-m1", t.tenantId, "member");
+  outsider = mk("mru-out", tb.tenantId, "owner");
+  for (const label of ["Tier", "Region"]) await createFieldDefinition(owner, { objectType: "company", label, type: "text" });
+});
+
+afterAll(() => stopEnv(env));
+
+describe("undoMerge", () => {
+  it("restores the merged company, its links and the filled fields; links of the kept company stay", async () => {
+    const kept = await co("Acme", { customFields: { tier: "gold" } });
+    const merged = await co("Acme Inc", { domain: "acme.com", address: { city: "Oslo", line1: "1 St" }, customFields: { tier: "x", region: "north" } });
+    const own = await pe("Own", { companyId: kept.id });
+    const p = await pe("P", { companyId: merged.id }, m1);
+    const d = await createDeal(owner, { name: "D", companyId: merged.id });
+    const n = await note("company", merged.id);
+    const t = await createTask(owner, { subjectType: "company", subjectId: merged.id, title: "t", dueDate: "2027-01-01" });
+    const ref = await mergeCo(kept.id, merged.id);
+    const later = await pe("Later", { companyId: kept.id });
+
+    expect(await undoMerge(owner, ref)).toEqual({ keptId: kept.id, mergedId: merged.id, reverted: ["domain", "address", "customFields.region"], moved: { people: 1, deals: 1, activities: 2 } });
+
+    expect(await company(kept.id)).toMatchObject({ domain: null, address: null, customFields: { tier: "gold" }, archivedAt: null });
+    expect((await company(kept.id)).customFields).toEqual({ tier: "gold" });
+    expect(await company(merged.id)).toMatchObject({ domain: "acme.com", customFields: { tier: "x", region: "north" }, archivedAt: null });
+    expect(await person(p.id)).toMatchObject({ companyId: merged.id, ownerId: "mru-m1" });
+    expect((await person(own.id)).companyId).toBe(kept.id);
+    expect((await person(later.id)).companyId).toBe(kept.id);
+    expect((await getDeal(owner, { id: d.id })).companyId).toBe(merged.id);
+    expect(await subject(n.id)).toBe(merged.id);
+    expect(await subject(t.id)).toBe(merged.id);
+
+    const audit = async (id: string) => (await rows("select action, before, after from audit_log where entity_id = $1 order by created_at desc, id desc limit 1", [id]))[0]!;
+    expect(await audit(kept.id)).toMatchObject({ action: "company.merge_undone", before: { domain: "acme.com", mergedFrom: merged.id }, after: { domain: null, mergedFrom: null } });
+    expect(await audit(merged.id)).toMatchObject({ action: "company.merge_undone", before: { mergedInto: kept.id }, after: { archivedAt: null, mergedInto: null } });
+    expect(await audit(p.id)).toEqual({ action: "person.updated", before: { companyId: kept.id }, after: { companyId: merged.id } });
+    expect((await rows("select type, payload from outbox_events order by created_at desc, id desc limit 1"))[0]).toEqual({
+      type: "directory.company.merge_undone",
+      payload: { tenantId: owner.tenantId, keptId: kept.id, mergedId: merged.id },
+    });
+    // The pair can be merged again, and undone again.
+    await mergeCo(kept.id, merged.id);
+    await undoMerge(owner, ref);
+    expect((await company(kept.id)).domain).toBeNull();
+  });
+
+  it("people: the same", async () => {
+    const c = await co("Employer");
+    const kept = await pe("Ann");
+    const merged = await pe("Anna", { email: "a@undo.com", companyId: c.id });
+    const d = await createDeal(owner, { name: "D", personId: merged.id });
+    const n = await note("person", merged.id);
+    await mergePeople(owner, { keptId: kept.id, mergedId: merged.id });
+    await undoMerge(owner, { kind: "person", keptId: kept.id, mergedId: merged.id });
+    expect(await person(kept.id)).toMatchObject({ email: null, companyId: null });
+    expect(await person(merged.id)).toMatchObject({ email: "a@undo.com", companyId: c.id, archivedAt: null });
+    expect((await getDeal(owner, { id: d.id })).personId).toBe(merged.id);
+    expect(await subject(n.id)).toBe(merged.id);
+  });
+
+  it("leaves links that moved elsewhere and fields that were edited since", async () => {
+    const third = await co("Third");
+    const kept = await co("K");
+    const merged = await co("M", { domain: "m.com", phone: "1", address: { city: "Oslo" }, customFields: { tier: "a", region: "b" } });
+    const stays = await pe("Stays", { companyId: merged.id });
+    const elsewhere = await pe("Elsewhere", { companyId: merged.id });
+    const unlinked = await createDeal(owner, { name: "Unlinked", companyId: merged.id });
+    const ref = await mergeCo(kept.id, merged.id);
+    await updatePerson(owner, { id: elsewhere.id, companyId: third.id });
+    await updateDeal(owner, { id: unlinked.id, companyId: null });
+    await updateCompany(owner, { id: kept.id, phone: "2", address: { city: "Bergen" }, customFields: { tier: "edited" } });
+
+    expect((await undoMerge(owner, ref)).reverted).toEqual(["domain", "customFields.region"]);
+    expect(await company(kept.id)).toMatchObject({ domain: null, phone: "2", address: { city: "Bergen" } });
+    expect((await company(kept.id)).customFields).toEqual({ tier: "edited" });
+    expect((await person(stays.id)).companyId).toBe(merged.id);
+    expect((await person(elsewhere.id)).companyId).toBe(third.id);
+    expect((await getDeal(owner, { id: unlinked.id })).companyId).toBeNull();
+  });
+
+  it("is refused while the kept record has itself been merged; undoing in reverse order works", async () => {
+    const [a, b, c] = [await co("A", { phone: "1" }), await co("B"), await co("C")];
+    const p = await pe("P", { companyId: a.id });
+    const first = await mergeCo(b.id, a.id);
+    const second = await mergeCo(c.id, b.id);
+    expect((await person(p.id)).companyId).toBe(c.id);
+    const before = await snapshot();
+    await refused(undoMerge(owner, first), ConflictError, "kept_record_merged");
+    expect(await snapshot()).toBe(before);
+    await undoMerge(owner, second);
+    expect((await person(p.id)).companyId).toBe(b.id);
+    await undoMerge(owner, first);
+    expect((await person(p.id)).companyId).toBe(a.id);
+    expect((await company(b.id)).phone).toBeNull();
+  });
+
+  it("a merge that was undone, or replaced by a newer merge of the same record, cannot be undone", async () => {
+    const [k1, k2, m] = [await co("K1"), await co("K2"), await co("M")];
+    const old = await mergeCo(k1.id, m.id);
+    await undoMerge(owner, old);
+    await refused(undoMerge(owner, old), ConflictError, "not_merged");
+    await mergeCo(k2.id, m.id);
+    const before = await snapshot();
+    await refused(undoMerge(owner, old), ConflictError, "not_merged");
+    // The kind belongs to the merge: company ids are unknown people.
+    await refused(undoMerge(owner, { ...old, kind: "person" }), NotFoundError, "person");
+    expect(await snapshot()).toBe(before);
+  });
+
+  it("asks for the same permissions, and answers the same for unknown, foreign and unreadable ids", async () => {
+    const ref = await mergeCo((await co("K")).id, (await co("M", {}, m1)).id);
+    await expect(undoMerge(m1, ref)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(undoMerge(m1, { ...ref, keptId: randomUUID() })).rejects.toBeInstanceOf(ForbiddenError);
+    const noTasks = {
+      ...owner,
+      grants: ["directory.company.read", "directory.company.update", "directory.company.archive", "directory.person.update", "crm.deal.update", "crm.note.update"].map((permission) => ({ permission, scope: "all" as const })),
+    };
+    await refused(undoMerge(noTasks, ref), ForbiddenError, "Missing permission: crm.task.update with scope all");
+    const ownReads: RequestContext = {
+      ...noTasks,
+      grants: [...noTasks.grants.slice(1), { permission: "crm.task.update", scope: "all" }, { permission: "directory.company.read", scope: "own" }],
+    };
+    await refused(undoMerge(ownReads, ref), NotFoundError, "company");
+    await refused(undoMerge(outsider, ref), NotFoundError, "company");
+    await refused(undoMerge(owner, { ...ref, mergedId: randomUUID() }), NotFoundError, "company");
+  });
+
+  it("changes nothing when it fails half way, here on a rule that a later record broke", async () => {
+    const kept = await co("K");
+    const merged = await co("M", { domain: "taken-place.com" });
+    await pe("P", { companyId: merged.id });
+    await createDeal(owner, { name: "D", companyId: merged.id });
+    const ref = await mergeCo(kept.id, merged.id);
+    await updateCompany(owner, { id: kept.id, domain: null });
+    await co("Later", { domain: "taken-place.com" });
+    const before = await snapshot();
+    // No such rule exists today: companies and people have no unique columns.
+    await env.owner.query("create unique index tmp_domain_uq on companies (tenant_id, domain) where archived_at is null and domain = 'taken-place.com'");
+    try {
+      await expect(undoMerge(owner, ref)).rejects.toMatchObject({ cause: { constraint: "tmp_domain_uq" } });
+      expect(await snapshot()).toBe(before);
+    } finally {
+      await env.owner.query("drop index tmp_domain_uq");
+    }
+    await undoMerge(owner, ref);
+    expect((await company(merged.id)).archivedAt).toBeNull();
+  });
+});
+
+describe("restore of a merged record", () => {
+  it("is refused one by one and skipped in bulk; other archived records are still restored", async () => {
+    const [kept, merged, archived] = [await co("K"), await co("M"), await co("Archived")];
+    await archiveCompany(owner, { id: archived.id });
+    const ref = await mergeCo(kept.id, merged.id);
+    await refused(restoreCompany(owner, { id: merged.id }), ConflictError, "merged");
+    expect(await bulkRestoreCompanies(owner, { ids: [merged.id, archived.id] })).toEqual({ changed: [archived.id], skipped: 1 });
+    expect((await company(merged.id)).archivedAt).toBeInstanceOf(Date);
+    // After undo it is an ordinary record again.
+    await undoMerge(owner, ref);
+    await archiveCompany(owner, { id: merged.id });
+    expect((await restoreCompany(owner, { id: merged.id })).archivedAt).toBeNull();
+  });
+
+  it("people: the same", async () => {
+    const [kept, merged] = [await pe("K"), await pe("M")];
+    await mergePeople(owner, { keptId: kept.id, mergedId: merged.id });
+    await refused(restorePerson(owner, { id: merged.id }), ConflictError, "merged");
+    expect(await bulkRestorePeople(owner, { ids: [merged.id] })).toEqual({ changed: [], skipped: 1 });
+  });
+});
+
+describe("where a merged record went", () => {
+  it("names the kept record only to a caller who may read it", async () => {
+    const kept = await co("Kept name");
+    const merged = await co("M", {}, m1);
+    expect(await getCompanyMerge(owner, { id: merged.id })).toBeNull();
+    const ref = await mergeCo(kept.id, merged.id);
+    expect(await getCompanyMerge(owner, { id: merged.id })).toEqual({ mergedAt: expect.any(Date), kept: { id: kept.id, name: "Kept name" } });
+    expect(await getCompanyMerge(owner, { id: kept.id })).toBeNull();
+    const ownReads = { ...m1, grants: [{ permission: "directory.company.read", scope: "own" as const }] };
+    expect(await getCompanyMerge(ownReads, { id: merged.id })).toEqual({ mergedAt: expect.any(Date), kept: null });
+    await refused(getCompanyMerge(ownReads, { id: kept.id }), NotFoundError, "company");
+    await refused(getCompanyMerge(outsider, { id: merged.id }), NotFoundError, "company");
+    await undoMerge(owner, ref);
+    expect(await getCompanyMerge(owner, { id: merged.id })).toBeNull();
+  });
+
+  it("people: full name", async () => {
+    const [kept, merged] = [await pe("Ann", { lastName: "Lee" }), await pe("M")];
+    await mergePeople(owner, { keptId: kept.id, mergedId: merged.id });
+    expect((await getPersonMerge(owner, { id: merged.id }))?.kept).toEqual({ id: kept.id, name: "Ann Lee" });
+  });
+});
