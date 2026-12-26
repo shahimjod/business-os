@@ -1,6 +1,6 @@
 import { fieldDefinitions } from "@orbit/db";
 
-export const FIELD_OBJECT_TYPES = ["company", "person"] as const;
+export const FIELD_OBJECT_TYPES = ["company", "person", "deal"] as const;
 export type FieldObjectType = (typeof FIELD_OBJECT_TYPES)[number];
 
 export const FIELD_TYPES = fieldDefinitions.type.enumValues;

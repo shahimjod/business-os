@@ -40,7 +40,7 @@ export const jsonLength = (v: unknown): number | null => {
     return null;
   }
 };
-const customFields = z
+export const customFields = z
   .record(z.string(), z.unknown())
   .refine((v) => (jsonLength(v) ?? Infinity) <= CUSTOM_FIELDS_MAX, `custom fields must be at most ${CUSTOM_FIELDS_MAX} characters of JSON`);
 

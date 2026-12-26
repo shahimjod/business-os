@@ -12,5 +12,7 @@ export const dealViewQuery = z.object({
   archived: z.boolean().default(false),
   sort: z.enum(["name", "created"]).default("created"),
   dir: z.enum(["asc", "desc"]).default("desc"),
+  /** Custom field filters as "key:value"; entries that match no active field are ignored. */
+  cf: z.array(z.string().max(120).refine(noNul)).max(5).optional(),
 });
 export type DealViewQuery = z.infer<typeof dealViewQuery>;
