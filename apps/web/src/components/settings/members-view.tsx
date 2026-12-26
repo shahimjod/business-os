@@ -29,7 +29,7 @@ import {
 import { useToast } from "@/components/toaster";
 import { PageHeader } from "./page-states";
 import { tableLabels } from "./table-labels";
-import { useReturnFocus } from "./use-return-focus";
+import { useReturnFocus } from "@/components/use-return-focus";
 
 export type MemberRowView = { userId: string; name: string; email: string; roleId: string; teams: string[] };
 type Role = { id: string; name: string; key: string };

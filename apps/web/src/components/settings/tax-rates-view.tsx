@@ -11,7 +11,7 @@ import { CheckField } from "./check-field";
 import { PageHeader } from "./page-states";
 import type { TaxRateRow } from "./rows";
 import { tableLabels } from "./table-labels";
-import { useReturnFocus } from "./use-return-focus";
+import { useReturnFocus } from "@/components/use-return-focus";
 
 const PAGE_SIZE = 25;
 type Column = DataTableProps<TaxRateRow>["columns"][number];
