@@ -24,7 +24,7 @@ beforeAll(async () => {
   owner = new pg.Pool({ connectionString: process.env.DATABASE_URL_TEST_OWNER });
   db = appDb(process.env.DATABASE_URL_TEST_APP);
   setAppDb(db);
-  for (const u of ["cf-filter-a", "cf-filter-b"]) await owner.query(`insert into "user" (id, name, email) values ($1, 'U', $2) on conflict do nothing`, [u, `${u}@x.com`]);
+  for (const u of ["cf-filter-a", "cf-filter-b", "cf-filter-c"]) await owner.query(`insert into "user" (id, name, email) values ($1, 'U', $2) on conflict do nothing`, [u, `${u}@x.com`]);
   admin = mk("cf-filter-a", (await createOrganization({ userId: "cf-filter-a", name: "Filter A" })).tenantId);
   other = mk("cf-filter-b", (await createOrganization({ userId: "cf-filter-b", name: "Filter B" })).tenantId);
   const field = (ctx: RequestContext, label: string, type: string, extra: object = {}, objectType = "company") =>
@@ -85,6 +85,21 @@ describe("list filters on custom fields", () => {
     // The other tenant's field works there, and its list never holds rows of this one.
     expect(await names(other, ["region:true"])).toEqual([]);
     expect(await names(other, ["tier:gold"])).toEqual(["Delta"]);
+  });
+
+  it("keeps the matching records inside an own or team scope, and no others", async () => {
+    const scoped = (scope: "own" | "team", teamUserIds: string[] = []): RequestContext => ({
+      ...admin, userId: "cf-filter-c", teamUserIds, grants: [{ permission: "directory.*", scope }],
+    });
+    // One matching and one other record of the caller's own; "Alpha" matches too but belongs to a colleague.
+    const colleague = scoped("own");
+    const create = { ...admin, userId: "cf-filter-c" };
+    await createCompany(create, { name: "Own gold", customFields: { tier: "gold" } });
+    await createCompany(create, { name: "Own silver", customFields: { tier: "silver" } });
+    expect(await names(colleague, ["tier:gold"])).toEqual(["Own gold"]);
+    expect(await names(scoped("team"), ["tier:gold"])).toEqual(["Own gold"]);
+    expect(await names(scoped("team", ["cf-filter-a"]), ["tier:gold"])).toEqual(["Alpha", "Own gold"]);
+    expect(await names(scoped("team", ["cf-filter-a"]), ["tier:silver"])).toEqual(["Beta", "Own silver"]);
   });
 
   it("only narrows the read scope", async () => {
