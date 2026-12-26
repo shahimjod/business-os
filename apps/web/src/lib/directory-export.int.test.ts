@@ -1,7 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { eq, sql } from "drizzle-orm";
 import { appDb, auditLog, memberships, type Db } from "@orbit/db";
-import { withTenant, type Grant, type RequestContext } from "@orbit/core";
+import { defaultRoleGrants, withTenant, type Grant, type RequestContext } from "@orbit/core";
+import { createFieldDefinition } from "@orbit/core/custom-fields";
 import { setAppDb } from "@orbit/core/testing";
 import { createOrganization } from "@orbit/module-org/service";
 import { archiveCompany, createCompany, createPerson } from "@orbit/module-directory/service";
@@ -377,4 +378,31 @@ describe("export limit", () => {
     expect((await get("companies")).status).toBe(403);
     expect(await used(ctx)).toBe(0);
   });
+});
+
+describe("directory CSV export with custom field filters", () => {
+  it("applies the list's filters and audits only the ones it applied", async () => {
+    const ctx = await tenant();
+    const admin = { ...ctx, grants: defaultRoleGrants("owner") };
+    await createFieldDefinition(admin, { objectType: "company", label: "VIP", type: "boolean" });
+    await createFieldDefinition(admin, { objectType: "person", label: "VIP", type: "boolean" });
+    await createCompany(admin, { name: "Acme", customFields: { vip: true } });
+    await createCompany(admin, { name: "Beta", customFields: { vip: false } });
+    await createPerson(admin, { firstName: "Ann", customFields: { vip: true } });
+    await createPerson(admin, { firstName: "Bob" });
+    state.ctx = ctx;
+
+    for (const [kind, matching] of [["companies", "Acme"], ["people", "Ann"]] as const) {
+      const lines = await dataLines(await get(kind, "cf=vip:true,nope:1,vip:maybe"));
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain(matching);
+      expect(await dataLines(await get(kind, "cf=nope:1"))).toHaveLength(2);
+    }
+    for (const action of ["company.exported", "person.exported"]) {
+      const views = (await audits(ctx, action)).map((a) => a.view.cf);
+      expect(views).toHaveLength(2);
+      expect(views).toContainEqual(["vip:true"]);
+      expect(views).toContainEqual(undefined);
+    }
+  }, 60_000);
 });

@@ -122,10 +122,11 @@ describe("filters", () => {
     expect(ids(await listCompanies(m1, { q: "Ind ", industry: "logistics" }))).toEqual([]);
   });
 
-  it("archived=true includes archived rows; default hides them", async () => {
+  it("archived=true lists archived rows only; default hides them", async () => {
     const c = await createCompany(m1, { name: "Arch filter" });
+    await createCompany(m1, { name: "Arch filter active" });
     await tenantQuery(m1.tenantId, "update companies set archived_at = now() where id = $1", [c.id]);
-    expect(ids(await listCompanies(m1, { q: "Arch filter" }))).toEqual([]);
+    expect(ids(await listCompanies(m1, { q: "Arch filter" }))).not.toContain(c.id);
     expect(ids(await listCompanies(m1, { q: "Arch filter", archived: true }))).toEqual([c.id]);
   });
 
