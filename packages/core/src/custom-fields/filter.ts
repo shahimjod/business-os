@@ -39,15 +39,20 @@ function stored(def: FilterDefinition, value: string): unknown {
 /**
  * The usable entries of a "key:value" list from a URL or a saved view (both untrusted). Entries naming an unknown,
  * archived or unsupported field, an unknown option or an unreadable value are dropped, so they are never shown as active.
+ * One entry per field, the last usable one: the panel shows one value.
  */
 export function customFieldFilters(defs: readonly FilterDefinition[], entries: readonly string[] | undefined): CustomFieldFilter[] {
   const byKey = new Map(defs.filter((d) => !d.archivedAt).map((d) => [d.key, d]));
-  return (entries ?? []).flatMap((entry) => {
+  const out = new Map<string, CustomFieldFilter>();
+  for (const entry of entries ?? []) {
     const at = entry.indexOf(":");
     const def = at > 0 ? byKey.get(entry.slice(0, at)) : undefined;
     const value = def ? stored(def, entry.slice(at + 1)) : undefined;
-    return value === undefined ? [] : [{ entry, match: { [def!.key]: value } }];
-  });
+    if (value === undefined) continue;
+    out.delete(def!.key);
+    out.set(def!.key, { entry, match: { [def!.key]: value } });
+  }
+  return [...out.values()];
 }
 
 /** One containment condition per entry, with the value bound as a parameter. AND them with the caller's read scope. */

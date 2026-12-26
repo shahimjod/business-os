@@ -41,7 +41,7 @@ describe("customFieldFilters", () => {
     expect(customFieldFilters(defs, undefined)).toEqual([]);
   });
 
-  it("keeps the entry text and every entry of a repeated key (all must match)", () => {
-    expect(customFieldFilters(defs, ["tags:gold", "nope:1", "tags:old"]).map((f) => f.entry)).toEqual(["tags:gold", "tags:old"]);
+  it("keeps one entry per key, the last usable one, as the panel shows one value per field", () => {
+    expect(customFieldFilters(defs, ["tags:gold", "vip:true", "tags:old", "tags:nope"]).map((f) => f.entry)).toEqual(["vip:true", "tags:old"]);
   });
 });
