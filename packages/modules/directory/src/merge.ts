@@ -128,6 +128,19 @@ export async function mergedAmong(tx: AppTx, ids: string[]): Promise<Set<string>
 }
 
 /**
+ * Before a link to these records is written: locks them in id order as the foreign key check does (FOR KEY SHARE), so a running merge
+ * finishes first and a later one waits for the link. Returns the ids that are not merged into another record.
+ * A second statement, because the first one's snapshot is older than the merge it waited for.
+ */
+export async function lockLinkable(tx: AppTx, kind: MergeKind, ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const t = tableOf(kind);
+  const rows = await tx.select({ id: t.id }).from(t).where(inArray(t.id, ids)).orderBy(t.id).for("key share");
+  const gone = await mergedAmong(tx, rows.map((r) => r.id));
+  return new Set(rows.flatMap((r) => (gone.has(r.id) ? [] : [r.id])));
+}
+
+/**
  * Both records, locked in id order. FOR UPDATE, so that a new foreign key link (FOR KEY SHARE) to either waits.
  * Missing, another tenant's and unreadable ids give the same error.
  */

@@ -33,7 +33,7 @@ import {
   DIRECTORY_PERSON_RESTORED,
   DIRECTORY_PERSON_UPDATED,
 } from "./events";
-import { mergedAmong } from "./merge";
+import { lockLinkable, mergedAmong } from "./merge";
 import { readableCompanyNames, readablePersonNames, visible } from "./read";
 import {
   bulkIdsInput,
@@ -65,6 +65,7 @@ export {
   getCompanyMerge,
   getPersonMerge,
   idAmong,
+  lockLinkable,
   mergeRecords,
   undoMergeRecords,
   type DuplicateGroup,
@@ -165,11 +166,12 @@ async function readableCompany(tx: AppTx, ctx: RequestContext, companyId: string
 
 /**
  * Other modules link records only to companies/people the caller can read: else ValidationError on `<kind>Id` ("unknown <kind>").
- * The composite FK is the cross-tenant backstop.
+ * A record that was merged into another one counts as unknown. The composite FK is the cross-tenant backstop.
  */
 export async function assertReadable(tx: AppTx, ctx: RequestContext, kind: "company" | "person", id: string): Promise<void> {
+  const linkable = await lockLinkable(tx, kind, [id]);
   const names = kind === "company" ? await readableCompanyNames(tx, ctx, [id]) : await readablePersonNames(tx, ctx, [id]);
-  if (!names.has(id)) throw invalid(`${kind}Id`, `unknown ${kind}`);
+  if (!linkable.has(id) || !names.has(id)) throw invalid(`${kind}Id`, `unknown ${kind}`);
 }
 
 /** A person may only link to a company the caller can read; the composite FK (0013) is the cross-tenant backstop. */
@@ -724,7 +726,9 @@ export const importPeople: (ctx: RequestContext, input: z.input<typeof importPeo
         if (row.email && existing.has(row.email)) duplicateRows.push(row.row);
         else candidates.push(row);
       }
-      const companyIds = await matchCompanies(tx, ctx, candidates);
+      const matched = await matchCompanies(tx, ctx, candidates);
+      const linkable = await lockLinkable(tx, "company", [...new Set(matched.flatMap((id) => id ?? []))]);
+      const companyIds = matched.map((id) => (id && linkable.has(id) ? id : null)); // merged since the match: reported as unlinked
       const unlinkedRows: number[] = [];
       const ownerId = actor(ctx);
       const values = candidates.map((r, i) => {
