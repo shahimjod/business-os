@@ -162,10 +162,11 @@ describe("getBoard", () => {
     await asTenant(env.owner, ctx.tenantId, (c) =>
       c.query(
         // two rows tie on updated_at (id desc breaks it), one is older
-        "update deals d set updated_at = now() - (x.rn / 2) * interval '1 minute' from (select id, row_number() over (order by id) rn from deals) x where d.id = x.id",
+        "update deals d set updated_at = now() - (x.rn / 2) * interval '1 minute' from (select id, row_number() over (order by id) rn from deals where tenant_id = $1) x where d.id = x.id",
+        [ctx.tenantId],
       ),
     );
-    const ids = await asTenant(env.owner, ctx.tenantId, (c) => c.query<{ id: string }>("select id from deals order by updated_at desc, id desc"));
+    const ids = await asTenant(env.owner, ctx.tenantId, (c) => c.query<{ id: string }>("select id from deals where tenant_id = $1 order by updated_at desc, id desc", [ctx.tenantId]));
     expect(col(await getBoard(ctx, {}), "Lead").cards.map((c) => c.id)).toEqual(ids.rows.map((r) => r.id));
   });
 

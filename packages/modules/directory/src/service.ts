@@ -16,6 +16,8 @@ import {
   likePattern,
   lockUsage,
   NotFoundError,
+  scopeOwnerIds,
+  searchIdsFilter,
   type AppTx,
   type AuditEntry,
   type RequestContext,
@@ -336,7 +338,8 @@ const person = lifecycle(people, "person", {
 
 // ---------- companies ----------
 
-export const listCompanies = defineQuery({
+/** `indexed` is not an input: list pages, pickers and the export must never reach the search functions. */
+const companyList = (indexed: boolean) => defineQuery({
   name: "directory.listCompanies",
   permission: "directory.company.read",
   input: listCompaniesInput,
@@ -344,11 +347,16 @@ export const listCompanies = defineQuery({
     const q = input.q ? likePattern(input.q) : undefined;
     return listPage(tx, ctx, scope, companies, "company", input, [
       q ? or(ilike(companies.name, q), ilike(companies.domain, q)) : undefined,
+      indexed && q ? await searchIdsFilter(tx, "search_company_ids", companies.id, q, scopeOwnerIds(ctx, scope)) : undefined,
       input.industry ? eq(companies.industry, input.industry) : undefined,
       ...(await customFilters(tx, "company", companies.customFields, input.cf)),
     ]);
   },
 });
+
+export const listCompanies = companyList(false);
+/** Ctrl+K only: listCompanies, narrowed first by the trigram index. */
+export const searchCompanies = companyList(true);
 
 const industriesQuery = defineQuery({
   name: "directory.listIndustries",
@@ -431,7 +439,7 @@ export const bulkSetCompanyOwner = company.bulkSetOwner;
 
 // ---------- people ----------
 
-export const listPeople = defineQuery({
+const personList = (indexed: boolean) => defineQuery({
   name: "directory.listPeople",
   permission: "directory.person.read",
   input: listPeopleInput,
@@ -441,12 +449,17 @@ export const listPeople = defineQuery({
       input.company ? eq(people.companyId, input.company) : undefined,
       ...(await customFilters(tx, "person", people.customFields, input.cf)),
       q ? or(ilike(sql`${people.firstName} || ' ' || coalesce(${people.lastName}, '')`, q), ilike(people.email, q)) : undefined,
+      indexed && q ? await searchIdsFilter(tx, "search_people_ids", people.id, q, scopeOwnerIds(ctx, scope)) : undefined,
     ]);
     // One query for the page's company names, same rule as readableCompany (getPerson).
     const nameOf = await readableCompanyNames(tx, ctx, page.items.flatMap((p) => (p.companyId ? [p.companyId] : [])));
     return { ...page, items: page.items.map((p) => ({ ...p, companyName: (p.companyId && nameOf.get(p.companyId)) || null })) };
   },
 });
+
+export const listPeople = personList(false);
+/** Ctrl+K only, as searchCompanies. */
+export const searchPeople = personList(true);
 
 export const getPerson = defineQuery({
   name: "directory.getPerson",
