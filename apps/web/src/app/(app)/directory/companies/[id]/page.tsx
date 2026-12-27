@@ -3,14 +3,15 @@ import { notFound } from "next/navigation";
 import { can as scopeOf, ForbiddenError, NotFoundError, ValidationError } from "@orbit/core";
 import { initials } from "@orbit/core/contact";
 import { t } from "@orbit/core/i18n";
-import { getRecordActivities } from "@orbit/module-crm/service";
-import { getCompany, listPeople } from "@orbit/module-directory/service";
+import { canMerge, getRecordActivities } from "@orbit/module-crm/service";
+import { getCompany, getCompanyMerge, listPeople } from "@orbit/module-directory/service";
 import { getRecordTimeline } from "@orbit/module-directory/timeline";
 import { Avatar, AvatarFallback, Badge, focusRing } from "@orbit/ui";
 import { loadCustomFields, loadCustomFieldsAndLabels, recordCustomFields } from "@/components/custom-fields/load";
 import { NO_CUSTOM_FIELDS } from "@/components/custom-fields/values";
 import { ModuleRecordPage } from "@/components/module/record-page";
 import { memberNameMap } from "@/components/directory/members";
+import { MergedNotice } from "@/components/directory/merge-dialog";
 import { loadMemberOptions } from "@/lib/directory";
 import { guardPage } from "@/lib/settings-guard";
 import { AddPerson } from "./add-person";
@@ -35,7 +36,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const subject = { subjectType: "company", subjectId: id } as const;
   const archived = !!company.archivedAt;
   const canAddPerson = company.peopleCount !== null && can("directory.person.create") && !archived;
-  const [ownerOptions, peopleShown, timeline, acts, { fields: customFields, labels: customLabels }, personFields] = await Promise.all([
+  const [ownerOptions, peopleShown, timeline, acts, { fields: customFields, labels: customLabels }, personFields, merge] = await Promise.all([
     loadMemberOptions(ctx).catch(() => []),
     company.peopleCount === null ? [] : listPeople(ctx, { company: id, limit: 5 }).then((r) => r.items),
     getRecordTimeline(ctx, { entityType: "company", entityId: id }).catch((e: unknown) => {
@@ -48,6 +49,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
     }),
     loadCustomFieldsAndLabels(ctx, "company"),
     canAddPerson ? loadCustomFields(ctx, "person") : NO_CUSTOM_FIELDS,
+    archived ? getCompanyMerge(ctx, { id }) : null, // a merged record is always archived
   ]);
   const ownerName = memberNameMap(ownerOptions).get(company.ownerId) ?? null;
   const updateScope = scopeOf(ctx.grants, "directory.company.update");
@@ -64,7 +66,14 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
       }
       badge={archived ? <Badge tone="warning">{t("directory.archived")}</Badge> : undefined}
       summary={[company.domain, ownerName, company.industry].filter((s): s is string => !!s)}
-      actions={can("directory.company.archive") ? <ArchiveButton id={id} archived={archived} /> : null}
+      actions={
+        // The server refuses to restore a merged record, so it gets no Restore button.
+        merge ? (
+          <MergedNotice kind="company" id={id} kept={merge.kept} canMerge={canMerge(ctx, "company")} />
+        ) : can("directory.company.archive") ? (
+          <ArchiveButton id={id} archived={archived} />
+        ) : null
+      }
       sections={[
         {
           id: "overview",

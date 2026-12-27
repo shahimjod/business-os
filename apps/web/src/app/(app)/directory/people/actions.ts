@@ -1,4 +1,5 @@
 "use server";
+import { mergePeople, undoMerge } from "@orbit/module-crm/service";
 import {
   bulkArchivePeople,
   bulkRestorePeople,
@@ -9,7 +10,7 @@ import {
   type BulkResult,
 } from "@orbit/module-directory/service";
 import { byCustomField } from "@/components/custom-fields/errors";
-import { runAction, type ActionResult } from "@/lib/action-result";
+import { done, runAction, type ActionResult } from "@/lib/action-result";
 import { getRequestContext } from "@/lib/request-context";
 import { inShownOrg } from "@/lib/shown-org";
 import { loadPeoplePage } from "./load";
@@ -41,6 +42,14 @@ export async function bulkRestorePeopleAction(shownOrg: unknown, ids: string[]):
 
 export async function bulkSetPersonOwnerAction(shownOrg: unknown, ids: string[], ownerId: string): Promise<ActionResult<BulkResult>> {
   return inShownOrg(shownOrg, (ctx) => runAction(() => bulkSetPersonOwner(ctx, { ids, ownerId })));
+}
+
+export async function mergePeopleAction(shownOrg: unknown, keptId: string, mergedId: string): Promise<ActionResult> {
+  return inShownOrg(shownOrg, async (ctx) => done(await runAction(() => mergePeople(ctx, { keptId, mergedId }))));
+}
+
+export async function undoPersonMergeAction(shownOrg: unknown, keptId: string, mergedId: string): Promise<ActionResult> {
+  return inShownOrg(shownOrg, async (ctx) => done(await runAction(() => undoMerge(ctx, { kind: "person", keptId, mergedId }))));
 }
 
 /** Company picker search (name or domain); empty when the caller cannot read companies. */
