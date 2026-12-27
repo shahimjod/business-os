@@ -5,6 +5,7 @@ import { Download } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { IMPORT_LIMITS } from "@orbit/module-directory/csv";
 import { Button } from "@orbit/ui";
+import { useShownOrg } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { fetchExport } from "./export-download";
 
@@ -18,8 +19,11 @@ function save(blob: Blob, filename: string) {
   URL.revokeObjectURL(link.href);
 }
 
-export function ExportButton({ href }: { href: string }) {
+/** `list`: the export route with the list's query ("...?" when it has none). */
+export function ExportButton({ list }: { list: string }) {
   const toast = useToast();
+  const org = useShownOrg();
+  const href = `${list}&org=${org.tenantId}`;
   // Every request writes an audit entry: a second click must not start a second export.
   const busy = useRef(false);
   const [working, setWorking] = useState(false);
@@ -35,6 +39,7 @@ export function ExportButton({ href }: { href: string }) {
     if (out.kind === "signedOut") {
       return window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     }
+    if (out.kind === "orgSwitched") return org.refuse();
     if (out.kind === "limited") return toast({ title: t("directory.export.limitReached", { count: out.minutes, limit: IMPORT_LIMITS.exportsPerHour }), tone: "danger" });
     if (out.kind === "failed") return toast({ title: t("directory.export.failed"), tone: "danger" });
     save(out.blob, out.filename);

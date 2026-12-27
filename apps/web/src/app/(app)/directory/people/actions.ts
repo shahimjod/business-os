@@ -11,6 +11,7 @@ import {
 import { byCustomField } from "@/components/custom-fields/errors";
 import { runAction, type ActionResult } from "@/lib/action-result";
 import { getRequestContext } from "@/lib/request-context";
+import { inShownOrg } from "@/lib/shown-org";
 import { loadPeoplePage } from "./load";
 
 export type NewPersonInput = {
@@ -23,25 +24,23 @@ export type NewPersonInput = {
   customFields: Record<string, unknown>;
 };
 
-export async function createPersonAction(f: NewPersonInput): Promise<ActionResult<{ id: string }>> {
-  const ctx = await getRequestContext();
-  const r = await runAction(() => byCustomField(createPerson(ctx, { ...f, companyId: f.companyId ?? undefined })));
-  return r.ok ? { ok: true, data: { id: r.data.id } } : r;
+export async function createPersonAction(shownOrg: unknown, f: NewPersonInput): Promise<ActionResult<{ id: string }>> {
+  return inShownOrg(shownOrg, async (ctx) => {
+    const r = await runAction(() => byCustomField(createPerson(ctx, { ...f, companyId: f.companyId ?? undefined })));
+    return r.ok ? { ok: true, data: { id: r.data.id } } : r;
+  });
 }
 
-export async function bulkArchivePeopleAction(ids: string[]): Promise<ActionResult<BulkResult>> {
-  const ctx = await getRequestContext();
-  return runAction(() => bulkArchivePeople(ctx, { ids }));
+export async function bulkArchivePeopleAction(shownOrg: unknown, ids: string[]): Promise<ActionResult<BulkResult>> {
+  return inShownOrg(shownOrg, (ctx) => runAction(() => bulkArchivePeople(ctx, { ids })));
 }
 
-export async function bulkRestorePeopleAction(ids: string[]): Promise<ActionResult<BulkResult>> {
-  const ctx = await getRequestContext();
-  return runAction(() => bulkRestorePeople(ctx, { ids }));
+export async function bulkRestorePeopleAction(shownOrg: unknown, ids: string[]): Promise<ActionResult<BulkResult>> {
+  return inShownOrg(shownOrg, (ctx) => runAction(() => bulkRestorePeople(ctx, { ids })));
 }
 
-export async function bulkSetPersonOwnerAction(ids: string[], ownerId: string): Promise<ActionResult<BulkResult>> {
-  const ctx = await getRequestContext();
-  return runAction(() => bulkSetPersonOwner(ctx, { ids, ownerId }));
+export async function bulkSetPersonOwnerAction(shownOrg: unknown, ids: string[], ownerId: string): Promise<ActionResult<BulkResult>> {
+  return inShownOrg(shownOrg, (ctx) => runAction(() => bulkSetPersonOwner(ctx, { ids, ownerId })));
 }
 
 /** Company picker search (name or domain); empty when the caller cannot read companies. */

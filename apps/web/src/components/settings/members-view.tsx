@@ -26,6 +26,7 @@ import {
   removeMemberAction,
   revokeInvitationAction,
 } from "@/app/(app)/settings/members/actions";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { PageHeader } from "./page-states";
 import { tableLabels } from "./table-labels";
@@ -53,6 +54,8 @@ type Props = {
 export function MembersView({ meId, members, roles, invitations, canInvite, canUpdate, canRemove }: Props) {
   const router = useRouter();
   const toast = useToast();
+  const changeMemberRole = useOrgAction(changeMemberRoleAction);
+  const revokeInvitation = useOrgAction(revokeInvitationAction);
   const params = useSearchParams();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [removing, setRemoving] = useState<MemberRowView | null>(null);
@@ -76,7 +79,7 @@ export function MembersView({ meId, members, roles, invitations, canInvite, canU
 
   async function changeRole(m: MemberRowView, roleId: string, previous: string, undoable = true) {
     setRoleOverrides((o) => ({ ...o, [m.userId]: roleId }));
-    const res = await changeMemberRoleAction(m.userId, roleId);
+    const res = await changeMemberRole(m.userId, roleId);
     if (!res.ok) {
       setRoleOverrides((o) => ({ ...o, [m.userId]: previous }));
       toast({ title: res.toast ?? t("errors.conflict"), tone: "danger" });
@@ -92,7 +95,7 @@ export function MembersView({ meId, members, roles, invitations, canInvite, canU
   }
 
   async function revoke(inv: Invitation) {
-    const res = await revokeInvitationAction(inv.id);
+    const res = await revokeInvitation(inv.id);
     if (!res.ok) return toast({ title: res.toast ?? t("errors.conflict"), tone: "danger" });
     toast({ title: t("members.revoked") });
     router.refresh();
@@ -229,6 +232,7 @@ export function MembersView({ meId, members, roles, invitations, canInvite, canU
 }
 
 function InviteForm({ roles, onDone, onError }: { roles: Role[]; onDone: (ok: boolean, msg?: string) => void; onError: (msg: string) => void }) {
+  const inviteMember = useOrgAction(inviteMemberAction);
   const [email, setEmail] = useState("");
   const [roleId, setRoleId] = useState(roles.find((r) => r.key === "member")?.id ?? roles[0]?.id ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -237,7 +241,7 @@ function InviteForm({ roles, onDone, onError }: { roles: Role[]; onDone: (ok: bo
   function submit(e: FormEvent) {
     e.preventDefault();
     start(async () => {
-      const res = await inviteMemberAction({ email, roleId });
+      const res = await inviteMember({ email, roleId });
       if (res.ok) return onDone(true, t("members.inviteSent"));
       if (res.fieldErrors) return setErrors(res.fieldErrors);
       // Invitation committed but the email failed: close and show why (the pending row allows a revoke).
@@ -279,6 +283,7 @@ function InviteForm({ roles, onDone, onError }: { roles: Role[]; onDone: (ok: bo
 }
 
 function RemoveForm({ member, candidates, defaultTo, onDone, onError }: { member: MemberRowView; candidates: MemberRowView[]; defaultTo: string; onDone: () => void; onError: (msg: string) => void }) {
+  const removeMember = useOrgAction(removeMemberAction);
   const [to, setTo] = useState(defaultTo || candidates[0]?.userId || "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
@@ -286,7 +291,7 @@ function RemoveForm({ member, candidates, defaultTo, onDone, onError }: { member
   function submit(e: FormEvent) {
     e.preventDefault();
     start(async () => {
-      const res = await removeMemberAction(member.userId, to);
+      const res = await removeMember(member.userId, to);
       if (res.ok) return onDone();
       setErrors(res.fieldErrors ?? {});
       if (res.toast) onError(res.toast);

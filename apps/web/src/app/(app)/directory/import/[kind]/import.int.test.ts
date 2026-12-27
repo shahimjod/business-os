@@ -14,10 +14,11 @@ vi.mock("../../../../../lib/request-context", () => ({ getRequestContext: async 
 // The root vitest config has no "@/" alias, so each aliased import is pointed at its real file here.
 vi.mock("@/lib/request-context", () => ({ getRequestContext: async () => session.ctx }));
 vi.mock("@/lib/action-result", () => import("../../../../../lib/action-result"));
+vi.mock("@/lib/shown-org", () => import("../../../../../lib/shown-org"));
 vi.mock("@/lib/settings-guard", () => import("../../../../../lib/settings-guard"));
 vi.mock("@/components/directory/import/import-wizard", () => ({ ImportWizard: () => null }));
 
-const { importCompaniesChunkAction, importPeopleChunkAction } = await import("./actions");
+const { importCompaniesChunkAction, importPeopleChunkAction, previewCompaniesChunkAction, previewPeopleChunkAction } = await import("./actions");
 const { default: ImportPage } = await import("./page");
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../../../../../.env", import.meta.url)));
@@ -52,7 +53,7 @@ const saved = (tenantId = owner.tenantId) =>
 
 const page = (kind: string) => ImportPage({ params: Promise.resolve({ kind }) });
 
-// The page binds the tenant it was rendered for; these call the actions the way it does.
+// As the wizard does on a page that shows the owner's organization.
 const importCompaniesRows = (rows: unknown) => importCompaniesChunkAction(owner.tenantId, rows);
 const importPeopleRows = (rows: unknown) => importPeopleChunkAction(owner.tenantId, rows);
 
@@ -80,15 +81,15 @@ describe("import page", () => {
 });
 
 describe("import chunk actions", () => {
-  it("saves nothing when the organization changed after the page was rendered", async () => {
-    session.ctx = owner;
-    const pages = [await page("companies"), await page("people")];
+  it("saves and compares nothing when the page shows another organization", async () => {
     session.ctx = switched;
     const before = [await saved(), await saved(switched.tenantId)];
-    const failed = { ok: false, toast: t("directory.import.orgSwitched") };
-    expect(await pages[0]!.props.importChunk([{ name: "Stray", row: 2 }])).toEqual(failed);
-    expect(await pages[1]!.props.importChunk([{ firstName: "Stray", row: 2 }])).toEqual(failed);
-    // The bound id is client input: it is only compared, never used as the tenant.
+    const failed = { ok: false, orgSwitched: true, toast: t("directory.import.orgSwitched") };
+    expect(await importCompaniesRows([{ name: "Stray", row: 2 }])).toEqual(failed);
+    expect(await importPeopleRows([{ firstName: "Stray", row: 2 }])).toEqual(failed);
+    expect(await previewCompaniesChunkAction(owner.tenantId, [{ name: "Stray", row: 2 }])).toEqual(failed);
+    expect(await previewPeopleChunkAction(owner.tenantId, [{ firstName: "Stray", row: 2 }])).toEqual(failed);
+    // The shown organization is client input: it is only compared, never used as the tenant.
     expect(await importCompaniesChunkAction({ toString: () => switched.tenantId }, [{ name: "Stray", row: 2 }])).toEqual(failed);
     expect([await saved(), await saved(switched.tenantId)]).toEqual(before);
   });

@@ -20,11 +20,11 @@ export default async function ImportPage({ params }: { params: Promise<{ kind: s
   const fields = can(ctx.grants, `directory.${object}.read`) ? await listFieldDefinitions(ctx, { objectType: object }) : [];
   return (
     <ImportWizard
-      // A new organization gets a new wizard; the bound id lets the action refuse a stale one.
+      // A new organization gets a new wizard.
       key={`${ctx.tenantId}:${kind}`}
       kind={kind}
-      importChunk={importChunk.bind(null, ctx.tenantId)}
-      checkChunk={checkChunk.bind(null, ctx.tenantId)}
+      importChunk={importChunk}
+      checkChunk={checkChunk}
       requiredFields={fields.filter((f) => f.required).map((f) => f.label)}
       backHref={`/directory/${kind}`}
     />

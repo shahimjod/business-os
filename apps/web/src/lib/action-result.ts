@@ -4,7 +4,8 @@ import { en, t, type MessageKey } from "@orbit/core/i18n";
 /** What a settings server action returns to its client form. */
 export type ActionResult<T = undefined> =
   | { ok: true; data: T }
-  | { ok: false; fieldErrors?: Record<string, string>; toast?: string };
+  /** `orgSwitched`: another organization is active than the page shows, so nothing was done (`inShownOrg`). */
+  | { ok: false; fieldErrors?: Record<string, string>; toast?: string; orgSwitched?: true };
 
 /** For actions whose client needs only success or failure: drops the success payload. */
 export const done = (r: ActionResult<unknown>): ActionResult => (r.ok ? { ok: true, data: undefined } : r);

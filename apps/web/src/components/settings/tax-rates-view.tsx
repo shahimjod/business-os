@@ -5,6 +5,7 @@ import { Archive, Pencil } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { Button, DataTable, FormField, Input, Sheet, SheetContent, SheetDescription, SheetTitle, type DataTableProps } from "@orbit/ui";
 import { archiveTaxRateAction, restoreTaxRateAction, saveTaxRateAction } from "@/app/(app)/settings/tax-rates/actions";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { bpsToPercent } from "@/lib/tax-percent";
 import { CheckField } from "./check-field";
@@ -22,6 +23,8 @@ export function TaxRatesView({ rates, canManage, initialEditId }: { rates: TaxRa
   const pathname = usePathname();
   const toast = useToast();
   const [editing, setEditing] = useState<TaxRateRow | "new" | null>(() => rates.find((r) => r.id === initialEditId) ?? null);
+  const archiveTaxRate = useOrgAction(archiveTaxRateAction);
+  const restoreTaxRate = useOrgAction(restoreTaxRateAction);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [page, setPage] = useState(1);
   const focus = useReturnFocus();
@@ -46,7 +49,7 @@ export function TaxRatesView({ rates, canManage, initialEditId }: { rates: TaxRa
 
   async function archive(r: TaxRateRow) {
     setHiddenFor(r.id, true);
-    const res = await archiveTaxRateAction(r.id);
+    const res = await archiveTaxRate(r.id);
     if (!res.ok) {
       setHiddenFor(r.id, false);
       toast({ title: res.toast ?? t("errors.conflict"), tone: "danger" });
@@ -57,7 +60,7 @@ export function TaxRatesView({ rates, canManage, initialEditId }: { rates: TaxRa
       action: {
         label: t("common.undo"),
         onClick: async () => {
-          const u = await restoreTaxRateAction(r.id);
+          const u = await restoreTaxRate(r.id);
           if (!u.ok) return toast({ title: u.toast ?? t("errors.conflict"), tone: "danger" });
           setHiddenFor(r.id, false);
           router.refresh();
@@ -136,6 +139,7 @@ export function TaxRatesView({ rates, canManage, initialEditId }: { rates: TaxRa
 }
 
 function TaxRateForm({ rate, readOnly, onSaved, onError }: { rate: TaxRateRow | null; readOnly: boolean; onSaved: () => void; onError: (msg: string) => void }) {
+  const saveTaxRate = useOrgAction(saveTaxRateAction);
   const [name, setName] = useState(rate?.name ?? "");
   const [percent, setPercent] = useState(rate ? bpsToPercent(rate.rateBps) : "");
   const [inclusive, setInclusive] = useState(rate?.inclusive ?? false);
@@ -148,7 +152,7 @@ function TaxRateForm({ rate, readOnly, onSaved, onError }: { rate: TaxRateRow | 
   function submit(e: FormEvent) {
     e.preventDefault();
     start(async () => {
-      const res = await saveTaxRateAction({ id: rate?.id, name, rate: percent, inclusive, compound, reverseCharge, regionTag });
+      const res = await saveTaxRate({ id: rate?.id, name, rate: percent, inclusive, compound, reverseCharge, regionTag });
       if (res.ok) return onSaved();
       setErrors(res.fieldErrors ?? {});
       if (res.toast) onError(res.toast);

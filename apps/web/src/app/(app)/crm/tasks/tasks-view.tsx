@@ -34,6 +34,7 @@ import { ModuleListPage } from "@/components/module/list-page";
 import { formatDay } from "@/components/module/record-activity";
 import { TaskTabs } from "@/components/crm/task-tabs";
 import { useReturnFocus } from "@/components/use-return-focus";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { archiveTaskAction, setTaskDoneAction } from "./actions";
 import { loadMoreTasksAction } from "./more-actions";
@@ -50,6 +51,7 @@ const DUES = ["any", "overdue", "today", "next7"] as const;
 function DoneBox({ task }: { task: Task }) {
   const router = useRouter();
   const toast = useToast();
+  const setTaskDone = useOrgAction(setTaskDoneAction);
   const [pending, start] = useTransition();
   // Ticks at once; falls back to the server state when the transition ends (refresh), so a failure unticks it.
   const [checked, setChecked] = useOptimistic(!!task.completedAt);
@@ -62,9 +64,9 @@ function DoneBox({ task }: { task: Task }) {
       onChange={(e) =>
         start(async () => {
           setChecked(e.target.checked);
-          const r = await setTaskDoneAction({ id: task.id, done: e.target.checked });
+          const r = await setTaskDone({ id: task.id, done: e.target.checked });
           if (!r.ok) toast({ title: r.toast ?? t("errors.invalid"), tone: "danger" });
-          router.refresh();
+          if (r.ok || !r.orgSwitched) router.refresh();
         })
       }
       className={`size-4 accent-(--accent) ${focusRing}`}
@@ -77,6 +79,7 @@ function RowMenu(props: { task: Task; members: MemberOption[]; canAssign: boolea
   const router = useRouter();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
+  const archiveTask = useOrgAction(archiveTaskAction);
   const [confirming, setConfirming] = useState(false);
   const [pending, start] = useTransition();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -90,9 +93,9 @@ function RowMenu(props: { task: Task; members: MemberOption[]; canAssign: boolea
   if (!task.canChange && !task.canArchive) return null;
   const archive = () =>
     start(async () => {
-      const r = await archiveTaskAction({ id: task.id });
+      const r = await archiveTask({ id: task.id });
       toast(r.ok ? { title: t("crm.task.archived") } : { title: r.toast ?? t("errors.invalid"), tone: "danger" });
-      router.refresh();
+      if (r.ok || !r.orgSwitched) router.refresh();
     });
   return (
     <>

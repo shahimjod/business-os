@@ -5,6 +5,7 @@ import { Pencil, Trash2, Users } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, FormField, Input } from "@orbit/ui";
 import { createTeamAction, deleteTeamAction, renameTeamAction, setTeamMembersAction } from "@/app/(app)/settings/teams/actions";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/action-result";
 import { CheckField } from "./check-field";
@@ -20,6 +21,10 @@ const PATH = "/settings/teams";
 export function TeamsView({ teams, members, canManage }: { teams: Team[]; members: Member[]; canManage: boolean }) {
   const router = useRouter();
   const toast = useToast();
+  const createTeam = useOrgAction(createTeamAction);
+  const renameTeam = useOrgAction(renameTeamAction);
+  const deleteTeam = useOrgAction(deleteTeamAction);
+  const setTeamMembers = useOrgAction(setTeamMembersAction);
   const params = useSearchParams();
   const [mode, setModeState] = useState<Mode | null>(null);
   const focus = useReturnFocus();
@@ -84,14 +89,14 @@ export function TeamsView({ teams, members, canManage }: { teams: Team[]; member
       <Dialog open={active !== null} onOpenChange={(o) => !o && close()}>
         <DialogContent closeLabel={t("common.close")} onCloseAutoFocus={focus.onCloseAutoFocus}>
           {active?.kind === "create" && (
-            <NameForm key="create" title={t("teams.create")} initial="" onSubmit={async (name, setErrors) => finish(await createTeamAction(name), t("teams.saved"), setErrors)} />
+            <NameForm key="create" title={t("teams.create")} initial="" onSubmit={async (name, setErrors) => finish(await createTeam(name), t("teams.saved"), setErrors)} />
           )}
           {active?.kind === "rename" && (
-            <NameForm key={active.team.id} title={t("teams.rename")} initial={active.team.name} onSubmit={async (name, setErrors) => finish(await renameTeamAction(active.team.id, name), t("teams.saved"), setErrors)} />
+            <NameForm key={active.team.id} title={t("teams.rename")} initial={active.team.name} onSubmit={async (name, setErrors) => finish(await renameTeam(active.team.id, name), t("teams.saved"), setErrors)} />
           )}
-          {active?.kind === "delete" && <DeleteForm team={active.team} onConfirm={async () => finish(await deleteTeamAction(active.team.id), t("teams.deleted"))} />}
+          {active?.kind === "delete" && <DeleteForm team={active.team} onConfirm={async () => finish(await deleteTeam(active.team.id), t("teams.deleted"))} />}
           {active?.kind === "members" && (
-            <MembersForm key={active.team.id} team={active.team} members={members} onSubmit={async (ids) => finish(await setTeamMembersAction(active.team.id, ids), t("teams.saved"))} />
+            <MembersForm key={active.team.id} team={active.team} members={members} onSubmit={async (ids) => finish(await setTeamMembers(active.team.id, ids), t("teams.saved"))} />
           )}
         </DialogContent>
       </Dialog>

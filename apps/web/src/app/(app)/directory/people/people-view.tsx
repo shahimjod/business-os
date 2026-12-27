@@ -30,6 +30,7 @@ import { DirectoryViewsMenu } from "../directory-views-menu";
 import { ExportButton } from "../export-button";
 import { ModuleListPage } from "@/components/module/list-page";
 import { useSelection } from "@/components/module/use-selection";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/action-result";
 import {
@@ -108,6 +109,9 @@ export function PeopleView(props: {
     setSeenNew(props.openNew);
     if (props.openNew) setCreating(true);
   }
+  const bulkArchivePeople = useOrgAction(bulkArchivePeopleAction);
+  const bulkRestorePeople = useOrgAction(bulkRestorePeopleAction);
+  const bulkSetPersonOwner = useOrgAction(bulkSetPersonOwnerAction);
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [newOwner, setNewOwner] = useState<string | null>(null);
   // Extra pages belong to the server page they were loaded after; a refreshed page drops them.
@@ -133,7 +137,7 @@ export function PeopleView(props: {
   const summary = (label: string, r: Bulk) => (r.skipped > 0 ? `${label}, ${t("directory.skippedCount", { count: r.skipped })}` : label);
 
   async function archive() {
-    const r = await bulkArchivePeopleAction([...sel.selected]);
+    const r = await bulkArchivePeople([...sel.selected]);
     if (!r.ok) return fail(r);
     sel.clear();
     toast({
@@ -141,7 +145,7 @@ export function PeopleView(props: {
       action: {
         label: t("common.undo"),
         onClick: async () => {
-          const u = await bulkRestorePeopleAction(r.data.changed);
+          const u = await bulkRestorePeople(r.data.changed);
           if (!u.ok) return fail(u);
           refresh();
         },
@@ -150,7 +154,7 @@ export function PeopleView(props: {
     refresh();
   }
   async function restore() {
-    const r = await bulkRestorePeopleAction([...sel.selected]);
+    const r = await bulkRestorePeople([...sel.selected]);
     if (!r.ok) return fail(r);
     sel.clear();
     toast({ title: summary(t("directory.people.restoredCount", { count: r.data.changed.length }), r.data) });
@@ -158,7 +162,7 @@ export function PeopleView(props: {
   }
   async function applyOwner() {
     if (!newOwner) return;
-    const r = await bulkSetPersonOwnerAction([...sel.selected], newOwner);
+    const r = await bulkSetPersonOwner([...sel.selected], newOwner);
     if (!r.ok) return fail(r);
     setOwnerOpen(false);
     sel.clear();
@@ -272,7 +276,7 @@ export function PeopleView(props: {
                 </Link>
               </Button>
             ) : null}
-            <ExportButton href={`${LIST}/export?${toSearchParams(view, props.defaults)}`} />
+            <ExportButton list={`${LIST}/export?${toSearchParams(view, props.defaults)}`} />
           </>
         }
         primaryAction={

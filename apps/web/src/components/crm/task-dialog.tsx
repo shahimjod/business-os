@@ -4,6 +4,7 @@ import { t } from "@orbit/core/i18n";
 import type { SubjectRef, Task } from "@orbit/module-crm/service";
 import { Button, Combobox, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, FormField, focusRing, Input } from "@orbit/ui";
 import type { MemberOption } from "@/components/directory/members";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { createTaskAction, updateTaskAction } from "@/app/(app)/crm/tasks/actions";
 
@@ -26,6 +27,8 @@ export function TaskDialog(props: {
   onCloseAutoFocus?: (e: Event) => void;
 }) {
   const toast = useToast();
+  const createTask = useOrgAction(createTaskAction);
+  const updateTask = useOrgAction(updateTaskAction);
   const { task } = props;
   const [title, setTitle] = useState(task?.title ?? "");
   const [dueDate, setDueDate] = useState(task?.dueDate ?? props.today);
@@ -41,8 +44,8 @@ export function TaskDialog(props: {
     let r;
     try {
       r = task
-        ? await updateTaskAction({ id: task.id, title, dueDate, text: text.trim() ? text : null, ...owner })
-        : await createTaskAction({ ...props.subject, title, dueDate, ...(text.trim() ? { text } : {}), ...owner });
+        ? await updateTask({ id: task.id, title, dueDate, text: text.trim() ? text : null, ...owner })
+        : await createTask({ ...props.subject, title, dueDate, ...(text.trim() ? { text } : {}), ...owner });
     } finally {
       setBusy(false);
     }
