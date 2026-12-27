@@ -1,6 +1,6 @@
 # Architecture (as built)
 
-_Last updated: 2026-12-27 (custom field filters, table row identity)._
+_Last updated: 2026-12-27 (custom fields on deals; "Reuse first")._
 
 This describes what exists in the code today. The binding design is `docs/specs/2026-12-16-business-os-design.md`; decisions and their reasons are in `docs/DECISIONS.md`. When the code and this file disagree, fix this file in the same commit.
 
@@ -66,6 +66,26 @@ Rate limiting: Better Auth's limiter with `storage: "database"` (table `rate_lim
 Shell strings via `t()` (`@orbit/core/i18n`, client-safe subpath). Tailwind v4 compiles `@orbit/ui/tailwind.css` with `@source` over `packages/ui/src`; Geist / Geist Mono via next/font. Theme in localStorage `orbit-theme`, applied by an inline pre-paint script. Palette commands and nav items are filtered by the user's permissions client-side for display only; every action is authorized in the service layer. Home's activity feed shows action, actor and time only (no before/after), and only with `org.audit.read`.
 
 Settings (`(app)/settings/*`): each page calls `guardPage(permission)` server-side (`forbidden()` → `forbidden.tsx`; `experimental.authInterrupts`), each page has an `actions.ts`; `action-result.ts` maps `ValidationError` → field errors, Forbidden/Conflict/NotFound → toast `t("errors.<code>")`, rethrows anything else. Reads go through module queries only (`listMembers` with `roleIds`, `listRoles`, `listTeams`, `listTaxRates`, …). Invite emails are sent by the web action after the service commits, to the stored email, link from `BETTER_AUTH_URL`. Invitations: 50 per tenant per 60 min (advisory lock), re-invite revokes the pending one. Dialogs opened from state restore focus via `use-return-focus`. 403/not-found under streaming return HTTP 200 with noindex (see DECISIONS).
+
+## Reuse first
+
+Look here before building something new. A new module follows the same patterns; the CRM is the model.
+
+| Need | Use |
+|---|---|
+| Service function that writes or reads | `defineMutation` / `defineQuery` (`packages/core/src/kernel`): input check, permission, tenant, audit and outbox |
+| Permission and read scope | permission registry and `scopeFilter` (`packages/core/src/rbac`), `guardPage` for pages (`apps/web/src/lib/settings-guard.ts`) |
+| Money and tax | `packages/core/src/money`, `packages/core/src/tax`; input and display: `apps/web/src/components/crm/money.ts` |
+| Currencies, tax rates, organization settings | `packages/modules/org` |
+| Customers and contacts | `packages/modules/directory` (companies and people belong to the Directory, not to the CRM) |
+| Custom fields | `packages/core/src/custom-fields`, `apps/web/src/components/custom-fields` (inputs, values, filters, loading) |
+| List page | `ModuleListPage`, `DataTable`, `useListView`, `parseView`, `FilterPanel`, columns and saved views (`components/module`, `components/directory`) |
+| Record page | `ModuleRecordPage`, `RecordActivity` (`components/module`), notes and tasks (`components/crm`) |
+| Forms | `FormField`, `Combobox` and other parts of `packages/ui`; `runAction` for server actions (`apps/web/src/lib/action-result.ts`) |
+| CSV import and export | `packages/modules/directory/src/csv`, `components/directory/import`, `apps/web/src/lib/directory-export.ts` |
+| Hourly limits | `lockUsage` and `consumeUsage` (`packages/core/src/kernel/usage.ts`, migration 0021) |
+
+Some shared parts still live in a CRM or Directory folder. A second module that needs one moves it to a shared place instead of copying it.
 
 ## Testing
 

@@ -22,4 +22,5 @@ Engineering rules:
 - Use your worktree's `.env` (its own test database). Never point tests at another lane's database.
 - Before committing run: `pnpm typecheck && pnpm lint && pnpm test && pnpm test:int` (plus build/e2e if the brief says). Commit with the brief's message and the Co-Authored-By line the dispatch gives.
 - Never dispatch subagents. Never push, merge, or switch branches.
+- Reuse first: before writing something new, look for an existing list, form, permission, import, custom field or helper (`docs/ARCHITECTURE.md`, "Reuse first") and use it. New modules follow the CRM's patterns. If you build something new instead, say why in your report under "New instead of reused".
 - Report statuses: DONE, DONE_WITH_CONCERNS, NEEDS_CONTEXT, BLOCKED. Full report to the file the dispatch names; reply with the short contract only.
