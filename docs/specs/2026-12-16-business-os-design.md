@@ -23,7 +23,7 @@ Why: incumbents are either broad but fragmented (Zoho), deep but dated (Odoo), o
 
 **Non-goals (for now)**
 - Native mobile apps (responsive web only; PWA later).
-- Localized payroll, e-invoicing mandates, non-English UI at launch (architecture must allow them later).
+- Localized payroll, e-invoicing mandates, non-English UI at launch (architecture must allow them later). Exception since 2026-12-27: Saudi Arabia. Invoices in Arabic and English and the ZATCA e-invoicing rules are part of Phase 2, because the first customers are Saudi companies.
 - Marketplace for third-party apps (public API + webhooks are in scope; a marketplace is not).
 - On-premise distribution.
 
@@ -118,7 +118,7 @@ UI (server components / server actions) and `/api/v1` both call module **service
 - **Notifications**: in-app (realtime via SSE) + email digest; user preferences.
 - **Search**: Postgres full-text across modules for ⌘K; pgvector embeddings for semantic/AI search (Phase 3).
 - **Money**: `bigint` minor units + `char(3)` currency; currency table with minor-unit exponent; FX rates table (daily fetch job); never float.
-- **Tax**: tenant-defined tax rates and groups (name, rate, inclusive/exclusive, compound, region tag, reverse charge flag). Lines reference tax codes; totals computed in one shared function with tested rounding (per-line, configurable to per-document).
+- **Tax**: tenant-defined tax rates and groups (name, rate, inclusive/exclusive, compound, region tag, reverse charge flag). Lines reference tax codes; totals computed in one shared function with tested rounding (half up, once per tax rate and document; amended 2026-12-27).
 - **i18n**: all UI strings through a translation function (English catalog at launch); dates/numbers/currency via `Intl`; tenant + user time zone.
 - **Events/outbox**: `outbox_events (id, tenant_id, type, payload, created_at, processed_at, attempts)`. Worker polls via pg-boss, at-least-once delivery; consumers idempotent.
 - **Public API & webhooks**: `/api/v1/*` REST, OpenAPI generated from Zod schemas, tenant API keys (hashed, scoped permissions), outgoing webhooks with HMAC signatures and retries.
