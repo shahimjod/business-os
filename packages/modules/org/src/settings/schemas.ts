@@ -27,6 +27,8 @@ const taxFields = {
   compound: z.boolean(),
   regionTag: z.string().trim().min(1).max(50).refine(noNul).nullable().optional(),
   reverseCharge: z.boolean(),
+  category: z.enum(["standard", "zero", "exempt", "out_of_scope"]).nullable().optional(),
+  exemptionCode: z.string().trim().min(1).max(50).refine(noNul).nullable().optional(),
 };
 // Compound inclusive taxes are unsupported by the tax engine (Task 4).
 const noCompoundInclusive = (v: { inclusive?: boolean; compound?: boolean }) => !(v.inclusive && v.compound);

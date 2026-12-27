@@ -1,0 +1,74 @@
+import { isCountryCode, noNul, opt } from "@orbit/core/contact";
+import { z } from "zod";
+
+const text = (max: number) => z.string().trim().min(1).max(max).refine(noNul);
+/** Blank counts as missing. */
+const optionalText = (max: number) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), text(max).optional());
+const country = z.string().refine(isCountryCode, "ISO 3166-1 alpha-2 code");
+
+/** A calendar date, YYYY-MM-DD. The limit keeps the financial year within what the database stores. */
+export const calendarDate = z.iso.date().refine((d) => d >= "1900-01-01", "too early");
+
+/** Street, city and country are always required, all parts only in Saudi Arabia. */
+export const financeAddress = z
+  .object({
+    street: text(200),
+    building_no: optionalText(20),
+    district: optionalText(100),
+    city: text(100),
+    postal_code: optionalText(20),
+    country,
+  })
+  .superRefine((a, issues) => {
+    if (a.country !== "SA") return;
+    for (const part of ["building_no", "district", "postal_code"] as const) {
+      if (!a[part]) issues.addIssue({ code: "custom", path: [part], message: "required in Saudi Arabia" });
+    }
+  });
+
+const prefix = z.string().regex(/^[A-Z]{1,4}$/, "1 to 4 letters A-Z");
+const paymentTermsDays = z.number().int().min(0).max(365);
+const books = {
+  legalName: text(200),
+  legalNameAr: opt(text(200)),
+  country,
+  address: financeAddress,
+  addressAr: financeAddress.nullable().optional(),
+  taxNumber: opt(text(50)),
+  idType: opt(text(20)),
+  idNumber: opt(text(50)),
+};
+
+export const setupBooksInput = z.object({
+  ...books,
+  paymentTermsDays: paymentTermsDays.default(30),
+  invoicePrefix: prefix.default("INV"),
+  creditNotePrefix: prefix.default("CN"),
+  quotePrefix: prefix.default("QT"),
+});
+export type SetupBooksInput = z.input<typeof setupBooksInput>;
+
+export const updateBooksInput = z
+  .object({ ...books, paymentTermsDays, invoicePrefix: prefix, creditNotePrefix: prefix, quotePrefix: prefix, lockDate: calendarDate.nullable() })
+  .partial();
+export type UpdateBooksInput = z.input<typeof updateBooksInput>;
+
+export const setFirstNumberInput = z.object({
+  kind: z.enum(["invoice", "credit_note", "quote"]),
+  /** The year in which the financial year starts. */
+  fiscalYear: z.number().int().min(1900).max(9999),
+  /** Six digits: a document number has at most 16 characters. */
+  firstNumber: z.number().int().min(1).max(999_999),
+});
+export type SetFirstNumberInput = z.input<typeof setFirstNumberInput>;
+
+const accountNames = { code: text(20), name: text(120), nameAr: opt(text(120)) };
+export const createAccountInput = z
+  .object({ ...accountNames, type: z.enum(["asset", "liability", "equity", "income", "expense"]), isPaymentAccount: z.boolean().default(false) })
+  .refine((a) => a.type === "asset" || !a.isPaymentAccount, { path: ["isPaymentAccount"], message: "only an asset can be a payment account" });
+export type CreateAccountInput = z.input<typeof createAccountInput>;
+
+export const updateAccountInput = z.object({ id: z.uuid(), ...z.object(accountNames).partial().shape });
+export type UpdateAccountInput = z.input<typeof updateAccountInput>;
+
+export const listJournalInput = z.object({ cursor: z.string().max(256).optional(), limit: z.number().int().min(1).max(100).default(50) });
