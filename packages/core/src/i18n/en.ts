@@ -660,6 +660,7 @@ export const en = {
   "crm.deals.board": "Board",
   "crm.deals.list": "List",
   "crm.deals.new": "New deal",
+  "crm.deals.created": "Deal created",
   "crm.deals.empty": "No deals yet. Create your first deal to start tracking your pipeline.",
   "crm.deals.noMatch": "No deals match these filters.",
   "crm.deal.field.name": "Name",
