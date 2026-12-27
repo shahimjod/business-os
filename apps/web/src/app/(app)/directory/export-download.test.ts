@@ -21,6 +21,11 @@ describe("fetchExport", () => {
     expect(await answer(new Response(null, { status: 401 }))).toEqual({ kind: "signedOut" });
   });
 
+  it("reports that another organization is active", async () => {
+    expect(await answer(new Response(null, { status: 403, headers: { "x-orbit-org-switched": "1" } }))).toEqual({ kind: "orgSwitched" });
+    expect(await answer(new Response(null, { status: 403 }))).toEqual({ kind: "failed" });
+  });
+
   it("says how long to wait once the export limit is reached", async () => {
     expect(await answer(new Response(null, { status: 429, headers: { "retry-after": "125" } }))).toEqual({ kind: "limited", minutes: 3 });
     expect(await answer(new Response(null, { status: 429 }))).toEqual({ kind: "failed" });

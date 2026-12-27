@@ -165,6 +165,9 @@ test("an open task dialog stays with its task when the list changes under it", a
   const menuButton = page.getByRole("button", { name: "Actions: Second" });
   for (const item of ["Edit task", "Archive task"]) {
     await openFromMenu("Second", item);
+    // The dialog hears Escape only once it is the top layer, a few frames after it shows: wait until the menu under it is gone.
+    await expect(dialog).toBeVisible();
+    await expect(page.locator("[role=menu]")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(menuButton).toBeFocused();
     await openFromMenu("Second", item);

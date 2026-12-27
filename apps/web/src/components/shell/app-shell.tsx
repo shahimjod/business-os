@@ -10,6 +10,7 @@ import { registerCommand, useCommands, visibleCommands, type Command } from "./c
 import { navPages } from "./nav-registry";
 import { OrgSwitcher, type OrgOption } from "./org-switcher";
 import { StaleOrgDialog, switchOrg, useStaleOrg } from "./org-tabs";
+import { ShownOrgProvider } from "./shown-org";
 import { Sidebar } from "./sidebar";
 
 export type AppShellProps = {
@@ -37,7 +38,7 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [themeKey, setThemeKey] = useState(0);
-  const stale = useStaleOrg(activeTenantId);
+  const { stale, org } = useStaleOrg(activeTenantId);
   const commands = visibleCommands(useCommands(), allowed);
   // Server render and hydration use the Ctrl hint; Apple platforms switch to ⌘ right after, without a mismatch.
   const apple = useSyncExternalStore(noSubscribe, isApple, () => false);
@@ -122,10 +123,15 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
           </div>
         </header>
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-6 outline-hidden">
-          {children}
+          {/* The key: no form or dialog of the organization shown before is filled in here, also not from a page Next kept. */}
+          <ShownOrgProvider key={org.tenantId} value={org}>{children}</ShownOrgProvider>
         </main>
       </div>
-      {panel && <aside className="hidden w-80 shrink-0 border-l border-border bg-surface-1 lg:block">{panel}</aside>}
+      {panel && (
+        <aside className="hidden w-80 shrink-0 border-l border-border bg-surface-1 lg:block">
+          <ShownOrgProvider key={org.tenantId} value={org}>{panel}</ShownOrgProvider>
+        </aside>
+      )}
       <CommandPalette open={paletteOpen && !stale} onOpenChange={setPaletteOpen} commands={commands} />
       <StaleOrgDialog open={stale} orgName={orgs.find((o) => o.tenantId === activeTenantId)?.name ?? ""} />
     </div>

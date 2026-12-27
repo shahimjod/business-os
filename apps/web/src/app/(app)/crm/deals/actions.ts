@@ -4,6 +4,7 @@ import { listPeople } from "@orbit/module-directory/service";
 import { byCustomField } from "@/components/custom-fields/errors";
 import { runAction, type ActionResult } from "@/lib/action-result";
 import { getRequestContext } from "@/lib/request-context";
+import { inShownOrg } from "@/lib/shown-org";
 import { loadDealsPage } from "./load";
 
 export type NewDealInput = {
@@ -18,22 +19,23 @@ export type NewDealInput = {
   customFields: Record<string, unknown>;
 };
 
-export async function createDealAction(f: NewDealInput): Promise<ActionResult<{ id: string }>> {
-  const ctx = await getRequestContext();
-  const r = await runAction(() =>
-    byCustomField(createDeal(ctx, {
-      name: f.name,
-      amount: f.amount ?? undefined,
-      currency: f.currency ?? undefined,
-      pipelineId: f.pipelineId ?? undefined,
-      stageId: f.stageId ?? undefined,
-      companyId: f.companyId,
-      personId: f.personId,
-      expectedCloseDate: f.expectedCloseDate,
-      customFields: f.customFields,
-    })),
-  );
-  return r.ok ? { ok: true, data: { id: r.data.id } } : r;
+export async function createDealAction(shownOrg: unknown, f: NewDealInput): Promise<ActionResult<{ id: string }>> {
+  return inShownOrg(shownOrg, async (ctx) => {
+    const r = await runAction(() =>
+      byCustomField(createDeal(ctx, {
+        name: f.name,
+        amount: f.amount ?? undefined,
+        currency: f.currency ?? undefined,
+        pipelineId: f.pipelineId ?? undefined,
+        stageId: f.stageId ?? undefined,
+        companyId: f.companyId,
+        personId: f.personId,
+        expectedCloseDate: f.expectedCloseDate,
+        customFields: f.customFields,
+      })),
+    );
+    return r.ok ? { ok: true, data: { id: r.data.id } } : r;
+  });
 }
 
 /** Person picker search (name or email); empty when the caller cannot read people. */

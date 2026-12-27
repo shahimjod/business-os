@@ -3,6 +3,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, FormField, Input } from "@orbit/ui";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/action-result";
 import { archiveDealAction, markLostAction, markWonAction, restoreDealAction } from "./actions";
@@ -18,6 +19,9 @@ export function DealActions(props: {
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
+  const markWon = useOrgAction(markWonAction);
+  const markLost = useOrgAction(markLostAction);
+  const setArchived = useOrgAction(props.archived ? restoreDealAction : archiveDealAction);
   const [losing, setLosing] = useState(false);
   const [reason, setReason] = useState("");
 
@@ -27,13 +31,13 @@ export function DealActions(props: {
       const r = await fn();
       if (!r.ok) toast({ title: r.toast ?? t("errors.conflict"), tone: "danger" });
       else after?.();
-      router.refresh();
+      if (r.ok || !r.orgSwitched) router.refresh();
     });
 
   return (
     <>
       {props.canChange && !props.archived && props.status !== "won" && (
-        <Button disabled={pending} onClick={() => run(() => markWonAction(props.id, props.stageId))}>
+        <Button disabled={pending} onClick={() => run(() => markWon(props.id, props.stageId))}>
           {t("crm.deal.markWon")}
         </Button>
       )}
@@ -46,7 +50,7 @@ export function DealActions(props: {
         <Button
           variant="secondary"
           disabled={pending}
-          onClick={() => run(() => (props.archived ? restoreDealAction(props.id) : archiveDealAction(props.id)))}
+          onClick={() => run(() => setArchived(props.id))}
         >
           {props.archived ? t("crm.deal.restore") : t("crm.deal.archive")}
         </Button>
@@ -62,7 +66,7 @@ export function DealActions(props: {
             onSubmit={(e) => {
               e.preventDefault();
               setLosing(false);
-              run(() => markLostAction(props.id, props.stageId, reason), () => setReason(""));
+              run(() => markLost(props.id, props.stageId, reason), () => setReason(""));
             }}
           >
             <FormField label={t("crm.deal.lostReasonPrompt")}>{(p) => <Input {...p} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}</FormField>

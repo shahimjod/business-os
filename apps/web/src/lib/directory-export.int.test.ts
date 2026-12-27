@@ -75,8 +75,9 @@ async function tenant(): Promise<RequestContext> {
   return { userId, tenantId, grants: [...ALL, { permission: "org.member.read", scope: "all" }], teamUserIds: [], via: "ui" };
 }
 
-const get = (kind: "companies" | "people", query = "", init?: RequestInit) =>
-  (kind === "companies" ? exportCompanies : exportPeople)(new Request(`http://app.test/directory/${kind}/export?${query}`, init));
+/** As the button on a page of `org`; by default the active organization. */
+const get = (kind: "companies" | "people", query = "", init?: RequestInit, org = (state.ctx as RequestContext | undefined)?.tenantId ?? "") =>
+  (kind === "companies" ? exportCompanies : exportPeople)(new Request(`http://app.test/directory/${kind}/export?${query}&org=${org}`, init));
 
 /** CSV body split into lines, BOM and header removed. */
 async function dataLines(res: Response): Promise<string[]> {
@@ -251,6 +252,25 @@ describe("directory CSV export", () => {
     expect(state.pages).toBe(0);
     expect(await audits(ctx, "company.exported")).toEqual([]);
     for (const site of ["same-origin", "same-site", "none"]) expect((await get("companies", "", headers(site))).status).toBe(200);
+  });
+
+  it("refuses a page that shows another organization, or none, and exports nothing", async () => {
+    const shown = await tenant();
+    const ctx = await tenant();
+    state.ctx = ctx;
+    for (const kind of ["companies", "people"] as const) {
+      for (const org of [shown.tenantId, "", `${shown.tenantId}&org=${ctx.tenantId}`]) {
+        const res = await get(kind, "", undefined, org);
+        expect(res.status).toBe(403);
+        expect(res.headers.get("x-orbit-org-switched")).toBe("1");
+        expect(await res.text()).toBe("");
+      }
+    }
+    expect(state.pages).toBe(0);
+    for (const who of [ctx, shown]) {
+      expect(await audits(who, "company.exported")).toEqual([]);
+      expect(await audits(who, "person.exported")).toEqual([]);
+    }
   });
 
   it("answers HEAD without exporting or auditing", async () => {

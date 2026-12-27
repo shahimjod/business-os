@@ -16,6 +16,7 @@ import {
 } from "@orbit/ui";
 import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
 import { createCustomFields, customFieldErrorKeys, customFieldRefused, unreadableInputs, type CustomFields, type CustomForm } from "@/components/custom-fields/values";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { hasUnplacedError } from "../companies/[id]/company-form";
 import { createPersonAction, searchCompaniesAction } from "./actions";
@@ -31,6 +32,7 @@ export function NewPersonDialog(props: {
 }) {
   const router = useRouter();
   const toast = useToast();
+  const createPerson = useOrgAction(createPersonAction);
   const [f, setF] = useState(EMPTY);
   const preset = props.presetCompany ? { value: props.presetCompany.id, label: props.presetCompany.name } : null;
   const [company, setCompany] = useState<ComboboxOption | null>(preset);
@@ -45,7 +47,7 @@ export function NewPersonDialog(props: {
     const unreadable = unreadableInputs(e.currentTarget);
     if (unreadable) return setErrors(unreadable);
     setBusy(true);
-    const r = await createPersonAction({ ...f, companyId: company?.value ?? null, customFields: createCustomFields(props.customFields, custom) });
+    const r = await createPerson({ ...f, companyId: company?.value ?? null, customFields: createCustomFields(props.customFields, custom) });
     setBusy(false);
     if (!r.ok) {
       setErrors(r.fieldErrors ?? {});

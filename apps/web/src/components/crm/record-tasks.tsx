@@ -7,6 +7,7 @@ import type { SubjectRef, Task } from "@orbit/module-crm/service";
 import { Badge, Button, focusRing } from "@orbit/ui";
 import type { MemberOption } from "@/components/directory/members";
 import { formatDay } from "@/components/module/record-activity";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { useReturnFocus } from "@/components/use-return-focus";
 import { setTaskDoneAction } from "@/app/(app)/crm/tasks/actions";
@@ -16,6 +17,7 @@ function TaskRow(props: { task: Task; subject: SubjectRef; canAssign: boolean; m
   const { task } = props;
   const router = useRouter();
   const toast = useToast();
+  const setTaskDone = useOrgAction(setTaskDoneAction);
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
   const focus = useReturnFocus(props.fallback);
@@ -24,9 +26,9 @@ function TaskRow(props: { task: Task; subject: SubjectRef; canAssign: boolean; m
   const toggle = (done: boolean) =>
     start(async () => {
       setChecked(done);
-      const r = await setTaskDoneAction({ id: task.id, done });
+      const r = await setTaskDone({ id: task.id, done });
       if (!r.ok) toast({ title: r.toast ?? t("errors.invalid"), tone: "danger" });
-      router.refresh();
+      if (r.ok || !r.orgSwitched) router.refresh();
     });
 
   return (

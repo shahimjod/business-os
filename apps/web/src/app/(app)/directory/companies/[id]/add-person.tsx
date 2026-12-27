@@ -6,6 +6,7 @@ import { t } from "@orbit/core/i18n";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, FormField, Input } from "@orbit/ui";
 import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
 import { createCustomFields, customFieldErrorKeys, customFieldRefused, unreadableInputs, type CustomFields, type CustomForm } from "@/components/custom-fields/values";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { addPersonAction } from "./actions";
 import { hasUnplacedError } from "./company-form";
@@ -16,6 +17,7 @@ const EMPTY = { firstName: "", lastName: "", email: "", jobTitle: "" };
 export function AddPerson({ companyId, companyName, customFields }: { companyId: string; companyName: string; customFields: CustomFields }) {
   const router = useRouter();
   const toast = useToast();
+  const addPerson = useOrgAction(addPersonAction);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [custom, setCustom] = useState<CustomForm>({});
@@ -28,7 +30,7 @@ export function AddPerson({ companyId, companyName, customFields }: { companyId:
     const unreadable = unreadableInputs(e.currentTarget);
     if (unreadable) return setErrors(unreadable);
     start(async () => {
-      const res = await addPersonAction({ ...form, companyId, customFields: createCustomFields(customFields, custom) });
+      const res = await addPerson({ ...form, companyId, customFields: createCustomFields(customFields, custom) });
       if (res.ok) {
         toast({ title: t("directory.company.personAdded") });
         setOpen(false);

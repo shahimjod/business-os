@@ -36,6 +36,7 @@ import {
 import { archiveFieldAction, createFieldAction, reorderFieldsAction, restoreFieldAction, updateFieldAction } from "@/app/(app)/settings/custom-fields/actions";
 import { boundText, parseBound } from "@/app/(app)/settings/custom-fields/helpers";
 import { moveId } from "@/app/(app)/settings/pipelines/helpers";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/action-result";
 import { CheckField } from "./check-field";
@@ -129,6 +130,9 @@ const COLUMNS: Column[] = [
 export function CustomFieldsView({ fields, types }: { fields: Record<FieldObjectType, FieldRow[]>; types: readonly FieldType[] }) {
   const router = useRouter();
   const toast = useToast();
+  const reorderFields = useOrgAction(reorderFieldsAction);
+  const archiveField = useOrgAction(archiveFieldAction);
+  const restoreField = useOrgAction(restoreFieldAction);
   const [objectType, setObjectType] = useState<FieldObjectType>("company");
   const [editing, setEditing] = useState<FieldRow | "new" | null>(null);
   const [moving, startMove] = useTransition();
@@ -161,17 +165,17 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
     const ids = moveId(fields[objectType].filter((f) => !f.archived).map((f) => f.id), id, dir);
     if (!ids || busy) return; // not disabled while saving: a disabled button would drop keyboard focus
     startMove(async () => {
-      const res = await reorderFieldsAction(objectType, ids);
+      const res = await reorderFields(objectType, ids);
       if (res.ok) {
         refocus.current = [moveButtonId(id, dir), moveButtonId(id, dir < 0 ? 1 : -1)];
         toast({ title: t("settings.customFields.moved") });
       } else fail(res);
-      refresh(); // also on failure: the list may be stale
+      if (res.ok || !res.orgSwitched) refresh(); // also on failure: the list may be stale
     });
   }
 
   async function setArchived(f: FieldRow, archive: boolean) {
-    const res = await (archive ? archiveFieldAction : restoreFieldAction)(f.id);
+    const res = await (archive ? archiveField : restoreField)(f.id);
     if (!res.ok) fail(res);
     else {
       refocus.current = [menuId(f.id)];
@@ -180,7 +184,7 @@ export function CustomFieldsView({ fields, types }: { fields: Record<FieldObject
         action: archive ? { label: t("common.undo"), onClick: () => void setArchived(f, false) } : undefined,
       });
     }
-    refresh();
+    if (res.ok || !res.orgSwitched) refresh();
   }
 
   return (
@@ -257,6 +261,8 @@ function FieldForm({ objectType, types, field, onSaved, onFailed }: { objectType
   const [options, setOptions] = useState<OptionDraft[]>(
     () => field?.options?.options?.map((o, key) => ({ key, value: o.value, label: o.label, archived: !!o.archived })) ?? [{ key: 0, label: "", archived: false }],
   );
+  const createField = useOrgAction(createFieldAction);
+  const updateField = useOrgAction(updateFieldAction);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
   const [pending, start] = useTransition();
@@ -289,13 +295,13 @@ function FieldForm({ objectType, types, field, onSaved, onFailed }: { objectType
       let res: ActionResult;
       if (!field) {
         const hasOptions = isSelect || min.trim() !== "" || max.trim() !== "";
-        res = await createFieldAction({ objectType, type, label, helpText: help, required, options: hasOptions ? opts : undefined });
+        res = await createField({ objectType, type, label, helpText: help, required, options: hasOptions ? opts : undefined });
       } else {
         // Only what changed, so an edit does not undo another admin's change to the rest.
         const optionsChanged = isSelect
           ? JSON.stringify(opts?.options) !== JSON.stringify(field.options?.options?.map((o) => ({ value: o.value, label: o.label, archived: !!o.archived })))
           : type === "number" && (parseBound(min) !== field.options?.min || parseBound(max) !== field.options?.max);
-        res = await updateFieldAction({
+        res = await updateField({
           id: field.id,
           expectedUpdatedAt: field.updatedAt, // as it was when the dialog opened
           label: label !== field.label ? label : undefined,
@@ -305,7 +311,7 @@ function FieldForm({ objectType, types, field, onSaved, onFailed }: { objectType
         });
       }
       if (res.ok) return onSaved();
-      onFailed(); // the list may be stale: reopening must show the latest version
+      if (!res.orgSwitched) onFailed(); // the list may be stale: reopening must show the latest version
       const fieldErrors = res.fieldErrors ?? {};
       setErrors(fieldErrors);
       // Everything without a field of its own is shown in the form too.

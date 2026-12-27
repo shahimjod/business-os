@@ -10,6 +10,7 @@ import type { RecordCustomFields } from "@/components/custom-fields/load";
 import { adoptNewFields, customFieldErrorKeys, diffCustomFields, unreadableInputs } from "@/components/custom-fields/values";
 import type { MemberOption } from "@/components/directory/members";
 import { OwnerSelect } from "@/components/directory/owner-select";
+import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { saveCompanyAction } from "./actions";
 import { diffCompany, hasUnplacedError, type CompanyForm } from "./company-form";
@@ -55,6 +56,7 @@ export function CompanyDetails({ id, initial, custom, ownerId, ownerName, ownerO
   // null = untouched: follows the server value, so a teammate's owner change is not reverted on Save.
   const [ownerChoice, setOwnerChoice] = useState<string | null>(null);
   const owner = ownerChoice ?? ownerId;
+  const saveCompany = useOrgAction(saveCompanyAction);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const set = (k: keyof CompanyForm) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -74,13 +76,13 @@ export function CompanyDetails({ id, initial, custom, ownerId, ownerName, ownerO
     const newOwner = ownerChoice && ownerChoice !== ownerId ? ownerChoice : undefined;
     if (!Object.keys(changes).length && !newOwner) return setEditing(false);
     start(async () => {
-      const res = await saveCompanyAction(id, changes, newOwner);
+      const res = await saveCompany(id, changes, newOwner);
       if (res.saved) {
         setBase(form);
         setCustomBase(customForm);
       }
       // Also after a failure: it may follow a partial save, or a field archived since the form opened. What the user typed stays.
-      router.refresh();
+      if (res.ok || !res.orgSwitched) router.refresh();
       if (res.ok) {
         toast({ title: t("directory.company.saved") });
         setEditing(false);

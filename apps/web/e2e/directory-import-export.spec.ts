@@ -200,7 +200,8 @@ test("leaving the import page keeps the close warning while the import runs", as
 test("the 21st export in an hour is refused and says when to try again", async ({ page }) => {
   await signUpAndLogIn(page, "ExportLimit");
   await page.goto("/directory/companies");
-  for (let i = 0; i < 20; i++) expect((await page.request.get("/directory/companies/export")).status()).toBe(200);
+  const href = (await page.getByRole("link", { name: "Export" }).getAttribute("href"))!;
+  for (let i = 0; i < 20; i++) expect((await page.request.get(href)).status()).toBe(200);
   const downloads: string[] = [];
   page.on("download", (d) => downloads.push(d.suggestedFilename()));
 
