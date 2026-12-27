@@ -6,7 +6,7 @@ import type { ActionResult } from "../../lib/action-result";
 import CurrenciesPage from "../../app/(app)/settings/currencies/page";
 import MembersPage from "../../app/(app)/settings/members/page";
 import OrganizationPage from "../../app/(app)/settings/organization/page";
-import { ShownOrgProvider, useOrgAction } from "./shown-org";
+import { BuiltFor, ShownOrgProvider, useOrgAction } from "./shown-org";
 
 // The settings below name no record of their organization, so only the page knows which one its values came from.
 const page = vi.hoisted(() => ({ builtFor: "", write: (async () => {}) as () => Promise<unknown>, View: (): null => null }));
@@ -60,4 +60,15 @@ describe.each([
     expect(result).toMatchObject({ ok: false, toast: t("errors.pageOutdated") });
     expect(refuse).toHaveBeenCalledWith(true);
   });
+});
+
+// The key is what makes React drop the form values of B when the same place shows A's page.
+it("BuiltFor remounts its page for another organization", () => {
+  const keys: (string | null)[] = [];
+  function Probe() {
+    keys.push(BuiltFor({ tenantId: "org-a" }).key, BuiltFor({ tenantId: "org-b" }).key);
+    return null;
+  }
+  renderToStaticMarkup(<Probe />);
+  expect(keys).toEqual(["org-a", "org-b"]);
 });
