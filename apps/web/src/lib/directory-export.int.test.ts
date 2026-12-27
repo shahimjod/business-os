@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { eq, sql } from "drizzle-orm";
-import { appDb, auditLog, memberships, type Db } from "@orbit/db";
+import { appDb, auditLog, memberships, ownerDb, type Db } from "@orbit/db";
 import { defaultRoleGrants, withTenant, type Grant, type RequestContext } from "@orbit/core";
 import { createFieldDefinition } from "@orbit/core/custom-fields";
 import { setAppDb } from "@orbit/core/testing";
@@ -405,4 +405,20 @@ describe("directory CSV export with custom field filters", () => {
       expect(views).toContainEqual(undefined);
     }
   }, 60_000);
+
+  it("does not call the Ctrl+K search functions", async () => {
+    const ctx = await tenant();
+    await createCompany(ctx, { name: "Acme Corp" });
+    await createPerson(ctx, { firstName: "Acme" });
+    state.ctx = ctx;
+    const owner = ownerDb(process.env.DATABASE_URL_TEST_OWNER);
+    const functions = sql.raw("public.search_company_ids(text, text[], integer), public.search_people_ids(text, text[], integer)");
+    try {
+      await owner.execute(sql`revoke execute on function ${functions} from orbit_app`);
+      for (const kind of ["companies", "people"] as const) expect(await dataLines(await get(kind, "q=acme"))).toHaveLength(1);
+    } finally {
+      await owner.execute(sql`grant execute on function ${functions} to orbit_app`);
+      await owner.$client.end();
+    }
+  });
 });

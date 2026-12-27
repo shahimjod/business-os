@@ -96,13 +96,17 @@ describe("RLS tenant isolation", () => {
     const definers = await owner.query(
       "select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef order by 1",
     );
-    expect(definers.rows.map((r) => r.proname)).toEqual(["invitation_by_token_hash", "user_memberships"]);
+    expect(definers.rows.map((r) => r.proname)).toEqual(["invitation_by_token_hash", "search_company_ids", "search_deal_ids", "search_people_ids", "user_memberships"]);
     for (const r of definers.rows) expect(r.proconfig, r.proname).toContainEqual(expect.stringMatching(/^search_path=/));
     const policies = await owner.query(
       "select tablename, policyname, cmd, roles::text[] as roles from pg_policies where schemaname = 'public' and policyname <> 'tenant_isolation' order by 1",
     );
+    const ownerRead = (policyname: string) => (tablename: string) => ({ tablename, policyname, cmd: "SELECT", roles: ["orbit_owner"] });
     expect(policies.rows).toEqual(
-      ["invitations", "membership_roles", "memberships", "roles"].map((tablename) => ({ tablename, policyname: "identity_lookup", cmd: "SELECT", roles: ["orbit_owner"] })),
+      [
+        ...["invitations", "membership_roles", "memberships", "roles"].map(ownerRead("identity_lookup")),
+        ...["companies", "deals", "people"].map(ownerRead("record_search")),
+      ].sort((a, b) => (a.tablename < b.tablename ? -1 : 1)),
     );
   });
 

@@ -1,14 +1,16 @@
 import { createOrganization } from "@orbit/module-org/service";
-import { archiveCompany, createCompany, createPerson } from "@orbit/module-directory/service";
+import { archiveCompany, createCompany, createPerson, listCompanies, listPeople } from "@orbit/module-directory/service";
 import type { RequestContext } from "@orbit/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { searchRecords } from "../src/search";
-import { createDeal, listPipelines } from "../src/service";
+import { archiveDeal, createDeal, listDeals, listPipelines, mergeCompanies, undoMerge } from "../src/service";
 import { addMember, mk, startEnv, stopEnv, type Env } from "./helpers";
 
 let env: Env;
 const OWNER = "crm-s-owner";
 const MEMBER = "crm-s-member";
+const OTHER = "crm-s-other";
+const FUNCTIONS = ["search_company_ids", "search_deal_ids", "search_people_ids"].map((f) => `public.${f}(text, text[], integer)`).join(", ");
 let n = 0;
 
 async function fresh(members: string[] = []): Promise<{ tenantId: string; owner: RequestContext }> {
@@ -18,7 +20,7 @@ async function fresh(members: string[] = []): Promise<{ tenantId: string; owner:
 }
 
 beforeAll(async () => {
-  env = await startEnv([OWNER, MEMBER]);
+  env = await startEnv([OWNER, MEMBER, OTHER]);
 });
 afterAll(() => stopEnv(env));
 
@@ -79,5 +81,89 @@ describe("searchRecords", () => {
     const { owner } = await fresh();
     for (let i = 1; i <= 7; i++) await createCompany(owner, { name: `Acme ${i}` });
     expect(await searchRecords(owner, { q: "acme" })).toHaveLength(5);
+  });
+
+  it("matches inside a word, in an email part and across first and last name", async () => {
+    const { owner } = await fresh();
+    await createCompany(owner, { name: "Northwind Traders", domain: "nwt.example" });
+    await createPerson(owner, { firstName: "Grace", lastName: "Hopper", email: "gh@compiler.example" });
+    await createDeal(owner, { name: "Northwind renewal" });
+    const labels = async (q: string) => (await searchRecords(owner, { q })).map((h) => h.label);
+    expect(await labels("RTHWI")).toEqual(["Northwind Traders", "Northwind renewal"]);
+    expect(await labels("nwt.ex")).toEqual(["Northwind Traders"]);
+    expect(await labels("compil")).toEqual(["Grace Hopper"]);
+    expect(await labels("ace hop")).toEqual(["Grace Hopper"]);
+  });
+
+  it("finds what the list queries find, in the same order, for all, team and own scope", async () => {
+    const { tenantId, owner } = await fresh([MEMBER, OTHER]);
+    const at = (userId: string, scope: "all" | "team" | "own", team: string[] = []): RequestContext => {
+      const c = mk(userId, tenantId, "member", team);
+      return { ...c, grants: c.grants.map((g) => (g.permission.endsWith(".read") ? { ...g, scope } : g)) };
+    };
+    for (const [i, c] of [owner, at(MEMBER, "all"), at(OTHER, "all")].entries()) {
+      for (const name of [`Vortex ${9 - i}`, `Vortex ${i}`]) {
+        await createCompany(c, { name });
+        await createPerson(c, { firstName: "Vortex", lastName: name });
+        await createDeal(c, { name });
+      }
+    }
+    const nobody: RequestContext = { ...at(MEMBER, "own"), userId: null };
+    for (const [ctx, perKind] of [[at(MEMBER, "all"), 5], [at(MEMBER, "team", [OTHER]), 4], [at(MEMBER, "own"), 2], [nobody, 0]] as const) {
+      // "vo" is too short for the functions, so it takes the unaided query.
+      for (const q of ["vortex", "vo"]) {
+        const lists = await Promise.all([listCompanies(ctx, { q, limit: 5 }), listPeople(ctx, { q, limit: 5 }), listDeals(ctx, { q, limit: 5 })]);
+        const hits = await searchRecords(ctx, { q });
+        expect(hits.map((h) => h.id)).toEqual(lists.flatMap((l) => l.items.map((r) => r.id)));
+        expect(hits).toHaveLength(perKind * 3);
+      }
+    }
+  });
+
+  it("leaves out archived and merged records, and finds a merged one again after undo", async () => {
+    const { owner } = await fresh();
+    const deal = await createDeal(owner, { name: "Quillon deal" });
+    await archiveDeal(owner, { id: deal.id });
+    const kept = await createCompany(owner, { name: "Kept Co" });
+    const merged = await createCompany(owner, { name: "Quillon Ltd" });
+    const pair = { keptId: kept.id, mergedId: merged.id };
+    await mergeCompanies(owner, pair);
+    expect(await searchRecords(owner, { q: "quillon" })).toEqual([]);
+    await undoMerge(owner, { ...pair, kind: "company" });
+    expect((await searchRecords(owner, { q: "quillon" })).map((h) => h.id)).toEqual([merged.id]);
+  });
+
+  it("takes short terms, pattern characters, quotes and long terms literally, and refuses NUL", async () => {
+    const { owner } = await fresh();
+    const names = ["HP", "a_bcd", "axbcd", "back\\slash", `O'Neil "Quote" & Co:*`, "L".repeat(100)];
+    for (const name of names) await createCompany(owner, { name });
+    const labels = async (q: string) => (await searchRecords(owner, { q })).map((h) => h.label);
+    expect(await labels("hp")).toEqual(["HP"]);
+    expect(await labels("a_bcd")).toEqual(["a_bcd"]);
+    expect(await labels("back\\slash")).toEqual(["back\\slash"]);
+    expect(await labels(`o'neil "quote" & co:*`)).toEqual([names[4]]);
+    expect(await labels("l".repeat(100))).toEqual([names[5]]);
+    expect(await labels("%%")).toEqual([]);
+    await expect(searchRecords(owner, { q: "hp\0x" })).rejects.toThrow();
+  });
+
+  it("uses the search functions; the list and picker queries do not", async () => {
+    const { owner } = await fresh();
+    await createCompany(owner, { name: "Acme Corp" });
+    await createPerson(owner, { firstName: "Ada", lastName: "Acme" });
+    await createDeal(owner, { name: "Acme renewal" });
+    await env.owner.query(`revoke execute on function ${FUNCTIONS} from orbit_app`);
+    try {
+      for (const only of ["directory.company.read", "directory.person.read", "crm.deal.read"]) {
+        const ctx = { ...owner, grants: [{ permission: only, scope: "all" as const }] };
+        await expect(searchRecords(ctx, { q: "acme" }), only).rejects.toMatchObject({ cause: { message: expect.stringContaining("permission denied for function") } });
+      }
+      for (const list of [listCompanies, listPeople, listDeals]) {
+        expect((await list(owner, { q: "acme" })).items).toHaveLength(1);
+      }
+    } finally {
+      await env.owner.query(`grant execute on function ${FUNCTIONS} to orbit_app`);
+    }
+    expect(await searchRecords(owner, { q: "acme" })).toHaveLength(3);
   });
 });

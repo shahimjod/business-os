@@ -101,6 +101,8 @@ export const deals = pgTable(
     index("deals_tenant_name_key_idx").on(t.tenantId, t.nameKey, t.id),
     index("deals_tenant_created_idx").on(t.tenantId, t.createdAt, t.id),
     index("deals_tenant_owner_idx").on(t.tenantId, t.ownerId),
+    // As companies_search_idx, for search_deal_ids.
+    index("deals_search_idx").using("gin", t.name.op("gin_trgm_ops")),
     index("deals_tenant_company_idx").on(t.tenantId, t.companyId),
     index("deals_tenant_person_idx").on(t.tenantId, t.personId),
     index("deals_board_idx").on(t.tenantId, t.pipelineId, t.stageId, t.updatedAt, t.id),

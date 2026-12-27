@@ -260,7 +260,7 @@ describe("stages", () => {
     }
     const after = (await sales(ctx)).stages[0]!;
     expect(after).toMatchObject({ id: lead.id, name: "Lead", kind: "open" });
-    const deal = await asTenant(env.owner, ctx.tenantId, (c) => c.query("select status, stage_id from deals"));
+    const deal = await asTenant(env.owner, ctx.tenantId, (c) => c.query("select status, stage_id from deals where tenant_id = $1", [ctx.tenantId]));
     expect(deal.rows).toEqual([{ status: "open", stage_id: lead.id }]);
   });
 
