@@ -586,4 +586,88 @@ describe("import row limit", () => {
     expect(results.filter((x) => x.status === "fulfilled")).toHaveLength(1);
     expect(await used(m1)).toBe(LIMIT - 4);
   });
+
+  describe("a part of a file sent again within the hour", () => {
+    const sent = (tag: string) => [
+      { row: 2, name: `Again ${tag} One` },
+      { row: 3, name: `Again ${tag} Two` },
+    ];
+    const skipped = { created: 0, duplicateRows: [2, 3], unlinkedRows: [] };
+    const named = async (tag: string, c: RequestContext = admin) => (await listCompanies(c, { q: `Again ${tag} ` })).items.length;
+
+    it("two tabs save the file once, for companies and for people without email", async () => {
+      await setUsed(m1, 0);
+      const parts = [sent("TabA"), sent("TabB").map((r) => ({ ...r, row: r.row + 2 }))];
+      // Tab two gets in between the chunks of tab one: A1, A1, B1, B1.
+      for (const rows of parts) {
+        expect((await importCompanies(m1, { rows })).created).toBe(2);
+        expect(await importCompanies(m1, { rows })).toEqual({ created: 0, duplicateRows: rows.map((r) => r.row), unlinkedRows: [] });
+      }
+      expect([await named("TabA"), await named("TabB")]).toEqual([2, 2]);
+
+      const rows = [{ row: 3, firstName: "AgainPerson", lastName: "B" }, { row: 2, firstName: "AgainPerson", lastName: "A", companyName: "Again Nowhere" }];
+      expect(await importPeople(m1, { rows })).toEqual({ created: 2, duplicateRows: [], unlinkedRows: [2] });
+      expect(await importPeople(m1, { rows })).toEqual(skipped);
+      expect((await listPeople(admin, { q: "AgainPerson" })).items).toHaveLength(2);
+      // Skipped rows do not count against the hourly limit.
+      expect(await used(m1)).toBe(6);
+    });
+
+    it("two sends in parallel save it once", async () => {
+      const rows = sent("Parallel");
+      const results = await Promise.allSettled([importCompanies(m1, { rows }), importCompanies(m1, { rows })]);
+      for (const r of results) if (r.status === "rejected") expect(r.reason).toBeInstanceOf(UsageBusyError);
+      expect(results.reduce((n, r) => n + (r.status === "fulfilled" ? r.value.created : 0), 0)).toBe(2);
+      expect(await named("Parallel")).toBe(2);
+    });
+
+    it("does not affect another user or another organization", async () => {
+      const rows = sent("Others");
+      await importCompanies(m1, { rows });
+      expect((await importCompanies(m2, { rows })).created).toBe(2);
+      expect((await importCompanies(other, { rows })).created).toBe(2);
+      expect([await named("Others"), await named("Others", other)]).toEqual([4, 2]);
+    });
+
+    it("keeps companies and people apart, and equal rows at other places of the file", async () => {
+      // The strict row schemas allow no row that is valid as both, so the two kinds can never share a fingerprint.
+      expect((await importCompanies(m2, { rows: sent("Kind") })).created).toBe(2);
+      expect((await importPeople(m2, { rows: [{ row: 2, firstName: "Again Kind" }] })).created).toBe(1);
+      expect((await importCompanies(m2, { rows: sent("Kind").map((r) => ({ ...r, row: r.row + 100 })) })).created).toBe(2);
+    });
+
+    it("leaves no mark when the chunk fails or passes the limit", async () => {
+      const rows = sent("Failed");
+      await setUsed(m1, LIMIT - 1);
+      await expect(importCompanies(m1, { rows })).rejects.toBeInstanceOf(UsageLimitError);
+      await setUsed(m1, 0);
+      expect((await importCompanies(m1, { rows })).created).toBe(2);
+
+      // Refused after the mark was set: the required custom field.
+      for (let i = 0; i < 2; i++) {
+        await expect(importCompanies(requiredAdmin, { rows })).rejects.toBeInstanceOf(ValidationError);
+      }
+    });
+
+    it("is still skipped at the limit, and imported again after an hour", async () => {
+      const rows = sent("Old");
+      await setUsed(m1, 0);
+      await importCompanies(m1, { rows });
+      await setUsed(m1, LIMIT);
+      expect(await importCompanies(m1, { rows })).toEqual(skipped);
+      await setUsed(m1, 0);
+      await withTenant(m1.tenantId, (tx) =>
+        tx.execute(sql`update usage_counters set window_start = now() - interval '61 minutes' where user_id = ${m1.userId} and action like 'directory.import:%'`),
+      );
+      expect((await importCompanies(m1, { rows })).created).toBe(2);
+      expect(await named("Old")).toBe(4);
+      expect(await importCompanies(m1, { rows })).toEqual(skipped);
+    });
+
+    it("is not marked by the check step", async () => {
+      const rows = sent("Checked");
+      await previewImport(m1, "companies", rows);
+      expect((await importCompanies(m1, { rows })).created).toBe(2);
+    });
+  });
 });
