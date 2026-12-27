@@ -4,7 +4,7 @@ import { fillSignup, signUpAndLogIn, uniqueStamp, verifyAndLogIn } from "./helpe
 import { latestEmailTo } from "./helpers/mailpit";
 import { openPalette } from "./helpers/palette";
 
-test("owner invites a member; the member joins via the emailed link; last owner cannot demote self", async ({ page, browser }) => {
+test("owner invites a member; the member joins via the emailed link; last owner cannot demote self", async ({ page, browser, baseURL }) => {
   const owner = await signUpAndLogIn(page, "Owner");
   const bEmail = `e2e-b-${uniqueStamp()}@example.com`;
 
@@ -34,7 +34,7 @@ test("owner invites a member; the member joins via the emailed link; last owner 
   const mail = await latestEmailTo(bEmail);
   const link = mail.links.find((l) => /\/invite\/[A-Za-z0-9_-]+$/.test(l));
   expect(link).toBeTruthy();
-  expect(link!.startsWith("http://localhost:3000/invite/")).toBe(true);
+  expect(link!.startsWith(`${baseURL}/invite/`)).toBe(true);
 
   const bContext = await browser.newContext();
   const b = await bContext.newPage();
