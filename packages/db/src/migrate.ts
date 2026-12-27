@@ -1,16 +1,25 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { migrate as drizzleMigrate } from "drizzle-orm/node-postgres/migrator";
+import { readMigrationFiles } from "drizzle-orm/migrator";
+import { NodePgSession } from "drizzle-orm/node-postgres";
+import { PgDialect } from "drizzle-orm/pg-core";
 import pg from "pg";
 
 const dir = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
-export async function migrate(opts: { url: string }): Promise<void> {
+/** `migrationsFolder` is for tests. */
+export async function migrate(opts: { url: string; migrationsFolder?: string }): Promise<void> {
   const pool = new pg.Pool({ connectionString: opts.url, max: 1 });
+  const config = { migrationsFolder: opts.migrationsFolder ?? dir("../drizzle") };
+  const rls = readFileSync(dir("./rls.sql"), "utf8");
   try {
-    await drizzleMigrate(drizzle(pool), { migrationsFolder: dir("../drizzle") });
-    await pool.query(readFileSync(dir("./rls.sql"), "utf8"));
+    // As drizzle's own migrate(), plus the RLS script inside its one transaction: a tenant table is never committed without forced RLS.
+    const migrations = readMigrationFiles(config);
+    migrations.at(-1)?.sql.push(rls);
+    const dialect = new PgDialect();
+    await dialect.migrate(migrations, new NodePgSession(pool, dialect, undefined), config);
+    // Also without a new migration: repairs a table that was changed by hand.
+    await pool.query(rls);
   } finally {
     await pool.end();
   }

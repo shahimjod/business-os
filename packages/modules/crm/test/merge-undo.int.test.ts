@@ -341,6 +341,13 @@ describe("a person merge that filled the company, and a merge of that company", 
     expect((await undoMerge(owner, { kind: "person", keptId: q.id, mergedId: p.id })).reverted).toEqual([]);
     expect((await person(q.id)).companyId).toBe(b.id);
 
+    // Back in A after the undo of the company merge, then set to B: an undone merge explains nothing.
+    const u = await start();
+    await undoMerge(owner, u.companies);
+    await updatePerson(owner, { id: u.q.id, companyId: u.b.id });
+    expect((await undoMerge(owner, u.people)).reverted).toEqual([]);
+    expect((await person(u.q.id)).companyId).toBe(u.b.id);
+
     // Moved to B with A, set to C by a user, and C then merged into B: the last way to B began at the user's choice.
     const t = await start();
     const c = await co("C");
@@ -358,6 +365,45 @@ describe("a person merge that filled the company, and a merge of that company", 
     await mergePeople(owner, { keptId: q.id, mergedId: p.id });
     expect((await undoMerge(owner, { kind: "person", keptId: q.id, mergedId: p.id })).reverted).toEqual(["companyId"]);
     expect((await person(q.id)).companyId).toBeNull();
+  });
+});
+
+describe("a record that a user moved away between two merges into the same record", () => {
+  const orders = [["first merge", 0], ["second merge", 1]] as const;
+
+  it.each(orders)("company: person, deal and filled person end where the user put them, %s undone first", async (_name, first) => {
+    const [a, b, x] = [await co("A"), await co("B"), await co("X")];
+    const [z, stays] = [await pe("Z", { companyId: a.id }), await pe("Stays", { companyId: a.id })];
+    const [p, q] = [await pe("P", { companyId: a.id }), await pe("Q")];
+    const d = await createDeal(owner, { name: "D", companyId: a.id });
+    await mergePeople(owner, { keptId: q.id, mergedId: p.id });
+    const refs = [await mergeCo(b.id, a.id)];
+    for (const id of [z.id, q.id]) await updatePerson(owner, { id, companyId: x.id });
+    await updateDeal(owner, { id: d.id, companyId: x.id });
+    refs.push(await mergeCo(b.id, x.id));
+
+    await undoMerge(owner, refs[first]!);
+    const between = first === 0 ? b.id : x.id;
+    expect((await person(z.id)).companyId).toBe(between);
+    expect((await getDeal(owner, { id: d.id })).companyId).toBe(between);
+    await undoMerge(owner, refs[1 - first]!);
+    expect((await person(z.id)).companyId).toBe(x.id);
+    expect((await getDeal(owner, { id: d.id })).companyId).toBe(x.id);
+    expect((await person(stays.id)).companyId).toBe(a.id);
+    expect((await undoMerge(owner, { kind: "person", keptId: q.id, mergedId: p.id })).reverted).toEqual([]);
+    expect((await person(q.id)).companyId).toBe(x.id);
+  });
+
+  it.each(orders)("person: the same for a deal, %s undone first", async (_name, first) => {
+    const [a, b, x] = [await pe("A"), await pe("B"), await pe("X")];
+    const d = await createDeal(owner, { name: "D", personId: a.id });
+    await mergePeople(owner, { keptId: b.id, mergedId: a.id });
+    await updateDeal(owner, { id: d.id, personId: x.id });
+    await mergePeople(owner, { keptId: b.id, mergedId: x.id });
+    const refs = [a.id, x.id].map((mergedId) => ({ kind: "person" as const, keptId: b.id, mergedId }));
+    await undoMerge(owner, refs[first]!);
+    await undoMerge(owner, refs[1 - first]!);
+    expect((await getDeal(owner, { id: d.id })).personId).toBe(x.id);
   });
 });
 
