@@ -64,6 +64,8 @@ docker compose -f compose.staging.yml --env-file .env up -d web worker
 
 The next push to `develop` redeploys the newest SHA. Migrations are not reverted; only roll back to a SHA whose schema is compatible.
 
+Migrations `0022` and `0023`: run each one before the code that needs it, and do not deploy both together on a filled database. `0023` needs the extension `pg_trgm`; check first that the host allows it. After a large import Ctrl+K can be slow until autovacuum has run.
+
 ## Back up Postgres
 
 ```sh

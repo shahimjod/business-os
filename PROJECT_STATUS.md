@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-27, night (custom fields on deals merged; merging duplicates approved; Finance started in its own session)_
+_Last updated: 2026-12-27, night (organization check, merging duplicates on the server and faster Ctrl+K merged; merge screens in review; Finance in its own session)_
 
 **Current phase:** 1 — CRM (Directory done; CRM Deals T1–T9 merged; Tasks and Notes, CRM Overview, CSV import/export and custom fields for companies, people and deals merged; the rest of Phase 1 is being finished). 2 — Finance: planning started 2026-12-27 in its own session. 0A done (`v0.1.0-phase0a`); 0B items run alongside
 **Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
@@ -38,8 +38,8 @@ _Last updated: 2026-12-27, night (custom fields on deals merged; merging duplica
 
 _2026-12-27, night (checkpoint for new sessions):_ two sessions work side by side.
 
-- **CRM session (rest of Phase 1):** merged since the last entry: custom fields on deals (#158) and their leftovers (#160). Approved and waiting for CI: merging duplicates, server part, migration 0022 (#159), and four review fixes for deals (#162). In a fix round: the organization check (#161). Then: MERGE-2, the merge screens, and the faster Ctrl+K search (migration 0023, approved for Ctrl+K only).
-- **Finance session (Phase 2):** the plan is decided (`docs/superpowers/plans/2026-12-27-finance.md`), with Saudi Arabia as the first country. FIN-1 (tax rounding) is done. The tables (FIN-2, migration 0024) wait for 0023 on `develop`.
+- **CRM session (rest of Phase 1):** merged: custom fields on deals (#158, #160, #162), merging duplicates on the server (#159, #165), the organization check (#161) and the faster Ctrl+K search (#167, migration 0023). In review: the merge screens (#168). Then: two settings pages that can keep values of the previous organization (R-1), the 5 s limit of integration tests, and a proposal for two imports of the same file at once.
+- **Finance session (Phase 2):** the plan is decided (`docs/superpowers/plans/2026-12-27-finance.md`), with Saudi Arabia as the first country. FIN-1 (tax rounding) is done. The tables (FIN-2, migration 0024) can start: 0023 is on `develop`.
 - Rules since 2026-12-27: reuse first, and one session per module (`CLAUDE.md`, "Rules").
 
 _2026-12-27:_ merged since the last entry: table rows that keep their identity (#153), small screen problems found by the simulated company (#151), custom field filters in the lists (#154), leftovers from the reviews (#155) and import follow-ups (#156). In progress: custom fields on deals (plan item 3) and the server part of merging duplicates (plan item 2, migration 0022). Then the merge screens, the organization check on every create (ORG-2) and the measurement for search and filters with 500,000 people, which is still required before the filter item counts as closed. Nothing is deployed.

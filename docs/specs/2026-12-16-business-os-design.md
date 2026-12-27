@@ -116,7 +116,7 @@ UI (server components / server actions) and `/api/v1` both call module **service
 - **Saved views**: per object — table/kanban/calendar/timeline, filters, sort, columns, grouping; personal or shared.
 - **Files**: S3-compatible storage, signed URLs, tenant-prefixed keys, attached to any record.
 - **Notifications**: in-app (realtime via SSE) + email digest; user preferences.
-- **Search**: Postgres full-text across modules for ⌘K; pgvector embeddings for semantic/AI search (Phase 3).
+- **Search**: trigram indexes (`pg_trgm`) for ⌘K record search (amended 2026-12-27, was full-text); pgvector embeddings for semantic/AI search (Phase 3).
 - **Money**: `bigint` minor units + `char(3)` currency; currency table with minor-unit exponent; FX rates table (daily fetch job); never float.
 - **Tax**: tenant-defined tax rates and groups (name, rate, inclusive/exclusive, compound, region tag, reverse charge flag). Lines reference tax codes; totals computed in one shared function with tested rounding (half up, once per tax rate and document; amended 2026-12-27).
 - **i18n**: all UI strings through a translation function (English catalog at launch); dates/numbers/currency via `Intl`; tenant + user time zone.
