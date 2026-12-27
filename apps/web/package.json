@@ -16,6 +16,7 @@
     "@orbit/db": "workspace:*",
     "@orbit/module-directory": "workspace:*",
     "@orbit/module-crm": "workspace:*",
+    "@orbit/module-finance": "workspace:*",
     "@orbit/module-org": "workspace:*",
     "@orbit/ui": "workspace:*",
     "better-auth": "^1.7.30",

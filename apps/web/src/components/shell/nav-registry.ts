@@ -1,9 +1,12 @@
 import {
+  BookOpen,
   Building2,
   Handshake,
   Home,
+  Landmark,
   LayoutDashboard,
   ListTodo,
+  ListTree,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -71,6 +74,15 @@ export const navRegistry: NavGroup[] = [
     },
   ],
 },
+  {
+    id: "finance",
+    label: "nav.finance",
+    items: [
+      { id: "finance-books", label: "nav.financeBooks", href: "/finance", icon: Landmark, permission: "finance.books.view" },
+      { id: "finance-accounts", label: "nav.financeAccounts", href: "/finance/accounts", icon: ListTree, permission: "finance.books.view" },
+      { id: "finance-journal", label: "nav.financeJournal", href: "/finance/journal", icon: BookOpen, permission: "finance.books.view", activePrefix: "/finance/journal" },
+    ],
+  },
   {
     id: "organization",
     label: "nav.organization",

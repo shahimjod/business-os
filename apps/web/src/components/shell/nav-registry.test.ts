@@ -98,6 +98,15 @@ it("Overview is active only on /crm", () => {
     expect(currentLink(tasks, "/crm/deals")).toBeNull();
   });
 
+  it("shows Finance only with finance.books.view", () => {
+    expect(visibleNav(["directory.company.read"]).map((g) => g.id)).not.toContain("finance");
+    const finance = visibleNav(["finance.books.view"]).find((g) => g.id === "finance")!;
+    expect(finance.items.map((i) => i.href)).toEqual(["/finance", "/finance/accounts", "/finance/journal"]);
+    expect(currentLink(finance.items[0]!, "/finance/accounts")).toBeNull();
+    expect(currentLink(finance.items[2]!, "/finance/journal/abc")).toBe("parent");
+    expect(SHELL_PERMISSIONS).toContain("finance.books.view");
+  });
+
   it("marks the matching sub-page current, else the parent while inside its section", () => {
     const settings = navRegistry.find((g) => g.id === "organization")!.items[0]!;
     expect(currentLink(settings, "/")).toBeNull();
