@@ -60,6 +60,14 @@ Tables `finance_settings`, `ledger_accounts`, `journal_entries`, `journal_lines`
 
 An organization that the old version creates after 0024 has run gets no Accountant role. Running the last block of 0024 again adds it, and changes nothing for all others.
 
+### Finance service (`packages/modules/finance`)
+
+- Every function in `./service` uses `financeMutation` or `financeQuery` (`src/internal.ts`), which refuse a Finance grant with a scope other than `all`.
+- `postEntry` and `reverseEntry` (`src/posting.ts`) are the only way into the journal. They always use the base currency and read the settings `FOR SHARE`, so a new lock date and a running posting wait for each other. They write an audit row but no event: the document that posts emits its own.
+- `nextNumber` (`src/numbers.ts`) keeps the counter row locked until the transaction ends, so a rollback leaves no gap. Checks that depend on the order of numbers come after it. `updated_at = created_at` means that a series has not given a number yet: no other code may change `updated_at` there. Document numbers end at 999999 (`series_full`); the journal has no limit.
+- `listAccounts` includes archived accounts, because balances add up to 0 only with them. Screens must mark them.
+- `ensureTaxRate` and `ensureStandardCategory` in the org `./service` work inside a transaction of the caller and need `org.tax.manage`.
+
 ## Events and worker
 
 Every mutation writes `outbox_events` rows. Trigger `pg_notify('outbox', …)` wakes the worker; a 2 s poll is the fallback. The dispatcher claims one event per short transaction (`FOR UPDATE SKIP LOCKED`, `available_at <= now()`), runs all handlers for the type (30 s timeout each), marks processed, or on failure increments `attempts`, stores `last_error`, and backs off exponentially (max 1 h, 10 attempts). Handlers must be idempotent. pg-boss is not used in 0A (planned for scheduled jobs from 0B). The worker loads an allow-listed env (`apps/worker/src/env.ts`: `DATABASE_URL_WORKER` only; a `.env` file is optional) and has no grants on the Better Auth tables (migration 0012; `authSchema` in `@orbit/db` lists them and a test checks every one is revoked — each new auth-table migration must `REVOKE ALL … FROM orbit_worker`).
