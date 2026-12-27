@@ -58,11 +58,25 @@ test("duplicates: find, merge, undo, merge from two rows, and a Member sees no M
   await expect(dialog).toBeHidden();
   await expect(mergeButton).toBeFocused();
 
+  // A second tab that still shows the pair when the first one has merged it.
+  const stale = await page.context().newPage();
+  await stale.goto("/directory/companies/duplicates");
+
   await mergeButton.click();
   await dialog.getByRole("radio", { name: /^Acme(?! Inc)/ }).check();
   await dialog.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(page.getByText("Merged into Acme", { exact: true })).toBeVisible();
   await expect(page.getByText("No duplicates found")).toBeVisible();
+  // The card left with its Merge button; the heading takes the focus.
+  await expect(page.getByRole("heading", { name: "Duplicate companies" })).toBeFocused();
+
+  // Refused there, and that page then shows what is true.
+  await stale.getByRole("button", { name: "Merge", exact: true }).click();
+  const staleDialog = stale.getByRole("dialog", { name: "Merge two companies" });
+  await staleDialog.getByRole("radio", { name: /^Acme Inc/ }).check();
+  await staleDialog.getByRole("button", { name: "Merge", exact: true }).click();
+  await expect(stale.getByText("This record was merged into another one.", { exact: true })).toBeVisible();
+  await expect(stale.getByText("No duplicates found")).toBeVisible();
 
   // The deal is on the kept record.
   await page.goto(dealUrl);
@@ -73,9 +87,15 @@ test("duplicates: find, merge, undo, merge from two rows, and a Member sees no M
   await expect(page.getByText("Merged into Acme", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Restore" })).toHaveCount(0);
   await expectNoSeriousA11yViolations(page);
+  await stale.goto(mergedUrl);
+  await expect(stale.getByRole("button", { name: "Undo merge" })).toBeVisible();
   await page.getByRole("button", { name: "Undo merge" }).click();
   await expect(page.getByText("Merge undone", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Archive", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Acme Inc", level: 1 })).toBeFocused();
+  await stale.getByRole("button", { name: "Undo merge" }).click();
+  await expect(stale.getByRole("button", { name: "Undo merge" })).toHaveCount(0);
+  await stale.close();
   await page.goto(dealUrl);
   await expect(page.getByRole("main").getByRole("link", { name: "Acme Inc", exact: true })).toBeVisible();
 
@@ -86,6 +106,7 @@ test("duplicates: find, merge, undo, merge from two rows, and a Member sees no M
   await expect(page.getByRole("button", { name: "Merge", exact: true })).toHaveCount(0);
   await table.getByRole("checkbox", { name: "Select Acme Inc" }).check();
   await page.getByRole("button", { name: "Merge", exact: true }).click();
+  await expect(dialog.getByRole("radio", { name: /^Acme(?! Inc).*\d:\d\d:\d\d.*UTC/ })).toBeVisible();
   await dialog.getByRole("radio", { name: /^Acme(?! Inc)/ }).check();
   await dialog.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(table.getByRole("link")).toHaveCount(1);
@@ -101,6 +122,7 @@ test("duplicates: find, merge, undo, merge from two rows, and a Member sees no M
   await people.getByRole("checkbox", { name: "Select Byron, Ada" }).check();
   await page.getByRole("button", { name: "Merge", exact: true }).click();
   const personDialog = page.getByRole("dialog", { name: "Merge two people" });
+  await expect(personDialog.getByRole("radio", { name: /^Lovelace.*Merge User.*UTC/ })).toBeVisible();
   await personDialog.getByRole("radio", { name: /^Lovelace/ }).check();
   await personDialog.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(people.getByRole("link")).toHaveCount(1);
