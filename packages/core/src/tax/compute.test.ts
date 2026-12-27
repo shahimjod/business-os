@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CurrencyMismatchError } from "../money/money";
-import { computeDocument, computeLine, type TaxRate } from "./compute";
+import { computeDocument, computeLine, type TaxRate, type Totals } from "./compute";
 
 const usd = (amount: bigint) => ({ amount, currency: "USD" });
 const one = { num: 1n, den: 1n };
@@ -91,5 +91,57 @@ describe("computeDocument rounding modes", () => {
   it("rejects mixed currencies and empty documents", () => {
     expect(() => computeDocument([line, { ...line, unitPrice: { amount: 1n, currency: "EUR" } }], "per_line")).toThrow(CurrencyMismatchError);
     expect(() => computeDocument([], "per_line")).toThrow();
+  });
+});
+
+describe("half-up rounding, tax once per rate (D7)", () => {
+  const rate = (rateBps: number, id = "vat"): TaxRate => ({ ...vat20, id, rateBps });
+  const line = (amount: bigint, rateBps: number, quantity = one, currency = "USD") => ({
+    unitPrice: { amount, currency },
+    quantity,
+    taxes: [rate(rateBps, `vat${rateBps}`)],
+  });
+  const amounts = (t: Totals) => [t.net.amount, t.tax.amount, t.gross.amount];
+
+  it("rounds half up", () => {
+    expect(computeLine(line(50n, 500)).tax.amount).toBe(3n); // 2.5
+    expect(computeLine(line(-50n, 500)).tax.amount).toBe(-3n);
+  });
+  it("calculates tax from rounded line amounts", () => {
+    const l = line(33n, 1000, { num: 3n, den: 2n }); // 49.5 -> 50
+    expect(amounts(computeDocument([l, l], "per_document"))).toEqual([100n, 10n, 110n]);
+  });
+  it("rounds tax once per rate", () => {
+    const l = line(10n, 1500);
+    expect(amounts(computeDocument([l, l, l], "per_document"))).toEqual([30n, 5n, 35n]); // 4.5
+    expect(computeDocument([l, l, l], "per_line").tax.amount).toBe(6n);
+  });
+  it("two rates", () => {
+    const d = computeDocument([line(500000n, 1500), line(90000n, 1500), line(300000n, 0)], "per_document");
+    expect(amounts(d)).toEqual([890000n, 88500n, 978500n]);
+    expect([d.taxByRate.vat1500?.amount, d.taxByRate.vat0?.amount]).toEqual([88500n, 0n]);
+  });
+  it("currencies without decimals and with three", () => {
+    expect(computeLine(line(105n, 1000, one, "JPY")).tax.amount).toBe(11n); // 10.5
+    expect(computeLine(line(1005n, 500, one, "KWD")).tax.amount).toBe(50n); // 50.25
+  });
+  it("a refund mirrors the invoice and net + tax == gross with several rates per line", () => {
+    for (const inclusive of [false, true]) {
+      const taxes = [rate(500, "a"), { ...rate(1500, "b"), compound: true }].map((t) => ({ ...t, inclusive }));
+      const doc = (price: bigint) => {
+        const l = { unitPrice: usd(price), quantity: { num: 3n, den: 2n }, taxes };
+        return [l, l, { ...l, quantity: one }];
+      };
+      for (const mode of ["per_line", "per_document"] as const) {
+        for (let price = 1n; price <= 100n; price++) {
+          const d = computeDocument(doc(price), mode);
+          expect(d.net.amount + d.tax.amount).toBe(d.gross.amount);
+          expect((d.taxByRate.a?.amount ?? 0n) + (d.taxByRate.b?.amount ?? 0n)).toBe(d.tax.amount);
+          const r = computeDocument(doc(-price), mode);
+          expect(amounts(r)).toEqual(amounts(d).map((n) => -n));
+          expect(r.taxByRate.a?.amount).toBe(-(d.taxByRate.a?.amount ?? 0n));
+        }
+      }
+    }
   });
 });

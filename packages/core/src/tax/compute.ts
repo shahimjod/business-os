@@ -16,7 +16,7 @@ const add = (a: Q, b: Q): Q => q(a.n * b.d + b.n * a.d, a.d * b.d);
 const mul = (a: Q, b: Q): Q => q(a.n * b.n, a.d * b.d);
 const div = (a: Q, b: Q): Q => q(a.n * b.d, a.d * b.n);
 const ZERO = q(0n);
-const round = (x: Q): bigint => roundDiv(x.n, x.d, "half_even");
+const round = (x: Q): bigint => roundDiv(x.n, x.d, "half_up"); // ties away from zero, so a refund mirrors its invoice
 
 type Exact = { inclusive: boolean; net: Q; gross: Q; tax: Record<string, Q> };
 
@@ -36,7 +36,8 @@ function exactLine(l: LineInput): Exact {
     return c;
   });
   const totalCoef = coef.reduce(add, ZERO);
-  const net = inclusive ? div(base, add(q(1n), totalCoef)) : base;
+  // Without included tax the line amount is rounded first and tax is calculated from that amount (D7).
+  const net = inclusive ? div(base, add(q(1n), totalCoef)) : q(round(base));
   const tax: Record<string, Q> = {};
   l.taxes.forEach((t, i) => {
     const c = coef[i] ?? ZERO;
@@ -92,7 +93,7 @@ export function computeDocument(lines: LineInput[], mode: RoundingMode): Totals 
     if (l.unitPrice.currency !== currency) throw new CurrencyMismatchError(currency, l.unitPrice.currency);
   }
   if (mode === "per_line") return sumTotals(lines.map(computeLine), currency);
-  // per_document: one rounding per rate over exact sums. Inclusive and exclusive lines are anchored separately.
+  // per_document: tax is rounded once per tax id, separately for exclusive and inclusive lines.
   const exact = lines.map(exactLine);
   return sumTotals(
     [exact.filter((e) => !e.inclusive), exact.filter((e) => e.inclusive)].filter((g) => g.length > 0).map((g) => roundGroup(g, currency)),
