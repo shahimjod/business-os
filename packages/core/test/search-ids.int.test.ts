@@ -127,17 +127,48 @@ describe.each(FNS)("%s", (fn) => {
   });
 });
 
-it("reads the trigram index as orbit_app", async () => {
-  await asTenant(BIG, async (c) => {
-    await c.query("insert into people (id, tenant_id, owner_id, first_name, last_name, email) select gen_random_uuid(), $1, $2, md5(i::text), md5((i + 1)::text), md5((i + 2)::text) || '@x.com' from generate_series(1, 20000) i", [BIG, U1]);
-    await c.query("insert into people (id, tenant_id, owner_id, first_name) values (gen_random_uuid(), $1, $2, 'Xqzvwk')", [BIG, U1]);
-  });
+// Enough rows that a scan of the table costs more than the index.
+const FILL: Record<Fn, { table: string; insert(c: pg.PoolClient): Promise<unknown> }> = {
+  search_company_ids: {
+    table: "companies",
+    insert: (c) =>
+      c.query(
+        "insert into companies (id, tenant_id, owner_id, name, domain) select gen_random_uuid(), $1, $2, case i when 0 then 'Xqzvwk' else md5(i::text) end, md5((i + 1)::text) || '.com' from generate_series(0, 20000) i",
+        [BIG, U1],
+      ),
+  },
+  search_deal_ids: {
+    table: "deals",
+    insert: async (c) => {
+      const pipeline = (await c.query("insert into pipelines (id, tenant_id, name) values (gen_random_uuid(), $1, 'p') returning id", [BIG])).rows[0].id;
+      const stage = (
+        await c.query("insert into pipeline_stages (id, tenant_id, pipeline_id, name, position, probability_bps, kind) values (gen_random_uuid(), $1, $2, 's', 0, 0, 'open') returning id", [BIG, pipeline])
+      ).rows[0].id;
+      await c.query(
+        "insert into deals (id, tenant_id, owner_id, name, pipeline_id, stage_id, currency) select gen_random_uuid(), $1, $2, case i when 0 then 'Xqzvwk' else md5(i::text) end, $3, $4, 'USD' from generate_series(0, 20000) i",
+        [BIG, U1, pipeline, stage],
+      );
+    },
+  },
+  search_people_ids: {
+    table: "people",
+    insert: (c) =>
+      c.query(
+        "insert into people (id, tenant_id, owner_id, first_name, last_name, email) select gen_random_uuid(), $1, $2, case i when 0 then 'Xqzvwk' else md5(i::text) end, md5((i + 1)::text), md5((i + 2)::text) || '@x.com' from generate_series(0, 20000) i",
+        [BIG, U1],
+      ),
+  },
+};
+
+it.each(FNS)("%s reads its trigram index as orbit_app", async (fn) => {
+  const { table, insert } = FILL[fn];
+  await asTenant(BIG, async (c) => void (await insert(c)));
   // VACUUM too: it empties the GIN pending list, which otherwise makes the planner avoid the index right after a bulk insert.
-  await owner.query("vacuum analyze people");
+  await owner.query(`vacuum analyze ${table}`);
   await withTenant(BIG, async (tx) => {
-    const scans = async () => Number((await tx.execute(sql`select pg_stat_get_xact_numscans('public.people_search_idx'::regclass) as n`)).rows[0]!.n);
+    const scans = async () => Number((await tx.execute(sql`select pg_stat_get_xact_numscans(${`public.${table}_search_idx`}::regclass) as n`)).rows[0]!.n);
     const before = await scans();
-    expect(await search(tx, "search_people_ids", "%xqzvwk%")).toHaveLength(1);
+    expect(await search(tx, fn, "%xqzvwk%")).toHaveLength(1);
     expect(await scans()).toBeGreaterThan(before);
   });
 }, 60_000);
