@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Finance: design and plan with Saudi Arabia as the first country (PR #164). The shared tax calculation rounds half up, once per tax rate and document; no screen uses it yet (FIN-1).
 - Custom fields on deals: fill them in when creating or editing a deal, filter the deals list and the board by them, and see their names in the timeline (PRs #158, #160).
 - Ctrl+K can create a company or a person (PR #158).
 - CSV import: the result screen names the rows that had errors, and the check step warns when a company name without a domain appears more than once in the file (PR #156).

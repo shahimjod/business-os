@@ -93,7 +93,7 @@ export function computeDocument(lines: LineInput[], mode: RoundingMode): Totals 
     if (l.unitPrice.currency !== currency) throw new CurrencyMismatchError(currency, l.unitPrice.currency);
   }
   if (mode === "per_line") return sumTotals(lines.map(computeLine), currency);
-  // per_document: tax is rounded once per tax id over the whole document. Inclusive and exclusive lines are anchored separately.
+  // per_document: tax is rounded once per tax id, separately for exclusive and inclusive lines.
   const exact = lines.map(exactLine);
   return sumTotals(
     [exact.filter((e) => !e.inclusive), exact.filter((e) => e.inclusive)].filter((g) => g.length > 0).map((g) => roundGroup(g, currency)),
