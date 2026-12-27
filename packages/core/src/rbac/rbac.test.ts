@@ -128,6 +128,25 @@ describe("defaultRoleGrants", () => {
   });
 });
 
+describe("finance permissions", () => {
+  const perms = ["document.view", "document.write", "document.issue", "payment.record", "books.view", "books.manage"].map((p) => `finance.${p}`);
+  it("are registered", () => {
+    expect(allPermissions().filter((p) => p.startsWith("finance.")).sort()).toEqual([...perms].sort());
+  });
+  it("member and viewer get none of them", () => {
+    for (const role of ["member", "viewer"] as const) {
+      expect(defaultRoleGrants(role).filter((g) => g.permission.startsWith("finance."))).toEqual([]);
+      for (const p of perms) expect(can(defaultRoleGrants(role), p)).toBeNull();
+    }
+  });
+  it("accountant is a member with all of finance and the tax rates", () => {
+    const g = defaultRoleGrants("accountant");
+    expect(g).toEqual([...defaultRoleGrants("member"), { permission: "finance.*", scope: "all" }, { permission: "org.tax.manage", scope: "all" }]);
+    for (const p of perms) expect(can(g, p)).toBe("all");
+    for (const p of ["org.member.invite", "org.settings.update", "org.audit.values", "crm.pipeline.manage"]) expect(can(g, p)).toBeNull();
+  });
+});
+
 describe("directory permissions", () => {
   const actions = ["read", "create", "update", "archive"];
   const perms = ["company", "person"].flatMap((r) => actions.map((a) => `directory.${r}.${a}`));

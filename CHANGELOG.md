@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Four findings on custom fields for deals (PR #162).
 
 ### Added
+- Finance: tables for accounts, journal and number series; the database refuses journal entries that do not balance, and booked entries cannot be changed. New system role Accountant (FIN-2, migration 0024). No screens yet.
 - Ctrl+K record search is faster on large data through trigram indexes, migration 0023 (PR #167). At 500,000 people a rare name takes about 0.03 s instead of up to 4.3 s; searches with fewer than three letters or digits in a row are not faster.
 - Merging duplicate companies and people with undo, server part, migration 0022 (PR #159). The screens follow.
 - Finance: design and plan with Saudi Arabia as the first country (PR #164). The shared tax calculation rounds half up, once per tax rate and document; no screen uses it yet (FIN-1).

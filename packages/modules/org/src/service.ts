@@ -11,6 +11,7 @@ const TRIAL_MS = 14 * 24 * 60 * 60 * 1000;
 const SYSTEM_ROLES = [
   { key: "owner", name: "Owner" },
   { key: "admin", name: "Admin" },
+  { key: "accountant", name: "Accountant" },
   { key: "member", name: "Member" },
   { key: "viewer", name: "Viewer" },
 ] as const;
@@ -42,7 +43,7 @@ const isSlugConflict = (e: unknown): boolean => {
 };
 
 /**
- * Signup: new tenant + 4 system roles + owner membership + base currency, audited (via 'system').
+ * Signup: new tenant + 5 system roles + owner membership + base currency, audited (via 'system').
  * One transaction: the tenants table is global (no RLS), so inserting it under the new tenant's context
  * keeps the whole organization atomic. Not a defineMutation: there is no caller context to check yet.
  */

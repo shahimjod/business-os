@@ -352,7 +352,7 @@ export const listMembers = defineQuery({
 });
 
 export type RoleOption = { id: string; key: string; name: string };
-const ROLE_ORDER = ["owner", "admin", "member", "viewer", "custom"];
+const ROLE_ORDER = ["owner", "admin", "accountant", "member", "viewer", "custom"];
 
 /** The tenant's roles, system roles first in rank order. */
 export const listRoles = defineQuery({

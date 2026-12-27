@@ -50,7 +50,15 @@ Usage limits: `usage_counters` (migration `0021`, forced RLS, no worker access) 
 
 ## RBAC
 
-Permissions are `module.resource.action`. Core module permissions (Directory, CRM) are registered in `packages/core/src/rbac/permissions.ts` so signup grants include them (DECISIONS 2026-12-21 A4). Grants carry a scope `own | team | all`; `can()` returns the widest matching scope; wildcards are trailing `.*` prefixes and `*`. `scopeFilter(ctx, scope, ownerColumn)` turns a scope into a SQL condition. `defaultRoleGrants(roleKey)` expands the four system roles (owner, admin, member, viewer) into concrete permissions at tenant creation.
+Permissions are `module.resource.action`. Core module permissions (Directory, CRM) are registered in `packages/core/src/rbac/permissions.ts` so signup grants include them (DECISIONS 2026-12-21 A4). Grants carry a scope `own | team | all`; `can()` returns the widest matching scope; wildcards are trailing `.*` prefixes and `*`. `scopeFilter(ctx, scope, ownerColumn)` turns a scope into a SQL condition. `defaultRoleGrants(roleKey)` expands the five system roles (owner, admin, accountant, member, viewer) into concrete permissions at tenant creation.
+
+Finance read permissions end in `.view`, because every `.read` goes to Members and Viewers. The Accountant has the Member grants plus `finance.*` and `org.tax.manage`. A migration that gives Members a new grant must give it to `accountant` too.
+
+## Finance books (migration 0024)
+
+Tables `finance_settings`, `ledger_accounts`, `journal_entries`, `journal_lines`, `number_series` (`packages/db/src/schema/finance.ts`). A deferred constraint trigger checks every journal entry at commit: the lines add up to 0, and their number and total match the entry. `orbit_app` can only insert into the journal, never change or delete, and has `UPDATE` on single columns of the other tables. `orbit_worker` can only read. Amounts are signed: positive is debit, negative is credit.
+
+An organization that the old version creates after 0024 has run gets no Accountant role. Running the last block of 0024 again adds it, and changes nothing for all others.
 
 ## Events and worker
 
@@ -58,7 +66,7 @@ Every mutation writes `outbox_events` rows. Trigger `pg_notify('outbox', …)` w
 
 ## Authentication
 
-Better Auth (Drizzle adapter on hand-written tables, no Better Auth migrations), email + password with required verification, Argon2id (`@node-rs/argon2`). Emails normalized `trim().toLowerCase()` in a before-hook, with a DB CHECK backstop. `BETTER_AUTH_URL` is required in production (links are never built from the Host header); `trustedOrigins` is that origin only. Signup carries `orgName`; `databaseHooks.user.create.after` calls `createOrganization` (one transaction: tenant in trial for 14 days, 4 system roles, owner membership, base currency, audit + `org.tenant.created`). If that fails, the user is deleted and the original error is returned. Duplicate signup returns a generic success (no account enumeration). `getRequestContext()` resolves session → active tenant (validated against `user_memberships`) → grants and team members.
+Better Auth (Drizzle adapter on hand-written tables, no Better Auth migrations), email + password with required verification, Argon2id (`@node-rs/argon2`). Emails normalized `trim().toLowerCase()` in a before-hook, with a DB CHECK backstop. `BETTER_AUTH_URL` is required in production (links are never built from the Host header); `trustedOrigins` is that origin only. Signup carries `orgName`; `databaseHooks.user.create.after` calls `createOrganization` (one transaction: tenant in trial for 14 days, 5 system roles, owner membership, base currency, audit + `org.tenant.created`). If that fails, the user is deleted and the original error is returned. Duplicate signup returns a generic success (no account enumeration). `getRequestContext()` resolves session → active tenant (validated against `user_memberships`) → grants and team members.
 
 Mail: nodemailer over SMTP (Mailpit in dev).
 

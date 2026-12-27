@@ -63,3 +63,14 @@ registerPermissions(
   ["crm.note.read", "crm.task.read"],
   ["note", "task"].flatMap((r) => ["create", "update", "archive"].map((a) => `crm.${r}.${a}`)),
 );
+
+// Finance. Registered here (not in the Finance package) so that every process knows them. They end in .view, not .read, and none is
+// member-writable: only Owner/Admin (`*`) and Accountant (`finance.*`) hold them. Existing tenants got the Accountant role via 0024_finance_books.
+registerPermissions("finance", [
+  "finance.document.view",
+  "finance.document.write",
+  "finance.document.issue",
+  "finance.payment.record",
+  "finance.books.view",
+  "finance.books.manage",
+]);

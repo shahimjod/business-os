@@ -589,7 +589,7 @@ describe("listRoles", () => {
     const a = await org();
     await org();
     const rs = await listRoles(a.ownerCtx, undefined);
-    expect(rs.map((r) => r.key)).toEqual(["owner", "admin", "member", "viewer"]);
+    expect(rs.map((r) => r.key)).toEqual(["owner", "admin", "accountant", "member", "viewer"]);
     expect(rs.map((r) => r.id).sort()).toEqual(Object.values(a.role).sort());
   });
 
