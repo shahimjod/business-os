@@ -40,13 +40,13 @@ export async function switchOrg(tenantId: string): Promise<void> {
  * All tabs share one session: `stale` while this page shows another organization than the one it would save into,
  * because another tab said so or because the server refused a write (`org.refuse`).
  */
-export function useStaleOrg(tenantId: string): { stale: boolean; org: ShownOrg } {
+export function useStaleOrg(tenantId: string): { stale: boolean; outdated: boolean; org: ShownOrg } {
   const router = useRouter();
   const [stale, setStale] = useState(false);
-  const [refused, setRefused] = useState<ShownOrg>();
+  const [refused, setRefused] = useState<{ org: ShownOrg; outdated?: boolean }>();
   // A new object per organization: a late refusal of the one shown before does not block this one.
   const org = useMemo(() => {
-    const shown: ShownOrg = { tenantId, refuse: () => setRefused(shown) };
+    const shown: ShownOrg = { tenantId, refuse: (outdated) => setRefused({ org: shown, outdated }) };
     return shown;
   }, [tenantId]);
   useEffect(() => {
@@ -75,18 +75,19 @@ export function useStaleOrg(tenantId: string): { stale: boolean; org: ShownOrg }
       document.removeEventListener("visibilitychange", check);
     };
   }, [tenantId, router]);
-  return { stale: stale || refused === org, org };
+  const mine = refused?.org === org ? refused : undefined;
+  return { stale: stale || !!mine, outdated: !!mine?.outdated, org };
 }
 
 /** Blocks a stale page. What was typed stays: switching back closes the dialog. */
-export function StaleOrgDialog({ open, orgName }: { open: boolean; orgName: string }) {
+export function StaleOrgDialog({ open, orgName, outdated }: { open: boolean; orgName: string; outdated: boolean }) {
   return (
     <Dialog open={open}>
       {/* No close button: the page must not be used until it shows the active organization. */}
       <DialogContent role="alertdialog" className="[&>button]:hidden">
         <DialogHeader>
-          <DialogTitle>{t("shell.staleOrg.title")}</DialogTitle>
-          <DialogDescription>{t("shell.staleOrg.body", { name: orgName })}</DialogDescription>
+          <DialogTitle>{t(outdated ? "shell.outdated.title" : "shell.staleOrg.title")}</DialogTitle>
+          <DialogDescription>{outdated ? t("shell.outdated.body") : t("shell.staleOrg.body", { name: orgName })}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button onClick={() => window.location.reload()}>{t("shell.staleOrg.reload")}</Button>
