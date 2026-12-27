@@ -257,8 +257,24 @@ async function companyBeforeMerges(tx: AppTx, person: Row, mergeId: string): Pro
 }
 
 /**
+ * The ids that undoing this merge may move back. A record that a later merge into the same kept record moved as well had left in between
+ * (a user linked it elsewhere), so it now belongs to that later merge. Ids are time ordered, see companyBeforeMerges.
+ */
+async function stillOwn(tx: AppTx, stored: typeof recordMerges.$inferSelect): Promise<Moved> {
+  const later = await tx
+    .select({ moved: recordMerges.moved })
+    .from(recordMerges)
+    .where(and(eq(recordMerges.kind, stored.kind), eq(recordMerges.keptId, stored.keptId), isNull(recordMerges.undoneAt), gt(recordMerges.id, stored.id)));
+  const rest = (key: keyof Moved) => {
+    const taken = new Set(later.flatMap((m) => m.moved[key]));
+    return stored.moved[key].filter((id) => !taken.has(id));
+  };
+  return { people: rest("people"), deals: rest("deals"), activities: rest("activities") };
+}
+
+/**
  * Undoes the merge of this pair, with the same contract as mergeRecords. Only links that still point to the kept record move back;
- * `moveLinkedBack` gets the ids that the merge moved.
+ * `moveLinkedBack` gets the ids that may move.
  */
 export async function undoMergeRecords(
   tx: AppTx,
@@ -281,8 +297,9 @@ export async function undoMergeRecords(
   const compared = stored.filled.companyId ? { ...kept, companyId: await companyBeforeMerges(tx, kept, stored.id) } : kept;
   const { reverted, set } = revert(compared, stored.filled);
   const keptAfter = Object.keys(set).length ? await write(tx, kind, kept.id, set) : kept;
-  const movedPeople = await movePeople(tx, fx, kept.id, merged.id, stored.moved.people);
-  const moved = { people: movedPeople, ...(await moveLinkedBack(stored.moved)) };
+  const ids = await stillOwn(tx, stored);
+  const movedPeople = await movePeople(tx, fx, kept.id, merged.id, ids.people);
+  const moved = { people: movedPeople, ...(await moveLinkedBack(ids)) };
   const mergedAfter = await write(tx, kind, merged.id, { archivedAt: null });
   await tx.update(recordMerges).set({ undoneAt: new Date() }).where(eq(recordMerges.id, stored.id));
 
