@@ -1,12 +1,11 @@
 "use client";
 import { useId, useState } from "react";
+import { CUSTOM_FILTERS_MAX } from "@orbit/core/custom-fields/limits";
 import { t } from "@orbit/core/i18n";
 import { Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@orbit/ui";
 import { textFilterText, textFilterValue, withFilter, type TextFilterType } from "./filters";
 import { optionsFor, unreadableInputs, type CustomFieldDef, type CustomFields } from "./values";
 
-/** As the list query's `cf` limit. */
-const MAX = 5;
 const ANY = "__any";
 const TYPES = new Set(["select", "multi_select", "boolean", "date", "number", "money"]);
 export const canFilter = (def: CustomFieldDef) => TYPES.has(def.type);
@@ -25,7 +24,7 @@ export function CustomFilters(props: { fields: CustomFields; value: readonly str
         const control: ControlProps = {
           def,
           value: current,
-          disabled: current === undefined && value.length >= MAX,
+          disabled: current === undefined && value.length >= CUSTOM_FILTERS_MAX,
           onChange: (v) => {
             if (v !== current) props.onChange(withFilter(value, def.key, v));
           },
@@ -36,7 +35,7 @@ export function CustomFilters(props: { fields: CustomFields; value: readonly str
           <TextFilter key={def.key} {...control} currencies={fields.currencies} />
         );
       })}
-      {value.length >= MAX && <p className="text-sm text-text-muted">{t("customFields.filter.limit", { max: MAX })}</p>}
+      {value.length >= CUSTOM_FILTERS_MAX && <p className="text-sm text-text-muted">{t("customFields.filter.limit", { max: CUSTOM_FILTERS_MAX })}</p>}
     </>
   );
 }

@@ -327,3 +327,26 @@ test("board: a pipeline switch and a filter change made close together keep both
     await page.unrouteAll({ behavior: "wait" });
   }
 });
+
+test("deals list: a typed search is applied when a filter changes at once", async ({ page }) => {
+  await signUpAndLogIn(page, "DealSearch");
+  for (const name of ["Alpha", "Beta"]) {
+    await page.goto("/crm/deals?new=1");
+    const dialog = page.getByRole("dialog", { name: "New deal" });
+    await dialog.getByLabel("Name", { exact: true }).fill(name);
+    await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
+    await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
+  }
+  await page.goto("/crm/deals");
+  const table = page.getByRole("table");
+  await expect(table.getByRole("link", { name: "Beta", exact: true })).toBeVisible();
+  // No Enter and no pause: the filter click follows the typing.
+  await page.getByRole("searchbox", { name: "Search deals" }).fill("Alp");
+  await page.getByRole("complementary", { name: "Filters" }).getByRole("checkbox", { name: "Show archived" }).click();
+  await expect(page).toHaveURL(/(?=.*q=Alp)(?=.*archived=true)/);
+  await expect(table.getByRole("link", { name: "Alpha", exact: true })).toBeVisible();
+  await expect(table.getByRole("link", { name: "Beta", exact: true })).toHaveCount(0);
+  // Clear filters keeps the search.
+  await page.getByRole("complementary", { name: "Filters" }).getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\?q=Alp$/);
+});

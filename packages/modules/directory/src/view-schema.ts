@@ -1,4 +1,5 @@
 import { noNul } from "@orbit/core/contact";
+import { CUSTOM_FILTERS_MAX } from "@orbit/core/custom-fields/limits";
 import { z } from "zod";
 
 /** Allowed list query keys: the list inputs, saved views (validated on write and read) and the URL parser all use these. */
@@ -8,7 +9,7 @@ export const companyViewQuery = z.object({
   created: z.enum(["any", "7d", "30d", "year"]).default("any"),
   industry: z.string().trim().max(100).refine(noNul).optional(),
   /** Custom field filters, "key:value"; @orbit/core/custom-fields drops the ones no field can match. */
-  cf: z.array(z.string().max(120).refine(noNul)).max(5).optional(),
+  cf: z.array(z.string().max(120).refine(noNul)).max(CUSTOM_FILTERS_MAX).optional(),
   archived: z.boolean().default(false),
   sort: z.enum(["name", "created"]).default("name"),
   dir: z.enum(["asc", "desc"]).default("asc"),

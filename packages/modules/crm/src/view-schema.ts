@@ -1,4 +1,5 @@
 import { noNul } from "@orbit/core/contact";
+import { CUSTOM_FILTERS_MAX } from "@orbit/core/custom-fields/limits";
 import { z } from "zod";
 
 /** Allowed deal list query keys: the list input and the web URL parser use these. */
@@ -13,6 +14,6 @@ export const dealViewQuery = z.object({
   sort: z.enum(["name", "created"]).default("created"),
   dir: z.enum(["asc", "desc"]).default("desc"),
   /** Custom field filters as "key:value"; entries that match no active field are ignored. */
-  cf: z.array(z.string().max(120).refine(noNul)).max(5).optional(),
+  cf: z.array(z.string().max(120).refine(noNul)).max(CUSTOM_FILTERS_MAX).optional(),
 });
 export type DealViewQuery = z.infer<typeof dealViewQuery>;
