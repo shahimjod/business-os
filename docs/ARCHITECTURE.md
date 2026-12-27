@@ -26,6 +26,7 @@ Module boundaries: each module's `package.json` `exports` map exposes only `./se
 - PostgreSQL 17 (+ pgvector), shared schema, `tenant_id uuid` on every tenant-owned table.
 - Row-level security is **enabled and forced** on every table with `tenant_id`, policy `tenant_isolation`: `tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid`. Applied idempotently by `packages/db/src/rls.sql` after migrations. A test fails if any tenant table lacks it.
 - `withTenant(tenantId, fn)` opens a transaction and sets `app.tenant_id` with `set_config(..., true)` (transaction-local, safe with pooling). `withoutTenant(fn)` is for global tables only.
+- `rls.sql` runs inside the migration transaction (`packages/db/src/migrate.ts` calls three exported drizzle functions instead of `migrate()`, check this at drizzle upgrades), so a new tenant table is committed only together with its forced RLS. It changes only tables whose RLS or `tenant_isolation` policy is wrong, so a normal deploy locks no table for it. Extra policies are kept and not reported.
 - Roles:
   - `orbit_owner`: owns schema, runs migrations. Never used by web or worker at runtime.
   - `orbit_app`: NOBYPASSRLS, DML only. The web process's only DB credential (`apps/web/src/lib/web-env.ts` allow-list loads only `DATABASE_URL_APP` and app settings from `.env`).
@@ -34,6 +35,10 @@ Module boundaries: each module's `package.json` `exports` map exposes only `./se
 - Append-only/read-only enforced by grants: `audit_log` (no UPDATE/DELETE), `currencies` (no writes from app/worker).
 - Ids: UUIDv7 generated app-side for tenant data; Better Auth tables use text ids (UUIDv7 strings). User references are `text`.
 - Money: `bigint` minor units + `char(3)` currency; tax rates in basis points.
+
+- Ctrl+K record search uses three `SECURITY DEFINER` functions (migration `0023`, `EXECUTE` to `orbit_app` only): `search_people_ids`, `search_company_ids`, `search_deal_ids`. They read trigram indexes (`pg_trgm`) for the tenant in `app.tenant_id` and return ids, or NULL above 25,000 matches or without three letters or digits in a row; then the plain query runs. RLS, scope, archived and the text match stay in the caller's query, so a wrong result can hide a record but never show a foreign one. Only `searchRecords` may use them; lists, pickers and export do not.
+- **`orbit_owner` reads `people`, `companies` and `deals` of every tenant** (SELECT-only policies `record_search`, needed by these functions). Owner queries on the three tables, in migrations and tests too, must filter by `tenant_id` themselves. Back up only with a role that bypasses RLS: the owner sees all rows of these tables, but not of the others.
+- **Organization check:** a server action that writes takes the organization the page shows as its first argument and runs in `inShownOrg(shownOrg, run)` (`apps/web/src/lib/shown-org.ts`); the browser calls it through `useOrgAction(action)` (`components/shell/shown-org.ts`). If the user has switched organization in another tab, nothing is saved. `shown-org.test.ts` fails for an unclassified action. Reads are not checked.
 
 Migrations so far: `0000` base schema · `0001` audit append-only · `0002` tenant indexes · `0003` currencies read-only · `0004` outbox NOTIFY trigger · `0005` outbox `available_at` (backoff) · `0006` `user_memberships` · `0007` trimmed lowercase email CHECK · `0008` `invitation_by_token_hash` + trimmed invitation email CHECK · `0009` unique `tax_rates (tenant_id, lower(name))` where active and `teams (tenant_id, lower(name))`.
 
