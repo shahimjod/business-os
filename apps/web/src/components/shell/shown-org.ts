@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext } from "react";
+import { createContext, createElement, useContext, type ReactNode } from "react";
 import type { ActionResult } from "@/lib/action-result";
 
 /** The organization in the shell's header. `refuse` blocks the page with the "Reload page" dialog. */
@@ -10,6 +10,16 @@ const Context = createContext<ShownOrg>({ tenantId: "", refuse: () => {} });
 
 export const ShownOrgProvider = Context.Provider;
 export const useShownOrg = () => useContext(Context);
+
+/**
+ * For a page whose writes name no record of its organization (some settings): `tenantId` is the one it was built for.
+ * Under another header every write below sends none, so the server refuses. The key drops what was held from the old values.
+ */
+export function BuiltFor({ tenantId, children }: { tenantId: string; children?: ReactNode }) {
+  const shown = useShownOrg();
+  const value = shown.tenantId === tenantId ? shown : { ...shown, tenantId: "" };
+  return createElement(ShownOrgProvider, { key: tenantId, value }, children);
+}
 
 /** Sends the shown organization with a server action, which refuses when another one is active (`inShownOrg`). */
 export function useOrgAction<A extends unknown[], R extends ActionResult<unknown>>(action: (shownOrg: string, ...args: A) => Promise<R>) {
