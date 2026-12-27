@@ -71,14 +71,14 @@ export function MergeDialog(props: {
   const [open, setOpen] = useState(false);
   const [keptId, setKeptId] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const focusHeading = useHeadingFocusOnLeave();
+  const focusHeadingRef = useHeadingFocusOnLeave();
 
   function submit() {
     const kept = records.find((r) => r.id === keptId);
     const other = records.find((r) => r.id !== keptId);
     if (!kept || !other) return;
     start(async () => {
-      focusHeading.current = focusHeadingAfter;
+      focusHeadingRef.current = focusHeadingAfter;
       const r = await merge(kept.id, other.id);
       if (!r.ok) {
         if (!r.orgSwitched) router.refresh();
@@ -136,7 +136,7 @@ export function MergeDialog(props: {
 export function MergedNotice({ kind, id, kept, canMerge }: { kind: MergeKind; id: string; kept: { id: string; name: string } | null; canMerge: boolean }) {
   const undo = useUndoMerge(kind);
   const [pending, start] = useTransition();
-  const focusHeading = useHeadingFocusOnLeave();
+  const focusHeadingRef = useHeadingFocusOnLeave();
   if (!kept) return <p className="text-sm text-text-muted">{t("directory.merge.merged")}</p>;
   return (
     <>
@@ -148,7 +148,7 @@ export function MergedNotice({ kind, id, kept, canMerge }: { kind: MergeKind; id
       </p>
       {canMerge && (
         <Button variant="secondary" disabled={pending} onClick={() => {
-            focusHeading.current = true;
+            focusHeadingRef.current = true;
             start(async () => void (await undo(kept.id, id)));
           }}>
           {t("directory.merge.undo")}
