@@ -169,6 +169,13 @@
       "when": 1798353357317,
       "tag": "0023_record_search",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798359865739,
+      "tag": "0024_finance_books",
+      "breakpoints": true
     }
   ]
 }

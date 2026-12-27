@@ -1,7 +1,7 @@
 import { allPermissions, memberWritablePermissions, type Grant } from "./permissions";
 
 export function defaultRoleGrants(
-  roleKey: "owner" | "admin" | "member" | "viewer",
+  roleKey: "owner" | "admin" | "accountant" | "member" | "viewer",
   permissions: string[] = allPermissions(),
 ): Grant[] {
   if (roleKey === "owner" || roleKey === "admin") return [{ permission: "*", scope: "all" }];
@@ -11,5 +11,7 @@ export function defaultRoleGrants(
   const own: Grant[] = permissions
     .filter((p) => writable.has(p) && !p.endsWith(".read"))
     .map((permission) => ({ permission, scope: "own" }));
-  return [...reads, ...own];
+  const member = [...reads, ...own];
+  if (roleKey === "member") return member;
+  return [...member, { permission: "finance.*", scope: "all" }, { permission: "org.tax.manage", scope: "all" }];
 }

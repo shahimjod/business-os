@@ -20,7 +20,7 @@ export const roles = pgTable("roles", {
   createdAt: createdAt(),
   tenantId: tenantId(),
   name: text("name").notNull(),
-  key: text("key", { enum: ["owner", "admin", "member", "viewer", "custom"] }).notNull(),
+  key: text("key", { enum: ["owner", "admin", "accountant", "member", "viewer", "custom"] }).notNull(),
   isSystem: boolean("is_system").notNull().default(false),
 }, (t) => [index("roles_tenant_idx").on(t.tenantId)]);
 

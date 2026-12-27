@@ -17,8 +17,10 @@ const T = "0190a000-0000-7000-8000-0000000000c3";
 const E = "0190a000-0000-7000-8000-0000000000c4";
 const P = "0190a000-0000-7000-8000-0000000000c5";
 const S = "0190a000-0000-7000-8000-0000000000c6";
+const L = ["0190a000-0000-7000-8000-0000000000c7", "0190a000-0000-7000-8000-0000000000c8"];
+const J = "0190a000-0000-7000-8000-0000000000c9";
 
-// Minimal valid row per tenant table, FK parents (R, M, T, U, P, S) come first in insertion order.
+// Minimal valid row per tenant table, FK parents (R, M, T, U, P, S, L, J) come first in insertion order.
 const factories: Record<string, (t: string) => string> = {
   roles: (t) => `insert into roles (id, tenant_id, name, key) values ('${R}', '${t}', 'r', 'custom')`,
   memberships: (t) => `insert into memberships (id, tenant_id, user_id) values ('${M}', '${t}', '${U}')`,
@@ -45,7 +47,21 @@ const factories: Record<string, (t: string) => string> = {
     `insert into pipeline_stages (id, tenant_id, pipeline_id, name, position, probability_bps, kind) values ('${S}', '${t}', '${P}', 's', 0, 0, 'open')`,
   deals: (t) =>
     `insert into deals (id, tenant_id, owner_id, name, pipeline_id, stage_id, currency) values (gen_random_uuid(), '${t}', '${U}', 'd', '${P}', '${S}', 'USD')`,
+  finance_settings: (t) =>
+    `insert into finance_settings (id, tenant_id, legal_name, country, address, base_currency, fiscal_year_start_month, payment_terms_days, invoice_prefix, credit_note_prefix, quote_prefix)
+     values (gen_random_uuid(), '${t}', 'f', 'US', '{}', 'USD', 1, 30, 'INV', 'CN', 'QT')`,
+  number_series: (t) => `insert into number_series (id, tenant_id, kind, fiscal_year, next_number) values (gen_random_uuid(), '${t}', 'invoice', 2026, 1)`,
+  // Two accounts and two lines: the database refuses an entry with fewer than two lines or with two lines on one account.
+  ledger_accounts: (t) => `insert into ledger_accounts (id, tenant_id, code, name, type) values ('${L[0]}', '${t}', '1', 'a', 'asset'), ('${L[1]}', '${t}', '2', 'b', 'asset')`,
+  journal_entries: (t) =>
+    `insert into journal_entries (id, tenant_id, entry_no, entry_date, currency, source_type, source_id, created_by, line_count, total)
+     values ('${J}', '${t}', '1', now(), 'USD', 's', '${E}', '${U}', 2, 1)`,
+  journal_lines: (t) =>
+    `insert into journal_lines (id, tenant_id, entry_id, account_id, position, amount, currency, currency_amount)
+     values (gen_random_uuid(), '${t}', '${J}', '${L[0]}', 1, 1, 'USD', 1), (gen_random_uuid(), '${t}', '${J}', '${L[1]}', 2, -1, 'USD', -1)`,
 };
+
+const ROWS: Record<string, number> = { ledger_accounts: 2, journal_lines: 2 };
 
 let owner: pg.Pool;
 let tenantTables: string[] = [];
@@ -66,7 +82,7 @@ beforeAll(async () => {
   await owner.query(`insert into tenants (id, name, slug) values ('${A}', 'A', 'rls-a'), ('${B}', 'B', 'rls-b') on conflict do nothing`);
   await owner.query(`insert into "user" (id, name, email) values ('${U}', 'u', 'rls@x.com') on conflict do nothing`);
   // FORCE RLS applies to the owner too: insert each row with the tenant context set, in a transaction.
-  const parents = ["roles", "memberships", "teams", "pipelines", "pipeline_stages"];
+  const parents = ["roles", "memberships", "teams", "pipelines", "pipeline_stages", "ledger_accounts", "journal_entries"];
   const order = [...parents, ...tenantTables.filter((t) => !parents.includes(t))];
   const c = await owner.connect();
   try {
@@ -113,7 +129,7 @@ describe("RLS tenant isolation", () => {
   it("tenant B cannot read tenant A rows; tenant A can", async () => {
     for (const t of tenantTables) {
       expect(await withTenant(B, (tx) => count(tx, t)), `${t} as B`).toBe(0);
-      expect(await withTenant(A, (tx) => count(tx, t)), `${t} as A`).toBe(1);
+      expect(await withTenant(A, (tx) => count(tx, t)), `${t} as A`).toBe(ROWS[t] ?? 1);
     }
   });
 

@@ -44,7 +44,7 @@ describe("createOrganization", () => {
 
     await withTenant(tenantId, async (tx) => {
       const rs = await tx.select().from(roles);
-      expect(rs.map((r) => r.key).sort()).toEqual(["admin", "member", "owner", "viewer"]);
+      expect(rs.map((r) => r.key).sort()).toEqual(["accountant", "admin", "member", "owner", "viewer"]);
       expect(rs.every((r) => r.isSystem)).toBe(true);
 
       const ms = await tx
