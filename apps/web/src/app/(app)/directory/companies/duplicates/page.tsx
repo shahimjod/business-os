@@ -1,6 +1,7 @@
 import { t } from "@orbit/core/i18n";
 import { canMerge } from "@orbit/module-crm/service";
 import { findDuplicateCompanies } from "@orbit/module-directory/service";
+import { createdDetail } from "@/components/directory/created-detail";
 import { DirectoryTabs } from "@/components/directory/directory-tabs";
 import { memberNameMap } from "@/components/directory/members";
 import { loadMemberOptions } from "@/lib/directory";
@@ -8,7 +9,6 @@ import { guardPage } from "@/lib/settings-guard";
 import { DuplicateGroups } from "./duplicate-groups";
 
 export const instant = false;
-const DATE = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
 export default async function DuplicateCompaniesPage() {
   const { ctx } = await guardPage("directory.company.read");
@@ -20,7 +20,7 @@ export default async function DuplicateCompaniesPage() {
     records: g.records.map((r) => ({
       id: r.id,
       name: r.name,
-      details: [r.domain, owners.get(r.ownerId), t("directory.duplicates.created", { date: DATE.format(r.createdAt) })],
+      details: [r.domain, owners.get(r.ownerId), createdDetail(r.createdAt)],
     })),
   }));
   return (

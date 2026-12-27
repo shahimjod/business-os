@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition, type ReactElement } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactElement } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
@@ -20,20 +20,50 @@ export const RecordLabel = ({ record }: { record: MergeRecord }) => (
   </span>
 );
 
+/**
+ * For a control that a refresh removes: set `.current` before the write. When the component then leaves and focus is on <body>,
+ * the page heading takes it, as DataTable's table does for a row that leaves.
+ */
+function useHeadingFocusOnLeave() {
+  const armed = useRef(false);
+  useEffect(
+    () => () => {
+      if (!armed.current) return;
+      // After the closing dialog's own focus return, which Radix runs in a timeout.
+      setTimeout(() => {
+        const heading = document.querySelector<HTMLElement>("main h1");
+        if (document.activeElement !== document.body || !heading) return;
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      });
+    },
+    [],
+  );
+  return armed;
+}
+
 function useUndoMerge(kind: MergeKind) {
   const router = useRouter();
   const toast = useToast();
   const undo = useOrgAction(kind === "company" ? undoCompanyMergeAction : undoPersonMergeAction);
   return async (keptId: string, mergedId: string) => {
     const r = await undo(keptId, mergedId);
-    if (!r.ok) return toast({ title: r.toast ?? t("errors.conflict"), tone: "danger" });
-    toast({ title: t("directory.merge.undone") });
-    router.refresh();
+    // A refusal means the page is stale, except after an organization switch: that page would replace the message.
+    if (r.ok || !r.orgSwitched) router.refresh();
+    toast(r.ok ? { title: t("directory.merge.undone") } : { title: r.toast ?? t("errors.conflict"), tone: "danger" });
   };
 }
 
 /** Merges two records; the user chooses which one stays. */
-export function MergeDialog({ kind, records, trigger, onMerged }: { kind: MergeKind; records: MergeRecord[]; trigger: ReactElement; onMerged?: () => void }) {
+export function MergeDialog(props: {
+  kind: MergeKind;
+  records: MergeRecord[];
+  trigger: ReactElement;
+  onMerged?: () => void;
+  /** Where the trigger leaves with the refresh and nothing else takes the focus. A list has its table for that. */
+  focusHeadingAfter?: boolean;
+}) {
+  const { kind, records, trigger, onMerged, focusHeadingAfter = false } = props;
   const router = useRouter();
   const toast = useToast();
   const merge = useOrgAction(kind === "company" ? mergeCompaniesAction : mergePeopleAction);
@@ -41,14 +71,19 @@ export function MergeDialog({ kind, records, trigger, onMerged }: { kind: MergeK
   const [open, setOpen] = useState(false);
   const [keptId, setKeptId] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const focusHeading = useHeadingFocusOnLeave();
 
   function submit() {
     const kept = records.find((r) => r.id === keptId);
     const other = records.find((r) => r.id !== keptId);
     if (!kept || !other) return;
     start(async () => {
+      focusHeading.current = focusHeadingAfter;
       const r = await merge(kept.id, other.id);
-      if (!r.ok) return toast({ title: r.toast ?? t("errors.conflict"), tone: "danger" });
+      if (!r.ok) {
+        if (!r.orgSwitched) router.refresh();
+        return toast({ title: r.toast ?? t("errors.conflict"), tone: "danger" });
+      }
       setOpen(false);
       toast({ title: t("directory.merge.done", { name: kept.name }), action: { label: t("directory.undo"), onClick: () => void undo(kept.id, other.id) } });
       onMerged?.();
@@ -101,6 +136,7 @@ export function MergeDialog({ kind, records, trigger, onMerged }: { kind: MergeK
 export function MergedNotice({ kind, id, kept, canMerge }: { kind: MergeKind; id: string; kept: { id: string; name: string } | null; canMerge: boolean }) {
   const undo = useUndoMerge(kind);
   const [pending, start] = useTransition();
+  const focusHeading = useHeadingFocusOnLeave();
   if (!kept) return <p className="text-sm text-text-muted">{t("directory.merge.merged")}</p>;
   return (
     <>
@@ -111,7 +147,10 @@ export function MergedNotice({ kind, id, kept, canMerge }: { kind: MergeKind; id
         </Link>
       </p>
       {canMerge && (
-        <Button variant="secondary" disabled={pending} onClick={() => start(async () => void (await undo(kept.id, id)))}>
+        <Button variant="secondary" disabled={pending} onClick={() => {
+            focusHeading.current = true;
+            start(async () => void (await undo(kept.id, id)));
+          }}>
           {t("directory.merge.undo")}
         </Button>
       )}

@@ -26,10 +26,15 @@ export function DuplicateGroups({ kind, groups, truncated, canMerge }: { kind: M
           {...(canMerge && { description: t(kind === "company" ? "directory.duplicates.emptyCompanies" : "directory.duplicates.emptyPeople") })}
         />
       ) : (
-        // Keyed by the records, so a refresh after a merge drops the ticks of a changed group.
-        groups.map((g, i) => <GroupCard key={g.records.map((r) => r.id).join()} id={`group-${i}`} kind={kind} list={list} group={g} canMerge={canMerge} />)
+        // Keyed by title and records: a refresh after a merge mounts a changed group anew. A domain group and a name group can show the same records.
+        groups.map((g, i) => <GroupCard key={[g.title, ...g.records.map((r) => r.id)].join()} id={`group-${i}`} kind={kind} list={list} group={g} canMerge={canMerge} />)
       )}
-      {truncated && <p className="text-sm text-text-muted">{t("directory.duplicates.truncated", { count: groups.length })}</p>}
+      {truncated && (
+        <p className="text-sm text-text-muted">
+          {t("directory.duplicates.truncated", { count: groups.length })}
+          {canMerge && ` ${t("directory.duplicates.truncatedHint")}`}
+        </p>
+      )}
     </>
   );
 }
@@ -46,6 +51,7 @@ function GroupCard({ id, kind, list, group, canMerge }: { id: string; kind: Merg
           <MergeDialog
             kind={kind}
             records={pair}
+            focusHeadingAfter
             onMerged={() => setTicked([])}
             trigger={
               <Button variant="secondary" disabled={pair.length !== 2} aria-describedby={id}>

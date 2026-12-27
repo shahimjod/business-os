@@ -18,6 +18,7 @@ import {
   type DataTableProps,
 } from "@orbit/ui";
 import { ColumnsMenu } from "@/components/directory/columns-menu";
+import { createdDetail } from "@/components/directory/created-detail";
 import { FilterPanel } from "@/components/directory/filter-panel";
 import type { MemberOption } from "@/components/directory/members";
 import { MergeDialog } from "@/components/directory/merge-dialog";
@@ -323,7 +324,7 @@ export function PeopleView(props: {
                   records={chosen.map((c) => ({
                     id: c.id,
                     name: displayName(c),
-                    details: [c.email, c.companyId ? names[c.companyId] : null, t("directory.duplicates.created", { date: DATE.format(new Date(c.createdAt)) })],
+                    details: [c.email, c.companyId ? names[c.companyId] : null, ownerNames.get(c.ownerId), createdDetail(c.createdAt)],
                   }))}
                   trigger={<Button variant="secondary">{t("directory.merge.action")}</Button>}
                   onMerged={sel.clear}

@@ -12,6 +12,7 @@ import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input
 import { createCustomFields, customFieldErrorKeys, customFieldRefused, unreadableInputs, type CustomFields, type CustomForm } from "@/components/custom-fields/values";
 import type { MenuView } from "@/components/module/views-menu";
 import { ColumnsMenu } from "@/components/directory/columns-menu";
+import { createdDetail } from "@/components/directory/created-detail";
 import { FilterPanel } from "@/components/directory/filter-panel";
 import type { MemberOption } from "@/components/directory/members";
 import { MergeDialog } from "@/components/directory/merge-dialog";
@@ -253,7 +254,7 @@ export function CompaniesView(props: {
               {props.canMerge && picked.length === 2 && picked.every((r) => !r.archived) && (
                 <MergeDialog
                   kind="company"
-                  records={picked.map((r) => ({ id: r.id, name: r.name, details: [r.domain, props.names[r.ownerId], t("directory.duplicates.created", { date: fmt.format(new Date(r.createdAt)) })] }))}
+                  records={picked.map((r) => ({ id: r.id, name: r.name, details: [r.domain, props.names[r.ownerId], createdDetail(r.createdAt)] }))}
                   trigger={<Button variant="secondary">{t("directory.merge.action")}</Button>}
                   onMerged={sel.clear}
                 />
