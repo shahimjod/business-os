@@ -27,7 +27,7 @@ test("duplicates: find, merge, undo, merge from two rows, and a Member sees no M
   const domain = `acme-${uniqueStamp()}.example.com`;
 
   await page.goto("/directory/companies/duplicates");
-  await expect(page.getByText("No duplicates found")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No duplicates found" })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
 
   await addCompany(page, "Acme", domain);
@@ -66,7 +66,7 @@ test("duplicates: find, merge, undo, merge from two rows, and a Member sees no M
   await dialog.getByRole("radio", { name: /^Acme(?! Inc)/ }).check();
   await dialog.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(page.getByText("Merged into Acme", { exact: true })).toBeVisible();
-  await expect(page.getByText("No duplicates found")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No duplicates found" })).toBeVisible();
   // The card left with its Merge button; the heading takes the focus.
   await expect(page.getByRole("heading", { name: "Duplicate companies" })).toBeFocused();
 
@@ -76,7 +76,7 @@ test("duplicates: find, merge, undo, merge from two rows, and a Member sees no M
   await staleDialog.getByRole("radio", { name: /^Acme Inc/ }).check();
   await staleDialog.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(stale.getByText("This record was merged into another one.", { exact: true })).toBeVisible();
-  await expect(stale.getByText("No duplicates found")).toBeVisible();
+  await expect(stale.getByRole("heading", { name: "No duplicates found" })).toBeVisible();
 
   // The deal is on the kept record.
   await page.goto(dealUrl);
@@ -135,7 +135,7 @@ test("duplicates: find, merge, undo, merge from two rows, and a Member sees no M
   await group.getByRole("button", { name: "Merge", exact: true }).click();
   await dialog.getByRole("radio", { name: /^Acme(?! Inc)/ }).check();
   await dialog.getByRole("button", { name: "Merge", exact: true }).click();
-  await expect(page.getByText("No duplicates found")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No duplicates found" })).toBeVisible();
   await addCompany(page, "Globex", `g-${domain}`);
   await addCompany(page, "Globex Ltd", `g-${domain}`);
 
