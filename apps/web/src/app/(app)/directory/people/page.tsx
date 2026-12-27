@@ -3,7 +3,7 @@ import { t } from "@orbit/core/i18n";
 import { customFieldFilters } from "@orbit/core/custom-fields";
 import { canMerge } from "@orbit/module-crm/service";
 import { getCompany, personViewQuery } from "@orbit/module-directory/service";
-import { loadCustomFields } from "@/components/custom-fields/load";
+import { loadCustomFields, loadTimeZone } from "@/components/custom-fields/load";
 import { DirectoryTabs } from "@/components/directory/directory-tabs";
 import { parseView } from "@/components/directory/parse-view";
 import { guardPage } from "@/lib/settings-guard";
@@ -22,11 +22,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   // An unknown or invisible company is ignored: no filter, no chip.
   const company = parsed.company ? await getCompany(ctx, { id: parsed.company }).catch(() => null) : null;
   const known = company ? parsed : { ...parsed, company: undefined };
-  const [page, members, menu, customFields] = await Promise.all([
+  const [page, members, menu, customFields, timeZone] = await Promise.all([
     loadPeoplePage(ctx, known),
     loadMemberOptions(ctx).catch(() => []), // no org.member.read: page renders with an empty owner list
     loadMenuViews(ctx, "directory.person", personViewQuery.parse({})),
     loadCustomFields(ctx, "person"),
+    loadTimeZone(ctx),
   ]);
   // Filters the list ignored (unknown or archived field or option) are not shown as active.
   const cf = customFieldFilters(customFields.defs, parsed.cf).map((f) => f.entry);
@@ -51,6 +52,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         openNew={params.new === "1" && can("directory.person.create")}
         canArchive={can("directory.person.archive")}
         canMerge={canMerge(ctx, "person")}
+        timeZone={timeZone}
         canUpdate={can("directory.person.update")}
         ownerChoices={scopeOf(ctx.grants, "directory.person.read") === "own" ? (["any", "me"] as const) : (["any", "me", "team"] as const)}
       />

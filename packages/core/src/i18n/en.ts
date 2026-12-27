@@ -535,6 +535,7 @@ export const en = {
   "directory.duplicates.email": "Same email: {value}",
   "directory.duplicates.name": "Same name: {value}",
   "directory.duplicates.created": "Created {date} UTC",
+  "directory.duplicates.createdAt": "Created {date}",
   "directory.duplicates.shown": "Showing {shown} of {count} records",
   "directory.duplicates.truncated": "Only the first {count} groups are shown.",
   "directory.duplicates.truncatedHint": "Merge some to see more.",

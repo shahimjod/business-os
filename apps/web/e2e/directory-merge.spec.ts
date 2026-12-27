@@ -106,7 +106,7 @@ test("duplicates: find, merge, undo, merge from two rows, and a Member sees no M
   await expect(page.getByRole("button", { name: "Merge", exact: true })).toHaveCount(0);
   await table.getByRole("checkbox", { name: "Select Acme Inc" }).check();
   await page.getByRole("button", { name: "Merge", exact: true }).click();
-  await expect(dialog.getByRole("radio", { name: /^Acme(?! Inc).*\d:\d\d:\d\d.*UTC/ })).toBeVisible();
+  await expect(dialog.getByRole("radio", { name: /^Acme(?! Inc).*\d:\d\d:\d\d.*[AP]M/ })).toBeVisible();
   await dialog.getByRole("radio", { name: /^Acme(?! Inc)/ }).check();
   await dialog.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(table.getByRole("link")).toHaveCount(1);
@@ -122,7 +122,7 @@ test("duplicates: find, merge, undo, merge from two rows, and a Member sees no M
   await people.getByRole("checkbox", { name: "Select Byron, Ada" }).check();
   await page.getByRole("button", { name: "Merge", exact: true }).click();
   const personDialog = page.getByRole("dialog", { name: "Merge two people" });
-  await expect(personDialog.getByRole("radio", { name: /^Lovelace.*Merge User.*UTC/ })).toBeVisible();
+  await expect(personDialog.getByRole("radio", { name: /^Lovelace.*Merge User.*[AP]M/ })).toBeVisible();
   await personDialog.getByRole("radio", { name: /^Lovelace/ }).check();
   await personDialog.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(people.getByRole("link")).toHaveCount(1);

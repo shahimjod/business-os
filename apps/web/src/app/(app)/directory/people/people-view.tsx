@@ -96,6 +96,8 @@ export function PeopleView(props: {
   canArchive: boolean;
   canUpdate: boolean;
   canMerge: boolean;
+  /** Organization time zone, for the creation times in the merge dialog. */
+  timeZone: string;
   ownerChoices: readonly ("any" | "me" | "team")[];
 }) {
   const router = useRouter();
@@ -324,7 +326,7 @@ export function PeopleView(props: {
                   records={chosen.map((c) => ({
                     id: c.id,
                     name: displayName(c),
-                    details: [c.email, c.companyId ? names[c.companyId] : null, ownerNames.get(c.ownerId), createdDetail(c.createdAt)],
+                    details: [c.email, c.companyId ? names[c.companyId] : null, ownerNames.get(c.ownerId), createdDetail(c.createdAt, props.timeZone)],
                   }))}
                   trigger={<Button variant="secondary">{t("directory.merge.action")}</Button>}
                   onMerged={sel.clear}

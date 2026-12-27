@@ -1,6 +1,7 @@
 import { t } from "@orbit/core/i18n";
 import { canMerge } from "@orbit/module-crm/service";
 import { findDuplicatePeople } from "@orbit/module-directory/service";
+import { loadTimeZone } from "@/components/custom-fields/load";
 import { createdDetail } from "@/components/directory/created-detail";
 import { DirectoryTabs } from "@/components/directory/directory-tabs";
 import { memberNameMap } from "@/components/directory/members";
@@ -13,7 +14,7 @@ const fullName = (p: { firstName: string; lastName: string | null }) => [p.first
 
 export default async function DuplicatePeoplePage() {
   const { ctx } = await guardPage("directory.person.read");
-  const [found, members] = await Promise.all([findDuplicatePeople(ctx, {}), loadMemberOptions(ctx).catch(() => [])]);
+  const [found, members, timeZone] = await Promise.all([findDuplicatePeople(ctx, {}), loadMemberOptions(ctx).catch(() => []), loadTimeZone(ctx)]);
   const owners = memberNameMap(members);
   const groups = found.groups.map((g) => {
     const first = g.records[0];
@@ -23,7 +24,7 @@ export default async function DuplicatePeoplePage() {
       records: g.records.map((r) => ({
         id: r.id,
         name: fullName(r),
-        details: [r.email, r.companyName, owners.get(r.ownerId), createdDetail(r.createdAt)],
+        details: [r.email, r.companyName, owners.get(r.ownerId), createdDetail(r.createdAt, timeZone)],
       })),
     };
   });

@@ -60,6 +60,8 @@ export function CompaniesView(props: {
   canArchive: boolean;
   canAssign: boolean;
   canMerge: boolean;
+  /** Organization time zone, for the creation times in the merge dialog. */
+  timeZone: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -254,7 +256,7 @@ export function CompaniesView(props: {
               {props.canMerge && picked.length === 2 && picked.every((r) => !r.archived) && (
                 <MergeDialog
                   kind="company"
-                  records={picked.map((r) => ({ id: r.id, name: r.name, details: [r.domain, props.names[r.ownerId], createdDetail(r.createdAt)] }))}
+                  records={picked.map((r) => ({ id: r.id, name: r.name, details: [r.domain, props.names[r.ownerId], createdDetail(r.createdAt, props.timeZone)] }))}
                   trigger={<Button variant="secondary">{t("directory.merge.action")}</Button>}
                   onMerged={sel.clear}
                 />
