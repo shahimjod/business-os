@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = "http://localhost:3000"; // must match BETTER_AUTH_URL (trusted origin, email links)
+const port = process.env.E2E_PORT || "3000"; // another one for a second checkout on the same machine
+const baseURL = `http://localhost:${port}`;
 
 // E2E_PROD=1: run the production build via `next start` (CI). Default: `next dev`.
 const prod = process.env.E2E_PROD === "1";
@@ -18,6 +19,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: prod ? "pnpm start" : "pnpm dev", // prod mode expects `pnpm build` first
+    env: { PORT: port, BETTER_AUTH_URL: baseURL }, // the trusted origin and the email links must match the port
     url: baseURL,
     reuseExistingServer: !prod && !process.env.CI, // never reuse a dev server when testing the prod build
     timeout: 180_000,
