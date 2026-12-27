@@ -31,10 +31,12 @@ export async function nextNumber(tx: AppTx, ctx: RequestContext, kind: NumberKin
   const fiscalYear = fiscalYearOf(day, books.fiscalYearStartMonth);
   // updated_at differs from created_at from the first given number on: setFirstNumber relies on it.
   const updatedAt = sql`clock_timestamp()`;
+  // Only document numbers have a limited length; the journal never stops.
+  const setWhere = kind === "journal" ? undefined : lte(numberSeries.nextNumber, MAX_NUMBER);
   const [row] = await tx
     .insert(numberSeries)
     .values({ tenantId: ctx.tenantId, kind, fiscalYear, nextNumber: 2, updatedAt })
-    .onConflictDoUpdate({ target: seriesKey, set: { nextNumber: sql`${numberSeries.nextNumber} + 1`, updatedAt }, setWhere: lte(numberSeries.nextNumber, MAX_NUMBER) })
+    .onConflictDoUpdate({ target: seriesKey, set: { nextNumber: sql`${numberSeries.nextNumber} + 1`, updatedAt }, setWhere })
     .returning({ next: numberSeries.nextNumber });
   if (!row) throw new ConflictError("series_full");
   return `${prefixOf(books, kind)}-${fiscalYear}-${String(row.next - 1).padStart(4, "0")}`;

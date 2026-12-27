@@ -79,6 +79,13 @@ describe("nextNumber", () => {
     expect(await next(ctx, "invoice", "2027-01-01")).toBe("LONG-2027-0001");
   });
 
+  it("does not limit the journal", async () => {
+    const ctx = await newBooks(U);
+    await next(ctx, "journal");
+    await withTenant(ctx.tenantId, (tx) => tx.update(numberSeries).set({ nextNumber: 1_000_000 }));
+    expect(await next(ctx, "journal")).toBe("JE-2026-1000000");
+  });
+
   it("refuses a date that does not exist, and an organization without books", async () => {
     const ctx = await newBooks(U);
     await expect(next(ctx, "invoice", "2026-02-30")).rejects.toBeInstanceOf(ValidationError);
