@@ -11,6 +11,8 @@ import {
   ForbiddenError,
   likePattern,
   NotFoundError,
+  scopeOwnerIds,
+  searchIdsFilter,
   type AppTx,
   type AuditEntry,
   type RequestContext,
@@ -195,8 +197,8 @@ const hideUnreadable = (d: Pick<Deal, "companyId" | "personId">, companies: Map<
   personId: d.personId && persons.has(d.personId) ? d.personId : null,
 });
 
-/** Keyset page over (name_key | created_at, id), as directory listPage. Filters only narrow the read scope. */
-export const listDeals = defineQuery({
+/** Keyset page over (name_key | created_at, id), as directory listPage. Filters only narrow the read scope. `indexed` as in directory companyList. */
+const dealList = (indexed: boolean) => defineQuery({
   name: "crm.deal.list",
   permission: "crm.deal.read",
   input: listDealsInput,
@@ -207,6 +209,7 @@ export const listDeals = defineQuery({
     // Full microsecond precision: a millisecond Date would skip rows within the same millisecond.
     const keyText = byName ? sql<string>`${deals.nameKey}` : sql<string>`to_char(${deals.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
     const order = input.dir === "asc" ? asc : desc;
+    const q = input.q ? likePattern(input.q) : undefined;
     const filters: Array<SQL | undefined> = [
       scoped(ctx, scope),
       input.owner === "any" ? undefined : scoped(ctx, input.owner === "me" ? "own" : "team"),
@@ -215,7 +218,8 @@ export const listDeals = defineQuery({
       input.pipeline ? eq(deals.pipelineId, input.pipeline) : undefined,
       input.stage ? eq(deals.stageId, input.stage) : undefined,
       input.company ? eq(deals.companyId, input.company) : undefined,
-      input.q ? ilike(deals.name, likePattern(input.q)) : undefined,
+      q ? ilike(deals.name, q) : undefined,
+      indexed && q ? await searchIdsFilter(tx, "search_deal_ids", deals.id, q, scopeOwnerIds(ctx, scope)) : undefined,
       ...(await dealCustomFilters(tx, input.cf)),
       after
         ? sql`(${key}, ${deals.id}) ${sql.raw(input.dir === "asc" ? ">" : "<")} (${byName ? sql`${after[0]}` : sql`${after[0]}::timestamptz`}, ${after[1]}::uuid)`
@@ -245,6 +249,10 @@ export const listDeals = defineQuery({
     };
   },
 });
+
+export const listDeals = dealList(false);
+/** Ctrl+K only: listDeals, narrowed first by the trigram index. */
+export const searchDeals = dealList(true);
 
 export const getDeal = defineQuery({
   name: "crm.deal.get",

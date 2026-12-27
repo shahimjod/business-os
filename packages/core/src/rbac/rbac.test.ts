@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { can } from "./can";
 import { defaultRoleGrants } from "./default-roles";
 import { allPermissions, registerPermissions } from "./permissions";
-import { scopeFilter } from "./scope";
+import { scopeFilter, scopeOwnerIds } from "./scope";
 
 const col = pgTable("t", { owner: text("owner") }).owner;
 const render = (q: ReturnType<typeof scopeFilter>) => new PgDialect().sqlToQuery(q!);
@@ -78,6 +78,16 @@ describe("scopeFilter", () => {
   });
   it("all", () => {
     expect(scopeFilter(ctx, "all", col)).toBeUndefined();
+  });
+});
+
+describe("scopeOwnerIds", () => {
+  it("covers every owner, the team, the caller, or nobody without a user", () => {
+    const ctx = { userId: "u1", teamUserIds: ["u2", "u1"] };
+    expect(scopeOwnerIds(ctx, "all")).toBeNull();
+    expect(scopeOwnerIds(ctx, "team")).toEqual(["u1", "u2"]);
+    expect(scopeOwnerIds(ctx, "own")).toEqual(["u1"]);
+    expect(scopeOwnerIds({ userId: null, teamUserIds: ["u2"] }, "team")).toEqual([]);
   });
 });
 

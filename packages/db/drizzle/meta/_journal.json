@@ -162,6 +162,13 @@
       "when": 1798311770560,
       "tag": "0022_record_merges",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798353357317,
+      "tag": "0023_record_search",
+      "breakpoints": true
     }
   ]
 }

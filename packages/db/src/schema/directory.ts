@@ -41,6 +41,8 @@ export const companies = pgTable(
     index("companies_tenant_created_idx").on(t.tenantId, t.createdAt, t.id),
     index("companies_tenant_domain_idx").on(t.tenantId, t.domain),
     index("companies_tenant_owner_idx").on(t.tenantId, t.ownerId),
+    // Read only inside search_company_ids (migration 0023): ILIKE is not leakproof, so forced RLS keeps it from other queries.
+    index("companies_search_idx").using("gin", t.name.op("gin_trgm_ops"), t.domain.op("gin_trgm_ops")),
     // Target of tenant-scoped composite FKs: a reference can never point into another tenant.
     unique("companies_tenant_id_id_uq").on(t.tenantId, t.id),
   ],
@@ -65,6 +67,8 @@ export const people = pgTable(
     index("people_tenant_name_key_idx").on(t.tenantId, t.nameKey, t.id),
     index("people_tenant_created_idx").on(t.tenantId, t.createdAt, t.id),
     index("people_tenant_owner_idx").on(t.tenantId, t.ownerId),
+    // As companies_search_idx, for search_people_ids: the expression must match the one in the function.
+    index("people_search_idx").using("gin", sql`(${t.firstName} || ' ' || coalesce(${t.lastName}, '')) gin_trgm_ops`, t.email.op("gin_trgm_ops")),
     // Target of the composite deals person FK (added in migration 0019).
     unique("people_tenant_id_id_uq").on(t.tenantId, t.id),
     // Migration 0013 hand-edits this to ON DELETE SET NULL (company_id): drizzle cannot express the PG15+ column list,
