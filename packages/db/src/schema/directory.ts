@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { foreignKey, index, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { check, foreignKey, index, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { createdAt, id, tenantId } from "./_helpers";
 import { user } from "./auth";
 
@@ -59,7 +59,8 @@ export const people = pgTable(
     companyId: uuid("company_id"),
   },
   (t) => [
-    index("people_tenant_email_idx").on(t.tenantId, sql`lower(${t.email})`),
+    // The plain column (services store it in lower case): lower() is not leakproof, so an index on it is no use under forced RLS.
+    index("people_tenant_email_idx").on(t.tenantId, t.email),
     index("people_tenant_company_idx").on(t.tenantId, t.companyId),
     index("people_tenant_name_key_idx").on(t.tenantId, t.nameKey, t.id),
     index("people_tenant_created_idx").on(t.tenantId, t.createdAt, t.id),
@@ -69,5 +70,33 @@ export const people = pgTable(
     // Migration 0013 hand-edits this to ON DELETE SET NULL (company_id): drizzle cannot express the PG15+ column list,
     // and plain SET NULL would also null tenant_id.
     foreignKey({ name: "people_tenant_company_fk", columns: [t.tenantId, t.companyId], foreignColumns: [companies.tenantId, companies.id] }).onDelete("set null"),
+  ],
+);
+
+/**
+ * One merge of two companies or two people: what undo needs. No foreign keys on the record ids (two kinds; records are never deleted).
+ * A table of its own, not columns on the record: `moved` names linked records that a reader of the company may not see.
+ */
+export const recordMerges = pgTable(
+  "record_merges",
+  {
+    id: id(),
+    createdAt: createdAt(),
+    tenantId: tenantId(),
+    kind: text("kind").$type<"company" | "person">().notNull(),
+    keptId: uuid("kept_id").notNull(),
+    mergedId: uuid("merged_id").notNull(),
+    mergedBy: text("merged_by").notNull().references(() => user.id),
+    /** Ids of the records whose link moved from the merged to the kept record. */
+    moved: jsonb("moved").$type<{ people: string[]; deals: string[]; activities: string[] }>().notNull(),
+    /** Empty fields of the kept record that got a value; custom fields as `customFields.<key>`. */
+    filled: jsonb("filled").$type<Record<string, { old: unknown; new: unknown }>>().notNull(),
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("record_merges_active_uq").on(t.tenantId, t.mergedId).where(sql`${t.undoneAt} is null`),
+    check("record_merges_kind_chk", sql`${t.kind} in ('company', 'person')`),
+    check("record_merges_distinct_chk", sql`${t.keptId} <> ${t.mergedId}`),
+    check("record_merges_json_chk", sql`jsonb_typeof(${t.moved}) = 'object' and jsonb_typeof(${t.filled}) = 'object'`),
   ],
 );

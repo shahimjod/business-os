@@ -16,7 +16,6 @@ import {
   likePattern,
   lockUsage,
   NotFoundError,
-  scopeFilter,
   type AppTx,
   type AuditEntry,
   type RequestContext,
@@ -34,6 +33,8 @@ import {
   DIRECTORY_PERSON_RESTORED,
   DIRECTORY_PERSON_UPDATED,
 } from "./events";
+import { lockLinkable, mergedAmong } from "./merge";
+import { readableCompanyNames, readablePersonNames, visible } from "./read";
 import {
   bulkIdsInput,
   bulkSetOwnerInput,
@@ -58,6 +59,21 @@ import {
 } from "./csv/contract";
 import { companyViewQuery, personViewQuery, type CompanyViewQuery, type PersonViewQuery } from "./view-schema";
 
+export {
+  findDuplicateCompanies,
+  findDuplicatePeople,
+  getCompanyMerge,
+  getPersonMerge,
+  idAmong,
+  lockLinkable,
+  mergeRecords,
+  undoMergeRecords,
+  type DuplicateGroup,
+  type MergeInfo,
+  type MergeKind,
+  type MergePair,
+} from "./merge";
+export { readableCompanyNames, readablePersonNames, visible } from "./read";
 export * from "./schemas";
 export * from "./view-schema";
 
@@ -65,10 +81,6 @@ export type Company = typeof companies.$inferSelect;
 export type Person = typeof people.$inferSelect;
 
 const actor = actorFor("directory");
-
-/** Row filter for a grant scope; a context without a user matches nothing below scope "all". */
-export const visible = (ctx: RequestContext, scope: Scope, ownerColumn: AnyPgColumn): SQL | undefined =>
-  scope === "all" ? undefined : ctx.userId ? scopeFilter({ userId: ctx.userId, teamUserIds: ctx.teamUserIds }, scope, ownerColumn) : sql`false`;
 
 type Sort = "name" | "created";
 type Dir = "asc" | "desc";
@@ -152,35 +164,14 @@ async function readableCompany(tx: AppTx, ctx: RequestContext, companyId: string
   return c ?? null;
 }
 
-/** Names of the companies among ids the caller may read (RLS + company read scope), in the caller's transaction. */
-export async function readableCompanyNames(tx: AppTx, ctx: RequestContext, ids: string[]): Promise<Map<string, string>> {
-  const scope = can(ctx.grants, "directory.company.read");
-  if (!scope || !ids.length) return new Map();
-  const rows = await tx
-    .select({ id: companies.id, name: companies.name })
-    .from(companies)
-    .where(and(inArray(companies.id, [...new Set(ids)]), visible(ctx, scope, companies.ownerId)));
-  return new Map(rows.map((c) => [c.id, c.name]));
-}
-
-/** Display names ("first last") of the people among ids the caller may read (RLS + person read scope). */
-export async function readablePersonNames(tx: AppTx, ctx: RequestContext, ids: string[]): Promise<Map<string, string>> {
-  const scope = can(ctx.grants, "directory.person.read");
-  if (!scope || !ids.length) return new Map();
-  const rows = await tx
-    .select({ id: people.id, name: sql<string>`trim(${people.firstName} || ' ' || coalesce(${people.lastName}, ''))` })
-    .from(people)
-    .where(and(inArray(people.id, [...new Set(ids)]), visible(ctx, scope, people.ownerId)));
-  return new Map(rows.map((p) => [p.id, p.name]));
-}
-
 /**
  * Other modules link records only to companies/people the caller can read: else ValidationError on `<kind>Id` ("unknown <kind>").
- * The composite FK is the cross-tenant backstop.
+ * A record that was merged into another one counts as unknown. The composite FK is the cross-tenant backstop.
  */
 export async function assertReadable(tx: AppTx, ctx: RequestContext, kind: "company" | "person", id: string): Promise<void> {
+  const linkable = await lockLinkable(tx, kind, [id]);
   const names = kind === "company" ? await readableCompanyNames(tx, ctx, [id]) : await readablePersonNames(tx, ctx, [id]);
-  if (!names.has(id)) throw invalid(`${kind}Id`, `unknown ${kind}`);
+  if (!linkable.has(id) || !names.has(id)) throw invalid(`${kind}Id`, `unknown ${kind}`);
 }
 
 /** A person may only link to a company the caller can read; the composite FK (0013) is the cross-tenant backstop. */
@@ -243,6 +234,7 @@ function lifecycle<T extends typeof companies | typeof people>(
       run: async ({ tx, ctx, input, scope, ...fx }) => {
         const before = await load(tx, ctx, scope, input.id, true);
         if (archive === !!before.archivedAt) throw new ConflictError(archive ? "archived" : "not_archived");
+        if (!archive && (await mergedAmong(tx, [before.id])).size) throw new ConflictError("merged"); // only undoing the merge brings it back
         return applyArchive(tx, ctx, fx, before, archive);
       },
     });
@@ -254,8 +246,10 @@ function lifecycle<T extends typeof companies | typeof people>(
       run: async ({ tx, ctx, input, scope, ...fx }): Promise<BulkResult> => {
         const ids = [...new Set(input.ids)];
         const changed: string[] = [];
-        for (const before of await lockVisible(tx, ctx, scope, ids)) {
-          if (archive === !!before.archivedAt) continue; // already in the target state
+        const found = await lockVisible(tx, ctx, scope, ids);
+        const merged = archive ? new Set<string>() : await mergedAmong(tx, found.map((r) => r.id));
+        for (const before of found) {
+          if (archive === !!before.archivedAt || merged.has(before.id)) continue; // already in the target state, or merged away
           await applyArchive(tx, ctx, fx, before, archive);
           changed.push(before.id);
         }
@@ -597,10 +591,10 @@ async function existingEmails(tx: AppTx, ctx: RequestContext, rows: ImportPerson
   const scope = can(ctx.grants, "directory.person.read");
   if (!scope || !keys.length) return new Set();
   const found = await tx
-    .select({ email: sql<string>`lower(${people.email})` })
+    .select({ email: people.email })
     .from(people)
-    .where(and(inArray(sql<string>`lower(${people.email})`, keys), visible(ctx, scope, people.ownerId)));
-  return new Set(found.map((r) => r.email));
+    .where(and(inArray(people.email, keys), visible(ctx, scope, people.ownerId)));
+  return new Set(found.flatMap((r) => (r.email ? [r.email] : [])));
 }
 
 /**
@@ -737,7 +731,9 @@ export const importPeople: (ctx: RequestContext, input: z.input<typeof importPeo
         if (row.email && existing.has(row.email)) duplicateRows.push(row.row);
         else candidates.push(row);
       }
-      const companyIds = await matchCompanies(tx, ctx, candidates);
+      const matched = await matchCompanies(tx, ctx, candidates);
+      const linkable = await lockLinkable(tx, "company", [...new Set(matched.flatMap((id) => id ?? []))]);
+      const companyIds = matched.map((id) => (id && linkable.has(id) ? id : null)); // merged since the match: reported as unlinked
       const unlinkedRows: number[] = [];
       const ownerId = actor(ctx);
       const values = candidates.map((r, i) => {

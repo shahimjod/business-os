@@ -274,6 +274,79 @@ test("deal custom fields: define, create, edit, timeline label, filter list and 
   await expect(lead.getByRole("article")).toHaveCount(1);
   await expect(lead).toContainText("1 deal");
   await expectNoSeriousA11yViolations(page);
+  await page.getByRole("button", { name: "Move to… Gold deal", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Qualified", exact: true }).click();
+  await expect(page.getByText("Gold deal moved to Qualified", { exact: true })).toBeAttached();
+  const qualified = page.getByRole("region", { name: "Qualified", exact: true });
+  await expect(qualified).toContainText("1 deal");
+  await expect(lead).toContainText("0 deals");
+  await expect(page).toHaveURL(/cf=tier%3Asilver/);
   await filters.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(/\/crm\/deals\/board\?pipeline=[0-9a-f-]+$|\/crm\/deals\/board$/);
+});
+
+test("board: a pipeline switch and a filter change made close together keep both", async ({ page }) => {
+  await signUpAndLogIn(page, "BoardQuick");
+  await page.goto("/settings/pipelines");
+  await page.getByRole("button", { name: "New pipeline" }).click();
+  const create = page.getByRole("dialog", { name: "New pipeline" });
+  await create.getByLabel("Pipeline name").fill("Renewals");
+  await create.getByRole("button", { name: "Save" }).click();
+  await expect(create).toBeHidden();
+
+  await page.goto("/settings/custom-fields");
+  await page.getByRole("tab", { name: "Deals" }).click();
+  await page.getByRole("button", { name: "New field" }).click();
+  const field = page.getByRole("dialog", { name: "New field" });
+  await field.getByLabel("Label").fill("VIP");
+  await field.getByRole("combobox", { name: "Type" }).click();
+  await page.getByRole("option", { name: "Yes / No", exact: true }).click();
+  await field.getByRole("button", { name: "Save" }).click();
+  await expect(field).toBeHidden();
+
+  const choose = async (combobox: string, option: string) => {
+    await page.getByRole("combobox", { name: combobox }).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  };
+  const changes = [() => choose("VIP", "Yes"), () => choose("Pipeline", "Renewals")];
+  for (const order of [changes, [...changes].reverse()]) {
+    await page.goto("/crm/deals/board");
+    await expect(page.getByRole("combobox", { name: "Pipeline" })).toHaveText("Sales");
+    // Neither change has been answered when the second one is made.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/crm\/deals\/board\?/, async (route) => {
+      await held;
+      await route.continue().catch(() => {}); // the router may have dropped the first request
+    });
+    for (const change of order) await change();
+    release();
+    await expect(page).toHaveURL(/(?=.*pipeline=)(?=.*cf=vip%3Atrue)/);
+    await expect(page.getByRole("combobox", { name: "Pipeline" })).toHaveText("Renewals");
+    await expect(page.getByRole("combobox", { name: "VIP" })).toHaveText("Yes");
+    await page.unrouteAll({ behavior: "wait" });
+  }
+});
+
+test("deals list: a typed search is applied when a filter changes at once", async ({ page }) => {
+  await signUpAndLogIn(page, "DealSearch");
+  for (const name of ["Alpha", "Beta"]) {
+    await page.goto("/crm/deals?new=1");
+    const dialog = page.getByRole("dialog", { name: "New deal" });
+    await dialog.getByLabel("Name", { exact: true }).fill(name);
+    await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
+    await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
+  }
+  await page.goto("/crm/deals");
+  const table = page.getByRole("table");
+  await expect(table.getByRole("link", { name: "Beta", exact: true })).toBeVisible();
+  // No Enter and no pause: the filter click follows the typing.
+  await page.getByRole("searchbox", { name: "Search deals" }).fill("Alp");
+  await page.getByRole("complementary", { name: "Filters" }).getByRole("checkbox", { name: "Show archived" }).click();
+  await expect(page).toHaveURL(/(?=.*q=Alp)(?=.*archived=true)/);
+  await expect(table.getByRole("link", { name: "Alpha", exact: true })).toBeVisible();
+  await expect(table.getByRole("link", { name: "Beta", exact: true })).toHaveCount(0);
+  // Clear filters keeps the search.
+  await page.getByRole("complementary", { name: "Filters" }).getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\?q=Alp$/);
 });

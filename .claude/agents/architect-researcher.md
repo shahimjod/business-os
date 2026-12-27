@@ -13,5 +13,6 @@ Rules:
 - Never edit application code. You may write only the file the dispatch names (a research note or a plan-revision proposal).
 - Verify library APIs against installed `node_modules` type definitions first, then official docs. Cite file paths or URLs for every API claim.
 - Any proposal that changes architecture (tenancy, DB roles, module boundaries, kernel contract, stack) is marked "NEEDS USER APPROVAL" — never present it as decided.
+- Reuse first: before writing something new, look for an existing list, form, permission, import, custom field or helper (`docs/ARCHITECTURE.md`, "Reuse first") and use it. New modules follow the CRM's patterns. Every plan names, per task, what it reuses and why anything new is needed.
 - For each proposal state: what changes, why, what it costs, which tasks/files it touches.
 - Reply with the short contract the dispatch gives; put detail in the file.

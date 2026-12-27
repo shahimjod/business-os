@@ -24,6 +24,7 @@
     "./testing": "./src/testing.ts",
     "./i18n": "./src/i18n/t.ts",
     "./custom-fields": "./src/custom-fields/index.ts",
+    "./custom-fields/limits": "./src/custom-fields/limits.ts",
     "./money": "./src/money/money.ts",
     "./contact": "./src/contact/index.ts"
   }

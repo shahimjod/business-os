@@ -1,8 +1,8 @@
 # Project Status
 
-_Last updated: 2026-12-27 (custom field filters, stable table rows, small screen fixes and import follow-ups merged; custom fields on deals and merging duplicates in progress)_
+_Last updated: 2026-12-27, night (custom fields on deals merged; merging duplicates approved; Finance started in its own session)_
 
-**Current phase:** 1 — CRM (Directory done; CRM Deals T1–T9 merged; Tasks and Notes, CRM Overview, CSV import/export and custom fields for companies and people merged). 0A done (`v0.1.0-phase0a`); 0B items run alongside
+**Current phase:** 1 — CRM (Directory done; CRM Deals T1–T9 merged; Tasks and Notes, CRM Overview, CSV import/export and custom fields for companies, people and deals merged; the rest of Phase 1 is being finished). 2 — Finance: planning started 2026-12-27 in its own session. 0A done (`v0.1.0-phase0a`); 0B items run alongside
 **Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
 **GitHub:** https://github.com/shahimjod/business-os · board https://github.com/users/shahimjod/projects/1
 **Plan:** `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
@@ -35,6 +35,12 @@ _Last updated: 2026-12-27 (custom field filters, stable table rows, small screen
 - None.
 
 ## Next step
+
+_2026-12-27, night (checkpoint for new sessions):_ two sessions work side by side.
+
+- **CRM session (rest of Phase 1):** merged since the last entry: custom fields on deals (#158) and their leftovers (#160). Approved and waiting for CI: merging duplicates, server part, migration 0022 (#159), and four review fixes for deals (#162). In a fix round: the organization check (#161). Then: MERGE-2, the merge screens, and the faster Ctrl+K search (migration 0023, approved for Ctrl+K only).
+- **Finance session (Phase 2):** starts with research and a plan (spec section 7, "Later phases"). It reuses the parts listed in `docs/ARCHITECTURE.md`, "Reuse first". Its migrations start at 0024 and are written only after 0023 is on `develop` and the Technical Lead approved the plan.
+- Rules since 2026-12-27: reuse first, and one session per module (`CLAUDE.md`, "Rules").
 
 _2026-12-27:_ merged since the last entry: table rows that keep their identity (#153), small screen problems found by the simulated company (#151), custom field filters in the lists (#154), leftovers from the reviews (#155) and import follow-ups (#156). In progress: custom fields on deals (plan item 3) and the server part of merging duplicates (plan item 2, migration 0022). Then the merge screens, the organization check on every create (ORG-2) and the measurement for search and filters with 500,000 people, which is still required before the filter item counts as closed. Nothing is deployed.
 

@@ -1,12 +1,27 @@
 import { ForbiddenError, type RequestContext } from "@orbit/core";
-import { listDeals, type DealViewQuery } from "@orbit/module-crm/service";
+import { listDeals, type DealRow, type DealViewQuery } from "@orbit/module-crm/service";
 import { getOrganization, listCurrencies } from "@orbit/module-org/service";
 
 export const PAGE_LIMIT = 50;
 
+/** Only what the list shows: a whole row also carries its custom fields. */
+const toRow = (d: DealRow) => ({
+  id: d.id,
+  name: d.name,
+  amount: d.amount,
+  currency: d.currency,
+  stageName: d.stageName,
+  companyId: d.companyId,
+  companyName: d.companyName,
+  ownerId: d.ownerId,
+  expectedCloseDate: d.expectedCloseDate,
+  createdAt: d.createdAt,
+  archivedAt: d.archivedAt,
+});
+
 export async function loadDealsPage(ctx: RequestContext, view: DealViewQuery, cursor?: string) {
   const page = await listDeals(ctx, { ...view, limit: PAGE_LIMIT, ...(cursor ? { cursor } : {}) });
-  return { items: page.items, nextCursor: page.nextCursor };
+  return { items: page.items.map(toRow), nextCursor: page.nextCursor };
 }
 
 /** Enabled currency codes and the base currency. Without org.settings.read: no choice, the service defaults to the base currency. */

@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { activities, deals } from "@orbit/db";
 import { can, ConflictError, NotFoundError, type AppTx, type RequestContext, type Scope } from "@orbit/core";
-import { readableCompanyNames, readablePersonNames } from "@orbit/module-directory/service";
+import { lockLinkable, readableCompanyNames, readablePersonNames } from "@orbit/module-directory/service";
 import type { z } from "zod";
 import type { subjectRef } from "./activity-schemas";
 import { invalid, visibleActivities, visibleDeals } from "./internal";
@@ -29,11 +29,16 @@ export async function subjectNames(tx: AppTx, ctx: RequestContext, refs: Subject
   return out;
 }
 
-/** "write": ValidationError on subjectId ("unknown record"); "read": NotFoundError(subjectType). Returns the name. */
+/**
+ * "write": ValidationError on subjectId ("unknown record"), also for a company or person that was merged into another one; locks the
+ * subject against a merge, since activities have no foreign key on it. "read": NotFoundError(subjectType). Returns the name.
+ */
 export async function assertSubject(tx: AppTx, ctx: RequestContext, ref: SubjectRef, mode: "read" | "write"): Promise<string> {
-  const name = (await subjectNames(tx, ctx, [ref])).get(key(ref.subjectType, ref.subjectId));
+  const { subjectType: type, subjectId: id } = ref;
+  if (mode === "write" && type !== "deal" && !(await lockLinkable(tx, type, [id])).has(id)) throw invalid("subjectId", "unknown record");
+  const name = (await subjectNames(tx, ctx, [ref])).get(key(type, id));
   if (name !== undefined) return name;
-  throw mode === "write" ? invalid("subjectId", "unknown record") : new NotFoundError(ref.subjectType);
+  throw mode === "write" ? invalid("subjectId", "unknown record") : new NotFoundError(type);
 }
 
 /**
