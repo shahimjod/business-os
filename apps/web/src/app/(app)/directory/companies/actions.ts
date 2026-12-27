@@ -1,7 +1,8 @@
 "use server";
+import { mergeCompanies, undoMerge } from "@orbit/module-crm/service";
 import { bulkArchiveCompanies, bulkRestoreCompanies, bulkSetCompanyOwner, createCompany, listCompanies, setCompanyOwner } from "@orbit/module-directory/service";
 import { byCustomField } from "@/components/custom-fields/errors";
-import { runAction, type ActionResult } from "@/lib/action-result";
+import { done, runAction, type ActionResult } from "@/lib/action-result";
 import { inShownOrg } from "@/lib/shown-org";
 import { toRow, type CompanyRow, type ListView } from "./rows";
 
@@ -38,4 +39,12 @@ export async function bulkRestoreCompaniesAction(shownOrg: unknown, ids: string[
 
 export async function bulkSetCompanyOwnerAction(shownOrg: unknown, ids: string[], ownerId: string): Promise<ActionResult<Bulk>> {
   return inShownOrg(shownOrg, (ctx) => runAction(() => bulkSetCompanyOwner(ctx, { ids, ownerId })));
+}
+
+export async function mergeCompaniesAction(shownOrg: unknown, keptId: string, mergedId: string): Promise<ActionResult> {
+  return inShownOrg(shownOrg, async (ctx) => done(await runAction(() => mergeCompanies(ctx, { keptId, mergedId }))));
+}
+
+export async function undoCompanyMergeAction(shownOrg: unknown, keptId: string, mergedId: string): Promise<ActionResult> {
+  return inShownOrg(shownOrg, async (ctx) => done(await runAction(() => undoMerge(ctx, { kind: "company", keptId, mergedId }))));
 }

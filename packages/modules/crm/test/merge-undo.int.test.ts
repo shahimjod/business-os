@@ -394,6 +394,17 @@ describe("a record that a user moved away between two merges into the same recor
     expect((await person(q.id)).companyId).toBe(x.id);
   });
 
+  it("stays where the user put it when the later merge that moved it was undone", async () => {
+    const [a, b, x] = [await co("A"), await co("B"), await co("X")];
+    const z = await pe("Z", { companyId: a.id });
+    const first = await mergeCo(b.id, a.id);
+    await updatePerson(owner, { id: z.id, companyId: x.id });
+    await undoMerge(owner, await mergeCo(b.id, x.id));
+    await updatePerson(owner, { id: z.id, companyId: b.id });
+    await undoMerge(owner, first);
+    expect((await person(z.id)).companyId).toBe(b.id);
+  });
+
   it.each(orders)("person: the same for a deal, %s undone first", async (_name, first) => {
     const [a, b, x] = [await pe("A"), await pe("B"), await pe("X")];
     const d = await createDeal(owner, { name: "D", personId: a.id });

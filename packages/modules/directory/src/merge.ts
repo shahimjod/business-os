@@ -258,13 +258,13 @@ async function companyBeforeMerges(tx: AppTx, person: Row, mergeId: string): Pro
 
 /**
  * The ids that undoing this merge may move back. A record that a later merge into the same kept record moved as well had left in between
- * (a user linked it elsewhere), so it now belongs to that later merge. Ids are time ordered, see companyBeforeMerges.
+ * (a user linked it elsewhere), so it now belongs to that later merge, even an undone one. Ids are time ordered, see companyBeforeMerges.
  */
 async function stillOwn(tx: AppTx, stored: typeof recordMerges.$inferSelect): Promise<Moved> {
   const later = await tx
     .select({ moved: recordMerges.moved })
     .from(recordMerges)
-    .where(and(eq(recordMerges.kind, stored.kind), eq(recordMerges.keptId, stored.keptId), isNull(recordMerges.undoneAt), gt(recordMerges.id, stored.id)));
+    .where(and(eq(recordMerges.kind, stored.kind), eq(recordMerges.keptId, stored.keptId), gt(recordMerges.id, stored.id)));
   const rest = (key: keyof Moved) => {
     const taken = new Set(later.flatMap((m) => m.moved[key]));
     return stored.moved[key].filter((id) => !taken.has(id));

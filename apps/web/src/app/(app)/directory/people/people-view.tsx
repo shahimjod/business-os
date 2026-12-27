@@ -18,8 +18,10 @@ import {
   type DataTableProps,
 } from "@orbit/ui";
 import { ColumnsMenu } from "@/components/directory/columns-menu";
+import { createdDetail } from "@/components/directory/created-detail";
 import { FilterPanel } from "@/components/directory/filter-panel";
 import type { MemberOption } from "@/components/directory/members";
+import { MergeDialog } from "@/components/directory/merge-dialog";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { toSearchParams } from "@/components/directory/parse-view";
 import { useColumns } from "@/components/directory/use-columns";
@@ -93,6 +95,7 @@ export function PeopleView(props: {
   openNew: boolean;
   canArchive: boolean;
   canUpdate: boolean;
+  canMerge: boolean;
   ownerChoices: readonly ("any" | "me" | "team")[];
 }) {
   const router = useRouter();
@@ -276,6 +279,9 @@ export function PeopleView(props: {
                 </Link>
               </Button>
             ) : null}
+            <Button variant="secondary" asChild>
+              <Link href={`${LIST}/duplicates`}>{t("directory.duplicates.find")}</Link>
+            </Button>
             <ExportButton list={`${LIST}/export?${toSearchParams(view, props.defaults)}`} />
           </>
         }
@@ -311,6 +317,18 @@ export function PeopleView(props: {
               {props.canArchive && allArchived && <Button variant="secondary" onClick={restore}>{t("directory.restore")}</Button>}
               {props.canUpdate && allChangeable && props.members.length > 0 && (
                 <Button variant="secondary" onClick={() => setOwnerOpen(true)}>{t("directory.changeOwner")}</Button>
+              )}
+              {props.canMerge && chosen.length === 2 && !chosen.some((c) => c.archivedAt) && (
+                <MergeDialog
+                  kind="person"
+                  records={chosen.map((c) => ({
+                    id: c.id,
+                    name: displayName(c),
+                    details: [c.email, c.companyId ? names[c.companyId] : null, ownerNames.get(c.ownerId), createdDetail(c.createdAt)],
+                  }))}
+                  trigger={<Button variant="secondary">{t("directory.merge.action")}</Button>}
+                  onMerged={sel.clear}
+                />
               )}
             </>
           ),

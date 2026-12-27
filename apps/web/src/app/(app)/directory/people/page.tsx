@@ -1,6 +1,7 @@
 import { can as scopeOf } from "@orbit/core";
 import { t } from "@orbit/core/i18n";
 import { customFieldFilters } from "@orbit/core/custom-fields";
+import { canMerge } from "@orbit/module-crm/service";
 import { getCompany, personViewQuery } from "@orbit/module-directory/service";
 import { loadCustomFields } from "@/components/custom-fields/load";
 import { DirectoryTabs } from "@/components/directory/directory-tabs";
@@ -49,6 +50,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         canCreate={can("directory.person.create")}
         openNew={params.new === "1" && can("directory.person.create")}
         canArchive={can("directory.person.archive")}
+        canMerge={canMerge(ctx, "person")}
         canUpdate={can("directory.person.update")}
         ownerChoices={scopeOf(ctx.grants, "directory.person.read") === "own" ? (["any", "me"] as const) : (["any", "me", "team"] as const)}
       />

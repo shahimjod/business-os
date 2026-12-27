@@ -1,6 +1,7 @@
 import { can } from "@orbit/core";
 import { t } from "@orbit/core/i18n";
 import { customFieldFilters } from "@orbit/core/custom-fields";
+import { canMerge } from "@orbit/module-crm/service";
 import { companyViewQuery, listCompanies, listIndustries } from "@orbit/module-directory/service";
 import { loadCustomFields } from "@/components/custom-fields/load";
 import { DirectoryTabs } from "@/components/directory/directory-tabs";
@@ -51,6 +52,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
         canCreate={!!allowed("directory.company.create")}
         openNew={params.new === "1" && !!allowed("directory.company.create")}
         canArchive={!!allowed("directory.company.archive")}
+        canMerge={canMerge(ctx, "company")}
         canAssign={updateScope === "all" || updateScope === "team"}
       />
     </div>
