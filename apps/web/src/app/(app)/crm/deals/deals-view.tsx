@@ -66,18 +66,11 @@ export function DealsView(props: {
 }) {
   const router = useRouter();
   // Optimistic: a second filter change made before the answer builds on the first.
-  const { view, go } = useListView<View>(props.view, props.defaults, (query, replace) => router[replace ? "replace" : "push"](query ? `${LIST}?${query}` : LIST));
+  const { view, go, search } = useListView<View>(props.view, props.defaults, (query, replace) => router[replace ? "replace" : "push"](query ? `${LIST}?${query}` : LIST));
   // Clear remounts the custom inputs: a refused or unapplied text is not part of the view.
   const [cleared, setCleared] = useState(0);
   const [, startTransition] = useTransition();
   const [creating, setCreating] = useState(props.openNew);
-  const [q, setQ] = useState(view.q ?? "");
-  // Back/forward changes ?q= without remounting: follow the URL.
-  const [seenQ, setSeenQ] = useState(view.q);
-  if (seenQ !== view.q) {
-    setSeenQ(view.q);
-    setQ(view.q ?? "");
-  }
   // ?new=1 arrives by client navigation too (the board's "New deal" link).
   const [seenNew, setSeenNew] = useState(props.openNew);
   if (seenNew !== props.openNew) {
@@ -221,11 +214,11 @@ export function DealsView(props: {
             role="search"
             onSubmit={(e) => {
               e.preventDefault();
-              go({ ...view, q: q.trim() || undefined });
+              search.submit();
             }}
             className="w-64"
           >
-            <Input type="search" aria-label={t("crm.deals.search")} placeholder={t("crm.deals.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+            <Input type="search" aria-label={t("crm.deals.search")} placeholder={t("crm.deals.search")} value={search.q} onChange={(e) => search.onType(e.target.value)} onBlur={search.submit} />
           </form>
         }
         filters={filters}

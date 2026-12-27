@@ -4,9 +4,13 @@ import { getOrganization } from "@orbit/module-org/service";
 import { loadCurrencies } from "@/app/(app)/crm/deals/load";
 import { customForm, NO_CUSTOM_FIELDS, type CustomFields, type CustomForm } from "./values";
 
-/** The active fields of an object type, with what their inputs need. Server only: client components get the result as props. */
-export async function loadCustomFields(ctx: RequestContext, objectType: FieldObjectType): Promise<CustomFields> {
-  const defs = await listFieldDefinitions(ctx, { objectType });
+/**
+ * One read for a record page. `fields`: the active fields, with what their inputs need. `labels`: key to label for the
+ * timeline, archived fields included. Server only: client components get the result as props.
+ */
+export async function loadCustomFieldsAndLabels(ctx: RequestContext, objectType: FieldObjectType): Promise<{ fields: CustomFields; labels: Record<string, string> }> {
+  const all = await listFieldDefinitions(ctx, { objectType, includeArchived: true });
+  const defs = all.filter((d) => !d.archivedAt);
   const has = (type: FieldType) => defs.some((d) => d.type === type);
   const [currencies, org] = await Promise.all([
     has("money") ? loadCurrencies(ctx) : NO_CUSTOM_FIELDS.currencies,
@@ -18,17 +22,16 @@ export async function loadCustomFields(ctx: RequestContext, objectType: FieldObj
       : null,
   ]);
   return {
-    defs: defs.map(({ key, label, type, helpText, required, options }) => ({ key, label, type, helpText, required, options })),
-    currencies,
-    timeZone: org?.timeZone ?? NO_CUSTOM_FIELDS.timeZone,
+    fields: {
+      defs: defs.map(({ key, label, type, helpText, required, options }) => ({ key, label, type, helpText, required, options })),
+      currencies,
+      timeZone: org?.timeZone ?? NO_CUSTOM_FIELDS.timeZone,
+    },
+    labels: Object.fromEntries(all.map((d) => [d.key, d.label])),
   };
 }
 
-/** Key to label for the timeline, archived fields included. */
-export async function loadCustomFieldLabels(ctx: RequestContext, objectType: FieldObjectType): Promise<Record<string, string>> {
-  const defs = await listFieldDefinitions(ctx, { objectType, includeArchived: true });
-  return Object.fromEntries(defs.map((d) => [d.key, d.label]));
-}
+export const loadCustomFields = async (ctx: RequestContext, objectType: FieldObjectType): Promise<CustomFields> => (await loadCustomFieldsAndLabels(ctx, objectType)).fields;
 
 /** One record's custom fields: `form` to edit, `texts` to read (formatted here, the formatter is server only). */
 export type RecordCustomFields = { fields: CustomFields; form: CustomForm; texts: Record<string, string> };
