@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { Upload } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -106,11 +106,19 @@ export function CompaniesView(props: {
   const picked = rows.filter((r) => sel.selected.has(r.id));
   const restoring = picked.length > 0 && picked.every((r) => r.archived);
 
+  // "Load more" leaves with the last page: the first new row takes the focus it had.
+  const landing = useRef<string | null>(null);
+  useEffect(() => {
+    if (landing.current && document.activeElement === document.body) document.querySelector<HTMLElement>(`a[href="/directory/companies/${landing.current}"]`)?.focus();
+    landing.current = null;
+  }, [more]);
+
   function loadMore() {
-    if (!cursor) return;
+    if (!cursor || loading) return;
     startLoad(async () => {
       const r = await loadMoreCompanies(props.view, cursor);
       if (!r.ok) return toast({ title: r.toast ?? t("errors.conflict"), tone: "danger" });
+      landing.current = r.data.nextCursor ? null : (r.data.rows[0]?.id ?? null);
       setMore({ base: props.rows, rows: [...(extra?.rows ?? []), ...r.data.rows], cursor: r.data.nextCursor });
     });
   }
@@ -282,7 +290,7 @@ export function CompaniesView(props: {
             description: hasQuery ? undefined : t("directory.companies.emptyBody"),
             action: hasQuery ? <Button variant="secondary" onClick={clear}>{t("directory.filter.clear")}</Button> : undefined,
           }}
-          footer={cursor ? <Button variant="secondary" disabled={loading} onClick={loadMore}>{t("directory.loadMore")}</Button> : null}
+          footer={cursor ? <Button variant="secondary" aria-disabled={loading || undefined} className="aria-disabled:opacity-50" onClick={loadMore}>{t("directory.loadMore")}</Button> : null}
         />
       </ModuleListPage>
 
