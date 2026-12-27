@@ -143,7 +143,8 @@ GRANT UPDATE ("code", "name", "name_ar", "archived_at", "updated_at") ON "ledger
 GRANT UPDATE ("next_number", "updated_at") ON "number_series" TO orbit_app;--> statement-breakpoint
 -- An entry balances: its lines add up to 0, are as many as line_count, and their positive amounts add up to total. Checked at commit.
 -- Runs with the caller's rights, so RLS applies: it sets the tenant of the changed row itself, because the setting may have changed since.
--- Deleting a whole tenant removes the entry too; in every other case an entry that is not found is refused.
+-- orbit_owner can delete an entry together with its lines, alone or with its whole tenant: on DELETE an entry that is not found is fine.
+-- On INSERT and UPDATE it is refused.
 CREATE FUNCTION public.check_journal_balance() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, pg_temp

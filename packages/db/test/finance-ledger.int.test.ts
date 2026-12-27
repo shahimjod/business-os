@@ -290,6 +290,39 @@ describe("checks", () => {
     await expect(add("1001", "liability", null, true)).rejects.toThrow(/ledger_accounts_payment_chk/);
   });
 
+  it.each([
+    ["journal_entries_line_count_chk", 0, 0],
+    ["journal_entries_total_chk", 2, 0],
+  ])("%s refuses an entry without lines that says %i lines and a total of %i", async (constraint, lineCount, total) => {
+    // Without these checks an empty entry with 0 lines and a total of 0 would count as balanced.
+    await expect(asTenant(app, A, (c) => post(c, [], { lineCount, total }))).rejects.toThrow(constraint);
+  });
+
+  const account = (code: string, name: string) =>
+    `insert into ledger_accounts (id, tenant_id, code, name, type) values (gen_random_uuid(), '${A}', ${code}, ${name}, 'asset')`;
+  const series = (kind: string, year: number, next: number) =>
+    `insert into number_series (id, tenant_id, kind, fiscal_year, next_number) values (gen_random_uuid(), '${A}', '${kind}', ${year}, ${next})`;
+  const books = (country: string, month: number, terms: number) =>
+    `insert into finance_settings (id, tenant_id, legal_name, country, address, base_currency, fiscal_year_start_month, payment_terms_days, invoice_prefix, credit_note_prefix, quote_prefix)
+     values (gen_random_uuid(), '${A}', 'x', '${country}', '{}', 'SAR', ${month}, ${terms}, 'INV', 'CN', 'QT')`;
+  it.each([
+    ["finance_settings_country_chk", books("sa", 1, 30)],
+    ["finance_settings_fiscal_month_chk", books("SA", 13, 30)],
+    ["finance_settings_payment_terms_chk", books("SA", 1, 366)],
+    [
+      "journal_entries_memo_chk",
+      `insert into journal_entries (id, tenant_id, entry_no, entry_date, currency, source_type, source_id, memo, created_by, line_count, total)
+       values (gen_random_uuid(), '${A}', 'memo', '2026-12-27', 'SAR', 'test', gen_random_uuid(), repeat('x', 501), '${U}', 2, 100)`,
+    ],
+    ["ledger_accounts_code_chk", account("repeat('1', 21)", "'x'")],
+    ["ledger_accounts_name_chk", account("'9001'", "''")],
+    ["number_series_kind_chk", series("other", 2030, 1)],
+    ["number_series_year_chk", series("quote", 999, 1)],
+    ["number_series_next_chk", series("quote", 2030, 0)],
+  ])("%s refuses a bad value", async (constraint, insert) => {
+    await expect(asTenant(app, A, (c) => c.query(insert))).rejects.toThrow(constraint);
+  });
+
   it("one number series per kind and year; only known tax categories", async () => {
     await expect(asTenant(app, A, (c) => addSeries(c, A))).rejects.toThrow(/number_series_tenant_kind_year_uq/);
     await expect(
