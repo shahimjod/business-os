@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { financeSettings, ledgerAccounts, tenants } from "@orbit/db";
 import { ConflictError, defined, invalid, NotFoundError, ValidationError } from "@orbit/core";
-import { ensureTaxRate } from "@orbit/module-org/service";
+import { ensureStandardCategory, ensureTaxRate } from "@orbit/module-org/service";
 import { z } from "zod";
 import { DEFAULT_ACCOUNTS } from "./default-accounts";
 import { FINANCE_BOOKS_CREATED, FINANCE_BOOKS_UPDATED } from "./events";
@@ -35,6 +35,7 @@ const SAUDI_TAX_RATES: Parameters<typeof ensureTaxRate>[1][] = [
   { name: "Export of services 0%", rateBps: 0, category: "zero", exemptionCode: "VATEX-SA-33", ...plain },
 ];
 async function ensureSaudiTaxRates(write: Parameters<typeof ensureTaxRate>[0]): Promise<void> {
+  await ensureStandardCategory(write); // first, so that an old "VAT 15%" counts as existing
   for (const rate of SAUDI_TAX_RATES) await ensureTaxRate(write, rate);
 }
 

@@ -1,6 +1,6 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import { currencies, taxRates, tenantCurrencies, tenants } from "@orbit/db";
-import { ConflictError, defineMutation, defineQuery, NotFoundError, ValidationError, type AppTx, type AuditEntry, type RequestContext } from "@orbit/core";
+import { can, ConflictError, defineMutation, defineQuery, ForbiddenError, NotFoundError, ValidationError, type AppTx, type AuditEntry, type RequestContext } from "@orbit/core";
 import { z } from "zod";
 import {
   ORG_CURRENCY_DISABLED,
@@ -176,11 +176,27 @@ async function insertTaxRate({ tx, ctx, audit, emit }: Write, input: z.output<ty
   return row!;
 }
 
+/** For the steps below: the calling module has checked its own permission only. */
+function requireTaxManage(ctx: RequestContext): void {
+  if (can(ctx.grants, "org.tax.manage") !== "all") throw new ForbiddenError("org.tax.manage");
+}
+
+/** For other modules, inside their own transaction: gives the rates above 0 % from before migration 0024 their category, archived ones too. */
+export async function ensureStandardCategory({ tx, ctx, audit, emit }: Write): Promise<void> {
+  requireTaxManage(ctx);
+  const rows = await tx.update(taxRates).set({ category: "standard" }).where(and(gt(taxRates.rateBps, 0), isNull(taxRates.category))).returning();
+  for (const after of rows) {
+    audit({ action: "tax_rate.updated", entityType: "tax_rate", entityId: after.id, before: { ...after, category: null }, after });
+    emit(ORG_TAX_RATE_UPDATED, { tenantId: ctx.tenantId, taxRateId: after.id });
+  }
+}
+
 /**
  * For other modules, inside their own transaction: creates the rate unless an active one has the same percentage, category, code and flags.
- * Checks no permission, the caller does. Another rate with this name is ConflictError("tax_rate_name_taken").
+ * Another rate with this name is ConflictError("tax_rate_name_taken").
  */
 export async function ensureTaxRate(write: Write, input: z.output<typeof createTaxRateInput>): Promise<TaxRate> {
+  requireTaxManage(write.ctx);
   const { category, exemptionCode } = taxCategory(input.rateBps, input);
   const [existing] = await write.tx
     .select()

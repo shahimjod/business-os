@@ -9,10 +9,11 @@ import { calendarDate } from "./schemas";
 
 const MAX_AMOUNT = 2n ** 63n - 1n; // Postgres bigint
 
+const reversal = z.object({ entryId: z.uuid() });
 const newEntry = z.object({
   date: calendarDate,
   /** What the entry comes from. Each source is posted once. */
-  source: z.object({ type: z.string().min(1).max(50), id: z.uuid() }),
+  source: z.object({ type: z.string().min(1).max(50).refine(noNul), id: z.uuid() }),
   memo: z.string().max(500).refine(noNul).nullable(),
   /** Base currency, minor units: positive is debit, negative is credit. */
   lines: z.array(z.object({ accountId: z.uuid(), amount: z.bigint() })),
@@ -80,8 +81,10 @@ export async function postEntry(tx: AppTx, ctx: RequestContext, input: NewEntry,
 export async function reverseEntry(
   tx: AppTx,
   ctx: RequestContext,
-  { entryId, date, memo }: { entryId: string; date: string; memo: string | null },
+  input: { entryId: string; date: string; memo: string | null },
 ): Promise<PostedEntry> {
+  const { entryId } = parse(reversal, input);
+  const { date, memo } = input; // checked by postEntry
   const lines = await tx
     .select({ accountId: journalLines.accountId, amount: journalLines.amount })
     .from(journalLines)

@@ -85,13 +85,13 @@ export async function openTx<T>(ctx: RequestContext, fn: (tx: Parameters<Paramet
   return { result, finish: (how: "commit" | "rollback") => (end(how), done) };
 }
 
-/** Waits until a session of this database waits for a lock. */
-export async function untilBlocked(env: Env): Promise<void> {
+/** Waits until `sessions` sessions of this database wait for a lock. */
+export async function untilBlocked(env: Env, sessions = 1): Promise<void> {
   for (let i = 0; i < 200; i++) {
     const { rows } = await env.owner.query(
-      "select 1 from pg_locks l join pg_stat_activity a on a.pid = l.pid where not l.granted and a.datname = current_database()",
+      "select distinct l.pid from pg_locks l join pg_stat_activity a on a.pid = l.pid where not l.granted and a.datname = current_database()",
     );
-    if (rows.length) return;
+    if (rows.length >= sessions) return;
     await new Promise((r) => setTimeout(r, 25));
   }
   throw new Error("nothing waits for a lock");

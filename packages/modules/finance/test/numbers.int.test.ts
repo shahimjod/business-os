@@ -1,3 +1,5 @@
+import { eq } from "drizzle-orm";
+import { numberSeries } from "@orbit/db";
 import { ConflictError, NotFoundError, ValidationError, withTenant, type RequestContext } from "@orbit/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { nextNumber } from "../src/numbers";
@@ -62,6 +64,21 @@ describe("nextNumber", () => {
     expect(await next(ctx, "invoice", "2027-02-10")).toBe("INV-2026-0002");
   });
 
+  it("stops after 999999, so that a number has at most 16 characters", async () => {
+    const ctx = await newBooks(U);
+    await updateBooks(ctx, { invoicePrefix: "LONG" });
+    await setFirstNumber(ctx, { kind: "invoice", fiscalYear: 2026, firstNumber: 899_999 });
+    expect(await next(ctx)).toBe("LONG-2026-899999");
+    const counter = () => withTenant(ctx.tenantId, (tx) => tx.select().from(numberSeries).where(eq(numberSeries.kind, "invoice")));
+    await withTenant(ctx.tenantId, (tx) => tx.update(numberSeries).set({ nextNumber: 999_999 }));
+    expect(await next(ctx)).toBe("LONG-2026-999999");
+    const full = await counter();
+    await expect(next(ctx)).rejects.toThrow(new ConflictError("series_full"));
+    await expect(next(ctx)).rejects.toThrow(new ConflictError("series_full"));
+    expect(await counter()).toEqual(full);
+    expect(await next(ctx, "invoice", "2027-01-01")).toBe("LONG-2027-0001");
+  });
+
   it("refuses a date that does not exist, and an organization without books", async () => {
     const ctx = await newBooks(U);
     await expect(next(ctx, "invoice", "2026-02-30")).rejects.toBeInstanceOf(ValidationError);
@@ -102,7 +119,7 @@ describe("setFirstNumber", () => {
 
   it("validates its input and needs books", async () => {
     const ctx = await newBooks(U);
-    for (const bad of [{ firstNumber: 0 }, { firstNumber: 1_000_000 }, { fiscalYear: 1 }, { kind: "journal" }]) {
+    for (const bad of [{ firstNumber: 0 }, { firstNumber: 900_000 }, { fiscalYear: 1 }, { kind: "journal" }]) {
       await expect(setFirstNumber(ctx, { ...first, ...bad })).rejects.toBeInstanceOf(ValidationError);
     }
     await expect(setFirstNumber(await newOrg(U), first)).rejects.toThrow(new NotFoundError("books"));

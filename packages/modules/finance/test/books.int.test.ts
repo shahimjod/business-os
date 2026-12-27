@@ -1,10 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { financeSettings, ledgerAccounts, taxRates } from "@orbit/db";
-import { ConflictError, NotFoundError, ValidationError, withTenant } from "@orbit/core";
-import { archiveTaxRate, createTaxRate, listTaxRates, updateOrganization } from "@orbit/module-org/service";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError, withTenant, type RequestContext } from "@orbit/core";
+import { archiveTaxRate, createTaxRate, ensureStandardCategory, ensureTaxRate, listTaxRates, updateOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getBooks, listAccounts, setupBooks, updateBooks } from "../src/service";
-import { audits, events, GERMAN, newBooks, newOrg, SAUDI, startEnv, stopEnv, type Env } from "./helpers";
+import { audits, events, GERMAN, newBooks, newOrg, openTx, SAUDI, startEnv, stopEnv, untilBlocked, type Env } from "./helpers";
 
 const U = "fin-books";
 let env: Env;
@@ -113,6 +113,68 @@ describe("Saudi books", () => {
     expect(await listAccounts(ctx, {})).toEqual([]);
   });
 
+  // Rates made before migration 0024 have no category.
+  const forget = (ctx: RequestContext, id: string) =>
+    withTenant(ctx.tenantId, (tx) => tx.update(taxRates).set({ category: null }).where(eq(taxRates.id, id)));
+
+  it.each(["setup", "change of the country"])("%s makes old rates above 0 % standard, and an old VAT 15% counts as existing", async (how) => {
+    const ctx = await newOrg(U, { baseCurrency: "SAR" });
+    if (how !== "setup") await setupBooks(ctx, GERMAN);
+    const vat = await createTaxRate(ctx, { name: "VAT 15%", rateBps: 1500, ...plain });
+    const five = await createTaxRate(ctx, { name: "Old 5%", rateBps: 500, ...plain });
+    await archiveTaxRate(ctx, { id: five.id });
+    const zero = await createTaxRate(ctx, { name: "Old 0%", rateBps: 0, ...plain });
+    for (const r of [vat, five]) await forget(ctx, r.id);
+    await (how === "setup" ? setupBooks(ctx, SAUDI) : updateBooks(ctx, SAUDI));
+    const rates = await listTaxRates(ctx, { includeArchived: true });
+    expect(rates.map((r) => [r.name, r.category])).toEqual([
+      ["Export of goods 0%", "zero"],
+      ["Export of services 0%", "zero"],
+      ["Old 0%", null],
+      ["Old 5%", "standard"],
+      ["VAT 15%", "standard"],
+    ]);
+    const changes = await audits(ctx, "tax_rate.updated");
+    expect(changes.map((a) => a.entityId).sort()).toEqual([vat.id, five.id].sort());
+    expect(changes).toMatchObject([1, 2].map(() => ({ entityType: "tax_rate", before: { category: null }, after: { category: "standard" } })));
+    expect((await events(ctx)).filter((e) => e === "org.tax_rate.updated")).toHaveLength(2);
+    expect(changes.some((a) => a.entityId === zero.id)).toBe(false);
+  });
+
+  it("an old rate named VAT 15% with another percentage is a conflict, and keeps its empty category", async () => {
+    const ctx = await newOrg(U, { baseCurrency: "SAR" });
+    const r = await createTaxRate(ctx, { name: "VAT 15%", rateBps: 500, ...plain });
+    await forget(ctx, r.id);
+    await expect(setupBooks(ctx, SAUDI)).rejects.toThrow(new ConflictError("tax_rate_name_taken"));
+    expect(await listTaxRates(ctx, {})).toMatchObject([{ id: r.id, category: null }]);
+  });
+
+  it("needs the right to manage tax rates: a role with only finance.books.manage is refused and writes nothing", async () => {
+    const ctx = await newOrg(U, { baseCurrency: "SAR" });
+    const old = await createTaxRate(ctx, { name: "VAT 15%", rateBps: 1500, ...plain });
+    await forget(ctx, old.id);
+    const books = { permission: "finance.books.manage", scope: "all" } as const;
+    const unchanged = async () => {
+      expect(await listTaxRates(ctx, {})).toMatchObject([{ id: old.id, category: null }]);
+      expect(await audits(ctx, "tax_rate.updated")).toEqual([]);
+    };
+    for (const grants of [[books], [books, { permission: "org.tax.manage", scope: "own" } as const]]) {
+      await expect(setupBooks({ ...ctx, grants }, SAUDI)).rejects.toThrow(new ForbiddenError("org.tax.manage"));
+    }
+    expect(await getBooks(ctx, {})).toBeNull();
+    await unchanged();
+    // books of another country create no tax rates
+    const limited = { ...ctx, grants: [books] };
+    await setupBooks(limited, GERMAN);
+    await expect(updateBooks(limited, SAUDI)).rejects.toThrow(new ForbiddenError("org.tax.manage"));
+    expect((await getBooks(ctx, {}))!.country).toBe("DE");
+    await unchanged();
+    // every step checks for itself, also when another module calls it
+    const direct = (fn: typeof ensureStandardCategory) => withTenant(ctx.tenantId, (tx) => fn({ tx, ctx: limited, audit: () => {}, emit: () => {} }));
+    await expect(direct(ensureStandardCategory)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(direct(async (w) => void (await ensureTaxRate(w, { name: "x", rateBps: 0, ...plain })))).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
   it("refuses another currency, missing details and a wrong tax number", async () => {
     const eur = await newOrg(U);
     expect(await issuePaths(setupBooks(eur, SAUDI))).toEqual(["country"]);
@@ -148,6 +210,19 @@ describe("updateBooks", () => {
     const saudi = await newOrg(U, { baseCurrency: "SAR" });
     await setupBooks(saudi, SAUDI);
     expect(await issuePaths(updateBooks(saudi, { taxNumber: null }))).toEqual(["taxNumber"]);
+  });
+
+  it("two changes at once that only conflict together: the second sees the first and is refused", async () => {
+    const ctx = await newBooks(U, { baseCurrency: "SAR" });
+    await updateBooks(ctx, { ...SAUDI, country: "DE" });
+    // Holds the row until both wait: without FOR UPDATE both would have checked the old row by then, and both would succeed.
+    const holder = await openTx(ctx, (tx) => tx.select().from(financeSettings).for("update"));
+    const both = Promise.allSettled([updateBooks(ctx, { country: "SA" }), updateBooks(ctx, { taxNumber: null })]);
+    await untilBlocked(env, 2);
+    await holder.finish("commit");
+    const r = await both;
+    expect(r.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(r.find((x) => x.status === "rejected")!.reason).toBeInstanceOf(ValidationError);
   });
 
   it("books that become Saudi get the tax rates", async () => {

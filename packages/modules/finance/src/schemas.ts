@@ -57,8 +57,8 @@ export const setFirstNumberInput = z.object({
   kind: z.enum(["invoice", "credit_note", "quote"]),
   /** The year in which the financial year starts. */
   fiscalYear: z.number().int().min(1900).max(9999),
-  /** Six digits: a document number has at most 16 characters. */
-  firstNumber: z.number().int().min(1).max(999_999),
+  /** A series ends at 999999 (nextNumber). The limit leaves room for at least 100,000 documents. */
+  firstNumber: z.number().int().min(1).max(899_999),
 });
 export type SetFirstNumberInput = z.input<typeof setFirstNumberInput>;
 

@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { lte, sql } from "drizzle-orm";
 import { numberSeries } from "@orbit/db";
 import { ConflictError, type AppTx, type RequestContext } from "@orbit/core";
 import { FINANCE_FIRST_NUMBER_SET } from "./events";
@@ -8,6 +8,9 @@ import { calendarDate, setFirstNumberInput } from "./schemas";
 export type NumberKind = (typeof numberSeries.$inferSelect)["kind"];
 
 const seriesKey = [numberSeries.tenantId, numberSeries.kind, numberSeries.fiscalYear];
+
+/** Six digits: with four letters and the year, a document number has at most 16 characters. */
+const MAX_NUMBER = 999_999;
 
 const prefixOf = (books: Books, kind: NumberKind): string =>
   ({ journal: "JE", invoice: books.invoicePrefix, credit_note: books.creditNotePrefix, quote: books.quotePrefix })[kind];
@@ -31,9 +34,10 @@ export async function nextNumber(tx: AppTx, ctx: RequestContext, kind: NumberKin
   const [row] = await tx
     .insert(numberSeries)
     .values({ tenantId: ctx.tenantId, kind, fiscalYear, nextNumber: 2, updatedAt })
-    .onConflictDoUpdate({ target: seriesKey, set: { nextNumber: sql`${numberSeries.nextNumber} + 1`, updatedAt } })
+    .onConflictDoUpdate({ target: seriesKey, set: { nextNumber: sql`${numberSeries.nextNumber} + 1`, updatedAt }, setWhere: lte(numberSeries.nextNumber, MAX_NUMBER) })
     .returning({ next: numberSeries.nextNumber });
-  return `${prefixOf(books, kind)}-${fiscalYear}-${String(row!.next - 1).padStart(4, "0")}`;
+  if (!row) throw new ConflictError("series_full");
+  return `${prefixOf(books, kind)}-${fiscalYear}-${String(row.next - 1).padStart(4, "0")}`;
 }
 
 /** For companies that move to Orbit during the year. Can be corrected until the series has given a number. */
