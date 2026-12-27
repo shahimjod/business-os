@@ -12,7 +12,8 @@ vi.mock("@/components/custom-fields/custom-filters", () => import("../../../../.
 vi.mock("@/components/custom-fields/values", () => import("../../../../../components/custom-fields/values"));
 vi.mock("@/components/directory/parse-view", () => import("../../../../../components/directory/parse-view"));
 vi.mock("@/components/directory/use-list-view", () => import("../../../../../components/directory/use-list-view"));
-vi.mock("./actions", () => ({}));
+vi.mock("@/components/shell/shown-org", () => import("../../../../../components/shell/shown-org"));
+vi.mock("./actions", () => ({ moveDealAction: () => {} }));
 
 const board = {
   pipeline: { id: "p1", name: "Sales" },
