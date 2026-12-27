@@ -61,7 +61,7 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | ORG-2 | Every change checks the organization the page shows | engineer (opus), security-reviewer (opus) | in progress | PR #161, fix round 1: the 41 actions with a record id are checked too, and forms do not keep values of the previous organization |
 | MEASURE | Search and filters measured with 50,000, 200,000 and 500,000 people (item 4) | engineer | done | No case above 300 ms at 50,000 people; at 500,000 the slowest took 2.0 s |
 | SEARCH | Faster Ctrl+K search, migration 0023 (`pg_trgm`, three database functions) | engineer (opus), security-reviewer (opus) | planned | Design done, approved for Ctrl+K only. Starts after 0022 is on `develop` |
-| FIN | Phase 2, Finance: plan and first part | own session | in progress | Plan `docs/superpowers/plans/2026-12-27-finance.md`, decided 2026-12-27, Saudi Arabia first. FIN-1 (tax rounding) done, FIN-2 waits for migration 0023. Migrations 0024 and 0025, not written yet |
+| FIN | Phase 2, Finance: plan and first part | own session | in progress | Plan `docs/superpowers/plans/2026-12-27-finance.md`, decided 2026-12-27, Saudi Arabia first. FIN-1 (tax rounding) done, FIN-2 (tables of the books, Accountant role, migration 0024) done, FIN-3 next. Migration 0025 not written yet |
 | Next | Merge screens (item 2) after ORG-2 and MERGE-2; higher time limit for integration tests; proposal for the same file imported twice at once | engineers | planned | |
 
 ## Current work (2026-12-23)

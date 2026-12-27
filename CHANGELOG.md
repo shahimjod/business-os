@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Added
+- Finance: tables for accounts, journal and number series; the database refuses journal entries that do not balance, and booked entries cannot be changed. New system role Accountant (FIN-2, migration 0024). No screens yet.
 - Finance: design and plan with Saudi Arabia as the first country (PR #164). The shared tax calculation rounds half up, once per tax rate and document; no screen uses it yet (FIN-1).
 - Custom fields on deals: fill them in when creating or editing a deal, filter the deals list and the board by them, and see their names in the timeline (PRs #158, #160).
 - Ctrl+K can create a company or a person (PR #158).
