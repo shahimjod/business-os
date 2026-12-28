@@ -12,8 +12,10 @@ import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input
 import { createCustomFields, customFieldErrorKeys, customFieldRefused, unreadableInputs, type CustomFields, type CustomForm } from "@/components/custom-fields/values";
 import type { MenuView } from "@/components/module/views-menu";
 import { ColumnsMenu } from "@/components/directory/columns-menu";
+import { createdDetail } from "@/components/directory/created-detail";
 import { FilterPanel } from "@/components/directory/filter-panel";
 import type { MemberOption } from "@/components/directory/members";
+import { MergeDialog } from "@/components/directory/merge-dialog";
 import { OwnerSelect } from "@/components/directory/owner-select";
 import { toSearchParams } from "@/components/directory/parse-view";
 import { useColumns } from "@/components/directory/use-columns";
@@ -57,6 +59,7 @@ export function CompaniesView(props: {
   openNew: boolean;
   canArchive: boolean;
   canAssign: boolean;
+  canMerge: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -216,6 +219,9 @@ export function CompaniesView(props: {
                 </Link>
               </Button>
             ) : null}
+            <Button variant="secondary" asChild>
+              <Link href="/directory/companies/duplicates">{t("directory.duplicates.find")}</Link>
+            </Button>
             <ExportButton list={`/directory/companies/export?${toSearchParams(view, DEFAULT_VIEW)}`} />
           </>
         }
@@ -244,6 +250,14 @@ export function CompaniesView(props: {
                 ))}
               {props.canAssign && picked.length > 0 && picked.every((r) => r.canChange) && (
                 <Button variant="secondary" onClick={() => setOwnerDialog(true)}>{t("directory.changeOwner")}</Button>
+              )}
+              {props.canMerge && picked.length === 2 && picked.every((r) => !r.archived) && (
+                <MergeDialog
+                  kind="company"
+                  records={picked.map((r) => ({ id: r.id, name: r.name, details: [r.domain, props.names[r.ownerId], createdDetail(r.createdAt)] }))}
+                  trigger={<Button variant="secondary">{t("directory.merge.action")}</Button>}
+                  onMerged={sel.clear}
+                />
               )}
             </>
           ),
