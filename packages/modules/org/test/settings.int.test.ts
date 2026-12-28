@@ -155,6 +155,28 @@ describe("tax rates", () => {
     );
   });
 
+  it("category and exemption code: free at 0 %, always standard above 0 %", async () => {
+    const zero = await createTaxRate(ctx, { ...rate, name: "Export", rateBps: 0, category: "zero", exemptionCode: "VATEX-SA-32" });
+    expect(zero).toMatchObject({ category: "zero", exemptionCode: "VATEX-SA-32" });
+    expect(await createTaxRate(ctx, { ...rate, name: "Plain zero", rateBps: 0 })).toMatchObject({ category: null, exemptionCode: null });
+    expect(await createTaxRate(ctx, { ...rate, name: "Plain 20" })).toMatchObject({ category: "standard", exemptionCode: null });
+    await expect(createTaxRate(ctx, { ...rate, name: "Bad", category: "exempt" })).rejects.toBeInstanceOf(ValidationError);
+    await expect(createTaxRate(ctx, { ...rate, name: "Bad", exemptionCode: "X" })).rejects.toBeInstanceOf(ValidationError);
+    await expect(createTaxRate(ctx, { ...rate, name: "Bad", rateBps: 0, category: "standard" })).rejects.toBeInstanceOf(ValidationError);
+    await expect(createTaxRate(ctx, { ...rate, name: "Bad", rateBps: 0, category: "other" })).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("category follows the percentage on update", async () => {
+    const r = await createTaxRate(ctx, { ...rate, name: "Moving", rateBps: 0, category: "exempt", exemptionCode: "VATEX-SA-29" });
+    expect(await updateTaxRate(ctx, { id: r.id, name: "Moving on" })).toMatchObject({ category: "exempt", exemptionCode: "VATEX-SA-29" });
+    await expect(updateTaxRate(ctx, { id: r.id, rateBps: 500, category: "exempt" })).rejects.toBeInstanceOf(ValidationError);
+    expect(await updateTaxRate(ctx, { id: r.id, rateBps: 500 })).toMatchObject({ category: "standard", exemptionCode: null });
+    await expect(updateTaxRate(ctx, { id: r.id, category: "zero" })).rejects.toBeInstanceOf(ValidationError);
+    expect(await updateTaxRate(ctx, { id: r.id, rateBps: 0 })).toMatchObject({ category: null, exemptionCode: null });
+    expect(await updateTaxRate(ctx, { id: r.id, category: "zero", exemptionCode: "VATEX-SA-33" })).toMatchObject({ category: "zero", exemptionCode: "VATEX-SA-33" });
+    expect(await updateTaxRate(ctx, { id: r.id, exemptionCode: null })).toMatchObject({ category: "zero", exemptionCode: null });
+  });
+
   it("name unique case-insensitively among non-archived rates", async () => {
     const r = await createTaxRate(ctx, { ...rate, name: "Sales Tax" });
     await expect(createTaxRate(ctx, { ...rate, name: "sales tax" })).rejects.toMatchObject({ message: "tax_rate_name_taken" });

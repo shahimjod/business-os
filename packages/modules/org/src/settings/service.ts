@@ -1,6 +1,6 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import { currencies, taxRates, tenantCurrencies, tenants } from "@orbit/db";
-import { ConflictError, defineMutation, defineQuery, NotFoundError, ValidationError, type AppTx } from "@orbit/core";
+import { can, ConflictError, defineMutation, defineQuery, ForbiddenError, NotFoundError, ValidationError, type AppTx, type AuditEntry, type RequestContext } from "@orbit/core";
 import { z } from "zod";
 import {
   ORG_CURRENCY_DISABLED,
@@ -120,7 +120,7 @@ export const listTaxRates = defineQuery({
 });
 
 async function getRate(tx: AppTx, id: string) {
-  const [r] = await tx.select().from(taxRates).where(eq(taxRates.id, id));
+  const [r] = await tx.select().from(taxRates).where(eq(taxRates.id, id)).for("update"); // percentage and category are checked together
   if (!r) throw new NotFoundError("tax rate"); // RLS hides other tenants' rows
   return r;
 }
@@ -145,22 +145,82 @@ async function assertNameFree(tx: AppTx, name: string, exceptId?: string): Promi
   if (rows.some((r) => r.id !== exceptId)) throw new ConflictError("tax_rate_name_taken");
 }
 
+type TaxRate = typeof taxRates.$inferSelect;
+type TaxCategory = Partial<Pick<TaxRate, "category" | "exemptionCode">>;
+type Write = { tx: AppTx; ctx: RequestContext; audit: (e: AuditEntry) => void; emit: (type: string, payload: unknown) => void };
+
+/** Above 0 % a rate is always "standard" without a code, at 0 % never. What `before` leaves over from the other side is dropped. */
+function taxCategory(rateBps: number, input: TaxCategory, before: TaxCategory = {}): Required<TaxCategory> {
+  if (rateBps > 0) {
+    if (input.category && input.category !== "standard") throw invalid("category", "a rate above 0 % is always standard");
+    if (input.exemptionCode) throw invalid("exemptionCode", "only a rate of 0 % has an exemption code");
+    return { category: "standard", exemptionCode: null };
+  }
+  if (input.category === "standard") throw invalid("category", "a rate of 0 % cannot be standard");
+  const category = input.category === undefined ? before.category : input.category;
+  const exemptionCode = input.exemptionCode === undefined ? before.exemptionCode : input.exemptionCode;
+  return { category: category === "standard" ? null : (category ?? null), exemptionCode: exemptionCode ?? null };
+}
+
+async function insertTaxRate({ tx, ctx, audit, emit }: Write, input: z.output<typeof createTaxRateInput>): Promise<TaxRate> {
+  const category = taxCategory(input.rateBps, input);
+  await assertNameFree(tx, input.name);
+  const [row] = await nameRace(
+    tx
+      .insert(taxRates)
+      .values({ tenantId: ctx.tenantId, ...input, ...category, regionTag: input.regionTag ?? null })
+      .returning(),
+  );
+  audit({ action: "tax_rate.created", entityType: "tax_rate", entityId: row!.id, after: row });
+  emit(ORG_TAX_RATE_CREATED, { tenantId: ctx.tenantId, taxRateId: row!.id });
+  return row!;
+}
+
+/** For the steps below: the calling module has checked its own permission only. */
+function requireTaxManage(ctx: RequestContext): void {
+  if (can(ctx.grants, "org.tax.manage") !== "all") throw new ForbiddenError("org.tax.manage");
+}
+
+/** For other modules, inside their own transaction: gives the rates above 0 % from before migration 0024 their category, archived ones too. */
+export async function ensureStandardCategory({ tx, ctx, audit, emit }: Write): Promise<void> {
+  requireTaxManage(ctx);
+  const rows = await tx.update(taxRates).set({ category: "standard" }).where(and(gt(taxRates.rateBps, 0), isNull(taxRates.category))).returning();
+  for (const after of rows) {
+    audit({ action: "tax_rate.updated", entityType: "tax_rate", entityId: after.id, before: { ...after, category: null }, after });
+    emit(ORG_TAX_RATE_UPDATED, { tenantId: ctx.tenantId, taxRateId: after.id });
+  }
+}
+
+/**
+ * For other modules, inside their own transaction: creates the rate unless an active one has the same percentage, category, code and flags.
+ * Another rate with this name is ConflictError("tax_rate_name_taken").
+ */
+export async function ensureTaxRate(write: Write, input: z.output<typeof createTaxRateInput>): Promise<TaxRate> {
+  requireTaxManage(write.ctx);
+  const { category, exemptionCode } = taxCategory(input.rateBps, input);
+  const [existing] = await write.tx
+    .select()
+    .from(taxRates)
+    .where(
+      and(
+        isNull(taxRates.archivedAt),
+        eq(taxRates.rateBps, input.rateBps),
+        eq(taxRates.inclusive, input.inclusive),
+        eq(taxRates.compound, input.compound),
+        eq(taxRates.reverseCharge, input.reverseCharge),
+        sql`${taxRates.category} is not distinct from ${category}`,
+        sql`${taxRates.exemptionCode} is not distinct from ${exemptionCode}`,
+      ),
+    )
+    .limit(1);
+  return existing ?? insertTaxRate(write, input);
+}
+
 export const createTaxRate = defineMutation({
   name: "org.createTaxRate",
   permission: "org.tax.manage",
   input: createTaxRateInput,
-  run: async ({ tx, ctx, input, emit, audit }) => {
-    await assertNameFree(tx, input.name);
-    const [row] = await nameRace(
-      tx
-        .insert(taxRates)
-        .values({ tenantId: ctx.tenantId, ...input, regionTag: input.regionTag ?? null })
-        .returning(),
-    );
-    audit({ action: "tax_rate.created", entityType: "tax_rate", entityId: row!.id, after: row });
-    emit(ORG_TAX_RATE_CREATED, { tenantId: ctx.tenantId, taxRateId: row!.id });
-    return row!;
-  },
+  run: ({ tx, ctx, input, emit, audit }) => insertTaxRate({ tx, ctx, emit, audit }, input),
 });
 
 export const updateTaxRate = defineMutation({
@@ -178,6 +238,7 @@ export const updateTaxRate = defineMutation({
     }
     if (patch.name) await assertNameFree(tx, patch.name, id);
     if (!Object.keys(patch).length) return before;
+    Object.assign(patch, taxCategory(patch.rateBps ?? before.rateBps, patch, before));
     const [after] = await nameRace(tx.update(taxRates).set(patch).where(eq(taxRates.id, id)).returning());
     audit({ action: "tax_rate.updated", entityType: "tax_rate", entityId: id, before, after });
     emit(ORG_TAX_RATE_UPDATED, { tenantId: ctx.tenantId, taxRateId: id });
