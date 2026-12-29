@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { companies, memberships, people } from "@orbit/db";
@@ -15,6 +16,7 @@ import {
   invalid,
   likePattern,
   lockUsage,
+  UsageLimitError,
   NotFoundError,
   scopeOwnerIds,
   searchIdsFilter,
@@ -680,11 +682,30 @@ const countPersonExport = countExport("directory.person.read");
 export const consumeExport = (ctx: RequestContext, kind: "companies" | "people"): Promise<void> =>
   (kind === "companies" ? countCompanyExport : countPersonExport)(ctx, {});
 
-/** Before any work: one running chunk per user, and its rows counted. A chunk that fails later uses nothing. */
-async function countImport(tx: AppTx, ctx: RequestContext, rows: number): Promise<void> {
+/**
+ * Before any work: one running chunk per user, a mark for this part of the file, and its rows counted.
+ * A chunk that fails later leaves neither mark nor count. False: this user saved the same chunk within the hour.
+ */
+async function countImport(tx: AppTx, ctx: RequestContext, kind: "company" | "person", rows: { row: number }[]): Promise<boolean> {
   await lockUsage(tx, ctx, "directory.import");
-  await consumeUsage(tx, ctx, "directory.import", rows, IMPORT_LIMITS.rowsPerHour);
+  const chunk = createHash("sha256").update(JSON.stringify(rows)).digest("hex");
+  try {
+    // A limit of one per hour is the mark. The refused use only raises its own counter, so it is safe to commit.
+    await consumeUsage(tx, ctx, `directory.import:${kind}:${chunk}`, 1, 1);
+  } catch (e) {
+    if (e instanceof UsageLimitError) return false;
+    throw e;
+  }
+  await consumeUsage(tx, ctx, "directory.import", rows.length, IMPORT_LIMITS.rowsPerHour);
+  return true;
 }
+
+/** The answer for a chunk that was saved before: nothing is created, every row already exists. */
+const alreadyImported = (rows: { row: number }[]): ImportChunkResult => ({
+  created: 0,
+  duplicateRows: rows.map((r) => r.row).sort((a, b) => a - b),
+  unlinkedRows: [],
+});
 
 /** One chunk of companies: validation, required custom fields, scoped dedupe, one insert, one audit/event per row. */
 export const importCompanies: (ctx: RequestContext, input: z.input<typeof importCompaniesInput>) => Promise<ImportChunkResult> =
@@ -693,7 +714,7 @@ export const importCompanies: (ctx: RequestContext, input: z.input<typeof import
     permission: "directory.company.create",
     input: importCompaniesInput,
     run: async ({ tx, ctx, input, auditMany, emit }): Promise<ImportChunkResult> => {
-      await countImport(tx, ctx, input.rows.length);
+      if (!(await countImport(tx, ctx, "company", input.rows))) return alreadyImported(input.rows);
       const customFields = (await resolveCustomFields(tx, "company", CUSTOM_FIELDS_MAX, {})) ?? {};
       const { unique, duplicateRows } = dropInFileDuplicates(input.rows, (r) => r.domain ?? null);
       const existing = await existingDomains(tx, ctx, unique);
@@ -735,7 +756,7 @@ export const importPeople: (ctx: RequestContext, input: z.input<typeof importPeo
     permission: "directory.person.create",
     input: importPeopleInput,
     run: async ({ tx, ctx, input, auditMany, emit }): Promise<ImportChunkResult> => {
-      await countImport(tx, ctx, input.rows.length);
+      if (!(await countImport(tx, ctx, "person", input.rows))) return alreadyImported(input.rows);
       const customFields = (await resolveCustomFields(tx, "person", CUSTOM_FIELDS_MAX, {})) ?? {};
       const { unique, duplicateRows } = dropInFileDuplicates(input.rows, (r) => r.email ?? null);
       const existing = await existingEmails(tx, ctx, unique);
