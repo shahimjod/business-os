@@ -1,6 +1,29 @@
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { expectNoSeriousA11yViolations } from "./helpers/a11y";
 import { signUpAndLogIn } from "./helpers/auth";
+
+process.loadEnvFile(path.join(__dirname, "../../../.env"));
+
+/** "Co 001".."Co <count>", written as the app role under the organization's RLS context (never the owner role). */
+async function insertCompanies(email: string, count: number) {
+  const db = drizzle({ connection: { connectionString: process.env.DATABASE_URL_APP, max: 1 } });
+  try {
+    await db.transaction(async (tx) => {
+      const { rows } = await tx.execute<{ tenant_id: string; user_id: string }>(
+        sql`select m.tenant_id, u.id as user_id from "user" u, user_memberships(u.id) m where u.email = ${email}`,
+      );
+      await tx.execute(sql`select set_config('app.tenant_id', ${rows[0]!.tenant_id}, true)`);
+      await tx.execute(sql`
+        insert into companies (id, tenant_id, owner_id, name)
+        select gen_random_uuid(), ${rows[0]!.tenant_id}, ${rows[0]!.user_id}, 'Co ' || lpad(n::text, 3, '0') from generate_series(1, ${count}::int) n`);
+    });
+  } finally {
+    await db.$client.end();
+  }
+}
 
 async function addCompany(page: Page, name: string, domain = "") {
   await page.getByRole("button", { name: "New company" }).click();
@@ -98,4 +121,38 @@ test("companies: leaving the search box applies what was typed", async ({ page }
   await box.blur();
   await expect(page).toHaveURL(/q=zz/);
   await expect(box).toHaveValue("zz");
+});
+
+test("companies: the search box keeps the focus while the results change", async ({ page }) => {
+  const { email } = await signUpAndLogIn(page, "SearchFocus");
+  await insertCompanies(email, 12);
+  await page.goto("/directory/companies");
+  const box = page.getByRole("searchbox", { name: "Search" });
+  const links = page.getByRole("table", { name: "Companies" }).getByRole("link");
+  await box.click();
+  await box.pressSequentially("Co 01");
+  await expect(links).toHaveCount(3); // Co 010, 011, 012
+  await expect(box).toBeFocused();
+  await box.pressSequentially("2");
+  await expect(links).toHaveCount(1);
+  await expect(box).toBeFocused();
+  await box.fill("nothing-matches-this");
+  await expect(page.getByText("No companies match")).toBeVisible();
+  await expect(box).toBeFocused();
+});
+
+test("companies: Load more keeps the focus, and hands it to the new rows when nothing is left", async ({ page }) => {
+  const { email } = await signUpAndLogIn(page, "LoadMore");
+  await insertCompanies(email, 101); // pages of 50
+  await page.goto("/directory/companies");
+  const table = page.getByRole("table", { name: "Companies" });
+  const more = page.getByRole("button", { name: "Load more" });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(table.getByRole("link")).toHaveCount(100);
+  await expect(more).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(table.getByRole("link")).toHaveCount(101);
+  await expect(more).toHaveCount(0);
+  await expect(table.getByRole("link", { name: "Co 101", exact: true })).toBeFocused();
 });

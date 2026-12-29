@@ -5,7 +5,7 @@ export function barPercent(value: number, max: number): number {
 }
 
 const monthFmt = new Intl.DateTimeFormat("en", { month: "short", year: "numeric", timeZone: "UTC" });
-const weekFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const weekFmt = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** "2026-12" -> "Dec 2026". */
 export function monthLabel(month: string): string {
@@ -13,7 +13,7 @@ export function monthLabel(month: string): string {
   return monthFmt.format(new Date(Date.UTC(y, m - 1, 1)));
 }
 
-/** "2026-12-21" -> "21 Dec". */
+/** "2026-12-21" -> "Dec 21". */
 export function weekLabel(monday: string): string {
   return weekFmt.format(new Date(`${monday}T00:00:00Z`));
 }

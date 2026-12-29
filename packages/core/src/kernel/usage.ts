@@ -31,7 +31,8 @@ export async function lockUsage(tx: AppTx, ctx: RequestContext, action: string):
 
 /**
  * Counts `amount` against the user's limit for the hour that began with the first use. One statement, so parallel
- * calls cannot pass the limit together. Over the limit it throws, and the caller's transaction must roll back.
+ * calls cannot pass the limit together. Over the limit it throws, with the refused amount already added: roll back to
+ * give it back. Committing never allows more, it only leaves the counter higher.
  */
 export async function consumeUsage(tx: AppTx, ctx: RequestContext, action: string, amount: number, limit: number): Promise<void> {
   // A zero or negative amount would lower the counter.

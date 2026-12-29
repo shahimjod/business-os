@@ -5,11 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Fixed
+- A file that the same person imports again within one hour does not save the same part twice; the message after a stopped import says what to do (PR #173).
+- Settings pages never save values into another organization, and say when the page is out of date (PRs #171, #177).
+- "New deal" on the board stays on the board with its filters; the company list keeps the focus after "Load more" (PR #177).
+- Signed-in pages load again in the development server (PR #178).
 - Nothing is saved into an organization the page does not show, for example after switching organization in another tab (PR #161).
 - Undoing a merge keeps a company that a user set by hand between two merges; the database security script no longer deadlocks with a running app, and a new table is saved only together with its protection (PR #165).
 - Four findings on custom fields for deals (PR #162).
 
 ### Added
+- Screens to find, merge and undo duplicate companies and people, for Owners and Admins (PR #168).
 - Finance: service for setting up the books (Saudi Arabia: 13 accounts, three VAT rates), accounts, journal, lock date and number series without gaps (FIN-3). Setup gives older tax rates above 0 % the category "standard". No screens yet.
 - Finance: tables for accounts, journal and number series; the database refuses journal entries that do not balance, and booked entries cannot be changed. New system role Accountant (FIN-2, migration 0024). No screens yet.
 - Ctrl+K record search is faster on large data through trigram indexes, migration 0023 (PR #167). At 500,000 people a rare name takes about 0.03 s instead of up to 4.3 s; searches with fewer than three letters or digits in a row are not faster.

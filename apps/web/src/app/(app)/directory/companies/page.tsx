@@ -3,7 +3,7 @@ import { t } from "@orbit/core/i18n";
 import { customFieldFilters } from "@orbit/core/custom-fields";
 import { canMerge } from "@orbit/module-crm/service";
 import { companyViewQuery, listCompanies, listIndustries } from "@orbit/module-directory/service";
-import { loadCustomFields } from "@/components/custom-fields/load";
+import { loadCustomFields, loadTimeZone } from "@/components/custom-fields/load";
 import { DirectoryTabs } from "@/components/directory/directory-tabs";
 import { parseView } from "@/components/directory/parse-view";
 import { memberNameMap } from "@/components/directory/members";
@@ -20,13 +20,14 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
   const { ctx, can: allowed } = await guardPage("directory.company.read");
   const params = await searchParams;
   const parsed = parseView(companyViewQuery, params);
-  const [page, industries, members, menu, customFields] = await Promise.all([
+  const [page, industries, members, menu, customFields, timeZone] = await Promise.all([
     listCompanies(ctx, parsed),
     listIndustries(ctx),
     // Without org.member.read the owner list is empty; owner names then fall back to a dash.
     loadMemberOptions(ctx).catch(() => []),
     loadMenuViews(ctx, "directory.company", companyViewQuery.parse({})),
     loadCustomFields(ctx, "company"),
+    loadTimeZone(ctx),
   ]);
   // Filters the list ignored (unknown or archived field or option) are not shown as active.
   const cf = customFieldFilters(customFields.defs, parsed.cf).map((f) => f.entry);
@@ -53,6 +54,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
         openNew={params.new === "1" && !!allowed("directory.company.create")}
         canArchive={!!allowed("directory.company.archive")}
         canMerge={canMerge(ctx, "company")}
+        timeZone={timeZone}
         canAssign={updateScope === "all" || updateScope === "team"}
       />
     </div>

@@ -22,7 +22,7 @@ it("monthLabel formats a YYYY-MM key", () => {
   expect(monthLabel("2027-01")).toBe("Jan 2027");
 });
 
-it("weekLabel formats a Monday date", () => {
-  expect(weekLabel("2026-12-21")).toBe("21 Dec");
-  expect(weekLabel("2027-01-04")).toBe("4 Jan");
+it("weekLabel formats a Monday date in month-first order", () => {
+  expect(weekLabel("2026-12-21")).toBe("Dec 21");
+  expect(weekLabel("2027-01-04")).toBe("Jan 4");
 });
