@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-27, night (organization check, merging duplicates on the server and faster Ctrl+K merged; merge screens in review; Finance in its own session)_
+_Last updated: 2026-12-29 (merge screens, settings check, protection against double imports and six leftovers merged; Finance in its own session)_
 
 **Current phase:** 1 — CRM (Directory done; CRM Deals T1–T9 merged; Tasks and Notes, CRM Overview, CSV import/export and custom fields for companies, people and deals merged; the rest of Phase 1 is being finished). 2 — Finance: planning started 2026-12-27 in its own session. 0A done (`v0.1.0-phase0a`); 0B items run alongside
 **Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
@@ -36,7 +36,14 @@ _Last updated: 2026-12-27, night (organization check, merging duplicates on the 
 
 ## Next step
 
-_2026-12-27, night (checkpoint for new sessions):_ two sessions work side by side.
+_2026-12-29 (checkpoint for new sessions):_ two sessions work side by side.
+
+- **CRM session (rest of Phase 1):** merged since the last entry: the merge screens (#168), settings pages that never write another organization's values (#171), the protection against double imports (#173) six small leftovers (#177) and a fix for the development server (#178; before it signed-in pages answered 500 in `pnpm dev`). Next: the Technical Lead chooses from the ten features the simulated company missed. Nothing is deployed.
+- **Finance session (Phase 2):** keeps its own lines below and in the tracker.
+- **Ashiq:** issues #174 and #175 can start, #176 waits for the revised invoice plan.
+- Browser tests run on another port with `E2E_PORT` (default 3000).
+
+_2026-12-27, night:_ two sessions work side by side.
 
 - **CRM session (rest of Phase 1):** merged: custom fields on deals (#158, #160, #162), merging duplicates on the server (#159, #165), the organization check (#161) and the faster Ctrl+K search (#167, migration 0023). In review: the merge screens (#168). Then: two settings pages that can keep values of the previous organization (R-1), the 5 s limit of integration tests, and a proposal for two imports of the same file at once.
 - **Finance session (Phase 2):** the plan is decided (`docs/superpowers/plans/2026-12-27-finance.md`), with Saudi Arabia as the first country. FIN-1 (tax rounding) is done. The tables of the books and the Accountant role (FIN-2, migration 0024) are done, and so is the service that sets up the books and posts to the journal (FIN-3, no screens yet). Next: FIN-4, the screens for the books.
