@@ -26,6 +26,8 @@ import {
 import { applyMove, findStage, revertMove, type BoardState } from "@/components/crm/board-state";
 import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
+import { useReturnFocus } from "@/components/use-return-focus";
+import { NewDealDialog, type DealPipeline } from "../new-deal-dialog";
 import { moveDealAction } from "./actions";
 import { BoardFilters } from "./board-filters";
 import { LostReasonDialog } from "./lost-reason-dialog";
@@ -40,7 +42,10 @@ const withReason = (s: BoardState, id: string, lostReason: string | null | undef
 /** What the board's URL holds. */
 type View = { q?: string | undefined; pipeline?: string | undefined; cf?: string[] | undefined };
 
-export function BoardView({ board, canCreate, fields, pipeline, cf }: { board: Board; canCreate: boolean; fields: CustomFields; pipeline: string | undefined; cf: string[] | undefined }) {
+type NewDeal = { pipelines: DealPipeline[]; currencies: { base: string | null; codes: string[] } };
+
+/** `newDeal`: what the New deal dialog needs; absent without the right to create. */
+export function BoardView({ board, newDeal, fields, pipeline, cf }: { board: Board; newDeal?: NewDeal; fields: CustomFields; pipeline: string | undefined; cf: string[] | undefined }) {
   const router = useRouter();
   // One view for the pipeline switch and the filters: a change made while another loads builds on it.
   const { view, go } = useListView<View>({ pipeline, cf }, {}, (query) => router.push(query ? `/crm/deals/board?${query}` : "/crm/deals/board"));
@@ -52,6 +57,9 @@ export function BoardView({ board, canCreate, fields, pipeline, cf }: { board: B
   const [lostMove, setLostMove] = useState<{ id: string; to: string } | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const moveDeal = useOrgAction(moveDealAction);
+  const focus = useReturnFocus();
+  const [creating, setCreating] = useState(false);
+  const [opened, setOpened] = useState(0); // the key: each opening starts with an empty form
 
   // Fresh server data (router.refresh, pipeline switch) replaces the local board.
   if (board !== synced) {
@@ -139,9 +147,16 @@ export function BoardView({ board, canCreate, fields, pipeline, cf }: { board: B
             </SelectContent>
           </Select>
         )}
-        {canCreate && (
-          <Button asChild className="ml-auto">
-            <Link href="/crm/deals?new=1">{t("crm.deals.new")}</Link>
+        {newDeal && (
+          <Button
+            className="ml-auto"
+            onClick={() => {
+              focus.remember();
+              setOpened(opened + 1);
+              setCreating(true);
+            }}
+          >
+            {t("crm.deals.new")}
           </Button>
         )}
       </div>
@@ -212,6 +227,23 @@ export function BoardView({ board, canCreate, fields, pipeline, cf }: { board: B
         {announcement}
       </p>
 
+      {newDeal && (
+        <NewDealDialog
+          key={opened}
+          open={creating}
+          onOpenChange={setCreating}
+          onCloseAutoFocus={focus.onCloseAutoFocus}
+          pipelines={newDeal.pipelines}
+          currencies={newDeal.currencies}
+          customFields={fields}
+          pipelineId={board.pipeline.id}
+          // Stays on the board, filters kept; a filter can hide the new card, so say it was made.
+          onCreated={() => {
+            toast({ title: t("crm.deals.created") });
+            router.refresh();
+          }}
+        />
+      )}
       <LostReasonDialog
         open={lostMove !== null}
         saved={state.columns.flatMap((c) => (c.kind === "lost" ? c.cards : [])).find((c) => c.id === lostMove?.id)?.lostReason ?? undefined}

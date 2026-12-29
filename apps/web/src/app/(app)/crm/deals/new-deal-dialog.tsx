@@ -44,11 +44,14 @@ export function NewDealDialog(props: {
   currencies: { base: string | null; codes: string[] };
   customFields: CustomFields;
   onCreated(id: string): void;
+  /** Preselected pipeline; the default one when absent. */
+  pipelineId?: string;
+  onCloseAutoFocus?(e: Event): void;
 }) {
   const toast = useToast();
   const router = useRouter();
   const createDeal = useOrgAction(createDealAction);
-  const initial = props.pipelines.find((p) => p.isDefault) ?? props.pipelines[0];
+  const initial = props.pipelines.find((p) => p.id === props.pipelineId) ?? props.pipelines.find((p) => p.isDefault) ?? props.pipelines[0];
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState(props.currencies.base);
@@ -103,7 +106,7 @@ export function NewDealDialog(props: {
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent closeLabel={t("common.close")} className={props.customFields.defs.length ? "max-h-[calc(100dvh-2rem)] overflow-y-auto" : undefined}>
+      <DialogContent closeLabel={t("common.close")} onCloseAutoFocus={props.onCloseAutoFocus} className={props.customFields.defs.length ? "max-h-[calc(100dvh-2rem)] overflow-y-auto" : undefined}>
         <DialogHeader>
           <DialogTitle>{t("crm.deals.new")}</DialogTitle>
         </DialogHeader>
