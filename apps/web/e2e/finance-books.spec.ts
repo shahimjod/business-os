@@ -75,6 +75,7 @@ test("owner sets up the books and sees accounts that add up to 0, and a journal 
   await field(page, "Tax number (optional)").fill("DE123456789");
   await field(page, "Street").fill("Hauptstr. 1");
   await field(page, "City").fill("Berlin");
+  for (const part of ["Building number", "District", "Postal code"]) await field(page, `${part} (optional)`).fill("");
   await page.getByRole("button", { name: "Set up books" }).click();
   await expect(toast(page, "Your books are set up")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Books", level: 1 })).toBeVisible();
@@ -92,6 +93,14 @@ test("owner sets up the books and sees accounts that add up to 0, and a journal 
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(edit).toBeHidden();
   await expect(page.getByText("INV, CN, OFF")).toBeVisible();
+  await page.getByRole("button", { name: "Edit books" }).click();
+  await field(edit, "Payment terms in days").fill("14");
+  await field(edit, "Lock date").fill("2025-12-31");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toBeHidden();
+  await page.reload();
+  await expect(page.getByText("14 days", { exact: true })).toBeVisible();
+  await expect(page.getByText("Dec 31, 2025", { exact: true })).toBeVisible();
   await field(page, "Next number").fill("42");
   await page.getByRole("button", { name: "Save first number" }).click();
   await expect(toast(page, /^The series starts with INV-\d{4}-0042$/)).toBeVisible();
@@ -129,6 +138,7 @@ test("owner sets up the books and sees accounts that add up to 0, and a journal 
   await field(rename, "Name").fill("Office cash");
   await field(rename, "Name").press("Enter");
   await expect(rename).toBeHidden();
+  await expect(rows.filter({ hasText: "1020" })).toContainText("Office cash");
   await page.getByRole("button", { name: "Archive 1020 Office cash" }).press("Enter");
   await page.getByRole("dialog", { name: "Archive Office cash?" }).getByRole("button", { name: "Archive" }).press("Enter");
   await expect(rows.filter({ hasText: "Office cash" })).toContainText("Archived");
@@ -177,4 +187,34 @@ test("a member has no Finance entry in the menu and gets the 403 page", async ({
   }
   await expectNoSeriousA11yViolations(member);
   await context.close();
+});
+
+test("a tax rate of 0 % keeps its category and exemption code when its name is edited", async ({ page }) => {
+  await signUpAndLogIn(page, "TaxCode");
+  await page.goto("/settings/tax-rates");
+  await page.getByRole("button", { name: "New tax rate" }).click();
+  const create = page.getByRole("dialog", { name: "New tax rate" });
+  await field(create, "Name").fill("Export");
+  await field(create, "Rate (%)").fill("15");
+  await expect(create.getByLabel("Category")).toHaveCount(0);
+  await field(create, "Rate (%)").fill("0");
+  await create.getByLabel("Category").click();
+  await page.getByRole("option", { name: "Zero-rated" }).click();
+  await field(create, "Exemption code (optional)").fill("VATEX-SA-32");
+  await expectNoSeriousA11yViolations(page);
+  await create.getByRole("button", { name: "Save" }).click();
+  await expect(create).toBeHidden();
+
+  await page.getByRole("button", { name: "Edit Export" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit tax rate" });
+  await expect(edit.getByLabel("Category")).toHaveText("Zero-rated");
+  await expect(field(edit, "Exemption code (optional)")).toHaveValue("VATEX-SA-32");
+  await field(edit, "Name").fill("Export of goods");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toBeHidden();
+  await page.reload();
+  const row = page.getByRole("row", { name: /Export of goods/ });
+  await expect(row).toContainText("Zero-rated");
+  await expect(row).toContainText("VATEX-SA-32");
+  await expectNoSeriousA11yViolations(page);
 });
