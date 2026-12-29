@@ -14,6 +14,9 @@ export type TaxRateInput = {
   compound: boolean;
   reverseCharge: boolean;
   regionTag: string;
+  /** Both count at 0 % only. Blank means not set; without them the stored values stay. */
+  category?: string;
+  exemptionCode?: string;
 };
 
 export async function saveTaxRateAction(shownOrg: unknown, f: TaxRateInput): Promise<ActionResult<{ id: string }>> {
@@ -27,6 +30,9 @@ export async function saveTaxRateAction(shownOrg: unknown, f: TaxRateInput): Pro
       compound: f.compound === true,
       reverseCharge: f.reverseCharge === true,
       regionTag: String(f.regionTag ?? "").trim() || null,
+      // Above 0 % the service makes every rate "standard" without a code.
+      category: rateBps > 0 ? undefined : f.category === "" ? null : f.category,
+      exemptionCode: rateBps > 0 ? undefined : f.exemptionCode === "" ? null : f.exemptionCode,
     };
     const r = await runAction(() => (f.id ? updateTaxRate(ctx, { id: f.id, ...input }) : createTaxRate(ctx, input)));
     return r.ok ? { ok: true, data: { id: r.data.id } } : r;
