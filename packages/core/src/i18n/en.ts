@@ -894,6 +894,13 @@ export const en = {
   "customFields.filter.yes": "Yes",
   "customFields.filter.no": "No",
   "customFields.filter.limit": "At most {max} field filters at a time.",
+
+  "finance.document.status.draft": "Draft",
+  "finance.document.status.open": "Open",
+  "finance.document.status.partlyPaid": "Partly paid",
+  "finance.document.status.paid": "Paid",
+  "finance.document.status.overdue": "Overdue",
+  "finance.document.status.credited": "Credited",
 } as const satisfies Record<string, string | { one: string; other: string }>;
 
 export type MessageKey = keyof typeof en;
