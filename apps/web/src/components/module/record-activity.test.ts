@@ -26,7 +26,16 @@ it("renders a note item's text as plain text", () => {
     expect(html).toContain("line-clamp-4");
   }
 });
+it("wraps long task titles inside the timeline", () => {
+  const title =
+    "https://example.com/a-very-long-pasted-link-without-any-spaces";
 
+  const html = render([activity({ kind: "task", title })], "deal");
+
+  expect(text(html)).toContain(title);
+  expect(html).toContain("min-w-0");
+  expect(html).toContain("break-words");
+});
 it("renders a task item with due date and done state", () => {
   const open = text(render([activity({ kind: "task", title: "Call back", dueDate: "2026-12-24" })], "deal"));
   expect(open).toContain("Ada Lovelace added a task");
