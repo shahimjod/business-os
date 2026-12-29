@@ -107,7 +107,7 @@ function ActivityDetail({ a }: { a: NonNullable<ActivityItem["activity"]> }) {
   if (a.kind === "note") return <p className="line-clamp-4 whitespace-pre-wrap break-words">{a.text}</p>;
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="font-medium">{a.title}</span>
+      <span className="min-w-0 break-words font-medium">{a.title}</span>
       {a.dueDate && <span className="text-text-muted tabular-nums">{t("timeline.task.due", { date: formatDay(a.dueDate) })}</span>}
       {a.completedAt && <Badge tone="success">{t("crm.task.done")}</Badge>}
     </p>

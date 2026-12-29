@@ -38,7 +38,7 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [themeKey, setThemeKey] = useState(0);
-  const { stale, org } = useStaleOrg(activeTenantId);
+  const { stale, outdated, org } = useStaleOrg(activeTenantId);
   const commands = visibleCommands(useCommands(), allowed);
   // Server render and hydration use the Ctrl hint; Apple platforms switch to ⌘ right after, without a mismatch.
   const apple = useSyncExternalStore(noSubscribe, isApple, () => false);
@@ -133,7 +133,7 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
         </aside>
       )}
       <CommandPalette open={paletteOpen && !stale} onOpenChange={setPaletteOpen} commands={commands} />
-      <StaleOrgDialog open={stale} orgName={orgs.find((o) => o.tenantId === activeTenantId)?.name ?? ""} />
+      <StaleOrgDialog open={stale} outdated={outdated} orgName={orgs.find((o) => o.tenantId === activeTenantId)?.name ?? ""} />
     </div>
   );
 }

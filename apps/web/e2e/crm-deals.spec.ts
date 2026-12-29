@@ -75,15 +75,17 @@ test("deals: create, move by drag and by keyboard, won, a11y", async ({ page }) 
   for (const s of STAGES) await expect(page.getByRole("heading", { name: s, level: 2, exact: true })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
 
-  // 2. New deal opens the dialog on /crm/deals?new=1 and lands on the record.
-  await page.getByRole("link", { name: "New deal", exact: true }).click();
-  await expect(page).toHaveURL(/\/crm\/deals\?new=1/);
+  // 2. New deal opens the dialog on the board and stays there.
+  await page.getByRole("button", { name: "New deal", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "New deal" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Name", { exact: true }).fill("Acme renewal");
   await dialog.getByLabel("Amount", { exact: true }).fill("12,500");
   await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
-  await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
+  await expect(column("Lead").getByRole("article").filter({ hasText: "Acme renewal" })).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/crm\/deals\/board$/);
+  await page.getByRole("link", { name: "Acme renewal", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Acme renewal", level: 1 })).toBeVisible();
   await expect(page.getByRole("main").getByText("$12,500.00").first()).toBeVisible();
   await expectNoSeriousA11yViolations(page);
@@ -281,6 +283,19 @@ test("deal custom fields: define, create, edit, timeline label, filter list and 
   await expect(qualified).toContainText("1 deal");
   await expect(lead).toContainText("0 deals");
   await expect(page).toHaveURL(/cf=tier%3Asilver/);
+
+  // New deal, cancelled or created, leaves the user on the filtered board.
+  const newDeal = page.getByRole("button", { name: "New deal", exact: true });
+  await newDeal.click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(newDeal).toBeFocused();
+  await newDeal.click();
+  await dialog.getByLabel("Name", { exact: true }).fill("Silver deal");
+  await pick(dialog, "Silver");
+  await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
+  await expect(lead.getByRole("article").filter({ hasText: "Silver deal" })).toBeVisible();
+  await expect(page).toHaveURL(/\/crm\/deals\/board\?.*cf=tier%3Asilver/);
   await filters.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(/\/crm\/deals\/board\?pipeline=[0-9a-f-]+$|\/crm\/deals\/board$/);
 });

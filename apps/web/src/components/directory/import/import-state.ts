@@ -56,7 +56,7 @@ export type ImportState =
   | { step: "importing"; kind: ImportKind; chunks: ImportRow[][]; done: number; totals: Totals }
   /**
    * `lastRow`: the file row up to which a stopped import got; null when no chunk was saved.
-   * `lost`: no answer came for the next chunk, so it may be saved as well.
+   * `lost`: no answer came for the next chunk, or another send still holds it, so it may be saved as well.
    */
   | { step: "done"; kind: ImportKind; totals: Totals; failure?: string; lastRow?: number | null; lost?: boolean };
 
@@ -201,7 +201,7 @@ export async function runChunks(
       await wait(BUSY_WAITS[tries]!);
     }
     if (!response.ok) {
-      dispatch({ type: "chunkFailed", message: response.toast ?? t("errors.page.title"), ...(lost && { lost }) });
+      dispatch({ type: "chunkFailed", message: response.toast ?? t("errors.page.title"), ...((lost || response.busy) && { lost: true }) });
       return;
     }
     dispatch({ type: "chunkDone", result: response.data });

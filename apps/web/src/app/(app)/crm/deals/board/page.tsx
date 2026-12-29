@@ -1,12 +1,13 @@
 import { NotFoundError, ValidationError, type RequestContext } from "@orbit/core";
 import { customFieldFilters } from "@orbit/core/custom-fields";
 import { t } from "@orbit/core/i18n";
-import { dealViewQuery, getBoard } from "@orbit/module-crm/service";
+import { dealViewQuery, getBoard, listPipelines } from "@orbit/module-crm/service";
 import { EmptyState } from "@orbit/ui";
 import { DealTabs } from "@/components/crm/deal-tabs";
 import { loadCustomFields } from "@/components/custom-fields/load";
 import { parseView } from "@/components/directory/parse-view";
 import { guardPage } from "@/lib/settings-guard";
+import { loadCurrencies } from "../load";
 import { BoardView } from "./board-view";
 
 // Reads the session; instant-navigation validation renders without one and hits the login redirect.
@@ -31,6 +32,7 @@ export default async function DealsBoardPage({ searchParams }: { searchParams: P
   const usable = customFieldFilters(customFields.defs, parseView(dealViewQuery, sp).cf).map((f) => f.entry);
   const cf = usable.length ? usable : undefined;
   const board = await loadBoard(ctx, typeof pipeline === "string" ? pipeline : undefined, cf);
+  const [pipelines, currencies] = board && can("crm.deal.create") ? await Promise.all([listPipelines(ctx, {}), loadCurrencies(ctx)]) : [];
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">{t("crm.deals")}</h1>
@@ -38,7 +40,7 @@ export default async function DealsBoardPage({ searchParams }: { searchParams: P
       {board ? (
         <BoardView
           board={board}
-          canCreate={can("crm.deal.create")}
+          newDeal={pipelines && currencies && { pipelines, currencies }}
           fields={customFields}
           pipeline={typeof pipeline === "string" ? board.pipeline.id : undefined}
           cf={cf}
