@@ -23,6 +23,7 @@ import {
   type DataTableProps,
 } from "@orbit/ui";
 import { withSide } from "@/components/finance/amounts";
+import { changedFields } from "@/components/finance/changed-fields";
 import { ModuleListPage } from "@/components/module/list-page";
 import { CheckField } from "@/components/settings/check-field";
 import { useOrgAction } from "@/components/shell/shown-org";
@@ -161,7 +162,7 @@ export function AccountsView({ accounts, currency, canManage }: { accounts: Acco
           {mode?.kind === "edit" && (
             <AccountForm
               account={mode.account}
-              onSubmit={async ({ code, name, nameAr }, setErrors) => finish(await updateAccount({ id: mode.account.id, code, name, nameAr }), t("finance.account.saved"), setErrors)}
+              onSubmit={async (f, setErrors) => finish(await updateAccount(diffAccount(mode.account, f)), t("finance.account.saved"), setErrors)}
             />
           )}
           {mode?.kind === "archive" && (
@@ -172,6 +173,12 @@ export function AccountsView({ accounts, currency, canManage }: { accounts: Acco
     </>
   );
 }
+
+/** Only the names can change after an account was created. */
+export const diffAccount = (a: AccountRow, { code, name, nameAr }: Pick<AccountInput, "code" | "name" | "nameAr">) => ({
+  id: a.id,
+  ...changedFields({ code: a.code, name: a.name, nameAr: a.nameAr ?? "" }, { code, name, nameAr }),
+});
 
 type AccountInput = { code: string; name: string; nameAr: string; type: string; isPaymentAccount: boolean };
 

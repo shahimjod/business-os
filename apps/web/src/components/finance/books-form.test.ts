@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { t } from "@orbit/core/i18n";
-import { booksInput, currentFiscalYear, emptyBooksForm, fieldText, numberPreview, toBooksForm } from "./books-form";
+import { booksInput, currentFiscalYear, diffBooks, emptyBooksForm, fieldText, numberPreview, toBooksForm } from "./books-form";
 
 vi.mock("@/components/money", () => import("../money"));
 
@@ -30,6 +30,37 @@ describe("booksInput", () => {
   });
 });
 
+describe("diffBooks", () => {
+  const base = { ...saudi, lockDate: "" };
+  it("sends only what was changed, so an old page does not reopen a closed period", () => {
+    expect(diffBooks(base, { ...base, paymentTermsDays: "14" })).toEqual({ paymentTermsDays: 14 });
+    expect(diffBooks(base, base)).toEqual({});
+  });
+  it("clears the lock date only when the user emptied it", () => {
+    expect(diffBooks({ ...base, lockDate: "2026-01-31" }, base)).toEqual({ lockDate: null });
+  });
+  it("sends an address as one value", () => {
+    expect(diffBooks(base, { ...base, address: { ...address, city: "Jeddah" } })).toEqual({ address: { ...address, city: "Jeddah", country: "SA" } });
+  });
+  it("still sends payment terms that are not a number, for the server to refuse", () => {
+    expect(diffBooks(base, { ...base, paymentTermsDays: "" })).toEqual({ paymentTermsDays: NaN });
+  });
+  it("sends both addresses and the Saudi fields when the country changes", () => {
+    const german = { ...base, country: "DE" };
+    expect(diffBooks(german, base)).toEqual({
+      country: "SA",
+      address: { ...address, country: "SA" },
+      addressAr: { ...address, city: "الرياض", country: "SA" },
+      legalNameAr: "أكمي",
+      taxNumber: "300000000000003",
+      idType: "CRN",
+      idNumber: "1010",
+    });
+    // The hidden Saudi fields keep what is saved.
+    expect(diffBooks(base, german)).toEqual({ country: "DE", address: { ...address, country: "DE" }, taxNumber: "300000000000003", idNumber: "1010" });
+  });
+});
+
 describe("fieldText", () => {
   const text = (key: string, form = saudi) => fieldText(key, form, "generic");
   it("explains the Saudi rules", () => {
@@ -56,6 +87,8 @@ it("finds the financial year in the time zone of the organization", () => {
 
 it("shows how the first number will look", () => {
   expect(numberPreview("INV", "2026", "42")).toBe("INV-2026-0042");
+  expect(numberPreview("INV", "2026", "00042")).toBe("INV-2026-0042");
+  expect(numberPreview("INV", "2026", "12345")).toBe("INV-2026-12345");
   expect(numberPreview("INV", "2026", "")).toBeNull();
   expect(numberPreview("INV", "26", "1")).toBeNull();
 });

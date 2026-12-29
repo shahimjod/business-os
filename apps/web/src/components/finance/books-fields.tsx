@@ -3,9 +3,10 @@ import { useEffect, useRef, useState, useTransition, type FormEvent } from "reac
 import { COUNTRIES } from "@orbit/core/contact";
 import { t } from "@orbit/core/i18n";
 import { Button, Combobox, FormField, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@orbit/ui";
+import { unreadableInputs } from "@/components/custom-fields/values";
 import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/action-result";
-import { BOOKS_FIELDS, booksInput, fieldText, SAUDI_ID_TYPES, type AddressForm, type BooksForm } from "./books-form";
+import { BOOKS_FIELDS, booksInput, diffBooks, fieldText, SAUDI_ID_TYPES, type AddressForm, type BooksForm } from "./books-form";
 
 const COUNTRY_OPTIONS = COUNTRIES.map((c) => ({ value: c.code, label: c.name }));
 const legend = "mb-2 text-sm font-semibold";
@@ -19,16 +20,20 @@ export function BooksFields(props: {
   submitLabel: string;
   /** Shown under the country, before the other fields. */
   children?: React.ReactNode;
-  save(input: ReturnType<typeof booksInput>): Promise<ActionResult>;
+  /** Gets everything during setup, else only what was changed. */
+  save(input: ReturnType<typeof diffBooks>): Promise<ActionResult>;
   onSaved(): void;
 }) {
   const toast = useToast();
-  const [form, setForm] = useState(props.initial);
+  const [base] = useState(props.initial); // what the user saw, also when the page refreshes behind the open form
+  const [form, setForm] = useState(base);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const ref = useRef<HTMLFormElement>(null);
   const set = (patch: Partial<BooksForm>) => setForm((f) => ({ ...f, ...patch }));
   const saudi = form.country === "SA";
+  // shortcut: Indian books need other accounts, remove this with FIN-5b.
+  const indian = form.country === "IN" && props.savedCountry !== "IN";
   // The service creates the Saudi tax rates when the books become Saudi.
   const missingTax = saudi && props.savedCountry !== "SA" && !props.canManageTax;
 
@@ -39,8 +44,10 @@ export function BooksFields(props: {
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    const unreadable = unreadableInputs(ref.current!);
+    if (unreadable) return setErrors(unreadable);
     start(async () => {
-      const res = await props.save(booksInput(form));
+      const res = await props.save(props.savedCountry === null ? booksInput(form) : diffBooks(base, form));
       if (res.ok) return props.onSaved();
       const refused = Object.entries(res.fieldErrors ?? {});
       setErrors(Object.fromEntries(refused.map(([key, message]) => [key, fieldText(key, form, message)])));
@@ -81,7 +88,7 @@ export function BooksFields(props: {
 
   return (
     <form ref={ref} onSubmit={submit} noValidate className="flex flex-col gap-5">
-      <FormField label={t("finance.books.country")} hint={saudi ? t("finance.books.countrySaudi") : t("finance.books.countryHint")} error={errors.country}>
+      <FormField label={t("finance.books.country")} hint={saudi ? t("finance.books.countrySaudi") : t("finance.books.countryHint")} error={indian ? t("finance.books.error.india") : errors.country}>
         {(p) => (
           <Combobox
             {...p}
@@ -95,7 +102,7 @@ export function BooksFields(props: {
         )}
       </FormField>
       {missingTax && <p role="alert" className="text-sm text-danger">{t("errors.org.tax.manage")}</p>}
-      {form.country && (
+      {form.country && !indian && (
         <>
           {props.children}
           {input("legalName", t("finance.books.legalName"), t("finance.books.legalNameHint"), { required: true, maxLength: 200, autoComplete: "organization" })}
@@ -136,7 +143,7 @@ export function BooksFields(props: {
             </div>
           </fieldset>
           {input("paymentTermsDays", t("finance.books.terms"), t("finance.books.termsHint"), { required: true, inputMode: "numeric", maxLength: 3 })}
-          {props.savedCountry !== null && input("lockDate", t("finance.books.lockDate"), t("finance.books.lockDateHint"), { type: "date" })}
+          {props.savedCountry !== null && input("lockDate", t("finance.books.lockDate"), t("finance.books.lockDateHint"), { type: "date", name: "lockDate" })}
           <div className="flex justify-end">
             <Button type="submit" disabled={pending || missingTax}>{props.submitLabel}</Button>
           </div>

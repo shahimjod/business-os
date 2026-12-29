@@ -70,6 +70,11 @@ test("owner sets up the books and sees accounts that add up to 0, and a journal 
   await expect(page.getByRole("combobox", { name: "Country" })).toHaveAccessibleDescription(/Saudi books need SAR as currency/);
   await expectNoSeriousA11yViolations(page);
 
+  // Indian books follow later.
+  await pickCountry(page, "India");
+  await expect(page.getByRole("combobox", { name: "Country" })).toHaveAccessibleDescription(/Indian books are not available yet\./);
+  await expect(page.getByRole("button", { name: "Set up books" })).toHaveCount(0);
+
   // Another country needs less.
   await pickCountry(page, "Germany");
   await field(page, "Tax number (optional)").fill("DE123456789");
@@ -101,7 +106,7 @@ test("owner sets up the books and sees accounts that add up to 0, and a journal 
   await page.reload();
   await expect(page.getByText("14 days", { exact: true })).toBeVisible();
   await expect(page.getByText("Dec 31, 2025", { exact: true })).toBeVisible();
-  await field(page, "Next number").fill("42");
+  await field(page, "Next number").fill("00042");
   await page.getByRole("button", { name: "Save first number" }).click();
   await expect(toast(page, /^The series starts with INV-\d{4}-0042$/)).toBeVisible();
 
@@ -159,6 +164,53 @@ test("owner sets up the books and sees accounts that add up to 0, and a journal 
   await expect(lines.locator("tbody tr").nth(1).getByRole("cell").nth(2)).toHaveText("$100.00");
   await expect(lines).not.toContainText("-$");
   await expectNoSeriousA11yViolations(page);
+});
+
+test("saving the books from an old page or with a half-typed date keeps the lock date", async ({ page }) => {
+  await signUpAndLogIn(page, "Lock");
+  await page.goto("/finance");
+  await pickCountry(page, "Germany");
+  await field(page, "Legal name").fill("Lock GmbH");
+  await field(page, "Street").fill("Hauptstr. 1");
+  await field(page, "City").fill("Berlin");
+  await page.getByRole("button", { name: "Set up books" }).click();
+  const open = (p: Page) => p.getByRole("button", { name: "Edit books" }).click();
+  const dialog = (p: Page) => p.getByRole("dialog", { name: "Edit books" });
+  const save = (p: Page) => dialog(p).getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: "Edit books" })).toBeVisible();
+
+  const old = await page.context().newPage();
+  await old.goto("/finance");
+  await open(old); // loaded before the lock
+  await open(page);
+  await field(dialog(page), "Lock date").fill("2025-12-31");
+  await save(page);
+  await expect(dialog(page)).toBeHidden();
+
+  await field(dialog(old), "Payment terms in days").fill("21");
+  await save(old);
+  await expect(dialog(old)).toBeHidden();
+  await old.close();
+  await page.reload();
+  await expect(page.getByText("21 days", { exact: true })).toBeVisible();
+  await expect(page.getByText("Dec 31, 2025", { exact: true })).toBeVisible();
+
+  // The browser reports a half-typed date as empty.
+  await open(page);
+  await field(dialog(page), "Lock date").focus();
+  await page.keyboard.press("Backspace");
+  await save(page);
+  await expect(field(dialog(page), "Lock date")).toHaveAccessibleDescription(/Check this value\./);
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(page.getByText("Dec 31, 2025", { exact: true })).toBeVisible();
+
+  // Emptied on purpose, the lock is removed.
+  await open(page);
+  await field(dialog(page), "Lock date").fill("");
+  await save(page);
+  await expect(dialog(page)).toBeHidden();
+  await expect(page.getByText("Dec 31, 2025", { exact: true })).toHaveCount(0);
 });
 
 test("a member has no Finance entry in the menu and gets the 403 page", async ({ page, browser }) => {

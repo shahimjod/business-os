@@ -110,6 +110,10 @@ export const SHELL_PERMISSIONS = [
   ]),
 ];
 
+/** The part of them the user holds. Finance records have no owner, so there only scope "all" counts, as in its service. */
+export const shellPermissions = (scopeOf: (permission: string) => string | null) =>
+  SHELL_PERMISSIONS.filter((p) => (p.startsWith("finance.") ? scopeOf(p) === "all" : scopeOf(p) !== null));
+
 export const isAllowed = (permission: string | undefined, allowed: readonly string[]) => !permission || allowed.includes(permission);
 
 /** The groups, items and sub-items the user may see; empty groups are dropped. */

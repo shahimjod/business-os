@@ -1,5 +1,6 @@
 import { t } from "@orbit/core/i18n";
 import type { Books, UpdateBooksInput } from "@orbit/module-finance/service";
+import { changedFields } from "./changed-fields";
 
 const emptyAddress = { street: "", building_no: "", district: "", city: "", postal_code: "" };
 export type AddressForm = typeof emptyAddress;
@@ -76,6 +77,16 @@ export function booksInput(f: BooksForm) {
   } satisfies UpdateBooksInput;
 }
 
+/** The changes since the form was opened with `base`. */
+export function diffBooks(base: BooksForm, next: BooksForm): UpdateBooksInput {
+  const input = booksInput(next);
+  const changed = changedFields(booksInput(base), input);
+  if (next.country === base.country) return changed;
+  // These mean something else in another country, so what the user saw goes along. Undefined: hidden, stays as saved.
+  const { address, addressAr, legalNameAr, taxNumber, idType, idNumber } = input;
+  return { ...changed, address, addressAr, legalNameAr, taxNumber, idType, idNumber };
+}
+
 /** The text for a field the server refused: the rule in plain words where the general message says too little. */
 export function fieldText(key: string, form: BooksForm, message: string): string {
   if (key === "country" && form.country === "SA") return t("finance.books.error.currency");
@@ -94,4 +105,4 @@ export function currentFiscalYear(timeZone: string, startMonth: number, now = ne
 
 /** "INV-2026-0042", or null while year or number are incomplete. */
 export const numberPreview = (prefix: string, year: string, first: string): string | null =>
-  /^\d{4}$/.test(year) && /^\d+$/.test(first) ? `${prefix}-${year}-${first.padStart(4, "0")}` : null;
+  /^\d{4}$/.test(year) && /^\d+$/.test(first.trim()) ? `${prefix}-${year}-${String(Number(first)).padStart(4, "0")}` : null;

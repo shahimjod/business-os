@@ -1,11 +1,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { AccountsView, type AccountRow } from "./accounts-view";
+import { AccountsView, diffAccount, type AccountRow } from "./accounts-view";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("@/components/toaster", () => ({ useToast: () => () => {} }));
 vi.mock("@/components/finance/amounts", () => import("../../../../components/finance/amounts"));
+vi.mock("@/components/finance/changed-fields", () => import("../../../../components/finance/changed-fields"));
 vi.mock("@/components/money", () => import("../../../../components/money"));
 vi.mock("@/components/module/list-page", () => import("../../../../components/module/list-page"));
 vi.mock("@/components/settings/check-field", () => import("../../../../components/settings/check-field"));
@@ -27,6 +28,14 @@ it("orders by type, marks archived accounts and counts them in the total", () =>
   expect(html).toContain("SAR 115.00 credit");
   expect(html).toContain("Archived");
   expect(html).toMatch(/Total of all balances<\/span><span[^>]*>SAR 0\.00</);
+});
+
+it("sends only the changed names of an account", () => {
+  const account = row("1000", { nameAr: "نقد" });
+  const form = { code: "1000", name: "Account 1000", nameAr: "نقد" };
+  expect(diffAccount(account, { ...form, name: "Cash" })).toEqual({ id: "1000", name: "Cash" });
+  expect(diffAccount(account, { ...form, nameAr: "" })).toEqual({ id: "1000", nameAr: "" });
+  expect(diffAccount(row("1000", {}), { ...form, nameAr: "" })).toEqual({ id: "1000" });
 });
 
 it("shows the Arabic name right to left", () => {

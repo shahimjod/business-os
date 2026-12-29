@@ -7,6 +7,7 @@ import { BooksOverview } from "@/components/finance/books-overview";
 import { BooksSetup } from "@/components/finance/books-setup";
 import { guardFinance } from "@/components/finance/guard";
 import { BuiltFor } from "@/components/shell/shown-org";
+import { guardPage } from "@/lib/settings-guard";
 
 // Reads the session; instant-navigation validation renders without one and hits the login redirect.
 export const instant = false;
@@ -14,6 +15,7 @@ export const instant = false;
 export default async function FinancePage() {
   const { ctx, can } = await guardFinance();
   const canManage = can("finance.books.manage");
+  if (canManage) await guardPage("org.settings.read"); // setup and editing show the settings of the organization
   const books = await getBooks(ctx, {});
   if (!books && !canManage) {
     return (

@@ -955,6 +955,7 @@ export const en = {
   "finance.books.notLocked": "Not locked",
   "finance.books.error.currency": "Saudi books need SAR as currency. Change the base currency in Settings, Organization first. The currency of existing books cannot change.",
   "finance.books.error.taxNumber": "Enter 15 digits that start and end with 3.",
+  "finance.books.error.india": "Indian books are not available yet. They follow in one of the next steps.",
   "finance.books.error.prefix": "Use 1 to 4 letters from A to Z, different for each document type.",
   "finance.books.error.terms": "Enter a whole number of days from 0 to 365.",
   "finance.address.title": "Address",

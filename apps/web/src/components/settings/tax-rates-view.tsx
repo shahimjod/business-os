@@ -5,6 +5,7 @@ import { Archive, Pencil } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { Button, DataTable, FormField, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Sheet, SheetContent, SheetDescription, SheetTitle, type DataTableProps } from "@orbit/ui";
 import { archiveTaxRateAction, restoreTaxRateAction, saveTaxRateAction, type TaxRateInput } from "@/app/(app)/settings/tax-rates/actions";
+import { changedFields } from "@/components/finance/changed-fields";
 import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { bpsToPercent, percentToBps } from "@/lib/tax-percent";
@@ -162,12 +163,21 @@ export const taxRateForm = (rate: TaxRateRow | null): Required<Omit<TaxRateInput
   exemptionCode: rate?.exemptionCode ?? "",
 });
 
+/** The changes since the form was opened with `base`. Category and code belong to the rate: they go along when it changes, and count at 0 % only. */
+export function diffTaxRate(base: TaxRateInput, next: TaxRateInput): TaxRateInput {
+  const { category, exemptionCode, ...changed } = changedFields(base, next);
+  if (changed.rate !== undefined) Object.assign(changed, { category: next.category, exemptionCode: next.exemptionCode });
+  else if (percentToBps(next.rate ?? "") === 0) Object.assign(changed, { category, exemptionCode });
+  return { id: next.id, ...changed };
+}
+
 const NONE = "__none"; // a select item cannot have an empty value
 const ZERO_CATEGORIES = ["zero", "exempt", "out_of_scope"] as const;
 
 export function TaxRateForm({ rate, readOnly, onSaved, onError }: { rate: TaxRateRow | null; readOnly: boolean; onSaved: () => void; onError: (msg: string) => void }) {
   const saveTaxRate = useOrgAction(saveTaxRateAction);
   const [form, setForm] = useState(() => taxRateForm(rate));
+  const [base] = useState(form);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const set = (patch: Partial<TaxRateInput>) => setForm((f) => ({ ...f, ...patch }));
@@ -175,7 +185,7 @@ export function TaxRateForm({ rate, readOnly, onSaved, onError }: { rate: TaxRat
   function submit(e: FormEvent) {
     e.preventDefault();
     start(async () => {
-      const res = await saveTaxRate(form);
+      const res = await saveTaxRate(rate ? diffTaxRate(base, form) : form);
       if (res.ok) return onSaved();
       setErrors(res.fieldErrors ?? {});
       if (res.toast) onError(res.toast);
