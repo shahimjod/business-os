@@ -83,7 +83,7 @@ describe("import steps", () => {
 
   it("result with failure alerts and keeps the committed totals", () => {
     expect(failed).toContain('role="alert"');
-    expect(failed).toContain("Some rows may already be saved. Upload the same file again now. Parts that were saved are skipped.");
+    expect(failed).toContain("Some rows may already be saved. Upload the same file again and choose the same columns. Do this within one hour after you started this import. Parts that were saved are then skipped. After one hour, check the list first.");
     expect(failed).toContain("No permission");
     expect(failed).toContain("3 records created");
   });
@@ -183,7 +183,7 @@ describe("a stopped import", () => {
 
   it("does not promise anything about the rows after a lost answer", () => {
     expect(render(1001, true)).toContain("Saved up to row 1001, except rows with errors.");
-    expect(render(1001, true)).toContain("may be saved too. Upload the same file again now. Parts that were saved are skipped.");
+    expect(render(1001, true)).toContain("may be saved too. Upload the same file again and choose the same columns. Do this within one hour after you started this import. Parts that were saved are then skipped. After one hour, check the list first.");
     expect(render(null, true)).toContain("Some rows may already be saved.");
   });
 });

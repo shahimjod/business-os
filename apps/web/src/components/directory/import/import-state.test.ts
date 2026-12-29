@@ -212,7 +212,7 @@ describe("a chunk the server is too busy for", () => {
     const { actions, waits } = await collect(importChunk);
     expect(importChunk).toHaveBeenCalledTimes(5);
     expect(waits).toEqual([1000, 2000, 4000, 8000]);
-    expect(actions).toEqual([{ type: "chunkFailed", message: "Busy" }]);
+    expect(actions).toEqual([{ type: "chunkFailed", message: "Busy", lost: true }]);
   });
 });
 

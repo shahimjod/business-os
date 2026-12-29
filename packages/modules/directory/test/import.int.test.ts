@@ -618,6 +618,8 @@ describe("import row limit", () => {
       const results = await Promise.allSettled([importCompanies(m1, { rows }), importCompanies(m1, { rows })]);
       for (const r of results) if (r.status === "rejected") expect(r.reason).toBeInstanceOf(UsageBusyError);
       expect(results.reduce((n, r) => n + (r.status === "fulfilled" ? r.value.created : 0), 0)).toBe(2);
+      // The lock alone refuses the second send; only the mark stops it from saving once it is sent again.
+      expect((await importCompanies(m1, { rows })).created).toBe(0);
       expect(await named("Parallel")).toBe(2);
     });
 
