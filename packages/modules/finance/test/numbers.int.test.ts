@@ -51,10 +51,21 @@ describe("nextNumber", () => {
     const ctx = await newBooks(U);
     expect(await next(ctx)).toBe("INV-2026-0001");
     expect(await next(ctx, "credit_note")).toBe("CN-2026-0001");
+    expect(await next(ctx, "debit_note")).toBe("DN-2026-0001");
     expect(await next(ctx, "quote")).toBe("QT-2026-0001");
     expect(await next(ctx, "journal")).toBe("JE-2026-0001");
     await updateBooks(ctx, { invoicePrefix: "R" });
     expect(await next(ctx)).toBe("R-2026-0002");
+  });
+
+  it("reads the settings FOR SHARE: a change of the prefix waits for a running issue", async () => {
+    const ctx = await newBooks(U);
+    const issue = await openTx(ctx, (tx) => nextNumber(tx, ctx, "debit_note", "2026-12-27"));
+    const change = updateBooks(ctx, { debitNotePrefix: "DBN" });
+    await untilBlocked(env);
+    await issue.finish("commit");
+    expect((await change).debitNotePrefix).toBe("DBN");
+    expect(await next(ctx, "debit_note")).toBe("DBN-2026-0002");
   });
 
   it("an April start puts March and April into two series", async () => {
@@ -112,6 +123,8 @@ describe("setFirstNumber", () => {
     await next(ctx);
     await expect(setFirstNumber(ctx, first)).rejects.toThrow(new ConflictError("series_used"));
     await setFirstNumber(ctx, { ...first, fiscalYear: 2027 });
+    await setFirstNumber(ctx, { ...first, kind: "debit_note" });
+    expect(await next(ctx, "debit_note")).toBe("DN-2026-0042");
     expect(await next(ctx, "invoice", "2027-01-01")).toBe("INV-2027-0042");
   });
 

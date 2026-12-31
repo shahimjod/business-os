@@ -1,5 +1,6 @@
+import { can, type Grant } from "@orbit/core";
 import { describe, expect, it } from "vitest";
-import { currentLink, navPages, navRegistry, SHELL_PERMISSIONS, visibleNav } from "./nav-registry";
+import { currentLink, navPages, navRegistry, SHELL_PERMISSIONS, shellPermissions, visibleNav } from "./nav-registry";
 
 const ids = (allowed: string[]) =>
   visibleNav(allowed).map((g) => ({ group: g.id, items: g.items.map((i) => [i.id, ...(i.children ?? []).map((c) => c.href)]) }));
@@ -96,6 +97,24 @@ it("Overview is active only on /crm", () => {
     const tasks = navRegistry.find((g) => g.id === "crm")!.items.find((i) => i.id === "tasks")!;
     expect(currentLink(tasks, "/crm/tasks/calendar")).toBe("parent");
     expect(currentLink(tasks, "/crm/deals")).toBeNull();
+  });
+
+  it("shows Finance only with finance.books.view", () => {
+    expect(visibleNav(["directory.company.read"]).map((g) => g.id)).not.toContain("finance");
+    const finance = visibleNav(["finance.books.view"]).find((g) => g.id === "finance")!;
+    expect(finance.items.map((i) => i.href)).toEqual(["/finance", "/finance/accounts", "/finance/journal"]);
+    expect(currentLink(finance.items[0]!, "/finance/accounts")).toBeNull();
+    expect(currentLink(finance.items[2]!, "/finance/journal/abc")).toBe("parent");
+    expect(SHELL_PERMISSIONS).toContain("finance.books.view");
+  });
+
+  it("offers Finance only for scope all, as its pages do; other modules for any scope", () => {
+    const groups = (scope: Grant["scope"]) => {
+      const grants: Grant[] = [{ permission: "finance.books.view", scope }, { permission: "crm.deal.read", scope }];
+      return ids(shellPermissions((p) => can(grants, p))).map((g) => g.group);
+    };
+    for (const scope of ["own", "team"] as const) expect(groups(scope)).toEqual(["home", "crm"]);
+    expect(groups("all")).toEqual(["home", "crm", "finance"]);
   });
 
   it("marks the matching sub-page current, else the parent while inside its section", () => {

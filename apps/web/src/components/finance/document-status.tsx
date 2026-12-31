@@ -1,4 +1,5 @@
-import { t } from "@orbit/core/i18n";
+
+import { t, type MessageKey } from "@orbit/core/i18n";
 import { Badge } from "@orbit/ui";
 
 export type InvoiceState =
@@ -37,6 +38,10 @@ export function invoiceState(invoice: InvoiceStateInput): InvoiceState {
   return "open";
 }
 
+/**
+ * Checks the 15th-of-following-month issue deadline.
+ * This rule applies only to Saudi books.
+ */
 export function issuedLate(supplyDate: string, issueDate: string): boolean {
   const year = Number(supplyDate.slice(0, 4));
   const month = Number(supplyDate.slice(5, 7));
@@ -53,7 +58,10 @@ export function issuedLate(supplyDate: string, issueDate: string): boolean {
 
 const badgeConfig: Record<
   InvoiceState,
-  { tone: "neutral" | "info" | "accent" | "success" | "danger"; label: string }
+  {
+    tone: "neutral" | "info" | "accent" | "success" | "danger";
+    label: MessageKey;
+  }
 > = {
   draft: {
     tone: "neutral",
@@ -84,5 +92,5 @@ const badgeConfig: Record<
 export function InvoiceStatusBadge({ state }: { state: InvoiceState }) {
   const config = badgeConfig[state];
 
-  return <Badge tone={config.tone}>{t(config.label as Parameters<typeof t>[0])}</Badge>;
+  return <Badge tone={config.tone}>{t(config.label)}</Badge>;
 }

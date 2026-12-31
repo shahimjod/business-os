@@ -5,11 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Fixed
+- A file that the same person imports again within one hour does not save the same part twice; the message after a stopped import says what to do (PR #173).
+- The CRM Overview writes dates like the rest of the app, and long task titles no longer break the page (PR #179).
+- Settings pages never save values into another organization, and say when the page is out of date (PRs #171, #177).
+- "New deal" on the board stays on the board with its filters; the company list keeps the focus after "Load more" (PR #177).
+- Signed-in pages load again in the development server (PR #178).
 - Nothing is saved into an organization the page does not show, for example after switching organization in another tab (PR #161).
 - Undoing a merge keeps a company that a user set by hand between two merges; the database security script no longer deadlocks with a running app, and a new table is saved only together with its protection (PR #165).
 - Four findings on custom fields for deals (PR #162).
 
 ### Added
+- Screens to find, merge and undo duplicate companies and people, for Owners and Admins (PR #168).
+- Finance: tables for invoices, credit notes, debit notes, quotes and payments (migration 0025, FIN-5a). The database refuses changes to issued documents. The books have a prefix for debit notes. No screens or services for documents yet.
+- Finance: first screens. Set up and edit the books, accounts with balances, journal with debit and credit; category and exemption code on tax rates at 0 % (FIN-4). India cannot be chosen until Indian books are built.
 - Finance: service for setting up the books (Saudi Arabia: 13 accounts, three VAT rates), accounts, journal, lock date and number series without gaps (FIN-3). Setup gives older tax rates above 0 % the category "standard". No screens yet.
 - Finance: tables for accounts, journal and number series; the database refuses journal entries that do not balance, and booked entries cannot be changed. New system role Accountant (FIN-2, migration 0024). No screens yet.
 - Ctrl+K record search is faster on large data through trigram indexes, migration 0023 (PR #167). At 500,000 people a rare name takes about 0.03 s instead of up to 4.3 s; searches with fewer than three letters or digits in a row are not faster.
@@ -17,6 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Finance: design and plan with Saudi Arabia as the first country (PR #164). The shared tax calculation rounds half up, once per tax rate and document; no screen uses it yet (FIN-1).
 - Custom fields on deals: fill them in when creating or editing a deal, filter the deals list and the board by them, and see their names in the timeline (PRs #158, #160).
 - Ctrl+K can create a company or a person (PR #158).
+- Building blocks that no screen uses yet: amounts in words for Indian invoices (PR #192) and a "days in stage" label for deals (PR #189).
 - CSV import: the result screen names the rows that had errors, and the check step warns when a company name without a domain appears more than once in the file (PR #156).
 - Filter the companies and people lists by custom fields (choice, yes or no, date and number, up to five at once); saved views and the CSV export use the same filters (PR #154). Archived records have their own filter: a view shows either active or archived records. Views saved earlier with "Archived" now list and export archived records only.
 - Hourly limits per user and organization: 50,000 imported rows and 20 exports; a stopped import says which rows were saved (PR #150, migration 0021 `usage_counters`).

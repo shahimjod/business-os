@@ -36,6 +36,7 @@ describe("setupBooks", () => {
       invoicePrefix: "INV",
       creditNotePrefix: "CN",
       quotePrefix: "QT",
+      debitNotePrefix: "DN",
     });
     const accounts = await listAccounts(ctx, {});
     expect(accounts.map((a) => a.code)).toEqual(["1000", "1010", "1100", "1200", "2100", "2200", "3000", "3100", "3900", "4000", "5000", "6000", "6900"]);
@@ -66,10 +67,21 @@ describe("setupBooks", () => {
     expect(await listTaxRates(ctx, {})).toHaveLength(3);
   });
 
+  it.each([
+    [{ creditNotePrefix: "DN" }, "DBN"],
+    [{ invoicePrefix: "DBN", creditNotePrefix: "DN", quotePrefix: "DEB", debitNotePrefix: " " }, "DNT"],
+    [{ debitNotePrefix: "NOTE" }, "NOTE"],
+  ])("setup with %j uses the debit note prefix %s", async (prefixes, expected) => {
+    expect((await setupBooks(await newOrg(U), { ...GERMAN, ...prefixes })).debitNotePrefix).toBe(expected);
+  });
+
   it("names equal prefixes and incomplete addresses instead of a database error", async () => {
     const ctx = await newOrg(U);
     expect(await issuePaths(setupBooks(ctx, { ...GERMAN, invoicePrefix: "QT" }))).toEqual(["quotePrefix"]);
     expect(await issuePaths(setupBooks(ctx, { ...GERMAN, creditNotePrefix: "INV" }))).toEqual(["creditNotePrefix"]);
+    for (const debitNotePrefix of ["INV", "CN", "QT", "TOOLONG", "dn"]) {
+      expect(await issuePaths(setupBooks(ctx, { ...GERMAN, debitNotePrefix })), debitNotePrefix).toEqual(["debitNotePrefix"]);
+    }
     expect(await issuePaths(setupBooks(ctx, { ...GERMAN, invoicePrefix: "TOOLONG" }))).toEqual(["invoicePrefix"]);
     expect(await issuePaths(setupBooks(ctx, { ...GERMAN, country: "XX" }))).toEqual(["country"]);
     expect(await issuePaths(setupBooks(ctx, { ...GERMAN, address: { street: "A", city: "B", country: "SA" } }))).toEqual([
@@ -205,11 +217,25 @@ describe("updateBooks", () => {
   it("checks the result: prefixes, dates and the Saudi rules", async () => {
     const ctx = await newBooks(U);
     expect(await issuePaths(updateBooks(ctx, { quotePrefix: "INV" }))).toEqual(["quotePrefix"]);
+    for (const debitNotePrefix of ["INV", ""]) expect(await issuePaths(updateBooks(ctx, { debitNotePrefix }))).toEqual(["debitNotePrefix"]);
     expect(await issuePaths(updateBooks(ctx, { lockDate: "2026-02-30" }))).toEqual(["lockDate"]);
     expect(await issuePaths(updateBooks(ctx, { country: "SA" }))).toEqual(["country", "legalNameAr", "addressAr", "taxNumber", "idNumber", "address"]);
     const saudi = await newOrg(U, { baseCurrency: "SAR" });
     await setupBooks(saudi, SAUDI);
     expect(await issuePaths(updateBooks(saudi, { taxNumber: null }))).toEqual(["taxNumber"]);
+  });
+
+  it("Indian books are refused at the country, on setup and on a change of the country", async () => {
+    const indian = { ...GERMAN, country: "IN", address: { ...GERMAN.address, country: "IN" } };
+    const refused = { issues: [{ path: ["country"], message: "Indian books are not available yet. They follow in one of the next steps." }] };
+    const empty = await newOrg(U, { baseCurrency: "INR" });
+    expect(await issuePaths(setupBooks(empty, indian))).toEqual(["country"]);
+    await expect(setupBooks(empty, indian)).rejects.toMatchObject(refused);
+    expect(await getBooks(empty, {})).toBeNull();
+    const ctx = await newBooks(U);
+    expect(await issuePaths(updateBooks(ctx, { country: "IN" }))).toEqual(["country"]);
+    await expect(updateBooks(ctx, indian)).rejects.toMatchObject(refused);
+    expect((await getBooks(ctx, {}))!.country).toBe("DE");
   });
 
   it("two changes at once that only conflict together: the second sees the first and is refused", async () => {

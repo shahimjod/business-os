@@ -1,3 +1,4 @@
+
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -66,13 +67,21 @@ describe("invoiceState", () => {
   });
 
   it("compares large bigint amounts without converting them to numbers", () => {
-    const total = 9_007_199_254_740_993n;
     expect(invoiceState({
       ...base,
-      total,
-      paid: total - 1n,
+      total: 9007199254740993n,
+      paid: 9007199254740992n,
       balanceDue: 1n,
     })).toBe("partlyPaid");
+  });
+
+  it("does not mark an invoice credited when credited amount is one below total", () => {
+    expect(invoiceState({
+      ...base,
+      total: 9007199254740993n,
+      credited: 9007199254740992n,
+      balanceDue: 1n,
+    })).toBe("open");
   });
 });
 
