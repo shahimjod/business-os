@@ -392,8 +392,10 @@ test("custom field filters: narrow the list, refuse unreadable input, save and r
   await expect(panel.getByRole("combobox", { name: "Tier" })).toHaveText("Gold");
   await expect(panel.getByLabel("Seats")).toHaveValue("25");
 
-  // Hostile or stale entries are ignored and not shown as active.
+  // Hostile or stale entries are ignored and not shown as active, and the view picked above is not reopened instead.
   await page.goto("/directory/companies?cf=nope:1,tier:platinum,seats:x");
+  await page.waitForLoadState("networkidle");
+  await expect(page).toHaveURL(/cf=nope/);
   await expect(rows).toHaveCount(2);
   await expect(panel.getByRole("combobox", { name: "Tier" })).toHaveText("Any");
   await expect(panel.getByLabel("Seats")).toHaveValue("");

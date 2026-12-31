@@ -76,3 +76,4 @@ Newest first. Each entry: date · decision · why · who.
 - 2026-12-31 · Finance gets a list of items and services: one table `items` in the same database, migration 0026, task FIN-5d. Invoice lines copy the values. No stock; Inventory later uses the same list · user
 - 2026-12-31 · Only Owners and Admins give tasks to other people, as before; a task always belongs to a company, a person or a deal · no change of roles and no migration · Technical Lead
 - 2026-12-31 · The repository is public until further notice · the free check minutes of a private repository were used up · Technical Lead
+- 2026-12-31 · CRM and Sales are finished first, all other modules later. Areas of the juniors: Sales for Hinan, Razeen and Ashiq, Settings for Jamal; they build components, the Technical Lead's sessions build database, saving, permissions and pages · Technical Lead
