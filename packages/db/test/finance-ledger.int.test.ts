@@ -69,8 +69,8 @@ const addAccounts = (tenant: string) =>
 
 const addBooks = (c: pg.PoolClient, tenant: string, o: { invoice?: string; address?: string } = {}) =>
   c.query(
-    `insert into finance_settings (id, tenant_id, legal_name, country, address, base_currency, fiscal_year_start_month, payment_terms_days, invoice_prefix, credit_note_prefix, quote_prefix)
-     values (gen_random_uuid(), $1, 'Test Co', 'SA', $2, 'SAR', 1, 30, $3, 'CN', 'QT')`,
+    `insert into finance_settings (id, tenant_id, legal_name, country, address, base_currency, fiscal_year_start_month, payment_terms_days, invoice_prefix, credit_note_prefix, quote_prefix, debit_note_prefix)
+     values (gen_random_uuid(), $1, 'Test Co', 'SA', $2, 'SAR', 1, 30, $3, 'CN', 'QT', 'DN')`,
     [tenant, o.address ?? ADDRESS, o.invoice ?? "INV"],
   );
 
@@ -231,8 +231,8 @@ describe("rights", () => {
       {
         t: "finance_settings",
         c: [
-          "address", "address_ar", "country", "credit_note_prefix", "id_number", "id_type", "invoice_prefix", "legal_name", "legal_name_ar",
-          "lock_date", "payment_terms_days", "quote_prefix", "tax_number", "updated_at",
+          "address", "address_ar", "country", "credit_note_prefix", "debit_note_prefix", "einvoice_required", "email", "id_number", "id_type",
+          "invoice_prefix", "legal_name", "legal_name_ar", "lock_date", "payment_terms_days", "phone", "quote_prefix", "tax_number", "updated_at",
         ],
       },
       { t: "ledger_accounts", c: ["archived_at", "code", "name", "name_ar", "updated_at"] },
@@ -303,8 +303,8 @@ describe("checks", () => {
   const series = (kind: string, year: number, next: number) =>
     `insert into number_series (id, tenant_id, kind, fiscal_year, next_number) values (gen_random_uuid(), '${A}', '${kind}', ${year}, ${next})`;
   const books = (country: string, month: number, terms: number) =>
-    `insert into finance_settings (id, tenant_id, legal_name, country, address, base_currency, fiscal_year_start_month, payment_terms_days, invoice_prefix, credit_note_prefix, quote_prefix)
-     values (gen_random_uuid(), '${A}', 'x', '${country}', '{}', 'SAR', ${month}, ${terms}, 'INV', 'CN', 'QT')`;
+    `insert into finance_settings (id, tenant_id, legal_name, country, address, base_currency, fiscal_year_start_month, payment_terms_days, invoice_prefix, credit_note_prefix, quote_prefix, debit_note_prefix)
+     values (gen_random_uuid(), '${A}', 'x', '${country}', '{}', 'SAR', ${month}, ${terms}, 'INV', 'CN', 'QT', 'DN')`;
   it.each([
     ["finance_settings_country_chk", books("sa", 1, 30)],
     ["finance_settings_fiscal_month_chk", books("SA", 13, 30)],
