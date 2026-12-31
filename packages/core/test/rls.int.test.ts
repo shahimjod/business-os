@@ -19,8 +19,11 @@ const P = "0190a000-0000-7000-8000-0000000000c5";
 const S = "0190a000-0000-7000-8000-0000000000c6";
 const L = ["0190a000-0000-7000-8000-0000000000c7", "0190a000-0000-7000-8000-0000000000c8"];
 const J = "0190a000-0000-7000-8000-0000000000c9";
+const D = "0190a000-0000-7000-8000-0000000000d1";
+const PAY = "0190a000-0000-7000-8000-0000000000d2";
+const C = "0190a000-0000-7000-8000-0000000000d3";
 
-// Minimal valid row per tenant table, FK parents (R, M, T, U, P, S, L, J) come first in insertion order.
+// Minimal valid row per tenant table, FK parents (R, M, T, U, P, S, L, J, C, D, PAY) come first in insertion order.
 const factories: Record<string, (t: string) => string> = {
   roles: (t) => `insert into roles (id, tenant_id, name, key) values ('${R}', '${t}', 'r', 'custom')`,
   memberships: (t) => `insert into memberships (id, tenant_id, user_id) values ('${M}', '${t}', '${U}')`,
@@ -36,7 +39,7 @@ const factories: Record<string, (t: string) => string> = {
   field_definitions: (t) => `insert into field_definitions (id, tenant_id, object_type, key, label, type) values (gen_random_uuid(), '${t}', 'o', 'k', 'l', 'text')`,
   tenant_currencies: (t) => `insert into tenant_currencies (id, tenant_id, code) values (gen_random_uuid(), '${t}', 'USD')`,
   tax_rates: (t) => `insert into tax_rates (id, tenant_id, name, rate_bps) values (gen_random_uuid(), '${t}', 'vat', 1000)`,
-  companies: (t) => `insert into companies (id, tenant_id, owner_id, name) values (gen_random_uuid(), '${t}', '${U}', 'c')`,
+  companies: (t) => `insert into companies (id, tenant_id, owner_id, name) values ('${C}', '${t}', '${U}', 'c')`,
   people: (t) => `insert into people (id, tenant_id, owner_id, first_name) values (gen_random_uuid(), '${t}', '${U}', 'p')`,
   saved_views: (t) => `insert into saved_views (id, tenant_id, owner_id, module, name, query) values (gen_random_uuid(), '${t}', '${U}', 'directory.company', 'v', '{}')`,
   usage_counters: (t) => `insert into usage_counters (tenant_id, user_id, action, window_start, used) values ('${t}', '${U}', 'a', now(), 1)`,
@@ -48,8 +51,8 @@ const factories: Record<string, (t: string) => string> = {
   deals: (t) =>
     `insert into deals (id, tenant_id, owner_id, name, pipeline_id, stage_id, currency) values (gen_random_uuid(), '${t}', '${U}', 'd', '${P}', '${S}', 'USD')`,
   finance_settings: (t) =>
-    `insert into finance_settings (id, tenant_id, legal_name, country, address, base_currency, fiscal_year_start_month, payment_terms_days, invoice_prefix, credit_note_prefix, quote_prefix)
-     values (gen_random_uuid(), '${t}', 'f', 'US', '{}', 'USD', 1, 30, 'INV', 'CN', 'QT')`,
+    `insert into finance_settings (id, tenant_id, legal_name, country, address, base_currency, fiscal_year_start_month, payment_terms_days, invoice_prefix, credit_note_prefix, quote_prefix, debit_note_prefix)
+     values (gen_random_uuid(), '${t}', 'f', 'US', '{}', 'USD', 1, 30, 'INV', 'CN', 'QT', 'DN')`,
   number_series: (t) => `insert into number_series (id, tenant_id, kind, fiscal_year, next_number) values (gen_random_uuid(), '${t}', 'invoice', 2026, 1)`,
   // Two accounts and two lines: the database refuses an entry with fewer than two lines or with two lines on one account.
   ledger_accounts: (t) => `insert into ledger_accounts (id, tenant_id, code, name, type) values ('${L[0]}', '${t}', '1', 'a', 'asset'), ('${L[1]}', '${t}', '2', 'b', 'asset')`,
@@ -59,6 +62,16 @@ const factories: Record<string, (t: string) => string> = {
   journal_lines: (t) =>
     `insert into journal_lines (id, tenant_id, entry_id, account_id, position, amount, currency, currency_amount)
      values (gen_random_uuid(), '${t}', '${J}', '${L[0]}', 1, 1, 'USD', 1), (gen_random_uuid(), '${t}', '${J}', '${L[1]}', 2, -1, 'USD', -1)`,
+  customer_billing_profiles: (t) => `insert into customer_billing_profiles (id, tenant_id, company_id) values (gen_random_uuid(), '${t}', '${C}')`,
+  sales_documents: (t) => `insert into sales_documents (id, tenant_id, type, currency) values ('${D}', '${t}', 'invoice', 'USD')`,
+  sales_document_lines: (t) =>
+    `insert into sales_document_lines (id, tenant_id, document_id, position, description, quantity, unit_price, account_id, net)
+     values (gen_random_uuid(), '${t}', '${D}', 1, 'l', 1, 1, '${L[0]}', 1)`,
+  sales_document_taxes: (t) => `insert into sales_document_taxes (id, tenant_id, document_id, rate_bps, taxable, tax) values (gen_random_uuid(), '${t}', '${D}', 0, 1, 0)`,
+  payments: (t) =>
+    `insert into payments (id, tenant_id, kind, request_id, payment_date, amount, currency, account_id, method)
+     values ('${PAY}', '${t}', 'payment', '${E}', now(), 1, 'USD', '${L[0]}', 'cash')`,
+  payment_allocations: (t) => `insert into payment_allocations (id, tenant_id, payment_id, document_id, amount) values (gen_random_uuid(), '${t}', '${PAY}', '${D}', 1)`,
 };
 
 const ROWS: Record<string, number> = { ledger_accounts: 2, journal_lines: 2 };
@@ -82,7 +95,7 @@ beforeAll(async () => {
   await owner.query(`insert into tenants (id, name, slug) values ('${A}', 'A', 'rls-a'), ('${B}', 'B', 'rls-b') on conflict do nothing`);
   await owner.query(`insert into "user" (id, name, email) values ('${U}', 'u', 'rls@x.com') on conflict do nothing`);
   // FORCE RLS applies to the owner too: insert each row with the tenant context set, in a transaction.
-  const parents = ["roles", "memberships", "teams", "pipelines", "pipeline_stages", "ledger_accounts", "journal_entries"];
+  const parents = ["roles", "memberships", "teams", "pipelines", "pipeline_stages", "ledger_accounts", "journal_entries", "companies", "sales_documents", "payments"];
   const order = [...parents, ...tenantTables.filter((t) => !parents.includes(t))];
   const c = await owner.connect();
   try {

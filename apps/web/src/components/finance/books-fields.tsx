@@ -60,9 +60,9 @@ export function BooksFields(props: {
       {(p) => <Input {...p} value={form[key]} onChange={(e) => set({ [key]: e.target.value })} {...attrs} />}
     </FormField>
   );
-  const prefix = (key: "invoicePrefix" | "creditNotePrefix" | "quotePrefix", label: string) => (
-    <FormField label={label} error={errors[key]}>
-      {(p) => <Input {...p} value={form[key]} onChange={(e) => set({ [key]: e.target.value.toUpperCase() })} required maxLength={4} autoComplete="off" />}
+  const prefix = (key: "invoicePrefix" | "creditNotePrefix" | "quotePrefix" | "debitNotePrefix", label: string, optionalHint?: string) => (
+    <FormField label={label} hint={optionalHint} error={errors[key]}>
+      {(p) => <Input {...p} value={form[key]} onChange={(e) => set({ [key]: e.target.value.toUpperCase() })} required={!optionalHint} maxLength={4} autoComplete="off" />}
     </FormField>
   );
   const address = (key: "address" | "addressAr", title: string, hint?: string, attrs?: React.ComponentProps<typeof Input>) => {
@@ -136,10 +136,11 @@ export function BooksFields(props: {
           <fieldset>
             <legend className={legend}>{t("finance.books.documents")}</legend>
             <p className="mb-2 text-sm text-text-muted">{t("finance.books.prefixHint")}</p>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               {prefix("invoicePrefix", t("finance.books.invoicePrefix"))}
               {prefix("creditNotePrefix", t("finance.books.creditNotePrefix"))}
               {prefix("quotePrefix", t("finance.books.quotePrefix"))}
+              {prefix("debitNotePrefix", t("finance.books.debitNotePrefix"), props.savedCountry === null ? t("finance.books.debitNotePrefixHint") : undefined)}
             </div>
           </fieldset>
           {input("paymentTermsDays", t("finance.books.terms"), t("finance.books.termsHint"), { required: true, inputMode: "numeric", maxLength: 3 })}

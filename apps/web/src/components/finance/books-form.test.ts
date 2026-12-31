@@ -22,10 +22,14 @@ describe("booksInput", () => {
     for (const days of ["", " ", "1.5", "-1", "1e2"]) expect(booksInput({ ...saudi, paymentTermsDays: days }).paymentTermsDays).toBeNaN();
     expect(booksInput({ ...saudi, paymentTermsDays: " 14 " }).paymentTermsDays).toBe(14);
   });
+  it("sends the debit note prefix, blank until the user fills it in, so that setup chooses one", () => {
+    expect(booksInput(saudi).debitNotePrefix).toBe("");
+    expect(booksInput({ ...saudi, debitNotePrefix: "DBN" }).debitNotePrefix).toBe("DBN");
+  });
   it("fills the form from saved books and back", () => {
-    const books = { ...booksInput(saudi), legalNameAr: "أكمي", taxNumber: null, idType: "OTH", lockDate: "2026-01-31" };
+    const books = { ...booksInput(saudi), legalNameAr: "أكمي", taxNumber: null, idType: "OTH", debitNotePrefix: "DBN", lockDate: "2026-01-31" };
     const form = toBooksForm({ ...books, addressAr: null, idNumber: null });
-    expect(form).toMatchObject({ taxNumber: "", idNumber: "", idType: "OTH", lockDate: "2026-01-31", paymentTermsDays: "30", addressAr: emptyBooksForm.addressAr });
+    expect(form).toMatchObject({ taxNumber: "", idNumber: "", idType: "OTH", debitNotePrefix: "DBN", lockDate: "2026-01-31", paymentTermsDays: "30", addressAr: emptyBooksForm.addressAr });
     expect(booksInput(form).lockDate).toBe("2026-01-31");
   });
 });
