@@ -74,7 +74,7 @@ CREATE TABLE "sales_document_lines" (
 	"tax_exemption_code" text,
 	"tax_reverse_charge" boolean DEFAULT false NOT NULL,
 	CONSTRAINT "sales_document_lines_tenant_id_id_uq" UNIQUE("tenant_id","id"),
-	CONSTRAINT "sales_document_lines_amounts_chk" CHECK ("sales_document_lines"."quantity" > 0 and "sales_document_lines"."unit_price" >= 0 and "sales_document_lines"."net" >= 0 and "sales_document_lines"."tax_rate_bps" >= 0),
+	CONSTRAINT "sales_document_lines_amounts_chk" CHECK ("sales_document_lines"."quantity" > 0 and "sales_document_lines"."quantity" <> 'NaN' and "sales_document_lines"."unit_price" >= 0 and "sales_document_lines"."net" >= 0 and "sales_document_lines"."tax_rate_bps" >= 0),
 	CONSTRAINT "sales_document_lines_unit_chk" CHECK (length("sales_document_lines"."unit") between 1 and 8),
 	CONSTRAINT "sales_document_lines_item_code_chk" CHECK ("sales_document_lines"."item_code" ~ '^[A-Z0-9]{2,20}$'),
 	CONSTRAINT "sales_document_lines_tax_category_chk" CHECK ("sales_document_lines"."tax_category" in ('standard','zero','exempt','out_of_scope'))
@@ -287,7 +287,8 @@ END $$;
 CREATE TRIGGER sales_document_rules BEFORE INSERT OR UPDATE ON "sales_documents" FOR EACH ROW EXECUTE FUNCTION public.check_sales_document();
 --> statement-breakpoint
 -- Lines and tax rows of an issued document never change. FOR SHARE waits for a running issue and then sees its result, and the other way
--- round an issue waits for a running change. A document that is not found is left to the foreign key and RLS.
+-- round an issue waits for a running change. The document of an existing row must be visible, because RLS does not check a deleted row again.
+-- The document of a new row may be missing here: the foreign key and RLS refuse it after this trigger.
 -- orbit_owner may delete them, else it could not delete a tenant.
 CREATE FUNCTION public.check_sales_document_part() RETURNS trigger
 LANGUAGE plpgsql
@@ -305,8 +306,8 @@ BEGIN
     SELECT d.status INTO v_status FROM public.sales_documents d
     WHERE d.tenant_id = (v_row->>'tenant_id')::uuid AND d.id = (v_row->>'document_id')::uuid
     FOR SHARE;
-    IF v_status = 'issued' THEN
-      RAISE EXCEPTION 'document % is issued', v_row->>'document_id' USING ERRCODE = 'check_violation';
+    IF v_status = 'issued' OR (v_status IS NULL AND v_row = to_jsonb(OLD)) THEN
+      RAISE EXCEPTION 'document % is issued or not visible', v_row->>'document_id' USING ERRCODE = 'check_violation';
     END IF;
   END LOOP;
   RETURN coalesce(NEW, OLD);

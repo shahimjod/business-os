@@ -347,7 +347,8 @@ export const salesDocumentLines = pgTable(
     index("sales_document_lines_tenant_account_idx").on(t.tenantId, t.accountId),
     index("sales_document_lines_tenant_original_idx").on(t.tenantId, t.originalLineId),
     index("sales_document_lines_tenant_tax_rate_idx").on(t.tenantId, t.taxRateId),
-    check("sales_document_lines_amounts_chk", sql`${t.quantity} > 0 and ${t.unitPrice} >= 0 and ${t.net} >= 0 and ${t.taxRateBps} >= 0`),
+    // In Postgres NaN is greater than every number.
+    check("sales_document_lines_amounts_chk", sql`${t.quantity} > 0 and ${t.quantity} <> 'NaN' and ${t.unitPrice} >= 0 and ${t.net} >= 0 and ${t.taxRateBps} >= 0`),
     check("sales_document_lines_unit_chk", sql`length(${t.unit}) between 1 and 8`),
     check("sales_document_lines_item_code_chk", sql`${t.itemCode} ~ '^[A-Z0-9]{2,20}$'`),
     check("sales_document_lines_tax_category_chk", sql`${t.taxCategory} in ('standard','zero','exempt','out_of_scope')`),

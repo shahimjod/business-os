@@ -189,6 +189,43 @@ describe("issued means issued", () => {
     }
   });
 
+  // The column makes Postgres evaluate it per row, after the row was selected.
+  const inB = (column: string) => `set_config('app.tenant_id', case when ${column} is null then '${A}' else '${B}' end, true) is not null`;
+  const ready = "status = 'issued', issue_date = '2026-12-29', issued_at = now(), seller = '{}', customer = '{}'";
+
+  it.each([
+    ["line", "sales_document_lines", "description", () => `, account_id = '${b.sales}'`],
+    ["tax", "sales_document_taxes", "taxable", () => ""],
+  ] as const)("a %s of an issued document needs a visible parent", async (part, table, column, own) => {
+    const d = await target();
+    const draft = await asTenant(app, B, (c) => addDoc(c, { tenant_id: B, company_id: b.company }));
+    const where = `where id = '${d[part]}' and ${inB(column)}`;
+    for (const q of [`delete from ${table} ${where}`, `update ${table} set tenant_id = '${B}', document_id = '${draft}'${own()} ${where}`]) {
+      await expect(asA((c) => c.query(q)), q).rejects.toThrow(/is issued or not visible/);
+    }
+    expect((await asA((c) => c.query(`select 1 from ${table} where id = $1 and document_id = $2`, [d[part], d.id]))).rowCount).toBe(1);
+  });
+
+  it("the rules of documents, new parts and payments do not depend on what is visible", async () => {
+    const d = await target();
+    const { split, original, payment } = await asA(async (c) => {
+      const split = await addDoc(c, SPLIT);
+      await addTax(c, split, { tax: 3 });
+      const payment = await addPayment(c);
+      await c.query("update payments set reversed_at = now() where id = $1", [payment]);
+      return { split, original: await addDoc(c, note(d.id)), payment };
+    });
+    for (const [q, message] of [
+      [`update sales_documents set notes = 'x' where id = '${d.id}' and ${inB("currency")}`, /is issued/],
+      [`update sales_documents set ${ready}, number = 'V-1', balance_due = total where id = '${split}' and ${inB("currency")}`, /row-level security/],
+      [`update sales_documents set ${ready}, number = 'V-2' where id = '${original}' and ${inB("currency")}`, /does not fit its original/],
+      [`insert into sales_document_taxes (id, tenant_id, document_id, rate_bps, taxable, tax) select gen_random_uuid(), '${A}', id, 1, 1, 0 from sales_documents where id = '${d.id}' and ${inB("currency")}`, /row-level security/],
+      [`update payments set reversed_at = null where id = '${payment}' and ${inB("currency")}`, /reversed once/],
+    ] as const) {
+      await expect(asA((c) => c.query(q)), q).rejects.toThrow(message);
+    }
+  });
+
   it.each(["credit_note", "debit_note"])("freezes a %s in the same way", async (type) => {
     const invoice = await issued();
     const d = await issued(note(invoice.id, { type }));
@@ -369,12 +406,17 @@ describe("rules of a row", () => {
 
   it.each<[string, Row]>([
     ["sales_document_lines_amounts_chk", { quantity: "0" }],
+    ["sales_document_lines_amounts_chk", { quantity: "NaN" }],
     ["sales_document_lines_amounts_chk", { unit_price: -1 }],
     ["sales_document_lines_unit_chk", { unit: "NINECHARS" }],
     ["sales_document_lines_item_code_chk", { item_code: "9" }],
     ["sales_document_lines_tax_category_chk", { tax_category: "other" }],
   ])("%s refuses the line %j", async (constraint, o) => {
     await expect(asA(async (c) => addLine(c, await addDoc(c), o))).rejects.toThrow(constraint);
+  });
+
+  it("a quantity cannot be infinite", async () => {
+    await expect(asA(async (c) => addLine(c, await addDoc(c), { quantity: "Infinity" }))).rejects.toThrow(/numeric field overflow/);
   });
 
   it("one tax row per category, rate, code and flag, also when category and code are empty; none with reverse charge", async () => {
