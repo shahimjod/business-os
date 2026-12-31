@@ -1,5 +1,6 @@
 import { isCountryCode, noNul, opt } from "@orbit/core/contact";
 import { z } from "zod";
+import { countryRules } from "./countries";
 
 const text = (max: number) => z.string().trim().min(1).max(max).refine(noNul);
 /** Blank counts as missing. */
@@ -10,7 +11,7 @@ const country = z.string().refine(isCountryCode, "ISO 3166-1 alpha-2 code");
 /** A calendar date, YYYY-MM-DD. The limit keeps the financial year within what the database stores. */
 export const calendarDate = z.iso.date().refine((d) => d >= "1900-01-01", "too early");
 
-/** Street, city and country are always required, all parts only in Saudi Arabia. */
+/** Street, city and country are always required, the other parts by the rules of the country. */
 export const financeAddress = z
   .object({
     street: text(200),
@@ -18,14 +19,15 @@ export const financeAddress = z
     district: optionalText(100),
     city: text(100),
     postal_code: optionalText(20),
+    /** GST State code, only in India. */
+    state: optionalText(2),
     country,
   })
-  .superRefine((a, issues) => {
-    if (a.country !== "SA") return;
-    for (const part of ["building_no", "district", "postal_code"] as const) {
-      if (!a[part]) issues.addIssue({ code: "custom", path: [part], message: "required in Saudi Arabia" });
-    }
-  });
+  .superRefine((a, issues) =>
+    countryRules(a.country).checkAddress(a, (ok, part, message) => {
+      if (!ok) issues.addIssue({ code: "custom", path: [part], message });
+    }),
+  );
 
 const prefix = z.string().regex(/^[A-Z]{1,4}$/, "1 to 4 letters A-Z");
 const paymentTermsDays = z.number().int().min(0).max(365);
@@ -38,6 +40,8 @@ const books = {
   taxNumber: opt(text(50)),
   idType: opt(text(20)),
   idNumber: opt(text(50)),
+  phone: opt(text(50)),
+  email: opt(z.string().trim().toLowerCase().pipe(z.email().max(254))),
 };
 
 export const setupBooksInput = z.object({

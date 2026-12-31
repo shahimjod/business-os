@@ -4,7 +4,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError, withTena
 import { archiveTaxRate, createTaxRate, ensureStandardCategory, ensureTaxRate, listTaxRates, updateOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getBooks, listAccounts, setupBooks, updateBooks } from "../src/service";
-import { audits, events, GERMAN, newBooks, newOrg, openTx, SAUDI, startEnv, stopEnv, untilBlocked, type Env } from "./helpers";
+import { addNumbered, audits, events, GERMAN, newBooks, newOrg, numbered, openTx, SAUDI, startEnv, stopEnv, untilBlocked, type Env } from "./helpers";
 
 const U = "fin-books";
 let env: Env;
@@ -255,6 +255,44 @@ describe("updateBooks", () => {
     const ctx = await newBooks(U, { baseCurrency: "SAR" });
     await updateBooks(ctx, SAUDI);
     expect(await listTaxRates(ctx, {})).toHaveLength(3);
+  });
+
+  it("refuses a prefix that another type used in a document with a number, and names its field", async () => {
+    const ctx = await newBooks(U);
+    const invoice = await numbered(ctx, "invoice", "INV-2026-0001");
+    await numbered(ctx, "credit_note", "CN-2026-0001", invoice);
+    await numbered(ctx, "quote", "QT-2026-0001"); // sent
+    await updateBooks(ctx, { invoicePrefix: "R", creditNotePrefix: "C", quotePrefix: "Q" });
+    const refused = (fields: string[]) => ({ code: "conflict", message: "prefix_used", fields });
+    await expect(updateBooks(ctx, { quotePrefix: "INV" })).rejects.toMatchObject(refused(["quotePrefix"]));
+    await expect(updateBooks(ctx, { invoicePrefix: "QT" })).rejects.toMatchObject(refused(["invoicePrefix"]));
+    await expect(updateBooks(ctx, { debitNotePrefix: "CN", creditNotePrefix: "INV", quotePrefix: "NEW" })).rejects.toMatchObject(refused(["creditNotePrefix", "debitNotePrefix"]));
+    // not used by any document, only a longer one is; and a type may return to its own
+    expect(await updateBooks(ctx, { quotePrefix: "IN", invoicePrefix: "INV", creditNotePrefix: "CN" })).toMatchObject({ quotePrefix: "IN", invoicePrefix: "INV", creditNotePrefix: "CN" });
+    // documents of another tenant do not count
+    expect((await updateBooks(await newBooks(U), { invoicePrefix: "R", quotePrefix: "INV" })).quotePrefix).toBe("INV");
+  });
+
+  it("sees a number that is given at the same moment", async () => {
+    const ctx = await newBooks(U);
+    await updateBooks(ctx, { invoicePrefix: "R" });
+    const issuing = await openTx(ctx, async (tx) => {
+      await tx.select().from(financeSettings).for("share");
+      return addNumbered(tx, ctx, "invoice", "R-2026-0001");
+    });
+    const change = updateBooks(ctx, { invoicePrefix: "INV", quotePrefix: "R" });
+    const refused = expect(change).rejects.toMatchObject({ code: "conflict", message: "prefix_used" });
+    await untilBlocked(env);
+    await issuing.finish("commit");
+    await refused;
+  });
+
+  it("saves phone and email, and refuses a State outside India", async () => {
+    const ctx = await newOrg(U);
+    expect(await setupBooks(ctx, { ...GERMAN, phone: " +49 30 1234 ", email: " Billing@Example.com " })).toMatchObject({ phone: "+49 30 1234", email: "billing@example.com", einvoiceRequired: false });
+    expect(await issuePaths(updateBooks(ctx, { email: "billing@" }))).toEqual(["email"]);
+    expect(await updateBooks(ctx, { phone: " ", email: null })).toMatchObject({ phone: null, email: null });
+    expect(await issuePaths(updateBooks(ctx, { address: { ...GERMAN.address, state: "29" } }))).toEqual(["address.state"]);
   });
 
   it("needs books", async () => {
