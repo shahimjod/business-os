@@ -39,6 +39,7 @@ async function pickCountry(page: Page, name: string) {
   await page.getByRole("combobox", { name: "Country" }).click();
   await page.getByPlaceholder("Search…").fill(name);
   await page.getByRole("option", { name, exact: true }).click();
+  await expect(page.getByPlaceholder("Search…")).toHaveCount(0); // closed: the next list has the same placeholder
 }
 
 test("owner sets up the books and sees accounts that add up to 0, and a journal with debit and credit", async ({ page }) => {
@@ -72,6 +73,8 @@ test("owner sets up the books and sees accounts that add up to 0, and a journal 
 
   // India: this organization has another currency and financial year.
   await pickCountry(page, "India");
+  await pickState(page, page, "KARNATAKA");
+  await field(page, "PIN code").fill("560001");
   await page.getByRole("button", { name: "Set up books" }).click();
   await expect(page.getByRole("combobox", { name: "Country" })).toHaveAccessibleDescription(/Indian books need INR as currency and a financial year that starts in April\./);
 
@@ -186,6 +189,7 @@ async function pickState(scope: Page | Locator, page: Page, name: string) {
   await scope.getByRole("combobox", { name: "State" }).click();
   await page.getByPlaceholder("Search…").fill(name);
   await page.getByRole("option", { name }).click();
+  await expect(page.getByPlaceholder("Search…")).toHaveCount(0); // closed: the next list has the same placeholder
 }
 
 for (const [device, width] of [["desktop", 1280], ["phone", 375]] as const) {
@@ -203,7 +207,7 @@ for (const [device, width] of [["desktop", 1280], ["phone", 375]] as const) {
     await expect(page.getByText(/one GSTIN per organization/)).toBeVisible();
     await expect(einvoice).toHaveAccessibleDescription(/above ₹5 crore in any financial year since 2017-18.*banks, insurers and SEZ units/);
     await submit.click();
-    for (const required of [field(page, "Legal name"), gstin, einvoice, page.getByRole("combobox", { name: "State" }), field(page, "PIN code")]) {
+    for (const required of [field(page, "Legal name"), page.getByRole("combobox", { name: "State" }), field(page, "PIN code")]) {
       await expect(required).toHaveAccessibleDescription(/This field is required\./);
     }
     await expectNoSeriousA11yViolations(page);
@@ -215,15 +219,19 @@ for (const [device, width] of [["desktop", 1280], ["phone", 375]] as const) {
     await field(page, "City").fill("Bengaluru");
     await pickState(page, page, "KARNATAKA");
     await field(page, "PIN code").fill("56000");
-    await gstin.fill("27abcde1234f1z0"); // Maharashtra
-    await expect(gstin).toHaveValue("27ABCDE1234F1Z0");
-    await einvoice.click();
-    await page.getByRole("option", { name: "No", exact: true }).click();
     await submit.click();
     await expect(field(page, "PIN code")).toHaveAccessibleDescription("Enter the 6 digits of the PIN code.");
     await field(page, "PIN code").fill("560001");
     await submit.click();
+    await expect(gstin).toHaveAccessibleDescription(/This field is required\./);
+    await gstin.fill("27abcde1234f1z0"); // Maharashtra
+    await expect(gstin).toHaveValue("27ABCDE1234F1Z0");
+    await submit.click();
+    await expect(einvoice).toHaveAccessibleDescription(/This field is required\./);
+    await einvoice.click();
+    await page.getByRole("option", { name: "No", exact: true }).click();
     await expect(gstin).toHaveAccessibleDescription(/the first two digits are the code of the State in your address/);
+    await submit.click();
     await expect(gstin).toBeFocused();
     await gstin.fill("29ABCDE1234F1ZW");
     await field(page, "Phone (optional)").fill("080 1234 5678");
@@ -241,14 +249,10 @@ for (const [device, width] of [["desktop", 1280], ["phone", 375]] as const) {
     // Editing: the country is fixed, and a company can say that it is not registered.
     const edit = page.getByRole("dialog", { name: "Edit books" });
     await page.getByRole("button", { name: "Edit books" }).click();
-    await edit.getByRole("combobox", { name: "Country" }).click();
-    await page.getByPlaceholder("Search…").fill("Germany");
-    await page.getByRole("option", { name: "Germany" }).click();
+    await pickCountry(page, "Germany");
     await expect(edit.getByRole("combobox", { name: "Country" })).toHaveAccessibleDescription(/cannot be changed to or from India/);
     await expect(edit.getByRole("button", { name: "Save" })).toHaveCount(0);
-    await edit.getByRole("combobox", { name: "Country" }).click();
-    await page.getByPlaceholder("Search…").fill("India");
-    await page.getByRole("option", { name: "India", exact: true }).click();
+    await pickCountry(page, "India");
     await expect(field(edit, "GSTIN")).toHaveValue("29ABCDE1234F1ZW");
     await expectNoSeriousA11yViolations(page);
     await edit.getByRole("combobox", { name: "GST registration" }).click();
