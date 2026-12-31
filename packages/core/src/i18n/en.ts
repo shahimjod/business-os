@@ -942,6 +942,8 @@ export const en = {
   "finance.books.legalNameAr": "Legal name in Arabic",
   "finance.books.legalNameArHint": "As in your commercial registration.",
   "finance.books.taxNumber": "Tax number",
+  "finance.billing.gstin": "GSTIN",
+  "finance.billing.pinInvalid": "Enter a valid six-digit PIN code.",
   "finance.books.taxNumberOptional": "Tax number (optional)",
   "finance.books.vatNumber": "VAT number",
   "finance.books.vatNumberHint": "15 digits, starting and ending with 3. It is on your VAT registration certificate.",
