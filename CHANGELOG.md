@@ -15,6 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 
 ### Added
 - Screens to find, merge and undo duplicate companies and people, for Owners and Admins (PR #168).
+- Finance: tables for invoices, credit notes, debit notes, quotes and payments (migration 0025, FIN-5a). The database refuses changes to issued documents. The books have a prefix for debit notes. No screens or services for documents yet.
 - Finance: first screens. Set up and edit the books, accounts with balances, journal with debit and credit; category and exemption code on tax rates at 0 % (FIN-4). India cannot be chosen until Indian books are built.
 - Finance: service for setting up the books (Saudi Arabia: 13 accounts, three VAT rates), accounts, journal, lock date and number series without gaps (FIN-3). Setup gives older tax rates above 0 % the category "standard". No screens yet.
 - Finance: tables for accounts, journal and number series; the database refuses journal entries that do not balance, and booked entries cannot be changed. New system role Accountant (FIN-2, migration 0024). No screens yet.
