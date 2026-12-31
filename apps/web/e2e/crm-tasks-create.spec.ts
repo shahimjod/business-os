@@ -42,7 +42,7 @@ async function linkDeal(page: Page, dialog: Locator, name: string) {
   await page.keyboard.type(name.slice(0, 7));
   await expect(page.getByRole("option", { name: `${name} (Deal)` })).toBeVisible();
   await page.keyboard.press("Enter");
-  await expect(linked).toHaveText(`${name} (Deal)`);
+  await expect(linked).toContainText(`${name} (Deal) · `); // then the stage
 }
 
 test("an admin creates a task for a member, who creates their own", async ({ page, browser }) => {
