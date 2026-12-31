@@ -42,6 +42,10 @@ const books = {
   idNumber: opt(text(50)),
   phone: opt(text(50)),
   email: opt(z.string().trim().toLowerCase().pipe(z.email().max(254))),
+  /** India: the company must register its invoices with the e-invoice portal. Setup needs an answer from a company with a GSTIN. */
+  einvoiceRequired: z.boolean().optional(),
+  /** India: the statement that the company has no GSTIN. Not saved: saved books without a GSTIN mean the same. */
+  notRegistered: z.boolean().optional(),
 };
 
 export const setupBooksInput = z.object({

@@ -21,11 +21,6 @@ function assertBooks(b: BooksValues): void {
   if (issues.length) throw new ValidationError(issues);
 }
 
-/** Indian books need other accounts, and books created now could not be changed later. Remove with FIN-5b. */
-function refuseIndia(country: string | undefined): void {
-  if (country === "IN") throw invalid("country", "Indian books are not available yet. They follow in one of the next steps.");
-}
-
 /** In the order of migration 0025. One is always free, because only three can be taken. */
 const DEBIT_NOTE_PREFIXES = ["DN", "DBN", "DEB", "DNT"];
 
@@ -53,18 +48,18 @@ export const setupBooks = financeMutation({
   permission: MANAGE,
   input: setupBooksInput,
   run: async ({ tx, ctx, input, audit, auditMany, emit }): Promise<Books> => {
-    refuseIndia(input.country);
     // tenants has no RLS: always filter by id.
     const [org] = await tx
       .select({ baseCurrency: tenants.baseCurrency, fiscalYearStartMonth: tenants.fiscalYearStartMonth })
       .from(tenants)
       .where(eq(tenants.id, ctx.tenantId));
     if (!org) throw new NotFoundError("organization");
+    const { notRegistered, ...details } = input;
     const taken = [input.invoicePrefix, input.creditNotePrefix, input.quotePrefix];
     const debitNotePrefix = input.debitNotePrefix ?? DEBIT_NOTE_PREFIXES.find((p) => !taken.includes(p))!;
-    const values = { ...input, ...org, debitNotePrefix };
+    const values = { ...details, ...org, debitNotePrefix };
     const rules = countryRules(input.country);
-    assertBooks(values);
+    assertBooks({ ...values, notRegistered });
     // A second call at the same moment waits here for the first one.
     const [books] = await tx
       .insert(financeSettings)
@@ -95,15 +90,24 @@ export const updateBooks = financeMutation({
   input: updateBooksInput,
   run: async ({ tx, ctx, input, audit, emit }): Promise<Books> => {
     const before = await requireBooks(tx, "update"); // waits for running postings, see postEntry
-    const patch = defined(input);
-    refuseIndia(patch.country);
+    const { notRegistered, ...patch } = defined(input);
+    if (!Object.keys(patch).length && notRegistered === undefined) return before;
+    const next = { ...before, ...patch };
+    const rules = countryRules(next.country);
+    if (rules.defaultAccounts !== countryRules(before.country).defaultAccounts) throw new FieldConflict("country_fixed", ["country"]);
+    // The lock above makes a running issue, which reads the settings FOR SHARE, finish first.
+    const fixed = rules.fixedAfterIssue(before, next);
+    if (fixed.length) {
+      const [issued] = await tx.select({ id: salesDocuments.id }).from(salesDocuments).where(eq(salesDocuments.status, "issued")).limit(1);
+      if (issued) throw new FieldConflict("registration_fixed", fixed);
+    }
+    assertBooks({ ...next, notRegistered: notRegistered ?? !(before.taxNumber || next.taxNumber) });
     if (!Object.keys(patch).length) return before;
-    assertBooks({ ...before, ...patch });
     await assertPrefixesUnused(tx, patch);
     const [after] = await tx.update(financeSettings).set({ ...patch, updatedAt: new Date() }).where(eq(financeSettings.id, before.id)).returning();
     audit({ action: "books.updated", entityType: "finance_settings", entityId: before.id, before, after });
     emit(FINANCE_BOOKS_UPDATED, { tenantId: ctx.tenantId, changed: Object.keys(patch) });
-    if (after!.country !== before.country) await ensureTaxRates(countryRules(after!.country), { tx, ctx, audit, emit });
+    if (after!.country !== before.country) await ensureTaxRates(rules, { tx, ctx, audit, emit });
     return after!;
   },
 });

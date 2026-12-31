@@ -17,6 +17,7 @@ export const saudiArabia: CountryRules = {
     need(b.address.country === "SA", "address", "must be in Saudi Arabia");
     need(!b.addressAr || b.addressAr.country === "SA", "addressAr", "must be in Saudi Arabia");
   },
+  fixedAfterIssue: () => [],
   defaultAccounts: DEFAULT_ACCOUNTS,
   defaultTaxRates: [
     { name: "VAT 15%", rateBps: 1500, category: "standard", ...plain },

@@ -5,6 +5,7 @@ import type { CountryRules } from "./index";
 export const other: CountryRules = {
   checkAddress: (a, need) => need(!a.state, "state", "only in India"),
   checkBooks: () => {},
+  fixedAfterIssue: () => [],
   defaultAccounts: DEFAULT_ACCOUNTS,
   defaultTaxRates: [],
 };

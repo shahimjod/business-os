@@ -49,6 +49,15 @@ export const SAUDI = {
 };
 export const GERMAN = { legalName: "Test GmbH", country: "DE", address: { street: "Hauptstr. 1", city: "Berlin", country: "DE" } };
 
+/** For an organization with INR and a financial year from April. */
+export const INDIAN = {
+  legalName: "Test Pvt Ltd",
+  country: "IN",
+  address: { street: "1 MG Road", city: "Bengaluru", postal_code: "560001", state: "29", country: "IN" },
+  taxNumber: "29ABCDE1234F1ZW",
+  einvoiceRequired: false,
+};
+
 /** A new organization without books. */
 export async function newOrg(user: string, org: { baseCurrency?: string; fiscalYearStartMonth?: number } = {}): Promise<RequestContext> {
   const { tenantId } = await createOrganization({ userId: user, name: "Finance Co" });

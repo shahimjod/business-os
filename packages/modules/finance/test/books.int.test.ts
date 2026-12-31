@@ -225,19 +225,6 @@ describe("updateBooks", () => {
     expect(await issuePaths(updateBooks(saudi, { taxNumber: null }))).toEqual(["taxNumber"]);
   });
 
-  it("Indian books are refused at the country, on setup and on a change of the country", async () => {
-    const indian = { ...GERMAN, country: "IN", address: { ...GERMAN.address, country: "IN" } };
-    const refused = { issues: [{ path: ["country"], message: "Indian books are not available yet. They follow in one of the next steps." }] };
-    const empty = await newOrg(U, { baseCurrency: "INR" });
-    expect(await issuePaths(setupBooks(empty, indian))).toEqual(["country"]);
-    await expect(setupBooks(empty, indian)).rejects.toMatchObject(refused);
-    expect(await getBooks(empty, {})).toBeNull();
-    const ctx = await newBooks(U);
-    expect(await issuePaths(updateBooks(ctx, { country: "IN" }))).toEqual(["country"]);
-    await expect(updateBooks(ctx, indian)).rejects.toMatchObject(refused);
-    expect((await getBooks(ctx, {}))!.country).toBe("DE");
-  });
-
   it("two changes at once that only conflict together: the second sees the first and is refused", async () => {
     const ctx = await newBooks(U, { baseCurrency: "SAR" });
     await updateBooks(ctx, { ...SAUDI, country: "DE" });
