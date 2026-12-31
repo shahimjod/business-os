@@ -68,7 +68,7 @@ export function HomeCharts({ pipeline, deals }: { pipeline: string; deals: HomeD
               </SelectContent>
             </Select>
           )}
-          <DropdownMenu>
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger aria-label={t("home.charts.viewLabel")} className={button}>
               <SlidersHorizontal aria-hidden className="size-4" />
               {t("home.charts.view")}
@@ -195,7 +195,7 @@ function ChartCard<K extends ChartId>(
           {title}
         </h3>
         {!props.empty && (
-          <DropdownMenu>
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger aria-label={t("home.chart.type", { view: viewName(view), chart: title })} className={`${button} shrink-0`}>
               {viewName(view)}
               <ChevronDown aria-hidden className="size-4 text-text-muted" />

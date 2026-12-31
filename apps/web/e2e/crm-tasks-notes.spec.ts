@@ -313,7 +313,7 @@ test("calendar: click a day to add, click a task to open, complete, edit and arc
   const save = newTask.getByRole("button", { name: "Save", exact: true });
   await expect(save).toBeDisabled();
   await newTask.getByRole("combobox", { name: /^Linked to/ }).click();
-  await page.getByPlaceholder("Search companies, people and deals").last().fill("Initro");
+  await page.getByPlaceholder("Search…").fill("Initro");
   await page.getByRole("option", { name: /Initrode/ }).click();
   await expectNoSeriousA11yViolations(page);
   await save.click();

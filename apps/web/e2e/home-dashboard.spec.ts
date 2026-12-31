@@ -12,7 +12,7 @@ test("Home with a deal: totals, chart types, View menu, remembered after a reloa
   await dialog.getByLabel("Name", { exact: true }).fill("Office fit-out");
   await dialog.getByLabel("Amount", { exact: true }).fill("125000");
   await dialog.getByRole("button", { name: /^(Save|Create)/ }).click();
-  await expect(page.getByRole("link", { name: "Office fit-out" }).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/); // the new deal opens
 
   await page.goto("/");
   await expect(page.getByText(/^1 deal in /)).toBeVisible();

@@ -31,7 +31,7 @@ test("sign up, verify, land on Home, navigate with the command palette", async (
   await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: `Organization: ${orgName}` })).toBeVisible();
   await expect(page.getByText(/^Trial ends .+, 14 days left$/)).toBeVisible();
-  await expect(page.getByRole("progressbar", { name: "Setup progress" })).toHaveAttribute("aria-valuemax", "3");
+  await expect(page.getByRole("heading", { name: "My open tasks" })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
 
   await openPalette(page, "tax");
