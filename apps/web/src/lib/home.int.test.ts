@@ -1,18 +1,12 @@
 import { fileURLToPath } from "node:url";
-import { appDb, roles, taxRates, type Db } from "@orbit/db";
-import { withTenant, type Grant, type RequestContext } from "@orbit/core";
+import { appDb, type Db } from "@orbit/db";
+import { ForbiddenError, withTenant, type Grant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
-import {
-  archiveTaxRate,
-  createOrganization,
-  createTaxRate,
-  inviteMember,
-  revokeInvitation,
-  updateOrganization,
-} from "@orbit/module-org/service";
-import { eq } from "drizzle-orm";
+import { listPipelines } from "@orbit/module-crm/service";
+import { createOrganization } from "@orbit/module-org/service";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getHomeData } from "./home";
+import { getActivity, getHomeDeals, getHomeOrg } from "./home";
 
 // Users and sessions are written with the app role, as Better Auth does.
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
@@ -29,56 +23,109 @@ afterAll(async () => {
   await db.$client.end();
 });
 
-async function orgCtx(grants: Grant[]): Promise<RequestContext> {
+const grant = (permission: string, scope: Grant["scope"] = "all"): Grant => ({ permission, scope });
+const AUDIT = [grant("org.audit.read")];
+const CRM = [grant("crm.deal.read"), grant("crm.deal.create"), grant("crm.pipeline.manage"), grant("crm.pipeline.read")];
+
+async function newUser(): Promise<string> {
   const id = `home-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   await db.$client.query(`insert into "user" (id, name, email) values ($1, $2, $3)`, [id, "Home Owner", `${id}@x.com`]);
-  const { tenantId } = await createOrganization({ userId: id, name: `Org ${id}` });
-  return { userId: id, tenantId, grants, teamUserIds: [], via: "ui" };
+  return id;
 }
 
-describe("getHomeData", () => {
-  it("includes the activity feed with org.audit.read", async () => {
-    const data = await getHomeData(await orgCtx([{ permission: "org.audit.read", scope: "all" }]));
-    expect(data.activity?.map((a) => a.action)).toEqual(["tenant.created"]);
-    expect(data.done).toEqual({ profile: false, invite: false, taxRate: false });
+async function orgCtx(grants: Grant[]): Promise<RequestContext> {
+  const userId = await newUser();
+  const { tenantId } = await createOrganization({ userId, name: `Org ${userId}` });
+  return { userId, tenantId, grants, teamUserIds: [], via: "ui" };
+}
+
+/** Audit rows one second apart, oldest first: test.1, test.2, … */
+const addAudit = (ctx: RequestContext, count: number) =>
+  withTenant(ctx.tenantId, (tx) =>
+    tx.execute(sql`insert into audit_log (id, tenant_id, created_at, actor_user_id, via, action, entity_type, entity_id)
+      select gen_random_uuid(), ${ctx.tenantId}::uuid, now() + n * interval '1 second', ${ctx.userId}, 'ui', 'test.' || n, 'company', gen_random_uuid()
+      from generate_series(1, ${count}::int) n`),
+  );
+
+/** An open deal of the caller in the first stage; raw, because a new organization has only its base currency enabled. */
+async function addDeal(ctx: RequestContext, amount: bigint, currency: string): Promise<void> {
+  const [p] = await listPipelines(ctx, {});
+  await withTenant(ctx.tenantId, (tx) =>
+    tx.execute(sql`insert into deals (id, tenant_id, owner_id, name, pipeline_id, stage_id, amount, currency, status)
+      values (gen_random_uuid(), ${ctx.tenantId}, ${ctx.userId}, 'Deal', ${p!.id}, ${p!.stages[0]!.id}, ${amount.toString()}::bigint, ${currency}, 'open')`),
+  );
+}
+
+it("reads the organization shown", async () => {
+  const org = await getHomeOrg(await orgCtx([]));
+  expect(org).toMatchObject({ status: "trial" });
+  expect(org.baseCurrency).toMatch(/^[A-Z]{3}$/);
+});
+
+describe("getActivity", () => {
+  it("is null without org.audit.read", async () => {
+    expect(await getActivity(await orgCtx([]), { limit: 5 })).toBeNull();
   });
 
-  it("omits the feed without org.audit.read but still computes the checklist", async () => {
-    const data = await getHomeData(await orgCtx([{ permission: "org.settings.read", scope: "all" }]));
-    expect(data.activity).toBeNull();
-    expect(data.done).toEqual({ profile: false, invite: false, taxRate: false });
-    expect(data.org.name).toMatch(/^Org home-/);
+  it("pages newest first without gaps or repeats, and only through the own organization", async () => {
+    const ctx = await orgCtx(AUDIT);
+    const other = await orgCtx(AUDIT);
+    await addAudit(ctx, 4);
+    await addAudit(other, 3);
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = (await getActivity(ctx, { limit: 2, cursor }))!;
+      expect(page.items.length).toBeLessThanOrEqual(2);
+      seen.push(...page.items.map((a) => a.action));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    expect(seen).toEqual(["test.4", "test.3", "test.2", "test.1", "tenant.created"]);
   });
 
-  it("ticks each step after its action, keeps it after revoke and archive, and ignores other tenants", async () => {
-    const ctx = await orgCtx([
-      { permission: "org.settings.update", scope: "all" },
-      { permission: "org.member.invite", scope: "all" },
-      { permission: "org.tax.manage", scope: "all" },
-    ]);
-    const other = await orgCtx([]);
-    // Home needs none of the permissions above.
-    const done = async (c: RequestContext) => (await getHomeData({ ...c, grants: [] })).done;
-
-    await updateOrganization(ctx, { name: "Renamed" });
-    expect(await done(ctx)).toEqual({ profile: true, invite: false, taxRate: false });
-
-    const [role] = await withTenant(ctx.tenantId, (tx) => tx.select({ id: roles.id }).from(roles).where(eq(roles.key, "member")));
-    const { invitationId } = await inviteMember(ctx, { email: `invitee-${ctx.userId}@x.com`, roleId: role!.id });
-    expect(await done(ctx)).toEqual({ profile: true, invite: true, taxRate: false });
-
-    const rate = await createTaxRate(ctx, { name: "VAT", rateBps: 500, inclusive: false, compound: false, reverseCharge: false });
-    expect(await done(ctx)).toEqual({ profile: true, invite: true, taxRate: true });
-
-    await revokeInvitation(ctx, { invitationId });
-    await archiveTaxRate(ctx, { id: rate.id });
-    expect(await done(ctx)).toEqual({ profile: true, invite: true, taxRate: true });
-    expect(await done(other)).toEqual({ profile: false, invite: false, taxRate: false });
+  it("returns who, what and when only", async () => {
+    const page = await getActivity(await orgCtx(AUDIT), { limit: 5 });
+    expect(Object.keys(page!.items[0]!).sort()).toEqual(["action", "actorName", "createdAt", "id"]);
+    expect(page!.nextCursor).toBeNull();
   });
 
-  it("reads the tax rate step from the table, not from the audit log", async () => {
-    const ctx = await orgCtx([]);
-    await withTenant(ctx.tenantId, (tx) => tx.insert(taxRates).values({ tenantId: ctx.tenantId, name: "Scripted", rateBps: 1 }));
-    expect((await getHomeData(ctx)).done.taxRate).toBe(true);
+  it("shows the first page for a cursor changed by hand, and no other organization for a foreign one", async () => {
+    const ctx = await orgCtx(AUDIT);
+    const other = await orgCtx(AUDIT);
+    await addAudit(other, 3);
+    expect((await getActivity(ctx, { limit: 5, cursor: "nonsense" }))!.items.map((a) => a.action)).toEqual(["tenant.created"]);
+    const foreign = (await getActivity(other, { limit: 1 }))!.nextCursor!;
+    expect((await getActivity(ctx, { limit: 5, cursor: foreign }))!.items.map((a) => a.action)).toEqual(["tenant.created"]);
+  });
+});
+
+describe("getHomeDeals", () => {
+  it("is refused without crm.deal.read", async () => {
+    await expect(getHomeDeals(await orgCtx(AUDIT), "INR", [])).rejects.toThrow(ForbiddenError);
+  });
+
+  it("keeps currencies apart, base currency first, and names owners", async () => {
+    const ctx = await orgCtx(CRM);
+    await addDeal(ctx, 10000n, "USD");
+    await addDeal(ctx, 500n, "INR");
+    const { pipeline, deals } = await getHomeDeals(ctx, "INR", [{ id: ctx.userId!, name: "Ada" }]);
+    expect(pipeline).toBeTruthy();
+    expect(deals.currencies).toEqual(["INR", "USD"]);
+    expect(deals.stages.reduce((n, s) => n + s.count, 0)).toBe(2);
+    expect(deals.stages.flatMap((s) => s.totals)).toEqual(expect.arrayContaining([{ currency: "INR", amount: 500n }, { currency: "USD", amount: 10000n }]));
+    expect(deals.owners).toEqual([{ id: ctx.userId, name: "Ada", count: 2 }]);
+    expect(deals.months).toHaveLength(6);
+  });
+
+  it("counts only own deals for scope own, and never another organization's", async () => {
+    const ctx = await orgCtx(CRM);
+    await addDeal(await orgCtx(CRM), 1n, "EUR");
+    await addDeal(ctx, 100n, "USD");
+    const colleague: RequestContext = { ...ctx, userId: await newUser(), grants: [grant("crm.deal.read", "own")] };
+    const { deals } = await getHomeDeals(colleague, "INR", []);
+    expect(deals.stages.every((s) => s.count === 0)).toBe(true);
+    expect(deals.owners).toEqual([]);
+    expect(deals.currencies).toEqual(["INR"]);
+    expect((await getHomeDeals(ctx, "INR", [])).deals.currencies).toEqual(["USD"]);
   });
 });
