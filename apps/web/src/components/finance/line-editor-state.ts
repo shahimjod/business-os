@@ -42,3 +42,6 @@ export function lineErrors(line: DraftLine, currency: string): Partial<Record<ke
 
   return errors;
 }
+export function addLine(lines: DraftLine[], key: string, defaults: { accountId: string; taxRateId: string | null }): DraftLine[] {
+  return [...lines, emptyLine(key, defaults)];
+}

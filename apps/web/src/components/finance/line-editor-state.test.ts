@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyLine, updateLine, removeLine, moveLine, lineErrors } from "./line-editor-state";
+import { emptyLine, updateLine, removeLine, moveLine, lineErrors, addLine } from "./line-editor-state";
 
 const line = (key: string) => ({
   ...emptyLine(key, { accountId: "acc", taxRateId: null }),
@@ -32,5 +32,8 @@ describe("line editor state", () => {
 
   it("accepts a price of 0", () => {
     expect(lineErrors({ ...line("a"), unitPrice: "0" }, "INR").unitPrice).toBeUndefined();
+  });
+    it("adds a line at the end", () => {
+    expect(keys(addLine([line("a")], "b", { accountId: "acc", taxRateId: null }))).toEqual(["a", "b"]);
   });
 });
