@@ -1,6 +1,6 @@
 # Task Tracker
 
-_Last updated: 2026-12-22 (CRM Deals T1–T9; QA agent; widgets/import plan; P0 csv and B2-1 merged; dashboard query merged; T9, #86 and DeepSeek batch 3 merged)_
+_Last updated: 2026-12-31 (create and assign tasks; first pull requests of the juniors for Sales; repository public)_
 
 Legend: **done** · **in progress** · **review** · **pending** · **blocked**.
 Lane = parallel work stream (each parallel lane runs in its own git worktree with its own test database).
@@ -67,8 +67,14 @@ Plan: `docs/superpowers/plans/2026-12-16-phase-0a-core-platform.md`
 | IMPORT-REPEAT | A part of a file that the same person imported within the last hour is skipped | engineer (sonnet), security-reviewer (opus) | done | PR #173, approved after 1 fix round. No migration. Accepted limit (M2): a row that was refused stays skipped for up to an hour if the unchanged part is sent again after its cause was removed in Orbit; a corrected file is a new part |
 | LEFTOVERS | Six small leftovers: creation time in the merge dialog in the organization's time zone, text for an out-of-date settings page, test for its key, "New deal" stays on the board, `E2E_PORT`, focus after "Load more" | engineer (sonnet), security-reviewer (opus) | done | PR #177, approved |
 | DEV-500 | Signed-in pages answered 500 in the development server since #155 (missing `"use client"` in `dropdown-menu.tsx`) | orchestrator, reviewer (sonnet) | done | PR #178, approved |
-| ASHIQ | #174 CRM date order and long task titles; #175 invoice status badge; #176 printed invoice sheet | Ashiq | assigned 2026-12-29 | No database needed. #175 and #176 are parts of FIN-7. #176 is on hold until the invoice plan is revised |
-| Deferred | Small, open since 2026-12-29 | – | open | Company list shows the creation date in UTC, the merge dialog in the organization's time zone (#177, M-2); focus is lost when the last "Load more" returns nothing (#177, M-1); text `directory.duplicates.created` is unused (#177, M-4); old `usage_counters` rows are never deleted (needs a migration); erasing a person must also cover `record_merges` (#168) |
+| TASKS-CREATE | "New task" on the Tasks page and in the calendar, linked to a company, person or deal; Owners and Admins can give a task to somebody else | engineer (sonnet), reviewer (sonnet) | in progress | Decided by the Technical Lead 2026-12-31: the permissions stay as they are, no migration. Built on branch `feature/create-tasks`; pull request and review are next |
+| HOME | Home page with charts, new menu on every page, activity page | own session | in progress | Design version A, approved by the Technical Lead 2026-12-31. Replaces the decision of 2026-12-22 (no charts on the home page) |
+| ASHIQ | Components and functions without a database | Ashiq | in progress | Merged: #174 CRM dates and long titles (PR #179), #186 amount in words (PR #192), #183 days in stage (PR #189; the stage date is not stored yet, connecting it is a later task). Changes requested: #185 GSTIN check (PR #191, first, FIN-5b needs it), #175 invoice status (PR #182), #184 notification list (PR #190), #176 printed invoice (PR #188). Not started: #195 payment form with TDS |
+| HINAN | #193 line editor for invoices and quotes; #194 activity column; #75 e2e test for the CRM Overview | Hinan | in progress | PR #200 (line editor) waits for its review. #74 was delivered with PR #93; check, then close |
+| RAZEEN | #17 forbidden tests for teams; #196 billing details of a customer | Razeen | in progress | PR #199 (#17) waits for its review |
+| JAMAL | #197 status badge for quotes (first task); #198 settings start page | Jamal | assigned 2026-12-31 | New in the team since 2026-12-31 |
+| CRM-GAPS | What the simulated company missed, after "create and assign tasks" | – | open | Order: people linked to companies on import; "closing this month" total with close date filter and sorting; change the owner of one deal; activity per person; stuck deals; deal export; report of lost reasons; total across currencies. Check each one against the current version before building |
+| Deferred | Small, open since 2026-12-29 | – | open | Company list shows the creation date in UTC, the merge dialog in the organization's time zone (#177, M-2); focus is lost when the last "Load more" returns nothing (#177, M-1); text `directory.duplicates.created` is unused (#177, M-4); old `usage_counters` rows are never deleted (needs a migration); erasing a person must also cover `record_merges` (#168); other lists with a hidden table header may scroll sideways on a phone, as the Tasks page did (not checked, 2026-12-31) |
 
 ## Current work (2026-12-23)
 
