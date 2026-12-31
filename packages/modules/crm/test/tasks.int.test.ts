@@ -82,6 +82,18 @@ describe("createTask", () => {
     await expectInvalid(task(m1, { subjectType: "deal" }), "subjectId");
     await expectInvalid(task(m1, { dueDate: "2026-02-30" }), "dueDate");
   });
+
+  it("a real record outside the caller's read scope or of another organization is ValidationError on subjectId", async () => {
+    const hidden = await createCompany(m2, { name: "M2 only" });
+    const narrowed: RequestContext = {
+      ...m1,
+      grants: [...m1.grants.filter((g) => g.permission !== "directory.company.read"), { permission: "directory.company.read", scope: "own" }],
+    };
+    await expectInvalid(task(narrowed, { subjectId: hidden.id }), "subjectId");
+    const other = await createOrganization({ userId: "crm-t-stranger", name: "CRM T B" });
+    const foreign = await createCompany(mk("crm-t-stranger", other.tenantId, "owner"), { name: "Foreign" });
+    await expectInvalid(task(owner, { subjectId: foreign.id }), "subjectId");
+  });
 });
 
 describe("setTaskDone", () => {

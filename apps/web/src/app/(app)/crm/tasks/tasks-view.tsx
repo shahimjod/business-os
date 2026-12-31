@@ -311,7 +311,7 @@ export function TasksView(props: {
               ? { title: t("crm.tasks.noMatch") }
               : {
                   title: t("crm.tasks.empty"),
-                  ...(props.canCreate && { action: <Button variant="secondary" onClick={newTask.show}>{t("crm.tasks.new")}</Button> }),
+                  ...(props.canCreate && { action: <Button variant="secondary" onClick={newTask.showFromEmpty}>{t("crm.tasks.new")}</Button> }),
                 }
           }
           footer={cursor ? <Button variant="secondary" size="sm" disabled={loading} onClick={loadMore}>{t("directory.loadMore")}</Button> : null}

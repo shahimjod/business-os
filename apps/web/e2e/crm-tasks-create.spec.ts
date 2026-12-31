@@ -60,7 +60,8 @@ test("an admin creates a task for a member, who creates their own", async ({ pag
   // 1. Empty list: two ways in. Keyboard only from here to the saved task.
   await admin.goto("/crm/tasks");
   await expect(admin.getByRole("button", { name: "New task" })).toHaveCount(2);
-  const opener = admin.getByRole("button", { name: "New task" }).first();
+  const header = admin.getByRole("button", { name: "New task" }).first();
+  const opener = admin.getByRole("button", { name: "New task" }).last(); // the empty list's own button
   await opener.focus();
   await admin.keyboard.press("Enter");
   const dialog = admin.getByRole("dialog", { name: "New task" });
@@ -79,7 +80,8 @@ test("an admin creates a task for a member, who creates their own", async ({ pag
   await admin.keyboard.press("Enter");
   await expect(admin.getByText("Task created for Mo Member", { exact: true })).toBeVisible();
   await expect(dialog).toBeHidden();
-  await expect(opener).toBeFocused();
+  // The empty list's button leaves once a task shows, so a save hands the focus to the one that stays.
+  await expect(header).toBeFocused();
 
   // 2. ?new=1 keeps the other filters when the form closes.
   await admin.goto("/crm/tasks?owner=any&new=1");
@@ -121,6 +123,39 @@ test("an admin creates a task for a member, who creates their own", async ({ pag
   await expect(own.getByLabel("Due date")).toHaveValue("2027-03-10");
   await theirs.context().close();
   await admin.context().close();
+});
+
+test("a long list of records scrolls, and the arrow keys keep the active one in view", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signUpAndLogIn(page, "TaskPick");
+  // More rows than the list is high: five companies and three people (search returns up to five of each kind).
+  for (const [list, button, field, count] of [["companies", "New company", "Name", 5], ["people", "New person", "First name", 3]] as const) {
+    for (let n = 1; n <= count; n++) {
+      await page.goto(`/directory/${list}?new=1`);
+      const create = page.getByRole("dialog", { name: button });
+      await create.getByLabel(field).fill(`Zeta ${n}`);
+      await create.getByRole("button", { name: /^(Save|Create)/ }).click();
+      await expect(create).toBeHidden();
+    }
+  }
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/crm/tasks?new=1");
+  const dialog = page.getByRole("dialog", { name: "New task" });
+  await dialog.getByRole("combobox", { name: "Linked to" }).click();
+  await page.keyboard.type("Zeta");
+  const options = page.getByRole("option");
+  await expect(options).toHaveCount(8);
+  const listbox = page.getByRole("listbox");
+  expect(await listbox.evaluate((el) => el.clientHeight <= 240 && el.scrollHeight > el.clientHeight)).toBe(true);
+  await expect(options.last()).not.toBeInViewport({ ratio: 0.9 });
+  for (let n = 0; n < 7; n++) await page.keyboard.press("ArrowDown");
+  await expect(options.last()).toHaveAttribute("aria-selected", "true");
+  await expect(options.last()).toBeInViewport({ ratio: 0.9 });
+  // The wheel reaches it too: the list sits outside the modal dialog, which blocks scrolling elsewhere.
+  await listbox.evaluate((el) => (el.scrollTop = 0));
+  await listbox.hover();
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => listbox.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 });
 
 test("Ctrl+K opens the new task form", async ({ page }) => {

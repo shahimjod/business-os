@@ -36,7 +36,8 @@ export function useNewTask(props: NewTaskProps & { openNew?: boolean; closeHref?
     setOpen(true);
   };
   return {
-    show,
+    // The empty list's button leaves once a task shows, so nothing remembers it: closing focuses the button above.
+    showFromEmpty: () => setOpen(true),
     button: props.canCreate ? (
       <Button ref={button} onClick={show}>
         <Plus aria-hidden className="size-4" />

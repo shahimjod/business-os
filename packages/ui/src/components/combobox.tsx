@@ -133,7 +133,7 @@ export function Combobox({
               <Command.Empty className="px-2 py-2">{emptyText}</Command.Empty>
             )}
           </div>
-          <Command.List>
+          <Command.List className="max-h-60 overflow-y-auto">
             {listed.map((o) => (
               <Command.Item
                 key={o.value}
