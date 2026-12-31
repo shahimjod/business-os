@@ -29,9 +29,9 @@ const attempt = <T,>(f: () => T): T | null => {
 };
 export const remember = (store: KeyValueStore | undefined, key: string, query: string) =>
   attempt(() => (query ? store?.setItem(key, query) : store?.removeItem(key)));
-/** Opens the last-used view when the list URL has no filter; a blocked store does nothing. */
-export function restoreLastView(store: KeyValueStore | undefined, key: string, currentQuery: string, replace: (query: string) => void): void {
-  if (currentQuery !== "") return;
+/** Opens the last-used view when the list URL has no query string; a blocked store does nothing. */
+export function restoreLastView(store: KeyValueStore | undefined, key: string, search: string, replace: (query: string) => void): void {
+  if (search !== "") return;
   const last = attempt(() => store?.getItem(key));
   if (last) replace(last);
 }
@@ -117,12 +117,13 @@ export function ViewsMenu(props: {
     remember(store, key, query);
     open(query);
   };
-  // Reopen the last-used view when the list is opened without any filter.
+  // Reopen the last-used view when the list is opened without a query string. The address decides, not `currentQuery`:
+  // that one is also empty when every filter of a link is unreadable.
   const restored = useRef(false);
   useEffect(() => {
     if (restored.current) return;
     restored.current = true;
-    restoreLastView(store, key, props.currentQuery, (q) => router.replace(`${pathname}?${q}`));
+    restoreLastView(store, key, window.location.search, (q) => router.replace(`${pathname}?${q}`));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
