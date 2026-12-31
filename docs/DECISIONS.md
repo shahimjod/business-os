@@ -74,3 +74,5 @@ Newest first. Each entry: date · decision · why · who.
 - 2026-12-29 · The existing hosting stays; the platform is not moved to Saudi Arabia. Saudi rules on data residency, access, archiving and cross-border transfer are verified before a Saudi customer goes into production · user
 - 2026-12-29 · The revised Finance plan is approved: decisions D10 to D18, migration 0025 and FIN-5a to FIN-10 (GST with one GSTIN per organization, debit notes in part 1, exports in rupees only, companies that must use e-invoicing are blocked until the connection exists) · user
 - 2026-12-31 · Finance gets a list of items and services: one table `items` in the same database, migration 0026, task FIN-5d. Invoice lines copy the values. No stock; Inventory later uses the same list · user
+- 2026-12-31 · Only Owners and Admins give tasks to other people, as before; a task always belongs to a company, a person or a deal · no change of roles and no migration · Technical Lead
+- 2026-12-31 · The repository is public until further notice · the free check minutes of a private repository were used up · Technical Lead
