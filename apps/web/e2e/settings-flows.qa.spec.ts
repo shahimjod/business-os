@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./helpers/a11y";
 import { signUpAndLogIn } from "./helpers/auth";
+import { goTo } from "./helpers/nav";
 import { addMember } from "./helpers/qa-member";
 
 test("member role change with undo, then removal with reassign", async ({ page, browser }) => {
@@ -111,7 +112,7 @@ test.describe("mobile", () => {
     await page.getByRole("button", { name: "Open navigation" }).click();
     const drawer = page.getByRole("dialog");
     await expect(drawer).toBeVisible();
-    await drawer.getByRole("link", { name: "Settings" }).click();
+    await goTo(page, "Settings", "Organization");
     await expect(page).toHaveURL(/\/settings\//);
     await expect(drawer).toBeHidden();
     await page.getByRole("button", { name: "Open navigation" }).click();
