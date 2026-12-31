@@ -9,7 +9,7 @@ import { TasksView } from "./tasks-view";
 export const instant = false;
 
 export default async function TasksPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { ctx, can } = await guardPage("crm.task.read");
+  const { ctx } = await guardPage("crm.task.read");
   const sp = await searchParams;
   const view = parseTaskView(sp);
   const [page, members] = await Promise.all([
@@ -24,9 +24,10 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       nextCursor={page.nextCursor}
       today={page.today}
       members={members}
-      canCreate={can("crm.task.create")}
-      openNew={sp.new === "1"}
       canAssign={assign === "team" || assign === "all"}
+      canCreate={!!assign}
+      userId={ctx.userId!}
+      openNew={sp.new === "1"}
       ownerChoices={scopeOf(ctx.grants, "crm.task.read") === "own" ? (["any", "me"] as const) : (["any", "me", "team"] as const)}
     />
   );

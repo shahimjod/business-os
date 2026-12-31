@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { useMemo, useOptimistic, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
@@ -8,17 +8,7 @@ import type { Task } from "@orbit/module-crm/service";
 import {
   Badge,
   Button,
-  buttonVariants,
   DataTable,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   Select,
   SelectContent,
   SelectItem,
@@ -28,18 +18,17 @@ import {
   type DataTableProps,
 } from "@orbit/ui";
 import { taskHref } from "@/components/crm/task-calendar-data";
-import { NewTaskButton } from "@/components/crm/new-task";
 import { TaskMenu } from "@/components/crm/task-menu";
 import { toTaskSearchParams, type TaskView } from "@/components/crm/task-view";
 import type { MemberOption } from "@/components/directory/members";
 import { ModuleListPage } from "@/components/module/list-page";
 import { formatDay } from "@/components/module/record-activity";
 import { TaskTabs } from "@/components/crm/task-tabs";
-import { useReturnFocus } from "@/components/use-return-focus";
 import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
-import { archiveTaskAction, setTaskDoneAction } from "./actions";
+import { setTaskDoneAction } from "./actions";
 import { loadMoreTasksAction } from "./more-actions";
+import { useNewTask } from "./new-task";
 
 type Column = DataTableProps<Task>["columns"][number];
 type Owner = TaskView["owner"];
@@ -84,6 +73,7 @@ export function TasksView(props: {
   members: MemberOption[];
   canAssign: boolean;
   canCreate: boolean;
+  userId: string;
   openNew: boolean;
   ownerChoices: readonly Owner[];
 }) {
@@ -156,7 +146,8 @@ export function TasksView(props: {
     {
       id: "actions",
       enableSorting: false,
-      header: () => <span className="sr-only">{t("members.actions")}</span>,
+      // `relative` keeps the hidden label inside the table's scroll box; without it the page scrolls sideways on a phone.
+      header: () => <span className="relative"><span className="sr-only">{t("members.actions")}</span></span>,
       cell: ({ row }) =>
         row.original.canChange || row.original.canArchive ? (
           <TaskMenu
@@ -212,19 +203,21 @@ export function TasksView(props: {
     </div>
   );
 
+  const qs = toTaskSearchParams(view);
+  const newTask = useNewTask({
+    canCreate: props.canCreate,
+    canAssign: props.canAssign,
+    members: props.members,
+    userId: props.userId,
+    dueDate: props.today,
+    openNew: props.openNew,
+    closeHref: qs ? `${LIST}?${qs}` : LIST,
+  });
+
   return (
     <div className="flex flex-col gap-4">
       <TaskTabs active="list" />
-      <ModuleListPage
-        title={t("crm.tasks")}
-        primaryAction={
-          props.canCreate && (
-            <NewTaskButton members={props.members} canAssign={props.canAssign} today={props.today} openNew={props.openNew} closeHref={LIST} className={buttonVariants()}>
-              {t("crm.tasks.new")}
-            </NewTaskButton>
-          )
-        }
-        search={null} filters={filters} activeFilterCount={activeFilters}>
+      <ModuleListPage title={t("crm.tasks")} primaryAction={newTask.button} search={null} filters={filters} activeFilterCount={activeFilters}>
         <DataTable
           caption={t("crm.tasks")}
           columns={columns}
@@ -236,10 +229,18 @@ export function TasksView(props: {
           onPageChange={() => {}}
           sort={null}
           onSortChange={() => {}}
-          empty={{ title: activeFilters > 0 ? t("crm.tasks.noMatch") : t("crm.tasks.empty") }}
+          empty={
+            activeFilters > 0
+              ? { title: t("crm.tasks.noMatch") }
+              : {
+                  title: t("crm.tasks.empty"),
+                  ...(props.canCreate && { action: <Button variant="secondary" onClick={newTask.show}>{t("crm.tasks.new")}</Button> }),
+                }
+          }
           footer={cursor ? <Button variant="secondary" size="sm" disabled={loading} onClick={loadMore}>{t("directory.loadMore")}</Button> : null}
         />
       </ModuleListPage>
+      {newTask.dialog}
     </div>
   );
 }
