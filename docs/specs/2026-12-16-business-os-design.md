@@ -23,7 +23,7 @@ Why: incumbents are either broad but fragmented (Zoho), deep but dated (Odoo), o
 
 **Non-goals (for now)**
 - Native mobile apps (responsive web only; PWA later).
-- Localized payroll, e-invoicing mandates, non-English UI at launch (architecture must allow them later). Exception since 2026-12-27: Saudi Arabia. Invoices in Arabic and English and the ZATCA e-invoicing rules are part of Phase 2, because the first customers are Saudi companies.
+- Localized payroll, e-invoicing mandates, non-English UI at launch (architecture must allow them later). Exception, amended 2026-12-29: India is the primary market and Saudi Arabia the second, so Phase 2 covers Indian GST invoices, Saudi invoices in Arabic and English, and the ZATCA rules. The Finance core stays independent of the country; the ZATCA connection is a separate module.
 - Marketplace for third-party apps (public API + webhooks are in scope; a marketplace is not).
 - On-premise distribution.
 
