@@ -19,6 +19,7 @@ export const emptyBooksForm = {
   invoicePrefix: "INV",
   creditNotePrefix: "CN",
   quotePrefix: "QT",
+  debitNotePrefix: "", // setup chooses a free one
   lockDate: "",
 };
 export type BooksForm = typeof emptyBooksForm;
@@ -52,6 +53,7 @@ export const toBooksForm = (b: SavedBooks): BooksForm => ({
   invoicePrefix: b.invoicePrefix,
   creditNotePrefix: b.creditNotePrefix,
   quotePrefix: b.quotePrefix,
+  debitNotePrefix: b.debitNotePrefix,
   lockDate: b.lockDate ?? "",
 });
 
@@ -73,6 +75,7 @@ export function booksInput(f: BooksForm) {
     invoicePrefix: f.invoicePrefix,
     creditNotePrefix: f.creditNotePrefix,
     quotePrefix: f.quotePrefix,
+    debitNotePrefix: f.debitNotePrefix,
     lockDate: f.lockDate || null,
   } satisfies UpdateBooksInput;
 }

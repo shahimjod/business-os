@@ -13,7 +13,7 @@ const seriesKey = [numberSeries.tenantId, numberSeries.kind, numberSeries.fiscal
 const MAX_NUMBER = 999_999;
 
 const prefixOf = (books: Books, kind: NumberKind): string =>
-  ({ journal: "JE", invoice: books.invoicePrefix, credit_note: books.creditNotePrefix, quote: books.quotePrefix })[kind];
+  ({ journal: "JE", invoice: books.invoicePrefix, credit_note: books.creditNotePrefix, debit_note: books.debitNotePrefix, quote: books.quotePrefix })[kind];
 
 /** The year in which the financial year of `date` starts. */
 export function fiscalYearOf(date: string, startMonth: number): number {
@@ -27,7 +27,7 @@ export function fiscalYearOf(date: string, startMonth: number): number {
  */
 export async function nextNumber(tx: AppTx, ctx: RequestContext, kind: NumberKind, date: string): Promise<string> {
   const day = parse(calendarDate, date);
-  const books = await requireBooks(tx);
+  const books = await requireBooks(tx, "share"); // a change of the prefix waits for a running issue
   const fiscalYear = fiscalYearOf(day, books.fiscalYearStartMonth);
   // updated_at differs from created_at from the first given number on: setFirstNumber relies on it.
   const updatedAt = sql`clock_timestamp()`;
