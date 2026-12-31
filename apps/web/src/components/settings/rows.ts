@@ -7,6 +7,9 @@ export type TaxRateRow = {
   compound: boolean;
   reverseCharge: boolean;
   regionTag: string | null;
+  /** Null: not set yet, as on rates from before migration 0024. */
+  category: "standard" | "zero" | "exempt" | "out_of_scope" | null;
+  exemptionCode: string | null;
 };
 
 export const toTaxRateRow = (r: TaxRateRow): TaxRateRow => ({
@@ -17,4 +20,6 @@ export const toTaxRateRow = (r: TaxRateRow): TaxRateRow => ({
   compound: r.compound,
   reverseCharge: r.reverseCharge,
   regionTag: r.regionTag,
+  category: r.category,
+  exemptionCode: r.exemptionCode,
 });

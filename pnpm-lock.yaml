@@ -221,6 +221,9 @@ importers:
       '@orbit/module-directory':
         specifier: workspace:*
         version: link:../../packages/modules/directory
+      '@orbit/module-finance':
+        specifier: workspace:*
+        version: link:../../packages/modules/finance
       '@orbit/module-org':
         specifier: workspace:*
         version: link:../../packages/modules/org

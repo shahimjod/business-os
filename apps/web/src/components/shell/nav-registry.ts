@@ -1,9 +1,12 @@
 import {
+  BookOpen,
   Building2,
   Handshake,
   Home,
+  Landmark,
   LayoutDashboard,
   ListTodo,
+  ListTree,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -72,6 +75,15 @@ export const navRegistry: NavGroup[] = [
   ],
 },
   {
+    id: "finance",
+    label: "nav.finance",
+    items: [
+      { id: "finance-books", label: "nav.financeBooks", href: "/finance", icon: Landmark, permission: "finance.books.view" },
+      { id: "finance-accounts", label: "nav.financeAccounts", href: "/finance/accounts", icon: ListTree, permission: "finance.books.view" },
+      { id: "finance-journal", label: "nav.financeJournal", href: "/finance/journal", icon: BookOpen, permission: "finance.books.view", activePrefix: "/finance/journal" },
+    ],
+  },
+  {
     id: "organization",
     label: "nav.organization",
     items: [
@@ -97,6 +109,10 @@ export const SHELL_PERMISSIONS = [
     "directory.person.create",
   ]),
 ];
+
+/** The part of them the user holds. Finance records have no owner, so there only scope "all" counts, as in its service. */
+export const shellPermissions = (scopeOf: (permission: string) => string | null) =>
+  SHELL_PERMISSIONS.filter((p) => (p.startsWith("finance.") ? scopeOf(p) === "all" : scopeOf(p) !== null));
 
 export const isAllowed = (permission: string | undefined, allowed: readonly string[]) => !permission || allowed.includes(permission);
 
