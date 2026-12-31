@@ -6,7 +6,7 @@ import { emptyLine } from "./line-editor-state";
 
 const line = (key: string) => emptyLine(key, { accountId: "acc", taxRateId: null });
 
-const render = (disabled = false) =>
+const render = (props: Partial<Parameters<typeof LineEditor>[0]> = {}) =>
   renderToStaticMarkup(
     <LineEditor
       lines={[line("a"), line("b")]}
@@ -16,7 +16,7 @@ const render = (disabled = false) =>
       accounts={[{ id: "acc", name: "Sales" }]}
       amounts={{ a: 123456n, b: null }}
       totals={null}
-      disabled={disabled}
+      {...props}
     />,
   );
 
@@ -26,6 +26,12 @@ it("shows the given amounts and a dash for null", () => {
   expect(html).toContain("–");
 });
 
+it("shows the given totals", () => {
+  const html = render({ totals: { net: 100000n, taxes: [{ label: "CGST 9%", amount: 9000n }], total: 109000n } });
+  expect(html).toContain("CGST 9%");
+  for (const amount of [100000n, 9000n, 109000n]) expect(html).toContain(formatAmount(amount, "INR"));
+});
+
 it("names each remove button by its line", () => {
   const html = render();
   expect(html).toContain("Remove line 1");
@@ -33,7 +39,14 @@ it("names each remove button by its line", () => {
 });
 
 it("disables every control", () => {
-  const controls = render(true).match(/<(input|select|textarea|button)\b[^>]*>/g) ?? [];
+  const controls = render({ disabled: true }).match(/<(input|select|textarea|button)\b[^>]*>/g) ?? [];
   expect(controls.length).toBeGreaterThan(0);
   for (const control of controls) expect(control).toContain('disabled=""');
+});
+
+it("shows the Arabic field only when bilingual", () => {
+  expect(render()).not.toContain('lang="ar"');
+  const html = render({ bilingual: true });
+  expect(html).toContain('lang="ar"');
+  expect(html).toContain('dir="rtl"');
 });

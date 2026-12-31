@@ -1059,6 +1059,8 @@ export const en = {
   "errors.org.tax.manage": "You need the permission to manage tax rates for this. Setting up Saudi books also creates the Saudi VAT rates. Ask an owner or admin.",
   "finance.lines.line": "Line {n}",
   "finance.lines.description": "Description",
+
+  "finance.lines.descriptionAr": "Description (Arabic)",
   "finance.lines.itemCode": "Item code (HSN/SAC)",
   "finance.lines.unit": "Unit",
   "finance.lines.quantity": "Quantity",
