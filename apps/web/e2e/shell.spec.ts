@@ -32,6 +32,10 @@ test("sidebar: groups, active row, nested settings pages, keyboard navigation", 
   await expect(nav.getByRole("link", { name: "Deals", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(nav.getByRole("link", { name: "Tasks", exact: true })).toBeFocused();
+  for (const name of ["Books", "Accounts", "Journal"]) {
+    await page.keyboard.press("Tab");
+    await expect(nav.getByRole("link", { name, exact: true })).toBeFocused();
+  }
   await page.keyboard.press("Tab");
   await expect(settings).toBeFocused();
   await page.keyboard.press("Enter");
