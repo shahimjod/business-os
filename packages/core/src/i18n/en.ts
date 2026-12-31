@@ -921,6 +921,14 @@ export const en = {
   "customFields.filter.no": "No",
   "customFields.filter.limit": "At most {max} field filters at a time.",
 
+
+  "finance.document.status.draft": "Draft",
+  "finance.document.status.open": "Open",
+  "finance.document.status.partlyPaid": "Partly paid",
+  "finance.document.status.paid": "Paid",
+  "finance.document.status.overdue": "Overdue",
+  "finance.document.status.credited": "Credited",
+
   "nav.finance": "Finance",
   "nav.financeBooks": "Books",
   "nav.financeAccounts": "Accounts",
@@ -965,10 +973,12 @@ export const en = {
   "finance.books.idNumberOptional": "Company id number (optional)",
   "finance.books.documents": "Document numbers",
   "finance.books.prefixHint": "Each number starts with its prefix, for example INV-2026-0001. Use 1 to 4 letters, different for each type.",
-  "finance.books.prefixes": "Prefixes (invoice, credit note, quote)",
+  "finance.books.prefixes": "Prefixes (invoice, credit note, quote, debit note)",
   "finance.books.invoicePrefix": "Invoice prefix",
   "finance.books.creditNotePrefix": "Credit note prefix",
   "finance.books.quotePrefix": "Quote prefix",
+  "finance.books.debitNotePrefix": "Debit note prefix",
+  "finance.books.debitNotePrefixHint": "Leave it empty to use DN, or another free prefix.",
   "finance.books.terms": "Payment terms in days",
   "finance.books.termsHint": "New invoices are due this many days after their issue date.",
   "finance.books.termsValue": { one: "{count} day", other: "{count} days" },
@@ -1066,5 +1076,4 @@ export const en = {
   "errors.books_tax_rate_name_taken": "Nothing was saved. Saudi books need the tax rates \"VAT 15%\", \"Export of goods 0%\" and \"Export of services 0%\", but one of these names already belongs to a rate with other values. Rename that rate in Settings, Tax rates, and try again.",
   "errors.org.tax.manage": "You need the permission to manage tax rates for this. Setting up Saudi books also creates the Saudi VAT rates. Ask an owner or admin.",
 } as const satisfies Record<string, string | { one: string; other: string }>;
-
 export type MessageKey = keyof typeof en;

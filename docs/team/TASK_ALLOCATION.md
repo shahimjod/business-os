@@ -15,6 +15,7 @@
 3. Check owner capacity vs open assigned issues (sizes S=1, M=2.5, L=5 days).
 4. No two in-progress issues for different developers may touch the same shared file or both add a migration.
 5. Prefer finishing in-review work over starting new work.
+6. Since 2026-12-31: tasks for CRM and Sales come before all other modules.
 
 ## Current proposals
 

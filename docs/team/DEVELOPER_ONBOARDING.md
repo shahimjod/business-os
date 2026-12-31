@@ -25,6 +25,8 @@ pnpm dev
 - `.env` is local only — never commit it, never paste its values into an AI tool, issue or PR. Values in `.env.example` are dev-only placeholders.
 - `pnpm check` runs the full gate (lint, typecheck, unit, integration, build, e2e). Never run `pnpm ci` — that is pnpm's built-in clean install and deletes `node_modules`.
 
+The repository is public: read "Public repository" in `docs/team/TEAM_WORKFLOW.md` before your first push.
+
 ## 3. Read before writing code
 
 1. `docs/ARCHITECTURE.md` — how the code is built (tenancy, mutation kernel, RBAC, events).
