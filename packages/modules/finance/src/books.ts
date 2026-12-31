@@ -16,6 +16,7 @@ function assertBooks(b: Omit<typeof financeSettings.$inferInsert, "tenantId">): 
   };
   need(b.creditNotePrefix !== b.invoicePrefix, "creditNotePrefix", "the prefixes must differ");
   need(b.quotePrefix !== b.invoicePrefix && b.quotePrefix !== b.creditNotePrefix, "quotePrefix", "the prefixes must differ");
+  need(![b.invoicePrefix, b.creditNotePrefix, b.quotePrefix].includes(b.debitNotePrefix), "debitNotePrefix", "the prefixes must differ");
   if (b.country === "SA") {
     need(b.baseCurrency === "SAR", "country", "Saudi books need SAR as the currency of the organization");
     need(b.legalNameAr, "legalNameAr", "required for Saudi books");
@@ -32,6 +33,9 @@ function assertBooks(b: Omit<typeof financeSettings.$inferInsert, "tenantId">): 
 function refuseIndia(country: string | undefined): void {
   if (country === "IN") throw invalid("country", "Indian books are not available yet. They follow in one of the next steps.");
 }
+
+/** In the order of migration 0025. One is always free, because only three can be taken. */
+const DEBIT_NOTE_PREFIXES = ["DN", "DBN", "DEB", "DNT"];
 
 const plain = { inclusive: false, compound: false, reverseCharge: false };
 const SAUDI_TAX_RATES: Parameters<typeof ensureTaxRate>[1][] = [
@@ -57,7 +61,9 @@ export const setupBooks = financeMutation({
       .from(tenants)
       .where(eq(tenants.id, ctx.tenantId));
     if (!org) throw new NotFoundError("organization");
-    const values = { ...input, ...org };
+    const taken = [input.invoicePrefix, input.creditNotePrefix, input.quotePrefix];
+    const debitNotePrefix = input.debitNotePrefix ?? DEBIT_NOTE_PREFIXES.find((p) => !taken.includes(p))!;
+    const values = { ...input, ...org, debitNotePrefix };
     assertBooks(values);
     // A second call at the same moment waits here for the first one.
     const [books] = await tx

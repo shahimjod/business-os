@@ -77,3 +77,5 @@ Newest first. Each entry: date · decision · why · who.
 - 2026-12-31 · Home shows charts; this replaces "no charts on Home this round" (2026-12-22). Drawing `docs/design/home-dashboard-mockup.html`, plan `docs/superpowers/plans/2026-12-31-home-dashboard.md`. Recharts (MIT) is the one chart library of the app, loaded only where a chart is shown. The choices of the View menus stay in the browser. Finance figures follow when Finance has the read function · user
 - 2026-12-31 · The sidebar is one list of modules; a click opens the pages of a module, one module at a time · user
 - 2026-12-31 · Tasks can be added, edited, completed and archived from the calendar. "Delete" is the existing Archive · user
+- 2026-12-31 · Only Owners and Admins give tasks to other people, as before; a task always belongs to a company, a person or a deal · no change of roles and no migration · Technical Lead
+- 2026-12-31 · The repository is public until further notice · the free check minutes of a private repository were used up · Technical Lead
