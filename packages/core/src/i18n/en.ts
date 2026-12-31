@@ -1060,7 +1060,7 @@ export const en = {
   "finance.lines.line": "Line {n}",
   "finance.lines.description": "Description",
 
-  "finance.lines.descriptionAr": "Description (Arabic)",
+    "finance.lines.descriptionAr": "Description in Arabic",
   "finance.lines.itemCode": "Item code (HSN/SAC)",
   "finance.lines.unit": "Unit",
   "finance.lines.quantity": "Quantity",
