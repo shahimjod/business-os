@@ -57,17 +57,20 @@ export function TaskMenu(props: {
       toast(r.ok ? { title: t("crm.task.archived") } : { title: r.toast ?? t("errors.invalid"), tone: "danger" });
       if (r.ok || !r.orgSwitched) router.refresh();
     });
-  const toggleDone = () =>
+  const toggleDone = () => {
+    // The button stays enabled while saving: a disabled one would lose the keyboard focus.
+    if (pending) return;
     start(async () => {
       const r = await setTaskDone({ id: task.id, done: !task.completedAt });
       if (!r.ok) toast({ title: r.toast ?? t("errors.invalid"), tone: "danger" });
       if (r.ok || !r.orgSwitched) router.refresh();
     });
+  };
   return (
     <>
       {/* Non-modal: the edit/confirm dialog opens from an item without a stuck pointer-events lock. */}
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger ref={trigger} disabled={pending} aria-label={props["aria-label"]} className={props.className}>
+        <DropdownMenuTrigger ref={trigger} aria-label={props["aria-label"]} className={props.className}>
           {props.children}
         </DropdownMenuTrigger>
         <DropdownMenuContent align={props.align ?? "start"} className="max-w-72">

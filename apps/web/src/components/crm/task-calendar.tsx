@@ -25,7 +25,7 @@ function TaskButton({ task, form }: { task: Task; form: NewTaskProps }) {
   );
 }
 
-const dayName = (d: string) => dayName(d);
+const dayName = (d: string) => dayFmt.format(Date.parse(d));
 
 /** "+" beside a day heading: a new task due that day. */
 const AddOnDay = ({ day, form }: { day: string; form: NewTaskProps }) => (

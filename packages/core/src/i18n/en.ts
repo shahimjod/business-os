@@ -309,7 +309,7 @@ export const en = {
   "home.trial.ended": "Your trial has ended.",
   "home.activity": "Recent activity",
   "home.viewAll": "View all",
-  "home.viewAll.tasks": "View all tasks",
+  "home.tasks.viewAll": "View all tasks",
   "home.viewAll.activity": "View all activity",
   "home.quickActions": "Quick actions",
   "home.nothing": "Nothing to show here yet",

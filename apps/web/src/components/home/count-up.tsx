@@ -12,6 +12,8 @@ export function CountUp({ amount, currency }: { amount: bigint; currency: string
   useLayoutEffect(() => {
     const el = ref.current!;
     el.classList.remove("orbit-count-wait");
+    // The last frame of an earlier amount may still stand here.
+    el.textContent = text;
     if (amount === 0n || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const unit = 10n ** BigInt(currencyExponent(currency));
     const start = performance.now();
@@ -23,10 +25,7 @@ export function CountUp({ amount, currency }: { amount: bigint; currency: string
       if (p < 1) frame = requestAnimationFrame(step);
     };
     step(start);
-    return () => {
-      cancelAnimationFrame(frame);
-      el.textContent = text;
-    };
+    return () => cancelAnimationFrame(frame);
   }, [amount, currency, text]);
   return (
     <>

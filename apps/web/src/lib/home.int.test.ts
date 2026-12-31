@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { appDb, type Db } from "@orbit/db";
 import { ForbiddenError, withTenant, type Grant, type RequestContext } from "@orbit/core";
@@ -94,6 +95,9 @@ describe("getActivity", () => {
     const other = await orgCtx(AUDIT);
     await addAudit(other, 3);
     expect((await getActivity(ctx, { limit: 5, cursor: "nonsense" }))!.items.map((a) => a.action)).toEqual(["tenant.created"]);
+    // A date Postgres cannot read, although it looks like one.
+    const longDate = Buffer.from(JSON.stringify([`2026-01-01T00:00:00.${"1".repeat(300)}Z`, randomUUID()])).toString("base64url");
+    expect((await getActivity(ctx, { limit: 5, cursor: longDate }))!.items.map((a) => a.action)).toEqual(["tenant.created"]);
     const foreign = (await getActivity(other, { limit: 1 }))!.nextCursor!;
     expect((await getActivity(ctx, { limit: 5, cursor: foreign }))!.items.map((a) => a.action)).toEqual(["tenant.created"]);
   });

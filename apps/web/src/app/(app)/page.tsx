@@ -38,7 +38,7 @@ export default async function HomePage() {
   const lists = (
     <>
       {tasks && (
-        <Panel id="tasks" title={t("home.tasks")} href="/crm/tasks" linkLabel={t("home.viewAll.tasks")}>
+        <Panel id="tasks" title={t("home.tasks")} href="/crm/tasks" linkLabel={t("home.tasks.viewAll")}>
           <MyTasks ctx={ctx} />
         </Panel>
       )}
@@ -103,7 +103,7 @@ function Panel(props: { id: string; title: string; href: string; linkLabel: stri
         <h2 id={heading} className="text-sm font-semibold">
           {props.title}
         </h2>
-        <Link href={props.href} aria-label={props.linkLabel} className={`flex h-11 items-center rounded-(--radius-sm) text-sm text-accent hover:underline ${focusRing}`}>
+        <Link href={props.href} aria-label={props.linkLabel} className={`flex h-11 items-center rounded-(--radius-sm) text-sm text-accent-text hover:underline ${focusRing}`}>
           {t("home.viewAll")}
         </Link>
       </div>
