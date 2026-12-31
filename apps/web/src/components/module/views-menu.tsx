@@ -117,12 +117,13 @@ export function ViewsMenu(props: {
     remember(store, key, query);
     open(query);
   };
-  // Reopen the last-used view when the list is opened without any filter.
+  // Reopen the last-used view when the list is opened without any filter. The address decides, not `currentQuery`:
+  // that one is also empty when every filter of a link is unreadable.
   const restored = useRef(false);
   useEffect(() => {
     if (restored.current) return;
     restored.current = true;
-    restoreLastView(store, key, props.currentQuery, (q) => router.replace(`${pathname}?${q}`));
+    restoreLastView(store, key, window.location.search, (q) => router.replace(`${pathname}?${q}`));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
