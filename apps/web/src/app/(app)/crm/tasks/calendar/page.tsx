@@ -7,7 +7,9 @@ import { addDays, gridRange, parseDay, parseMonth, shiftMonth, weekDays } from "
 import { inBounds } from "@/components/crm/task-calendar-data";
 import { monthFmt, TaskCalendar, weekRangeLabel } from "@/components/crm/task-calendar";
 import { TaskTabs } from "@/components/crm/task-tabs";
+import { loadMemberOptions } from "@/lib/directory";
 import { guardPage } from "@/lib/settings-guard";
+import { NewTask } from "../new-task";
 
 // Reads the session; instant-navigation validation renders without one and hits the login redirect.
 export const instant = false;
@@ -49,6 +51,8 @@ export default async function TasksCalendarPage({ searchParams }: { searchParams
     return `/crm/tasks/calendar?${q}`;
   };
   const nav = `orbit-transition flex h-8 items-center rounded-(--radius-sm) border border-border px-3 text-sm hover:bg-surface-2 aria-[current=page]:bg-surface-2 aria-[current=page]:font-medium ${focusRing}`;
+  const assign = scopeOf(ctx.grants, "crm.task.create");
+  const members = assign ? await loadMemberOptions(ctx).catch(() => []) : []; // as on the list: no org.member.read, no assignee field
   const title = view === "month" ? monthFmt.format(Date.parse(`${month}-01`)) : weekRangeLabel(weekDays(day)[0]!, weekDays(day)[6]!);
   const prev = view === "month" ? href({ month: shiftMonth(month, -1) }) : href({ day: addDays(day, -7) });
   const next = view === "month" ? href({ month: shiftMonth(month, 1) }) : href({ day: addDays(day, 7) });
@@ -84,6 +88,7 @@ export default async function TasksCalendarPage({ searchParams }: { searchParams
             </Link>
           ))}
         </nav>
+        <NewTask canCreate={!!assign} canAssign={assign === "team" || assign === "all"} members={members} userId={ctx.userId!} dueDate={view === "week" ? day : data.today} />
       </div>
       {data.truncated && (
         <p role="status" className="text-sm text-text-muted">
