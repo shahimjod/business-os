@@ -106,6 +106,10 @@ Look here before building something new. A new module follows the same patterns;
 | Record page | `ModuleRecordPage`, `RecordActivity` (`components/module`), notes and tasks (`components/crm`) |
 | Forms | `FormField`, `Combobox` and other parts of `packages/ui`; `runAction` for server actions (`apps/web/src/lib/action-result.ts`) |
 | CSV import and export | `packages/modules/directory/src/csv`, `components/directory/import`, `apps/web/src/lib/directory-export.ts` |
+| Menu entry | one page in `components/shell/nav-registry.ts`; sidebar, phone menu and palette follow |
+| Chart | `components/home` (`ChartCard`, `plots.tsx` is the only file that loads Recharts), colors `--chart-*` in `packages/ui/src/tokens.css`; always with a table |
+| Task form and actions | `NewTaskButton` (`components/crm/new-task.tsx`, asks for the record), `TaskMenu` (`components/crm/task-menu.tsx`) |
+| Activity of the organization | `readAuditFeed` (`packages/core/src/kernel/audit-timeline.ts`), needs `org.audit.read` |
 | Hourly limits | `lockUsage` and `consumeUsage` (`packages/core/src/kernel/usage.ts`, migration 0021) |
 
 Some shared parts still live in a CRM or Directory folder. A second module that needs one moves it to a shared place instead of copying it.
