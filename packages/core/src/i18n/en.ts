@@ -767,6 +767,15 @@ export const en = {
   "errors.no_won_stage": "This pipeline has no won stage.",
   "errors.no_lost_stage": "This pipeline has no lost stage.",
   "crm.board.noPipeline": "No active pipeline. Ask an admin to create one.",
+  "crm.deal.daysInStage": {
+    one: "{count} day in stage",
+    other: "{count} days in stage",
+  },
+  "crm.deal.daysInStageToday": "Moved to this stage today",
+  "crm.deal.stuck": {
+    one: "Stuck for {count} day",
+    other: "Stuck for {count} days",
+  },
   "crm.deals.search": "Search deals",
   "crm.deals.loadMore": "Load more",
   "crm.deals.showArchived": "Show archived",
