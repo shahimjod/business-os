@@ -2,7 +2,7 @@ import { t } from "@orbit/core/i18n";
 import type { Books, UpdateBooksInput } from "@orbit/module-finance/service";
 import { changedFields } from "./changed-fields";
 
-const emptyAddress = { street: "", building_no: "", district: "", city: "", postal_code: "" };
+const emptyAddress = { street: "", building_no: "", district: "", city: "", postal_code: "", state: "" };
 export type AddressForm = typeof emptyAddress;
 
 /** What the form holds: texts as typed. */
@@ -12,9 +12,15 @@ export const emptyBooksForm = {
   legalNameAr: "",
   address: emptyAddress,
   addressAr: emptyAddress,
+  /** India only: "unregistered" is the statement that the company has no GSTIN. */
+  gst: "registered",
   taxNumber: "",
   idType: "CRN",
   idNumber: "",
+  phone: "",
+  email: "",
+  /** India only: "yes" or "no", blank until answered. */
+  einvoiceRequired: "",
   paymentTermsDays: "30",
   invoicePrefix: "INV",
   creditNotePrefix: "CN",
@@ -30,7 +36,7 @@ export const SAUDI_ID_TYPES = ["CRN", "MOM", "MLS", "700", "SAG", "OTH"] as cons
 /** Fields with their own place for an error. */
 export const BOOKS_FIELDS = Object.entries(emptyBooksForm).flatMap(([key, v]) => (typeof v === "string" ? [key] : Object.keys(v).map((part) => `${key}.${part}`)));
 
-type SavedBooks = Pick<Books, Exclude<keyof BooksForm, "address" | "addressAr">> & { address: Partial<AddressForm>; addressAr: Partial<AddressForm> | null };
+type SavedBooks = Pick<Books, Exclude<keyof BooksForm, "address" | "addressAr" | "gst">> & { address: Partial<AddressForm>; addressAr: Partial<AddressForm> | null };
 
 const addressForm = (a: Partial<AddressForm> | null): AddressForm => ({
   street: a?.street ?? "",
@@ -38,6 +44,7 @@ const addressForm = (a: Partial<AddressForm> | null): AddressForm => ({
   district: a?.district ?? "",
   city: a?.city ?? "",
   postal_code: a?.postal_code ?? "",
+  state: a?.state ?? "",
 });
 
 export const toBooksForm = (b: SavedBooks): BooksForm => ({
@@ -46,9 +53,13 @@ export const toBooksForm = (b: SavedBooks): BooksForm => ({
   legalNameAr: b.legalNameAr ?? "",
   address: addressForm(b.address),
   addressAr: addressForm(b.addressAr),
+  gst: b.country === "IN" && !b.taxNumber ? "unregistered" : "registered",
   taxNumber: b.taxNumber ?? "",
   idType: b.idType ?? "CRN",
   idNumber: b.idNumber ?? "",
+  phone: b.phone ?? "",
+  email: b.email ?? "",
+  einvoiceRequired: b.einvoiceRequired ? "yes" : "no",
   paymentTermsDays: String(b.paymentTermsDays),
   invoicePrefix: b.invoicePrefix,
   creditNotePrefix: b.creditNotePrefix,
@@ -60,12 +71,19 @@ export const toBooksForm = (b: SavedBooks): BooksForm => ({
 /** For the service, which checks everything. Setup ignores the lock date. */
 export function booksInput(f: BooksForm) {
   const saudi = f.country === "SA";
+  const indian = f.country === "IN";
+  const unregistered = indian && f.gst === "unregistered";
   return {
     country: f.country,
     legalName: f.legalName,
-    address: { ...f.address, country: f.country },
-    taxNumber: f.taxNumber,
+    address: { ...f.address, state: indian ? f.address.state : "", country: f.country },
+    taxNumber: unregistered ? "" : f.taxNumber,
     idNumber: f.idNumber,
+    phone: f.phone,
+    email: f.email,
+    // India only. Companies that are not registered do not issue e-invoices, so they are not asked.
+    notRegistered: indian ? unregistered : undefined,
+    einvoiceRequired: !indian ? undefined : unregistered ? false : f.einvoiceRequired ? f.einvoiceRequired === "yes" : undefined,
     // Shown for Saudi Arabia only. Elsewhere undefined: what is saved stays.
     legalNameAr: saudi ? f.legalNameAr : undefined,
     addressAr: saudi ? { ...f.addressAr, country: f.country } : undefined,
@@ -90,14 +108,22 @@ export function diffBooks(base: BooksForm, next: BooksForm): UpdateBooksInput {
   return { ...changed, address, addressAr, legalNameAr, taxNumber, idType, idNumber };
 }
 
+/** Conflicts that come back at a field (`runBooksAction`). Their text already says what is wrong. */
+const CONFLICTS = [t("errors.prefix_used"), t("errors.country_fixed"), t("errors.registration_fixed")];
+
 /** The text for a field the server refused: the rule in plain words where the general message says too little. */
 export function fieldText(key: string, form: BooksForm, message: string): string {
+  if (CONFLICTS.includes(message)) return message;
   if (key === "country" && form.country === "SA") return t("finance.books.error.currency");
   if (key === "taxNumber" && form.country === "SA") return t("finance.books.error.taxNumber");
+  if (key === "country" && form.country === "IN") return t("finance.books.error.india");
   if (key.endsWith("Prefix")) return t("finance.books.error.prefix");
   if (key === "paymentTermsDays") return t("finance.books.error.terms");
   const value = key.split(".").reduce<unknown>((v, part) => (v as Record<string, unknown> | undefined)?.[part], form);
-  return typeof value === "string" && !value.trim() ? t("errors.required") : message;
+  if (typeof value === "string" && !value.trim()) return t("errors.required");
+  if (form.country === "IN" && key === "taxNumber") return t("finance.books.error.gstin");
+  if (form.country === "IN" && key === "address.postal_code") return t("finance.address.pinInvalid");
+  return message;
 }
 
 /** The year in which the current financial year started, on the calendar of the organization. */

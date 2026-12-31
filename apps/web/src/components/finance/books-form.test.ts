@@ -4,8 +4,43 @@ import { booksInput, currentFiscalYear, diffBooks, emptyBooksForm, fieldText, nu
 
 vi.mock("@/components/money", () => import("../money"));
 
-const address = { street: "King Fahd Rd", building_no: "1234", district: "Olaya", city: "Riyadh", postal_code: "12345" };
+const address = { street: "King Fahd Rd", building_no: "1234", district: "Olaya", city: "Riyadh", postal_code: "12345", state: "" };
 const saudi = { ...emptyBooksForm, country: "SA", legalName: "Acme", legalNameAr: "أكمي", address, addressAr: { ...address, city: "الرياض" }, taxNumber: "300000000000003", idNumber: "1010" };
+
+const indian = {
+  ...emptyBooksForm,
+  country: "IN",
+  legalName: "Test Pvt Ltd",
+  address: { street: "1 MG Road", building_no: "", district: "", city: "Bengaluru", postal_code: "560001", state: "29" },
+  taxNumber: "29ABCDE1234F1ZW",
+  einvoiceRequired: "no",
+};
+
+describe("booksInput for India", () => {
+  it("sends State, GSTIN and the answer on e-invoices", () => {
+    expect(booksInput(indian)).toMatchObject({ address: { state: "29", country: "IN" }, taxNumber: "29ABCDE1234F1ZW", notRegistered: false, einvoiceRequired: false });
+    expect(booksInput({ ...indian, einvoiceRequired: "yes" }).einvoiceRequired).toBe(true);
+    expect(booksInput({ ...indian, einvoiceRequired: "" }).einvoiceRequired).toBeUndefined(); // not answered: the server refuses
+  });
+  it("sends the statement instead of a GSTIN typed before", () => {
+    expect(booksInput({ ...indian, gst: "unregistered", einvoiceRequired: "yes" })).toMatchObject({ taxNumber: "", notRegistered: true, einvoiceRequired: false });
+  });
+  it("sends nothing of it for another country", () => {
+    const input = booksInput({ ...indian, gst: "unregistered", country: "DE" });
+    expect([input.address.state, input.notRegistered, input.einvoiceRequired, input.taxNumber]).toEqual(["", undefined, undefined, "29ABCDE1234F1ZW"]);
+  });
+  it("sends only what changed, also when a company registers", () => {
+    const saved = { ...booksInput(indian), legalNameAr: null, addressAr: null, idType: null, idNumber: null, einvoiceRequired: false, debitNotePrefix: "DN" };
+    const base = toBooksForm(saved);
+    expect(base).toMatchObject({ gst: "registered", address: { state: "29" }, einvoiceRequired: "no" });
+    expect(diffBooks(base, base)).toEqual({});
+    expect(diffBooks(base, { ...base, einvoiceRequired: "yes", phone: "080 1234 5678" })).toEqual({ einvoiceRequired: true, phone: "080 1234 5678" });
+    const unregistered = toBooksForm({ ...saved, taxNumber: null });
+    expect(unregistered.gst).toBe("unregistered");
+    expect(diffBooks(unregistered, { ...unregistered, legalName: "New" })).toEqual({ legalName: "New" });
+    expect(diffBooks(unregistered, { ...unregistered, gst: "registered", taxNumber: "29ABCDE1234F1ZW" })).toEqual({ taxNumber: "29ABCDE1234F1ZW", notRegistered: false });
+  });
+});
 
 describe("booksInput", () => {
   it("sends the country with both addresses", () => {
@@ -27,7 +62,7 @@ describe("booksInput", () => {
     expect(booksInput({ ...saudi, debitNotePrefix: "DBN" }).debitNotePrefix).toBe("DBN");
   });
   it("fills the form from saved books and back", () => {
-    const books = { ...booksInput(saudi), legalNameAr: "أكمي", taxNumber: null, idType: "OTH", debitNotePrefix: "DBN", lockDate: "2026-01-31" };
+    const books = { ...booksInput(saudi), legalNameAr: "أكمي", taxNumber: null, idType: "OTH", phone: null, email: null, einvoiceRequired: false, debitNotePrefix: "DBN", lockDate: "2026-01-31" };
     const form = toBooksForm({ ...books, addressAr: null, idNumber: null });
     expect(form).toMatchObject({ taxNumber: "", idNumber: "", idType: "OTH", debitNotePrefix: "DBN", lockDate: "2026-01-31", paymentTermsDays: "30", addressAr: emptyBooksForm.addressAr });
     expect(booksInput(form).lockDate).toBe("2026-01-31");
@@ -75,6 +110,17 @@ describe("fieldText", () => {
   it("says that a blank field is required, also inside an address", () => {
     expect(text("addressAr.district", { ...saudi, addressAr: { ...address, district: " " } })).toBe(t("errors.required"));
     expect(text("address.city")).toBe("generic");
+  });
+  it("explains the Indian rules", () => {
+    expect(text("country", indian)).toBe(t("finance.books.error.india"));
+    expect(text("taxNumber", indian)).toBe(t("finance.books.error.gstin"));
+    expect(text("address.postal_code", indian)).toBe(t("finance.address.pinInvalid"));
+    for (const key of ["taxNumber", "einvoiceRequired", "address.postal_code", "address.state"]) expect(text(key, { ...emptyBooksForm, country: "IN" })).toBe(t("errors.required"));
+  });
+  it("keeps the text of a conflict", () => {
+    for (const [key, code] of [["quotePrefix", "errors.prefix_used"], ["country", "errors.country_fixed"], ["taxNumber", "errors.registration_fixed"]] as const) {
+      expect(fieldText(key, indian, t(code))).toBe(t(code));
+    }
   });
   it("explains prefixes and payment terms", () => {
     expect(text("quotePrefix")).toBe(t("finance.books.error.prefix"));
