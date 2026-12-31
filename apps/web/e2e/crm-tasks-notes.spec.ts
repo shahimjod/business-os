@@ -231,7 +231,8 @@ test("record page task dialogs return focus to what opened them", async ({ page,
   const dialog = page.getByRole("dialog");
   for (const opener of [edit, add]) {
     await opener.click();
-    await expect(dialog).toBeVisible();
+    // Shown is not yet listening for Escape; focus inside the dialog comes with that.
+    await expect(dialog.getByLabel("Title")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(opener).toBeFocused();
