@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-29 (merge screens, settings check, protection against double imports and six leftovers merged; Finance in its own session)_
+_Last updated: 2026-12-31 (first Finance screens merged; create and assign tasks in progress; new home page in its own session; repository public)_
 
 **Current phase:** 1 — CRM (Directory done; CRM Deals T1–T9 merged; Tasks and Notes, CRM Overview, CSV import/export and custom fields for companies, people and deals merged; the rest of Phase 1 is being finished). 2 — Finance: planning started 2026-12-27 in its own session. 0A done (`v0.1.0-phase0a`); 0B items run alongside
 **Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
@@ -35,6 +35,15 @@ _Last updated: 2026-12-29 (merge screens, settings check, protection against dou
 - None.
 
 ## Next step
+
+_2026-12-31 (checkpoint for new sessions):_ three sessions work side by side. CRM and Sales are finished first, all other modules later.
+
+- **CRM session:** merged since the last entry: CRM dates and long titles (#179), amount in words (#192) and the "days in stage" label (#189). In progress: create a task from the Tasks page and give it to somebody else (branch `feature/create-tasks`). Next: the list CRM-GAPS in the tracker. This session also reviews the juniors' pull requests.
+- **Finance session (Phase 2):** merged: the first screens (#187) and the revised plan (#181). The invoice tables (FIN-5a, migration 0025) are in PR #201. A list of items and services (migration 0026) is approved and follows after FIN-5c.
+- **Home page session:** new home page with charts, a new menu and an activity page (design version A).
+- **Juniors:** see the rows ASHIQ, HINAN, RAZEEN and JAMAL in the tracker. The GSTIN check (PR #191) comes first, FIN-5b needs it.
+- **GitHub:** the repository is public since 2026-12-31 and the checks run again. Nothing private in commits, issues, pull requests or logs; an open security problem is reported to the Technical Lead, not on GitHub. Merges only with an approved review and a green check. `develop` and `main` have no branch protection (Technical Lead, 2026-12-31: not now).
+- Nothing is deployed.
 
 _2026-12-29 (checkpoint for new sessions):_ two sessions work side by side.
 
