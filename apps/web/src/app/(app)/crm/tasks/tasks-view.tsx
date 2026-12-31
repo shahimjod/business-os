@@ -8,6 +8,7 @@ import type { Task } from "@orbit/module-crm/service";
 import {
   Badge,
   Button,
+  buttonVariants,
   DataTable,
   Dialog,
   DialogContent,
@@ -27,7 +28,8 @@ import {
   type DataTableProps,
 } from "@orbit/ui";
 import { taskHref } from "@/components/crm/task-calendar-data";
-import { TaskDialog } from "@/components/crm/task-dialog";
+import { NewTaskButton } from "@/components/crm/new-task";
+import { TaskMenu } from "@/components/crm/task-menu";
 import { toTaskSearchParams, type TaskView } from "@/components/crm/task-view";
 import type { MemberOption } from "@/components/directory/members";
 import { ModuleListPage } from "@/components/module/list-page";
@@ -74,86 +76,6 @@ function DoneBox({ task }: { task: Task }) {
   );
 }
 
-function RowMenu(props: { task: Task; members: MemberOption[]; canAssign: boolean; today: string }) {
-  const { task } = props;
-  const router = useRouter();
-  const toast = useToast();
-  const [editing, setEditing] = useState(false);
-  const archiveTask = useOrgAction(archiveTaskAction);
-  const [confirming, setConfirming] = useState(false);
-  const [pending, start] = useTransition();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const focus = useReturnFocus();
-  // From a row menu the focused item unmounts, so return focus to the menu's button instead.
-  const open = (show: (v: boolean) => void) => {
-    trigger.current?.focus();
-    focus.remember();
-    show(true);
-  };
-  if (!task.canChange && !task.canArchive) return null;
-  const archive = () =>
-    start(async () => {
-      const r = await archiveTask({ id: task.id });
-      toast(r.ok ? { title: t("crm.task.archived") } : { title: r.toast ?? t("errors.invalid"), tone: "danger" });
-      if (r.ok || !r.orgSwitched) router.refresh();
-    });
-  return (
-    <>
-      {/* Non-modal: the edit/confirm dialog opens from an item without a stuck pointer-events lock. */}
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger
-          ref={trigger}
-          aria-label={`${t("members.actions")}: ${task.title}`}
-          className={`orbit-transition inline-flex size-7 items-center justify-center rounded-(--radius-sm) text-text-muted hover:bg-surface-2 hover:text-text ${focusRing}`}
-        >
-          <MoreHorizontal aria-hidden className="size-4" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {task.canChange && <DropdownMenuItem onSelect={() => open(setEditing)}>{t("crm.task.edit")}</DropdownMenuItem>}
-          {task.canArchive && <DropdownMenuItem onSelect={() => open(setConfirming)}>{t("crm.task.archive")}</DropdownMenuItem>}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {/* Mounted only while open, so the form always starts from the current task. */}
-      {editing && (
-        <TaskDialog
-          open
-          onOpenChange={setEditing}
-          subject={{ subjectType: task.subjectType, subjectId: task.subjectId }}
-          task={task}
-          canAssign={props.canAssign}
-          members={props.members}
-          today={props.today}
-          onSaved={() => router.refresh()}
-          onCloseAutoFocus={focus.onCloseAutoFocus}
-        />
-      )}
-      <Dialog open={confirming} onOpenChange={setConfirming}>
-        <DialogContent closeLabel={t("common.close")} onCloseAutoFocus={focus.onCloseAutoFocus}>
-          <DialogHeader>
-            <DialogTitle>{t("crm.task.archive")}</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm">{task.title}</p>
-          <DialogFooter>
-            <Button variant="secondary" onClick={() => setConfirming(false)}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              variant="danger"
-              disabled={pending}
-              onClick={() => {
-                setConfirming(false);
-                archive();
-              }}
-            >
-              {t("crm.task.archive")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
 export function TasksView(props: {
   view: TaskView;
   items: Task[];
@@ -161,6 +83,8 @@ export function TasksView(props: {
   today: string;
   members: MemberOption[];
   canAssign: boolean;
+  canCreate: boolean;
+  openNew: boolean;
   ownerChoices: readonly Owner[];
 }) {
   const { view } = props;
@@ -233,7 +157,20 @@ export function TasksView(props: {
       id: "actions",
       enableSorting: false,
       header: () => <span className="sr-only">{t("members.actions")}</span>,
-      cell: ({ row }) => <RowMenu task={row.original} members={props.members} canAssign={props.canAssign} today={props.today} />,
+      cell: ({ row }) =>
+        row.original.canChange || row.original.canArchive ? (
+          <TaskMenu
+            task={row.original}
+            members={props.members}
+            canAssign={props.canAssign}
+            today={props.today}
+            align="end"
+            aria-label={`${t("members.actions")}: ${row.original.title}`}
+            className={`orbit-transition inline-flex size-7 items-center justify-center rounded-(--radius-sm) text-text-muted hover:bg-surface-2 hover:text-text ${focusRing}`}
+          >
+            <MoreHorizontal aria-hidden className="size-4" />
+          </TaskMenu>
+        ) : null,
     },
   ];
 
@@ -278,7 +215,16 @@ export function TasksView(props: {
   return (
     <div className="flex flex-col gap-4">
       <TaskTabs active="list" />
-      <ModuleListPage title={t("crm.tasks")} search={null} filters={filters} activeFilterCount={activeFilters}>
+      <ModuleListPage
+        title={t("crm.tasks")}
+        primaryAction={
+          props.canCreate && (
+            <NewTaskButton members={props.members} canAssign={props.canAssign} today={props.today} openNew={props.openNew} closeHref={LIST} className={buttonVariants()}>
+              {t("crm.tasks.new")}
+            </NewTaskButton>
+          )
+        }
+        search={null} filters={filters} activeFilterCount={activeFilters}>
         <DataTable
           caption={t("crm.tasks")}
           columns={columns}

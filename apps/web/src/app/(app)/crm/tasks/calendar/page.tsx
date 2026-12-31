@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { can as scopeOf } from "@orbit/core";
 import { t } from "@orbit/core/i18n";
-import { focusRing } from "@orbit/ui";
+import { buttonVariants, focusRing } from "@orbit/ui";
 import { getTaskCalendar } from "@orbit/module-crm/service";
-import { addDays, gridRange, parseDay, parseMonth, shiftMonth, weekDays } from "@/components/crm/calendar";
+import { addDays, gridRange, monthFmt, parseDay, parseMonth, shiftMonth, weekDays, weekRangeLabel } from "@/components/crm/calendar";
 import { inBounds } from "@/components/crm/task-calendar-data";
-import { monthFmt, TaskCalendar, weekRangeLabel } from "@/components/crm/task-calendar";
+import { NewTaskButton } from "@/components/crm/new-task";
+import { TaskCalendar } from "@/components/crm/task-calendar";
 import { TaskTabs } from "@/components/crm/task-tabs";
+import { loadMemberOptions } from "@/lib/directory";
 import { guardPage } from "@/lib/settings-guard";
 
 // Reads the session; instant-navigation validation renders without one and hits the login redirect.
@@ -16,7 +18,7 @@ type Owner = "me" | "team" | "any";
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function TasksCalendarPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { ctx } = await guardPage("crm.task.read");
+  const { ctx, can } = await guardPage("crm.task.read");
   const sp = await searchParams;
   const view = one(sp.view) === "week" ? "week" : "month";
   const ownerRaw = one(sp.owner);
@@ -41,6 +43,12 @@ export default async function TasksCalendarPage({ searchParams }: { searchParams
     day = data.today;
     data = await getTaskCalendar(ctx, { from: weekDays(day)[0]!, to: weekDays(day)[6]!, owner });
   }
+  const assign = scopeOf(ctx.grants, "crm.task.create");
+  const taskForm = {
+    members: await loadMemberOptions(ctx).catch(() => []), // no org.member.read: no assignee list
+    canAssign: assign === "team" || assign === "all",
+    today: data.today,
+  };
   const href = (p: { view?: string; month?: string; day?: string; owner?: Owner }) => {
     const v = p.view ?? view;
     const q = new URLSearchParams({ view: v, owner: p.owner ?? owner });
@@ -84,6 +92,11 @@ export default async function TasksCalendarPage({ searchParams }: { searchParams
             </Link>
           ))}
         </nav>
+        {can("crm.task.create") && (
+          <NewTaskButton {...taskForm} className={buttonVariants()}>
+            {t("crm.tasks.new")}
+          </NewTaskButton>
+        )}
       </div>
       {data.truncated && (
         <p role="status" className="text-sm text-text-muted">
@@ -93,7 +106,7 @@ export default async function TasksCalendarPage({ searchParams }: { searchParams
           </Link>
         </p>
       )}
-      <TaskCalendar view={view} month={month} day={day} today={data.today} items={data.items} weekHref={(d) => href({ view: "week", day: d })} />
+      <TaskCalendar view={view} month={month} day={day} form={taskForm} canCreate={can("crm.task.create")} items={data.items} weekHref={(d) => href({ view: "week", day: d })} />
     </div>
   );
 }
