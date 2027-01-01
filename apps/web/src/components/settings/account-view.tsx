@@ -14,7 +14,7 @@ const card = "flex flex-col gap-4 rounded-(--radius-md) border border-border bg-
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className={card}>
-      <h2 id={id} className="text-sm font-medium">{title}</h2>
+      <h2 id={id} tabIndex={-1} className="text-sm font-medium">{title}</h2>
       {children}
     </section>
   );
@@ -117,7 +117,9 @@ function Devices({ devices }: { devices: DeviceRow[] }) {
     start(async () => {
       const { error } = await authClient.revokeOtherSessions();
       toast(error ? { title: t("account.failed"), tone: "danger" } : { title: t("account.devices.signedOut") });
-      if (!error) router.refresh();
+      if (error) return;
+      document.getElementById("account-devices")?.focus(); // the button disappears
+      router.refresh();
     });
   return (
     <Section id="account-devices" title={t("account.devices")}>

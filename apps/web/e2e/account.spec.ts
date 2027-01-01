@@ -5,11 +5,14 @@ import { clickAuth, PASSWORD, signUpAndLogIn } from "./helpers/auth";
 test("My account: name, password with the current one, other devices signed out; axe, 375px", async ({ page, browser }) => {
   const user = await signUpAndLogIn(page, "Mine");
   const other = await (await browser.newContext()).newPage();
-  await other.goto("/login");
-  await other.getByLabel("Email").fill(user.email);
-  await other.getByLabel("Password").fill(PASSWORD);
-  await clickAuth(other, "Log in");
-  await expect(other.getByRole("button", { name: /^Account: / })).toBeVisible();
+  const logIn = async () => {
+    await other.goto("/login");
+    await other.getByLabel("Work email").fill(user.email);
+    await other.getByLabel("Password").fill(PASSWORD);
+    await clickAuth(other, "Log in");
+    await expect(other.getByRole("button", { name: /^Account: / })).toBeVisible();
+  };
+  await logIn();
 
   await page.getByRole("button", { name: `Account: ${user.name}` }).click();
   await page.getByRole("menuitem", { name: "My account" }).click();
@@ -17,6 +20,12 @@ test("My account: name, password with the current one, other devices signed out;
   const devices = page.getByRole("region", { name: "Signed-in devices" }).getByRole("listitem");
   await expect(devices).toHaveCount(2);
   await expect(devices.filter({ hasText: "This device" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Sign out others" }).click();
+  await expect(devices).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Signed-in devices" })).toBeFocused();
+  await logIn();
+  await page.reload();
+  await expect(devices).toHaveCount(2);
   await expectNoSeriousA11yViolations(page);
 
   await page.getByLabel("Your name").fill("Mina New");
