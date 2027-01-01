@@ -52,6 +52,7 @@ export const en = {
   "shell.skip": "Skip to content",
   "shell.openNav": "Open navigation",
   "shell.navTitle": "Navigation",
+  "shell.create": "Create",
   "shell.search": "Search",
   "shell.shortcut": "Ctrl K",
   "shell.shortcutMac": "⌘K",
