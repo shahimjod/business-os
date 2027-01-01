@@ -39,7 +39,7 @@ export function CalendarTools(props: { view: CalendarView }) {
     if (date && !shows(view, date)) setDate("");
   }
   return (
-    <>
+    <div className="contents print:hidden">
       <TaskSearch search={search} />
       <label className="flex items-center gap-2 text-sm">
         {t("crm.tasks.goToDate")}
@@ -58,6 +58,6 @@ export function CalendarTools(props: { view: CalendarView }) {
           }}
         />
       </label>
-    </>
+    </div>
   );
 }

@@ -55,4 +55,8 @@ test("paper shows the list and the record, black on white, without menu, top bar
   await expect(task).toBeHidden();
   await page.emulateMedia({ media: "print" });
   await expect(page.locator("#main").getByText("Call the dock").filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByLabel("Go to date")).toBeHidden();
+  await page.setViewportSize({ width: 720, height: 1000 }); // about a portrait page: the day list, not the grid
+  await expect(page.locator("#main table")).toBeHidden();
+  await expect(page.locator("#main").getByText("Call the dock").filter({ visible: true })).toHaveCount(1);
 });
