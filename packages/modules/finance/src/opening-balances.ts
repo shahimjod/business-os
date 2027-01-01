@@ -57,8 +57,10 @@ export const setOpeningBalance = financeMutation({
   permission: MANAGE,
   input: setOpeningBalanceInput,
   run: async ({ tx, ctx, input: { accountId, date, amount, expectedEntryId }, emit }): Promise<void> => {
-    // Two calls for one account run one after the other. Not FOR UPDATE: that also stops a posting on this account that
-    // already holds the journal number this transaction needs next, and both would wait for each other.
+    // One change per tenant at a time: a correction takes the journal numbers of two financial years, and two corrections in
+    // opposite directions would wait for each other. Not FOR UPDATE, which would also block the postings on these accounts.
+    const [other] = await tx.select({ id: ledgerAccounts.id }).from(ledgerAccounts).where(eq(ledgerAccounts.systemKey, "opening_balance")).for("no key update");
+    if (!other) throw new NotFoundError("books");
     const [account] = await tx.select().from(ledgerAccounts).where(eq(ledgerAccounts.id, accountId)).for("no key update");
     if (!account) throw new NotFoundError("account"); // RLS hides other tenants' rows
     if (account.archivedAt) throw new ConflictError("archived");
@@ -75,8 +77,6 @@ export const setOpeningBalance = financeMutation({
     // With its own date, so that the balances of past days are right too.
     if (current) await reverseEntry(tx, ctx, { entryId: current.entryId, date: current.date, memo });
     if (amount !== 0n) {
-      const [other] = await tx.select({ id: ledgerAccounts.id }).from(ledgerAccounts).where(eq(ledgerAccounts.systemKey, "opening_balance"));
-      if (!other) throw new NotFoundError("account");
       await postEntry(tx, ctx, {
         date,
         source: { type: SOURCE, id: last?.entryId ?? accountId },

@@ -49,7 +49,7 @@ export function OpeningForm({ account, currency, today, onSubmit }: { account: A
   function submit(e: FormEvent) {
     e.preventDefault();
     const signed = signedAmount(account, text, side, currency);
-    const required = date ? {} : { date: t("errors.required") };
+    const required: Record<string, string> = date ? {} : { date: t("errors.required") };
     if ("error" in signed) return setErrors({ ...required, amount: signed.error });
     if (!date) return setErrors(required);
     setErrors({});

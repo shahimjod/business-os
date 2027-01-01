@@ -131,6 +131,31 @@ describe("setOpeningBalance", () => {
     await expectSumZero();
   });
 
+  it("two accounts corrected at once in opposite directions across a financial year both succeed", async () => {
+    await set("1000", "2025-12-31", 1n);
+    await set("1010", "2026-01-31", 1n);
+    for (let round = 1; round <= 15; round++) {
+      const [d1, d2] = round % 2 ? ["2026-01-31", "2025-12-31"] : ["2025-12-31", "2026-01-31"];
+      const [a, b] = [await account("1000"), await account("1010")];
+      const change = (x: typeof a, date: string) => setOpeningBalance(ctx, { accountId: x.id, date, amount: BigInt(round + 1), expectedEntryId: x.opening!.entryId });
+      await Promise.all([change(a, d1), change(b, d2)]);
+    }
+    expect((await account("1000")).opening).toMatchObject({ date: "2026-01-31", amount: 16n });
+    expect((await account("1010")).opening).toMatchObject({ date: "2025-12-31", amount: 16n });
+    await expectSumZero();
+  });
+
+  it("an account archived at the same moment gets the opening balance before, or is refused", async () => {
+    for (let round = 0; round < 10; round++) {
+      const { id } = await createAccount(ctx, { code: `80${round}`, name: "Old bank", type: "asset" });
+      const [opening, archiving] = await Promise.allSettled([setOpeningBalance(ctx, { accountId: id, date: "2026-01-01", amount: 5n, expectedEntryId: null }), archiveAccount(ctx, { id })]);
+      expect(archiving.status).toBe("fulfilled");
+      if (opening.status === "rejected") expect(opening.reason).toEqual(new ConflictError("archived"));
+      expect((await account(`80${round}`)).balance).toBe(opening.status === "fulfilled" ? 5n : 0n);
+    }
+    await expectSumZero();
+  });
+
   it("does not find accounts of another tenant", async () => {
     const { id: accountId } = await account("1000");
     const other = await newBooks(U);

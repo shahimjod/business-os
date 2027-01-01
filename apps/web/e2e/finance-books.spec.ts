@@ -296,7 +296,6 @@ test("the owner enters, corrects and removes an opening balance, and the account
   await expect(page.getByRole("columnheader", { name: "Arabic name" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /opening balance of (1100|3900)/ })).toHaveCount(0);
   await expectNoSeriousA11yViolations(page);
-  // SHOT page-hint
 
   // The hint opens the form of the first bank or cash account.
   await hint.getByRole("button").click();
@@ -304,15 +303,14 @@ test("the owner enters, corrects and removes an opening balance, and the account
   await expect(create).toContainText("The other side goes to account 3900 Opening balance.");
   await create.getByRole("button", { name: "Save" }).click();
   await expect(field(create, "Amount in INR")).toHaveAccessibleDescription(/This field is required\./);
-  await field(create, "Amount in INR").fill("1,50,000.50");
+  await field(create, "Amount in INR").fill("1,50");
   await create.getByRole("button", { name: "Save" }).click();
   await expect(field(create, "Amount in INR")).toHaveAttribute("aria-invalid", "true");
   await field(create, "Date").fill("2099-01-01");
-  await field(create, "Amount in INR").fill("150000.50");
+  await field(create, "Amount in INR").fill("1,50,000.50");
   await create.getByRole("button", { name: "Save" }).click();
   await expect(field(create, "Date")).toHaveAccessibleDescription(/Choose today or an earlier date\./);
   await expectNoSeriousA11yViolations(page);
-  // SHOT dialog
   await field(create, "Date").fill("2026-03-31");
   await create.getByRole("button", { name: "Save" }).click();
   await expect(toast(page, "Opening balance saved")).toBeVisible();
@@ -352,12 +350,10 @@ test("the owner enters, corrects and removes an opening balance, and the account
     await expect(page.getByRole("columnheader", { name: "Type" })).toBeHidden();
     await expect(first).toContainText("2,500.00 credit");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    expect(await page.getByRole("table", { name: "Accounts" }).evaluate((t) => t.closest("main")!.querySelectorAll("*").values().filter((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).overflowX === "auto").toArray().length)).toBe(0);
+    expect(await page.getByRole("table", { name: "Accounts" }).evaluate((t) => [...document.querySelectorAll("#main *")].some((e) => e.contains(t) && e.scrollWidth > e.clientWidth))).toBe(false);
     await expectNoSeriousA11yViolations(page);
-    // SHOT page
     await openChange(page);
     await expectNoSeriousA11yViolations(page);
-    // SHOT dialog
     await page.keyboard.press("Escape");
     await expect(change(page)).toBeHidden();
   }
@@ -367,7 +363,6 @@ test("the owner enters, corrects and removes an opening balance, and the account
   await change(page).getByRole("button", { name: "Save" }).click();
   await expect(toast(page, "Opening balance removed")).toBeVisible();
   await expect(hint).toBeVisible();
-  // SHOT page-hint
   await expect(total).toContainText("₹0.00");
   await page.emulateMedia({ media: "print" });
   await expect(hint).toBeHidden();
