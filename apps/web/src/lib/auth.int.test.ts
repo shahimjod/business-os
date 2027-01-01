@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { listDevices } from "./account";
 import { createAuth } from "./auth";
 import type { Mail } from "./mailer";
+import { SHOWN_USER_HEADER } from "./shown-user";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
 
@@ -159,6 +160,25 @@ describe("my account", () => {
     await db.insert(session).values(Array.from({ length: 120 }, (_, i) => ({ id: `ivy-${i}`, token: `ivy-${i}`, userId, expiresAt })));
     await auth.api.revokeOtherSessions({ headers });
     expect(await listDevices(userId)).toHaveLength(1);
+  });
+
+  it("refuses a change from a page that was opened for somebody else", async () => {
+    const lea = await twoDevices("lea");
+    const max = await twoDevices("max");
+    const shownFor = (id: string) => new Headers([...max.headers, [SHOWN_USER_HEADER, id]]);
+    const stale = { headers: shownFor(lea.userId) };
+    const refused = { body: { code: "USER_SWITCHED" } };
+    await expect(auth.api.updateUser({ ...stale, body: { name: "Lea" } })).rejects.toMatchObject(refused);
+    await expect(
+      auth.api.changePassword({ ...stale, body: { currentPassword: PW, newPassword: "a brand new password", revokeOtherSessions: true } }),
+    ).rejects.toMatchObject(refused);
+    await expect(auth.api.revokeOtherSessions(stale)).rejects.toMatchObject(refused);
+    expect(await listDevices(max.userId)).toHaveLength(2);
+    const nameOf = async (id: string) => (await db.select().from(user).where(eq(user.id, id)))[0]!.name;
+    expect([await nameOf(lea.userId), await nameOf(max.userId)]).toEqual(["lea", "max"]);
+
+    await auth.api.updateUser({ headers: shownFor(max.userId), body: { name: "Max M" } });
+    expect(await nameOf(max.userId)).toBe("Max M");
   });
 
   it("changes the own name, trimmed; not to an empty or very long one", async () => {

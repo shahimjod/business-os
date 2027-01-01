@@ -82,6 +82,7 @@ export const en = {
   "account.device.since": "Signed in {when}",
   "account.devices.signOutOthers": "Sign out others",
   "account.devices.signedOut": "Your other devices are signed out",
+  "account.userSwitched": "Somebody else is signed in now. Reload the page.",
   "account.failed": "That did not work. Try again in a moment.",
   "shell.theme": "Theme",
   "shell.theme.light": "Light",

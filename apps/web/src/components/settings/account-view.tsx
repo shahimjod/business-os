@@ -5,9 +5,13 @@ import { Badge, Button, FormField, Input } from "@orbit/ui";
 import { t } from "@orbit/core/i18n";
 import { useToast } from "@/components/toaster";
 import { authClient } from "@/lib/auth-client";
+import { SHOWN_USER_HEADER } from "@/lib/shown-user";
 import { PageHeader } from "./page-states";
 
 export type DeviceRow = { id: string; name: string; ip: string | null; since: string; current: boolean };
+
+const shownUser = (userId: string) => ({ headers: { [SHOWN_USER_HEADER]: userId } });
+const failed = (code?: string) => t(code === "USER_SWITCHED" ? "account.userSwitched" : "account.failed");
 
 const card = "flex flex-col gap-4 rounded-(--radius-md) border border-border bg-surface-1 p-4";
 
@@ -21,18 +25,18 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 /** All three call Better Auth from the browser, not through an action: its limit on attempts only counts requests. */
-export function AccountView({ name, email, devices }: { name: string; email: string; devices: DeviceRow[] }) {
+export function AccountView({ userId, name, email, devices }: { userId: string; name: string; email: string; devices: DeviceRow[] }) {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6">
       <PageHeader title={t("account.title")} subtitle={t("account.subtitle")} />
-      <NameForm name={name} email={email} />
-      <PasswordForm email={email} />
-      <Devices devices={devices} />
+      <NameForm userId={userId} name={name} email={email} />
+      <PasswordForm userId={userId} email={email} />
+      <Devices userId={userId} devices={devices} />
     </div>
   );
 }
 
-function NameForm({ name, email }: { name: string; email: string }) {
+function NameForm({ userId, name, email }: { userId: string; name: string; email: string }) {
   const router = useRouter();
   const toast = useToast();
   const [value, setValue] = useState(name);
@@ -41,8 +45,8 @@ function NameForm({ name, email }: { name: string; email: string }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     start(async () => {
-      const { error: err } = await authClient.updateUser({ name: value });
-      setError(err ? t(err.code === "INVALID_NAME" ? "account.nameInvalid" : "account.failed") : undefined);
+      const { error: err } = await authClient.updateUser({ name: value, fetchOptions: shownUser(userId) });
+      setError(err ? err.code === "INVALID_NAME" ? t("account.nameInvalid") : failed(err.code) : undefined);
       if (err) return;
       toast({ title: t("account.nameSaved") });
       router.refresh(); // the account menu and lists show the new name
@@ -63,7 +67,7 @@ function NameForm({ name, email }: { name: string; email: string }) {
   );
 }
 
-function PasswordForm({ email }: { email: string }) {
+function PasswordForm({ userId, email }: { userId: string; email: string }) {
   const router = useRouter();
   const toast = useToast();
   const [errors, setErrors] = useState<{ current?: string; next?: string }>({});
@@ -77,10 +81,11 @@ function PasswordForm({ email }: { email: string }) {
         currentPassword: String(f.get("current")),
         newPassword: String(f.get("next")),
         revokeOtherSessions: true,
+        fetchOptions: shownUser(userId),
       });
       if (error) {
         if (error.code === "INVALID_PASSWORD") setErrors({ current: t("account.password.wrong") });
-        else setErrors({ next: t(error.code?.startsWith("PASSWORD_TOO") ? "auth.passwordHint" : "account.failed") });
+        else setErrors({ next: error.code?.startsWith("PASSWORD_TOO") ? t("auth.passwordHint") : failed(error.code) });
         return;
       }
       setErrors({});
@@ -109,14 +114,14 @@ function PasswordForm({ email }: { email: string }) {
   );
 }
 
-function Devices({ devices }: { devices: DeviceRow[] }) {
+function Devices({ userId, devices }: { userId: string; devices: DeviceRow[] }) {
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
   const signOutOthers = () =>
     start(async () => {
-      const { error } = await authClient.revokeOtherSessions();
-      toast(error ? { title: t("account.failed"), tone: "danger" } : { title: t("account.devices.signedOut") });
+      const { error } = await authClient.revokeOtherSessions({ fetchOptions: shownUser(userId) });
+      toast(error ? { title: failed(error.code), tone: "danger" } : { title: t("account.devices.signedOut") });
       if (error) return;
       document.getElementById("account-devices")?.focus(); // the button disappears
       router.refresh();

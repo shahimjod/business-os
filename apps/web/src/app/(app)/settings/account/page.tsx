@@ -14,6 +14,7 @@ export default async function AccountPage() {
   const [me, devices, current] = await Promise.all([getMe(ctx), listDevices(ctx.userId!), auth.api.getSession({ headers: await headers() })]);
   return (
     <AccountView
+      userId={ctx.userId!}
       name={me.name}
       email={me.email}
       devices={devices.map((d) => ({

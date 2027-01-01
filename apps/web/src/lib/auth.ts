@@ -1,7 +1,7 @@
 import { hash, verify } from "@node-rs/argon2";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { eq } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
@@ -9,6 +9,7 @@ import { appDb, authSchema, user, type Db } from "@orbit/db";
 import { createOrganization, orgNameSchema } from "@orbit/module-org/service";
 import { baseUrl } from "./base-url";
 import { linkMail, sendMail, type SendMail } from "./mailer";
+import { SHOWN_USER_HEADER } from "./shown-user";
 
 const normalizeEmail = (e: string) => e.trim().toLowerCase();
 
@@ -61,6 +62,10 @@ export function createAuth(
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        const shownUser = ctx.headers?.get(SHOWN_USER_HEADER);
+        if (shownUser && shownUser !== (await getSessionFromCtx(ctx))?.user.id) {
+          throw new APIError("CONFLICT", { message: "Another user is signed in", code: "USER_SWITCHED" });
+        }
         const body = ctx.body as Record<string, unknown> | undefined;
         if (!body || typeof body !== "object") return;
         if (ctx.path === "/sign-up/email" && !orgNameSchema.safeParse(body.orgName).success) {

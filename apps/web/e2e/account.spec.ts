@@ -29,7 +29,9 @@ test("My account: name, password with the current one, other devices signed out;
   await expectNoSeriousA11yViolations(page);
 
   await page.getByLabel("Your name").fill("Mina New");
+  const sent = page.waitForRequest("**/api/auth/update-user");
   await page.getByRole("button", { name: "Save" }).click();
+  expect((await sent).headers()["x-shown-user"]).toBeTruthy();
   await expect(page.getByRole("button", { name: "Account: Mina New" })).toBeVisible();
 
   const password = page.getByRole("region", { name: "Change password" });
