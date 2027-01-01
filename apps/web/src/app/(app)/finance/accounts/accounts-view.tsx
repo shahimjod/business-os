@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, Pencil, Plus } from "lucide-react";
+import { Archive, Landmark, Pencil, Plus } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import {
   Badge,
@@ -30,7 +30,8 @@ import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { useReturnFocus } from "@/components/use-return-focus";
 import type { ActionResult } from "@/lib/action-result";
-import { archiveAccountAction, createAccountAction, updateAccountAction } from "./actions";
+import { archiveAccountAction, createAccountAction, setOpeningBalanceAction, updateAccountAction } from "./actions";
+import { canOpen, holdsMoney, OpeningForm } from "./opening-form";
 
 const TYPES = ["asset", "liability", "equity", "income", "expense"] as const;
 export type AccountRow = {
@@ -43,15 +44,19 @@ export type AccountRow = {
   isPaymentAccount: boolean;
   archivedAt: Date | null;
   balance: bigint;
+  opening: { entryId: string; date: string; amount: bigint } | null;
 };
-type Mode = { kind: "create" } | { kind: "edit" | "archive"; account: AccountRow };
+type Mode = { kind: "create" } | { kind: "edit" | "archive" | "opening"; account: AccountRow };
 
-export function AccountsView({ accounts, currency, canManage }: { accounts: AccountRow[]; currency: string; canManage: boolean }) {
+type AccountsViewProps = { accounts: AccountRow[]; currency: string; country: string; today: string; canManage: boolean };
+
+export function AccountsView({ accounts, currency, country, today, canManage }: AccountsViewProps) {
   const router = useRouter();
   const toast = useToast();
   const createAccount = useOrgAction(createAccountAction);
   const updateAccount = useOrgAction(updateAccountAction);
   const archiveAccount = useOrgAction(archiveAccountAction);
+  const setOpeningBalance = useOrgAction(setOpeningBalanceAction);
   const [hideArchived, setHideArchived] = useState(false);
   const [mode, setMode] = useState<Mode | null>(null);
   const focus = useReturnFocus();
@@ -66,6 +71,13 @@ export function AccountsView({ accounts, currency, canManage }: { accounts: Acco
   // Always over all accounts: only then the balances add up to 0.
   const total = accounts.reduce((sum, a) => sum + a.balance, 0n);
 
+  // Setup gives Indian books no Arabic names.
+  const showArabic = country === "SA" || accounts.some((a) => a.nameAr);
+  const firstMoneyAccount = canManage && accounts.every((a) => !a.balance && !a.opening) && accounts.find((a) => holdsMoney(a) && canOpen(a));
+  const openingLabel = (a: AccountRow) => t(a.opening ? "finance.opening.changeLabel" : "finance.opening.setLabel", { code: a.code, name: a.name });
+  // After a reload the dialog shows the account as it is now.
+  const openingAccount = mode?.kind === "opening" && accounts.find((a) => a.id === mode.account.id);
+
   function finish(res: ActionResult, title: string, setErrors?: (e: Record<string, string>) => void) {
     if (res.ok) {
       toast({ title });
@@ -78,24 +90,35 @@ export function AccountsView({ accounts, currency, canManage }: { accounts: Acco
   }
 
   const columns: DataTableProps<AccountRow>["columns"] = [
-    { id: "code", header: t("finance.account.code"), cell: ({ row }) => <span className="tabular-nums">{row.original.code}</span> },
+    { id: "code", header: () => <span data-from="sm">{t("finance.account.code")}</span>, cell: ({ row }) => <span data-from="sm" className="tabular-nums">{row.original.code}</span> },
     {
       id: "name",
       header: t("finance.account.name"),
       cell: ({ row: { original: a } }) => (
         <span className="flex flex-wrap items-center gap-2 py-1">
-          <span className="font-medium">{a.name}</span>
+          <span className="font-medium">
+            <span className="font-normal text-text-muted tabular-nums sm:hidden print:hidden">{a.code} </span>
+            {a.name}
+          </span>
           {a.isPaymentAccount && <Badge>{t("finance.account.payments")}</Badge>}
           {a.archivedAt && <Badge tone="warning">{t("directory.archived")}</Badge>}
         </span>
       ),
     },
-    { id: "nameAr", header: t("finance.account.nameAr"), cell: ({ row }) => row.original.nameAr && <span className="block min-w-36 py-1"><span dir="rtl" lang="ar">{row.original.nameAr}</span></span> },
-    { id: "type", header: t("finance.account.type"), cell: ({ row }) => t(`finance.account.type.${row.original.type}`) },
+    ...(showArabic
+      ? [
+          {
+            id: "nameAr",
+            header: () => <span data-from="md">{t("finance.account.nameAr")}</span>,
+            cell: ({ row }) => <span data-from="md" className="block min-w-36 py-1"><span dir="rtl" lang="ar">{row.original.nameAr}</span></span>,
+          } satisfies DataTableProps<AccountRow>["columns"][number],
+        ]
+      : []),
+    { id: "type", header: () => <span data-from="md">{t("finance.account.type")}</span>, cell: ({ row }) => <span data-from="md">{t(`finance.account.type.${row.original.type}`)}</span> },
     {
       id: "balance",
       header: () => <span className="block text-right">{t("finance.account.balance")}</span>,
-      cell: ({ row }) => <span className="block text-right whitespace-nowrap tabular-nums">{withSide(row.original.balance, currency)}</span>,
+      cell: ({ row }) => <span className="block text-right whitespace-nowrap tabular-nums max-sm:whitespace-normal">{withSide(row.original.balance, currency)}</span>,
     },
     ...(canManage
       ? [
@@ -105,7 +128,12 @@ export function AccountsView({ accounts, currency, canManage }: { accounts: Acco
             header: () => <span className="relative block"><span className="sr-only">{t("members.actions")}</span></span>,
             cell: ({ row: { original: a } }) =>
               !a.archivedAt && (
-                <div className="flex justify-end gap-1">
+                <div className="flex justify-end gap-1 max-sm:flex-wrap">
+                  {canOpen(a) && (
+                    <Button variant="ghost" size="icon" title={t(a.opening ? "finance.opening.change" : "finance.opening.set")} aria-label={openingLabel(a)} onClick={() => open({ kind: "opening", account: a })}>
+                      <Landmark aria-hidden className="size-4" />
+                    </Button>
+                  )}
                   <Button variant="ghost" size="icon" aria-label={t("finance.account.editLabel", { code: a.code, name: a.name })} onClick={() => open({ kind: "edit", account: a })}>
                     <Pencil aria-hidden className="size-4" />
                   </Button>
@@ -136,33 +164,56 @@ export function AccountsView({ accounts, currency, canManage }: { accounts: Acco
         search={archivedCount > 0 && <CheckField label={t("finance.account.hideArchived")} checked={hideArchived} onChange={setHideArchived} />}
         activeFilterCount={0}
       >
-        <DataTable
-          caption={t("nav.financeAccounts")}
-          columns={columns}
-          rows={rows}
-          getRowId={(a) => a.id}
-          total={rows.length}
-          page={1}
-          pageSize={Math.max(rows.length, 1)}
-          onPageChange={() => {}}
-          sort={null}
-          onSortChange={() => {}}
-          footer={
-            <div className="flex w-full flex-wrap justify-between gap-x-4">
-              <span>{t("finance.account.total")}</span>
-              <span className="font-medium text-text tabular-nums">{withSide(total, currency)}</span>
-              {hideArchived && archivedCount > 0 && <span className="w-full text-xs">{t("finance.account.totalHidden", { count: archivedCount })}</span>}
-            </div>
-          }
-        />
+        {firstMoneyAccount && (
+          <div role="note" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-(--radius-md) border border-border bg-surface-2 p-3 text-sm print:hidden">
+            <p>{t("finance.opening.start")}</p>
+            <Button onClick={() => open({ kind: "opening", account: firstMoneyAccount })}>{t("finance.opening.startButton", { name: firstMoneyAccount.name })}</Button>
+          </div>
+        )}
+        {/* DataTable has no column classes: a cell marked with data-from is hidden below that width. Paper shows all. */}
+        <div className="not-print:max-sm:[&_:is(th,td):has(>[data-from=sm])]:hidden not-print:max-md:[&_:is(th,td):has(>[data-from=md])]:hidden">
+          <DataTable
+            caption={t("nav.financeAccounts")}
+            columns={columns}
+            rows={rows}
+            getRowId={(a) => a.id}
+            total={rows.length}
+            page={1}
+            pageSize={Math.max(rows.length, 1)}
+            onPageChange={() => {}}
+            sort={null}
+            onSortChange={() => {}}
+            footer={
+              <div className="flex w-full flex-wrap justify-between gap-x-4">
+                <span>{t("finance.account.total")}</span>
+                <span className="font-medium text-text tabular-nums">{withSide(total, currency)}</span>
+                {hideArchived && archivedCount > 0 && <span className="w-full text-xs">{t("finance.account.totalHidden", { count: archivedCount })}</span>}
+              </div>
+            }
+          />
+        </div>
       </ModuleListPage>
       <Dialog open={mode !== null} onOpenChange={(o) => !o && setMode(null)}>
         <DialogContent closeLabel={t("common.close")} onCloseAutoFocus={focus.onCloseAutoFocus}>
-          {mode?.kind === "create" && <AccountForm account={null} onSubmit={async (f, setErrors) => finish(await createAccount(f), t("finance.account.created"), setErrors)} />}
+          {mode?.kind === "create" && <AccountForm account={null} showArabic={showArabic} onSubmit={async (f, setErrors) => finish(await createAccount(f), t("finance.account.created"), setErrors)} />}
           {mode?.kind === "edit" && (
             <AccountForm
               account={mode.account}
+              showArabic={showArabic}
               onSubmit={async (f, setErrors) => finish(await updateAccount(diffAccount(mode.account, f)), t("finance.account.saved"), setErrors)}
+            />
+          )}
+          {openingAccount && (
+            <OpeningForm
+              key={openingAccount.opening?.entryId ?? "none"}
+              account={openingAccount}
+              currency={currency}
+              today={today}
+              onSubmit={async (input, setErrors) => {
+                const res = await setOpeningBalance(input);
+                finish(res, t(input.amount ? "finance.opening.saved" : "finance.opening.removed"), setErrors);
+                if (!res.ok && res.toast) router.refresh(); // someone else may have changed it
+              }}
             />
           )}
           {mode?.kind === "archive" && (
@@ -182,7 +233,7 @@ export const diffAccount = (a: AccountRow, { code, name, nameAr }: Pick<AccountI
 
 type AccountInput = { code: string; name: string; nameAr: string; type: string; isPaymentAccount: boolean };
 
-function AccountForm({ account, onSubmit }: { account: AccountRow | null; onSubmit: (f: AccountInput, setErrors: (e: Record<string, string>) => void) => Promise<void> }) {
+function AccountForm({ account, showArabic, onSubmit }: { account: AccountRow | null; showArabic: boolean; onSubmit: (f: AccountInput, setErrors: (e: Record<string, string>) => void) => Promise<void> }) {
   const [form, setForm] = useState<AccountInput>({ code: account?.code ?? "", name: account?.name ?? "", nameAr: account?.nameAr ?? "", type: account?.type ?? "", isPaymentAccount: false });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
@@ -206,9 +257,11 @@ function AccountForm({ account, onSubmit }: { account: AccountRow | null; onSubm
         <FormField label={t("finance.account.name")} error={errors.name}>
           {(p) => <Input {...p} value={form.name} onChange={(e) => set({ name: e.target.value })} required maxLength={120} />}
         </FormField>
-        <FormField label={t("finance.account.nameArOptional")} error={errors.nameAr}>
-          {(p) => <Input {...p} dir="rtl" lang="ar" value={form.nameAr} onChange={(e) => set({ nameAr: e.target.value })} maxLength={120} />}
-        </FormField>
+        {showArabic && (
+          <FormField label={t("finance.account.nameArOptional")} error={errors.nameAr}>
+            {(p) => <Input {...p} dir="rtl" lang="ar" value={form.nameAr} onChange={(e) => set({ nameAr: e.target.value })} maxLength={120} />}
+          </FormField>
+        )}
         {!account && (
           <FormField label={t("finance.account.type")} hint={t("finance.account.typeHint")} error={errors.type && t("errors.required")}>
             {(p) => (

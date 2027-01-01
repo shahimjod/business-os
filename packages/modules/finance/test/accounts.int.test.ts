@@ -75,6 +75,8 @@ describe("access", () => {
     createAccount: { code: "9999", name: "x", type: "asset" },
     updateAccount: { id, name: "x" },
     archiveAccount: { id },
+    getToday: {},
+    setOpeningBalance: { accountId: id, date: "2026-01-01", amount: 1n, expectedEntryId: null },
     listJournal: {},
     getJournalEntry: { id },
   };
