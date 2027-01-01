@@ -59,7 +59,7 @@ export function ModuleRecordPage(props: {
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2 print:hidden">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
           <PrintButton />
           {actions}
         </div>
