@@ -20,7 +20,10 @@ export const COMPANY_FIELDS = ["name", "domain", "website", "phone", "industry",
 export const PERSON_FIELDS = ["firstName", "lastName", "email", "phone", "jobTitle", "companyName", "companyDomain"] as const;
 export type CompanyField = (typeof COMPANY_FIELDS)[number];
 export type PersonField = (typeof PERSON_FIELDS)[number];
-export type ImportField = CompanyField | PersonField;
+/** `fullName` only exists in a mapping: toRawRows splits it into first and last name. */
+export type ImportField = CompanyField | PersonField | "fullName";
+/** What a column can be mapped to. */
+export const MAPPING_FIELDS: Record<ImportKind, readonly ImportField[]> = { companies: COMPANY_FIELDS, people: ["fullName", ...PERSON_FIELDS] };
 export const REQUIRED_FIELDS: Record<ImportKind, readonly ImportField[]> = { companies: ["name"], people: ["firstName"] };
 
 /** One entry per CSV column index; null = "Don't import". */
@@ -69,6 +72,8 @@ export const importCompaniesInput = z.strictObject({ rows: z.array(importCompany
 export const importPeopleInput = z.strictObject({ rows: z.array(importPersonRow).min(1).max(IMPORT_LIMITS.chunkRows) });
 
 export type RowIssue = { row: number; field: ImportField; code: "required" | "invalid" | "tooLong"; max?: number };
+/** An optional value that is not imported although its row is. */
+export type RowWarning = RowIssue & { value: string };
 
 /** What the server returns per chunk. Row numbers refer to `row` of the sent rows. */
 export type ImportChunkResult = { created: number; duplicateRows: number[]; unlinkedRows: number[] };

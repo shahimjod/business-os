@@ -108,6 +108,7 @@ export function ImportWizard({ kind, backHref, requiredFields = [], ...actions }
       )}
       {state.step === "upload" && (
         <UploadStep
+          kind={state.kind}
           error={state.error}
           backHref={backHref}
           requiredFields={requiredFields}
@@ -129,6 +130,7 @@ export function ImportWizard({ kind, backHref, requiredFields = [], ...actions }
           mapping={state.mapping}
           valid={state.valid}
           issues={state.issues}
+          warnings={state.warnings}
           inFileDuplicateRows={state.inFileDuplicateRows}
           check={state.check}
           windows1252={state.csv.windows1252}

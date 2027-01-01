@@ -1,7 +1,7 @@
 import { hash, verify } from "@node-rs/argon2";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { eq } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
@@ -9,6 +9,7 @@ import { appDb, authSchema, user, type Db } from "@orbit/db";
 import { createOrganization, orgNameSchema } from "@orbit/module-org/service";
 import { baseUrl } from "./base-url";
 import { linkMail, sendMail, type SendMail } from "./mailer";
+import { SHOWN_USER_HEADER } from "./shown-user";
 
 const normalizeEmail = (e: string) => e.trim().toLowerCase();
 
@@ -17,6 +18,8 @@ const normalizeEmail = (e: string) => e.trim().toLowerCase();
  * X-Forwarded-For is never read. The app port must never be reachable except through that proxy.
  */
 export const TRUSTED_IP_HEADER = process.env.TRUSTED_IP_HEADER || "x-real-ip";
+
+const MAX_NAME = 100;
 
 type CreateOrg = (input: { userId: string; name: string }) => Promise<unknown>;
 
@@ -37,7 +40,8 @@ export function createAuth(
     // Counters live in Postgres so every web process shares them (no Redis).
     rateLimit: { enabled: opts.rateLimit, storage: "database" },
     advanced: {
-      database: { generateId: () => uuidv7() },
+      // The limit is also how many sessions "sign out others" ends at once; the default is 100.
+      database: { generateId: () => uuidv7(), defaultFindManyLimit: 10_000 },
       ipAddress: { ipAddressHeaders: [TRUSTED_IP_HEADER] },
     },
     session: {
@@ -58,15 +62,37 @@ export function createAuth(
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        const shownUser = ctx.headers?.get(SHOWN_USER_HEADER);
+        if (shownUser && shownUser !== (await getSessionFromCtx(ctx))?.user.id) {
+          throw new APIError("CONFLICT", { message: "Another user is signed in", code: "USER_SWITCHED" });
+        }
         const body = ctx.body as Record<string, unknown> | undefined;
         if (!body || typeof body !== "object") return;
         if (ctx.path === "/sign-up/email" && !orgNameSchema.safeParse(body.orgName).success) {
           throw new APIError("BAD_REQUEST", { message: "Organization name is required", code: "ORG_NAME_REQUIRED" });
         }
+        if (ctx.path === "/update-user" && "image" in body) {
+          throw new APIError("BAD_REQUEST", { message: "Pictures are not supported", code: "IMAGE_NOT_ALLOWED" });
+        }
+        if (ctx.path === "/update-user" && body.name !== undefined) {
+          const name = typeof body.name === "string" ? body.name.trim() : "";
+          if (!name || name.length > MAX_NAME) throw new APIError("BAD_REQUEST", { message: "Invalid name", code: "INVALID_NAME" });
+          return { context: { body: { ...body, name } } };
+        }
         if (typeof body.email === "string") return { context: { body: { ...body, email: normalizeEmail(body.email) } } };
       }),
     },
     databaseHooks: {
+      session: {
+        create: {
+          // A password change replaces the session; the new one stays in the organization shown.
+          before: async (s, ctx) => {
+            if (ctx?.path !== "/change-password") return;
+            const shown = (ctx.context.session?.session as { activeTenantId?: string | null } | undefined)?.activeTenantId;
+            return { data: { ...s, activeTenantId: shown ?? null } };
+          },
+        },
+      },
       user: {
         create: {
           // Backstop for any create path that skipped the request hook; the DB CHECK is the last line.

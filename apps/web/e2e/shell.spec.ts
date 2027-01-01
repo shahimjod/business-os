@@ -298,3 +298,22 @@ test("palette: New company and New person open their create dialogs", async ({ p
     await expect(page.getByRole("dialog", { name: dialog })).toBeVisible();
   }
 });
+
+test("account menu: who is signed in, theme kept after a reload, keyboard, sign out; axe", async ({ page }) => {
+  const user = await signUpAndLogIn(page, "Account");
+  const button = page.getByRole("button", { name: `Account: ${user.name}` });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu");
+  for (const text of [user.name, user.email, `Owner · ${user.orgName}`]) await expect(menu.getByText(text, { exact: true })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  await menu.getByRole("menuitemradio", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await button.click();
+  await expect(menu.getByRole("menuitemradio", { name: "Dark" })).toBeChecked();
+  await expectNoSeriousA11yViolations(page);
+  await menu.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login/);
+});

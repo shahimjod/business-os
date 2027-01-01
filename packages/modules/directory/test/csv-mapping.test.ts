@@ -48,16 +48,19 @@ describe("CSV column mapping", () => {
     expect(mappingProblems("companies", [null])).toEqual({
       missing: ["name"],
       duplicated: [],
+      nameConflict: false,
     });
 
     expect(mappingProblems("companies", ["name", "domain", "domain"])).toEqual({
       missing: [],
       duplicated: ["domain"],
+      nameConflict: false,
     });
 
     expect(mappingProblems("companies", ["name", "domain"])).toEqual({
       missing: [],
       duplicated: [],
+      nameConflict: false,
     });
   });
 });
@@ -65,5 +68,74 @@ describe("CSV column mapping", () => {
 describe("company name column", () => {
   it("maps a Company header of a people file to the company name", () => {
     expect(suggestMapping("people", ["First name", "Company", "Company domain"])).toEqual(["firstName", "companyName", "companyDomain"]);
+  });
+});
+
+describe("full name", () => {
+  it.each(["name", "Full Name", "Contact Name", "employee_name", "Customer name"])("is suggested for %s in a people file", (header) => {
+    expect(suggestMapping("people", [header, "title"])).toEqual(["fullName", "jobTitle"]);
+  });
+
+  it("is not suggested next to a first or last name column", () => {
+    expect(suggestMapping("people", ["Name", "First name", "Last name"])).toEqual([null, "firstName", "lastName"]);
+  });
+
+  it("satisfies the first name, and conflicts with a first or last name column", () => {
+    expect(mappingProblems("people", ["fullName"])).toEqual({ missing: [], duplicated: [], nameConflict: false });
+    expect(mappingProblems("people", ["fullName", "firstName"])).toEqual({ missing: [], duplicated: [], nameConflict: true });
+    expect(mappingProblems("people", ["fullName", "lastName"]).nameConflict).toBe(true);
+  });
+});
+
+describe("headers of other products", () => {
+  it.each([
+    ["Google Contacts", ["First Name", "Last Name", "Organization Name", "Organization Title", "E-mail 1 - Value", "Phone 1 - Value"],
+      ["firstName", "lastName", "companyName", "jobTitle", "email", "phone"]],
+    ["Outlook", ["Title", "First Name", "Last Name", "Company", "Job Title", "E-mail Address", "Mobile Phone"],
+      [null, "firstName", "lastName", "companyName", "jobTitle", "email", "phone"]],
+    ["Zoho", ["Contact Name", "Account Name", "Designation", "Mobile Number"], ["fullName", "companyName", "jobTitle", "phone"]],
+  ])("maps people of %s", (_, headers, fields) => {
+    expect(suggestMapping("people", headers)).toEqual(fields);
+  });
+
+  it.each([
+    ["Zoho", ["Account Name", "Contact Number", "Billing Street", "Billing City", "Billing State", "Billing Code", "Billing Country"],
+      ["name", "phone", "addressLine1", "city", "region", "postalCode", "country"]],
+    ["HubSpot", ["Company name", "Company Domain Name", "Website URL", "Street Address", "State/Region", "Company size"],
+      ["name", "domain", "website", "addressLine1", "region", null]],
+    ["India", ["Company", "Name", "Mailing City", "Pincode"], ["name", null, "city", "postalCode"]],
+  ])("maps companies of %s", (_, headers, fields) => {
+    expect(suggestMapping("companies", headers)).toEqual(fields);
+  });
+});
+
+describe("mapping from values", () => {
+  const column = (kind: "companies" | "people", header: string, values: string[]) => suggestMapping(kind, [header], values.map((v) => [v]))[0];
+
+  it("recognizes emails, websites and phone numbers under unknown headers", () => {
+    expect(column("people", "Login", ["a@x.com", "", "b@x.com"])).toBe("email");
+    expect(column("companies", "Online at", ["https://x.com", "www.y.com"])).toBe("website");
+    expect(column("people", "Reach at", ["+91 98765 43210", "'+1 555 010 0200", "(555) 010-0200"])).toBe("phone");
+  });
+
+  it("needs 80% of the values, a free field and a column about the record itself", () => {
+    expect(column("people", "Login", ["a@x.com", "b@x.com", "c@x.com", "d@x.com", "e"])).toBe("email");
+    expect(column("people", "Login", ["a@x.com", "b@x.com", "c"])).toBeNull();
+    expect(suggestMapping("people", ["Login", "Email"], [["a@x.com", "b@x.com"]])).toEqual([null, "email"]);
+    expect(column("people", "Manager email", ["a@x.com"])).toBeNull();
+    expect(column("companies", "LinkedIn", ["https://linkedin.com/x"])).toBeNull();
+  });
+
+  it.each(["Supervisor Email", "Reports To", "Manager", "Emergency Contact", "Fax", "Spouse", "Referred by"])("never guesses from the values of %s", (header) => {
+    expect(column("people", header, ["a@x.com"])).toBeNull();
+    expect(column("people", header, ["+91 98765 43210"])).toBeNull();
+    expect(column("companies", header, ["+1 555 010 0100"])).toBeNull();
+  });
+
+  it("does not take dates, ids, amounts or names for anything", () => {
+    for (const values of [["2024-01-31"], ["31.01.2024"], ["9876543210"], ["85000"], ["Ann Lee"], [""]]) {
+      expect(column("people", "Other", values)).toBeNull();
+      expect(column("companies", "Other", values)).toBeNull();
+    }
   });
 });

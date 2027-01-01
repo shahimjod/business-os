@@ -7,6 +7,7 @@ import { listPipelines } from "@orbit/module-crm/service";
 import { createOrganization } from "@orbit/module-org/service";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { getMe } from "./account";
 import { getActivity, getHomeDeals, getHomeOrg } from "./home";
 
 // Users and sessions are written with the app role, as Better Auth does.
@@ -63,9 +64,35 @@ it("reads the organization shown", async () => {
   expect(org.baseCurrency).toMatch(/^[A-Z]{3}$/);
 });
 
+it("reads the signed-in person with the role in the organization shown", async () => {
+  const ctx = await orgCtx([]);
+  expect(await getMe(ctx)).toEqual({ name: "Home Owner", email: `${ctx.userId}@x.com`, role: "Owner" });
+  // Somebody who is not in that organization has no role there.
+  const other = await orgCtx([]);
+  expect(await getMe({ ...other, tenantId: ctx.tenantId })).toMatchObject({ role: "" });
+});
+
 describe("getActivity", () => {
-  it.each(["member", "viewer", "accountant"] as const)("is null for the role %s", async (role) => {
-    expect(await getActivity(await orgCtx(defaultRoleGrants(role)), { limit: 5 })).toBeNull();
+  it.each(["member", "viewer", "accountant"] as const)("shows the role %s only their own actions, on every page", async (role) => {
+    const owner = await orgCtx(AUDIT);
+    const me = { ...owner, userId: await newUser(), grants: defaultRoleGrants(role) };
+    expect((await getActivity(me, { limit: 5 }))!.items).toEqual([]);
+    await addAudit(me, 3);
+    await addAudit(owner, 3);
+    const first = (await getActivity(me, { limit: 2 }))!;
+    expect(first.items.map((a) => a.action)).toEqual(["test.3", "test.2"]);
+    const second = (await getActivity(me, { limit: 2, cursor: first.nextCursor! }))!;
+    expect(second.items.map((a) => a.action)).toEqual(["test.1"]);
+    expect(second.nextCursor).toBeNull();
+    // A cursor of the Owner's feed gives no way into other people's rows.
+    const theirs = (await getActivity(owner, { limit: 1 }))!.nextCursor!;
+    expect((await getActivity(me, { limit: 5, cursor: theirs }))!.items).toHaveLength(3);
+  });
+
+  it("is null without the right to the history, and without a user", async () => {
+    const ctx = await orgCtx([]);
+    expect(await getActivity(ctx, { limit: 5 })).toBeNull();
+    expect(await getActivity({ ...ctx, userId: null, grants: [grant("org.audit.read")] }, { limit: 5 })).toBeNull();
   });
 
   it("shows an Admin what other people did", async () => {

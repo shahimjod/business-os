@@ -1,11 +1,14 @@
 import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
 import { account, appDb, memberships, session, user, type Db } from "@orbit/db";
+import { createOrganization } from "@orbit/module-org/service";
 import { withTenant } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { listDevices } from "./account";
 import { createAuth } from "./auth";
 import type { Mail } from "./mailer";
+import { SHOWN_USER_HEADER } from "./shown-user";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
 
@@ -106,6 +109,87 @@ describe("password reset", () => {
     const token = tokenFrom(sent.at(-1), /reset-password\/([^?\s]+)/);
     await auth.api.resetPassword({ body: { token: token!, newPassword: "a brand new password" } });
     expect(await db.select().from(session).where(eq(session.userId, u!.id))).toHaveLength(0);
+  });
+});
+
+describe("my account", () => {
+  /** A verified user who signed in on two devices; `headers` are the first device's. */
+  async function twoDevices(name: string) {
+    const email = `${name}@x.com`;
+    await signUp({ name, email, password: PW, orgName: `${name} Co` });
+    const [u] = await db.update(user).set({ emailVerified: true }).where(eq(user.email, email)).returning();
+    const signIn = async (agent: string) => {
+      const res = await auth.api.signInEmail({ body: { email, password: PW }, headers: new Headers({ "user-agent": agent }), asResponse: true });
+      return new Headers({ cookie: res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; "), "user-agent": agent });
+    };
+    const headers = await signIn("First");
+    await signIn("Second");
+    return { userId: u!.id, email, headers };
+  }
+
+  it("changes the password only with the current one, ends the other sessions and keeps the organization shown", async () => {
+    const { userId, email, headers } = await twoDevices("hal");
+    const { tenantId } = await createOrganization({ userId, name: "Second Co" });
+    await db.update(session).set({ activeTenantId: tenantId }).where(eq(session.userAgent, "First"));
+    const change = (currentPassword: string) =>
+      auth.api.changePassword({ headers, body: { currentPassword, newPassword: "a brand new password", revokeOtherSessions: true } });
+
+    await expect(change("wrong password")).rejects.toMatchObject({ body: { code: "INVALID_PASSWORD" } });
+    expect(await listDevices(userId)).toHaveLength(2);
+
+    await change(PW);
+    const left = await db.select().from(session).where(eq(session.userId, userId));
+    expect(left).toHaveLength(1);
+    expect(left[0]!.activeTenantId).toBe(tenantId);
+    await expect(auth.api.signInEmail({ body: { email, password: PW } })).rejects.toThrow();
+  });
+
+  it("lists the own live sessions without their tokens, and signs the others out", async () => {
+    const { userId, headers } = await twoDevices("ivy");
+    await twoDevices("jon");
+    await db.insert(session).values({ id: "ivy-old", token: "ivy-old", userId, expiresAt: new Date(0), userAgent: "Expired" });
+    const devices = await listDevices(userId);
+    expect(devices.map((d) => d.userAgent).sort()).toEqual(["First", "Second"]);
+    expect(Object.keys(devices[0]!).sort()).toEqual(["createdAt", "id", "ipAddress", "userAgent"]);
+
+    await auth.api.revokeOtherSessions({ headers });
+    expect((await listDevices(userId)).map((d) => d.userAgent)).toEqual(["First"]);
+
+    // Also when there are more than the library's page of 100.
+    const expiresAt = new Date(Date.now() + 86_400_000);
+    await db.insert(session).values(Array.from({ length: 120 }, (_, i) => ({ id: `ivy-${i}`, token: `ivy-${i}`, userId, expiresAt })));
+    await auth.api.revokeOtherSessions({ headers });
+    expect(await listDevices(userId)).toHaveLength(1);
+  });
+
+  it("refuses a change from a page that was opened for somebody else", async () => {
+    const lea = await twoDevices("lea");
+    const max = await twoDevices("max");
+    const shownFor = (id: string) => new Headers([...max.headers, [SHOWN_USER_HEADER, id]]);
+    const stale = { headers: shownFor(lea.userId) };
+    const refused = { body: { code: "USER_SWITCHED" } };
+    await expect(auth.api.updateUser({ ...stale, body: { name: "Lea" } })).rejects.toMatchObject(refused);
+    await expect(
+      auth.api.changePassword({ ...stale, body: { currentPassword: PW, newPassword: "a brand new password", revokeOtherSessions: true } }),
+    ).rejects.toMatchObject(refused);
+    await expect(auth.api.revokeOtherSessions(stale)).rejects.toMatchObject(refused);
+    expect(await listDevices(max.userId)).toHaveLength(2);
+    const nameOf = async (id: string) => (await db.select().from(user).where(eq(user.id, id)))[0]!.name;
+    expect([await nameOf(lea.userId), await nameOf(max.userId)]).toEqual(["lea", "max"]);
+
+    await auth.api.updateUser({ headers: shownFor(max.userId), body: { name: "Max M" } });
+    expect(await nameOf(max.userId)).toBe("Max M");
+  });
+
+  it("changes the own name, trimmed; not to an empty or very long one", async () => {
+    const { userId, headers } = await twoDevices("kim");
+    const rename = (name: string) => auth.api.updateUser({ headers, body: { name } });
+    await rename("  Kim Lee ");
+    await expect(rename("   ")).rejects.toMatchObject({ body: { code: "INVALID_NAME" } });
+    await expect(rename("x".repeat(101))).rejects.toMatchObject({ body: { code: "INVALID_NAME" } });
+    // No page sets a picture, so nobody can store one of any size on the user.
+    await expect(auth.api.updateUser({ headers, body: { image: "data:x" } })).rejects.toMatchObject({ body: { code: "IMAGE_NOT_ALLOWED" } });
+    expect((await db.select().from(user).where(eq(user.id, userId)))[0]).toMatchObject({ name: "Kim Lee", image: null });
   });
 });
 

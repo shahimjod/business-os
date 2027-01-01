@@ -5,14 +5,15 @@ import { listMyOrganizations } from "@orbit/module-org/service";
 import { Skeleton } from "@orbit/ui";
 import { AppShell } from "@/components/shell/app-shell";
 import { shellPermissions } from "@/components/shell/nav-registry";
+import { getMe } from "@/lib/account";
 import { getRequestContext } from "@/lib/request-context";
 
 async function Shell({ children }: { children: React.ReactNode }) {
   const ctx = await getRequestContext();
-  const orgs = await listMyOrganizations(ctx, {});
+  const [orgs, me] = await Promise.all([listMyOrganizations(ctx, {}), getMe(ctx)]);
   const allowed = shellPermissions((p) => can(ctx.grants, p));
   return (
-    <AppShell orgs={orgs.map(({ tenantId, name }) => ({ tenantId, name }))} activeTenantId={ctx.tenantId} allowed={allowed}>
+    <AppShell orgs={orgs.map(({ tenantId, name }) => ({ tenantId, name }))} activeTenantId={ctx.tenantId} me={me} allowed={allowed}>
       {children}
     </AppShell>
   );

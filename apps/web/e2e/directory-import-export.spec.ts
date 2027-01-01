@@ -106,6 +106,39 @@ test("import people links company by domain", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Acme" }).first()).toBeVisible();
 });
 
+test("import cleans a normal spreadsheet: country name, full name, a bad optional value, a sample file", async ({ page }) => {
+  await signUpAndLogIn(page, "ImportClean");
+  await page.goto("/directory/import/companies");
+  await upload(page, "Company,Country,Website,Notes\nDelta,India,not a website,hello\n");
+  await expect(page.getByText("3 mapped, 1 not mapped")).toBeVisible();
+  await expect(page.getByText("Notes (example: hello)")).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(figure(page, "Ready to import")).toHaveText("1");
+  await expect(figure(page, "Rows with a value left out")).toHaveText("1");
+  await expect(figure(page, "Rows with errors")).toHaveText("0");
+  await expect(page.getByRole("table", { name: "Values left out" })).toContainText("not a website");
+  await expectNoSeriousA11yViolations(page);
+  await page.getByRole("button", { name: "Import 1 row" }).click();
+  await expect(page.getByText("1 record created")).toBeVisible();
+
+  await page.goto("/directory/import/people");
+  await expect(page.getByLabel("CSV file")).toBeEnabled();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download sample file" }).click()]);
+  expect(download.suggestedFilename()).toBe("sample-people.csv");
+  await upload(page, await readFile(await download.path(), "utf8"));
+  await expect(page.getByText("7 mapped, 0 not mapped")).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).click();
+
+  await upload(page, "Name,Title\n\"Lee, Ann\",Buyer\n");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Import 1 row" }).click();
+  await expect(page.getByText("1 record created")).toBeVisible();
+  await page.getByRole("link", { name: "Back to list" }).click();
+  // The list shows the last name first.
+  await expect(page.getByRole("table", { name: "People" }).getByRole("link", { name: "Lee, Ann" })).toBeVisible();
+});
+
 test("list headers stay reachable at 375px", async ({ page }) => {
   await signUpAndLogIn(page, "Narrow");
   await page.goto("/directory/companies");

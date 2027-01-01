@@ -12,7 +12,9 @@ import {
   toRawRows,
   validateRows,
 } from "../src/csv/rows";
-import { toCsv } from "../src/csv/export-format";
+import { t } from "@orbit/core/i18n";
+import { COMPANY_EXPORT_HEADER_KEYS, companyCsvRow, toCsv } from "../src/csv/export-format";
+import { suggestMapping } from "../src/csv/mapping";
 import { parseCsvText } from "../src/csv/parse";
 
 describe("toRawRows", () => {
@@ -79,14 +81,15 @@ describe("validateRows", () => {
     ]);
   });
 
-  it("reports an invalid email on the email field", () => {
+  it("leaves an invalid email out and warns about it", () => {
     const result = validateRows("people", [
       { row: 2, values: { firstName: "Ann", email: "nope" } },
     ]);
 
-    expect(result.valid).toEqual([]);
-    expect(result.issues).toEqual([
-      { row: 2, field: "email", code: "invalid" },
+    expect(result.valid).toEqual([{ row: 2, firstName: "Ann" }]);
+    expect(result.issues).toEqual([]);
+    expect(result.warnings).toEqual([
+      { row: 2, field: "email", code: "invalid", value: "nope" },
     ]);
   });
 
@@ -94,13 +97,14 @@ describe("validateRows", () => {
     const result = validateRows("companies", [
       {
         row: 2,
-        values: { name: "Acme", country: "Germany" },
+        values: { name: "Acme", city: "Leeds", country: "Atlantis" },
       },
     ]);
 
-    expect(result.valid).toEqual([]);
-    expect(result.issues).toEqual([
-      { row: 2, field: "country", code: "invalid" },
+    expect(result.valid).toEqual([{ row: 2, name: "Acme", address: { city: "Leeds" } }]);
+    expect(result.issues).toEqual([]);
+    expect(result.warnings).toEqual([
+      { row: 2, field: "country", code: "invalid", value: "Atlantis" },
     ]);
   });
 
@@ -230,8 +234,8 @@ describe("chunkRows boundaries", () => {
 
 describe("validateRows edge cases", () => {
   it("returns nothing for empty input", () => {
-    expect(validateRows("companies", [])).toEqual({ valid: [], issues: [] });
-    expect(validateRows("people", [])).toEqual({ valid: [], issues: [] });
+    expect(validateRows("companies", [])).toEqual({ valid: [], issues: [], warnings: [] });
+    expect(validateRows("people", [])).toEqual({ valid: [], issues: [], warnings: [] });
   });
 
   it("reports every issue of a row where every field is invalid", () => {
@@ -302,5 +306,100 @@ describe("too long values", () => {
       { row: 7, field: "name", code: "tooLong", max: 200 },
       { row: 7, field: "city", code: "tooLong", max: 100 },
     ]);
+  });
+});
+
+
+describe("cleaned values", () => {
+  const country = (value: string) => toRawRows({ headers: ["Country"], rows: [[value]] }, ["country"])[0]?.values.country;
+
+  it.each([
+    ["India", "IN"], ["united states", "US"], ["USA", "US"], ["U.S.A.", "US"], ["The United States of America", "US"],
+    ["UK", "GB"], ["United Kingdom", "GB"], ["UAE", "AE"], ["KSA", "SA"], ["Saudi Arabia", "SA"],
+    ["Turkey", "TR"], ["Türkiye", "TR"], ["Cote d'Ivoire", "CI"], ["Trinidad and Tobago", "TT"], ["Saint Lucia", "LC"],
+  ])("turns the country %s into %s", (value, code) => {
+    expect(country(value)).toBe(code);
+  });
+
+  it.each(["gb", "Atlantis", "भारत", "N.A."])("leaves the country %s as it is", (value) => {
+    expect(country(value)).toBe(value);
+  });
+
+  it("imports a row with a country name, with the code stored", () => {
+    const { valid, issues, warnings } = validateRows("companies", toRawRows({ headers: [], rows: [["Acme", "India"]] }, ["name", "country"]));
+    expect(valid).toEqual([{ row: 2, name: "Acme", address: { country: "IN" } }]);
+    expect([...issues, ...warnings]).toEqual([]);
+  });
+
+  it("counts empty markers in optional fields as blank, but not in a required one", () => {
+    const rows = ["N/A", "n/a", "-", "--", "null", "None", "'-"].map((v) => [v, v]);
+    for (const { values } of toRawRows({ headers: [], rows }, ["industry", null])) expect(values).toEqual({});
+    expect(toRawRows({ headers: [], rows: [["None"]] }, ["name"])[0]?.values).toEqual({ name: "None" });
+  });
+
+  it("takes mailto: off an email", () => {
+    const { valid } = validateRows("people", toRawRows({ headers: [], rows: [["Ann", " MAILTO:Ann@X.com "]] }, ["firstName", "email"]));
+    expect(valid[0]?.email).toBe("ann@x.com");
+  });
+
+  it("does not invent a domain from a website", () => {
+    const { valid } = validateRows("companies", toRawRows({ headers: [], rows: [["Acme", "www.acme.com"]] }, ["name", "website"]));
+    expect(valid).toEqual([{ row: 2, name: "Acme", website: "https://www.acme.com" }]);
+  });
+});
+
+describe("full name column", () => {
+  const person = (fullName: string) => validateRows("people", toRawRows({ headers: [], rows: [[fullName]] }, ["fullName"]));
+
+  it.each([
+    ["Ann Lee", "Ann", "Lee"],
+    ["  Maria   del  Carmen ", "Maria", "del Carmen"],
+    ["Lee, Ann Marie", "Ann Marie", "Lee"],
+    ["Cher", "Cher", undefined],
+    ["Lee,", "Lee", undefined],
+    ["John Smith, Jr.", "John", "Smith, Jr."],
+    ["Smith, John, Jr.", "John", "Smith, Jr."],
+    ["Ann Lee, CPA", "Ann", "Lee, CPA"],
+    ["Lee, Ann, M.D., Ph.D.", "Ann", "Lee, M.D., Ph.D."],
+    ["Hossain, Md", "Md", "Hossain"],
+    ["Mr. Ravi Kumar", "Mr. Ravi", "Kumar"],
+    ["Dr Ann van Dyk", "Dr Ann", "van Dyk"],
+    ["Prof. Lee", "Prof.", "Lee"],
+    ["Jennifer Null", "Jennifer", "Null"],
+  ])("splits %s", (fullName, firstName, lastName) => {
+    const { valid, issues } = person(fullName);
+    expect(issues).toEqual([]);
+    expect(valid).toEqual([{ row: 2, firstName, ...(lastName && { lastName }) }]);
+  });
+
+  it("refuses a row without a name", () => {
+    expect(person(" ").issues).toEqual([{ row: 2, field: "firstName", code: "required" }]);
+  });
+});
+
+describe("a last name column", () => {
+  const lastName = (value: string) => validateRows("people", toRawRows({ headers: [], rows: [["Ann", value]] }, ["firstName", "lastName"]));
+
+  it.each(["Null", "None"])("keeps the surname %s", (value) => {
+    expect(lastName(value)).toEqual({ valid: [{ row: 2, firstName: "Ann", lastName: value }], issues: [], warnings: [] });
+  });
+
+  it("leaves N/A out with a warning", () => {
+    expect(lastName("N/A")).toEqual({
+      valid: [{ row: 2, firstName: "Ann" }],
+      issues: [],
+      warnings: [{ row: 2, field: "lastName", code: "invalid", value: "N/A" }],
+    });
+  });
+});
+
+describe("export then import", () => {
+  it("gives the same records again", () => {
+    const company = { name: "=Evil", domain: "evil.example.com", website: "https://evil.example.com", phone: "+1 555 0100", industry: "Retail", address: { line1: "1 Road", line2: "Floor 2", city: "Pune", region: "MH", postalCode: "411001", country: "IN" } };
+    const text = toCsv(COMPANY_EXPORT_HEADER_KEYS.map((k) => t(k)), [companyCsvRow({ ...company, ownerName: "Ann", createdAt: new Date() })]);
+    const parsed = parseCsvText(text);
+    if (!parsed.ok) throw new Error(parsed.code);
+    const result = validateRows("companies", toRawRows(parsed.csv, suggestMapping("companies", parsed.csv.headers, parsed.csv.rows)));
+    expect(result).toEqual({ valid: [{ row: 2, ...company }], issues: [], warnings: [] });
   });
 });
