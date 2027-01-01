@@ -42,6 +42,10 @@ describe("TaskDialog", () => {
     expect(linkedSubject(null)).toBeNull();
   });
 
+  it("tells records with one name apart by what the record search shows", () => {
+    expect(linkedOption({ kind: "person", id, label: "Ada", detail: "ada@example.com", href: "/x" }).label).toBe("Ada (Person) · ada@example.com");
+  });
+
   it("shows record errors at the linked field, and toasts them when the form has none", () => {
     expect(taskFormErrors({ subjectId: "unknown record" }, true)).toEqual({ linked: "unknown record", unplaced: false });
     expect(taskFormErrors({ subjectType: "bad kind" }, true)).toEqual({ linked: "bad kind", unplaced: false });

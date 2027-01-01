@@ -14,7 +14,11 @@ import { createTaskAction, updateTaskAction } from "@/app/(app)/crm/tasks/action
 export const textareaClass = `orbit-transition min-h-20 w-full rounded-(--radius-sm) border border-border-strong bg-surface-1 px-3 py-2 text-sm text-text placeholder:text-text-muted disabled:opacity-50 aria-[invalid=true]:border-danger ${focusRing}`;
 
 /** A search hit as a choice that names its kind; the value carries the record (read back by linkedSubject). */
-export const linkedOption = (hit: SearchHit): ComboboxOption => ({ value: `${hit.kind}:${hit.id}`, label: `${hit.label} (${t(`crm.tasks.new.kind.${hit.kind}`)})` });
+export const linkedOption = (hit: SearchHit): ComboboxOption => ({
+  value: `${hit.kind}:${hit.id}`,
+  // The detail (domain, email, stage) tells records with one name apart, as in the Ctrl+K search.
+  label: [`${hit.label} (${t(`crm.tasks.new.kind.${hit.kind}`)})`, hit.detail].filter(Boolean).join(" · "),
+});
 
 export function linkedSubject(option: ComboboxOption | null): SubjectRef | null {
   if (!option) return null;
