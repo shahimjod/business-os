@@ -83,6 +83,8 @@ it("labels known fields and falls back for unknown fields without raw keys", () 
 
 it("describes Home feed actions using existing sentences and generic fallbacks", () => {
   expect(describeHomeActivity("Olivia Owner", "team.created")).toBe("Olivia Owner created a team");
+  expect(describeHomeActivity("Olivia Owner", "books.created")).toBe("Olivia Owner set up the books");
+  expect(describeHomeActivity("Olivia Owner", "journal_entry.posted")).toBe("Olivia Owner posted a journal entry");
   expect(describeHomeActivity("Olivia Owner", "person.something_new")).toBe("Olivia Owner made a change");
   expect(describeHomeActivity("Olivia Owner", "weird.action")).toBe("Olivia Owner made a change");
   expect(describeHomeActivity("Olivia Owner", "nodot")).toBe("Olivia Owner made a change");

@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Fixed
+- Home and the Activity page name Finance actions, for example "set up the books", instead of "made a change".
 - A file that the same person imports again within one hour does not save the same part twice; the message after a stopped import says what to do (PR #173).
 - The CRM Overview writes dates like the rest of the app, and long task titles no longer break the page (PR #179).
 - Settings pages never save values into another organization, and say when the page is out of date (PRs #171, #177).
