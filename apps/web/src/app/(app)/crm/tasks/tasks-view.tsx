@@ -38,6 +38,7 @@ import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { archiveTaskAction, setTaskDoneAction } from "./actions";
 import { loadMoreTasksAction } from "./more-actions";
+import { useNewTask } from "./new-task";
 
 type Column = DataTableProps<Task>["columns"][number];
 type Owner = TaskView["owner"];
@@ -161,6 +162,9 @@ export function TasksView(props: {
   today: string;
   members: MemberOption[];
   canAssign: boolean;
+  canCreate: boolean;
+  userId: string;
+  openNew: boolean;
   ownerChoices: readonly Owner[];
 }) {
   const { view } = props;
@@ -232,7 +236,8 @@ export function TasksView(props: {
     {
       id: "actions",
       enableSorting: false,
-      header: () => <span className="sr-only">{t("members.actions")}</span>,
+      // `relative` keeps the hidden label inside the table's scroll box; without it the page scrolls sideways on a phone.
+      header: () => <span className="relative"><span className="sr-only">{t("members.actions")}</span></span>,
       cell: ({ row }) => <RowMenu task={row.original} members={props.members} canAssign={props.canAssign} today={props.today} />,
     },
   ];
@@ -275,10 +280,21 @@ export function TasksView(props: {
     </div>
   );
 
+  const qs = toTaskSearchParams(view);
+  const newTask = useNewTask({
+    canCreate: props.canCreate,
+    canAssign: props.canAssign,
+    members: props.members,
+    userId: props.userId,
+    dueDate: props.today,
+    openNew: props.openNew,
+    closeHref: qs ? `${LIST}?${qs}` : LIST,
+  });
+
   return (
     <div className="flex flex-col gap-4">
       <TaskTabs active="list" />
-      <ModuleListPage title={t("crm.tasks")} search={null} filters={filters} activeFilterCount={activeFilters}>
+      <ModuleListPage title={t("crm.tasks")} primaryAction={newTask.button} search={null} filters={filters} activeFilterCount={activeFilters}>
         <DataTable
           caption={t("crm.tasks")}
           columns={columns}
@@ -290,10 +306,18 @@ export function TasksView(props: {
           onPageChange={() => {}}
           sort={null}
           onSortChange={() => {}}
-          empty={{ title: activeFilters > 0 ? t("crm.tasks.noMatch") : t("crm.tasks.empty") }}
+          empty={
+            activeFilters > 0
+              ? { title: t("crm.tasks.noMatch") }
+              : {
+                  title: t("crm.tasks.empty"),
+                  ...(props.canCreate && { action: <Button variant="secondary" onClick={newTask.showFromEmpty}>{t("crm.tasks.new")}</Button> }),
+                }
+          }
           footer={cursor ? <Button variant="secondary" size="sm" disabled={loading} onClick={loadMore}>{t("directory.loadMore")}</Button> : null}
         />
       </ModuleListPage>
+      {newTask.dialog}
     </div>
   );
 }
