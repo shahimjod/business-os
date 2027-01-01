@@ -13,7 +13,7 @@ export async function getMe(ctx: RequestContext): Promise<Me> {
       .leftJoin(memberships, and(eq(memberships.userId, user.id), eq(memberships.tenantId, ctx.tenantId)))
       .leftJoin(membershipRoles, eq(membershipRoles.membershipId, memberships.id))
       .leftJoin(roles, eq(roles.id, membershipRoles.roleId))
-      .where(eq(user.id, ctx.userId))
+      .where(eq(user.id, ctx.userId!))
       .orderBy(roles.name),
   );
   return { name: rows[0]!.name, email: rows[0]!.email, role: rows.flatMap((r) => r.role ?? []).join(", ") };

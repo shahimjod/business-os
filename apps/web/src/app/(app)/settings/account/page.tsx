@@ -11,7 +11,7 @@ export const instant = false;
 /** Own data only, so every member may open it. */
 export default async function AccountPage() {
   const ctx = await getRequestContext();
-  const [me, devices, current] = await Promise.all([getMe(ctx), listDevices(ctx.userId), auth.api.getSession({ headers: await headers() })]);
+  const [me, devices, current] = await Promise.all([getMe(ctx), listDevices(ctx.userId!), auth.api.getSession({ headers: await headers() })]);
   return (
     <AccountView
       name={me.name}
