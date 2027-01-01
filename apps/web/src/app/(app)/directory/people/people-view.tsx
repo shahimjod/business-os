@@ -31,6 +31,7 @@ import type { MenuView } from "@/components/module/views-menu";
 import { DirectoryViewsMenu } from "../directory-views-menu";
 import { ExportButton } from "../export-button";
 import { ModuleListPage } from "@/components/module/list-page";
+import { PrintedRows } from "@/components/module/print";
 import { useSelection } from "@/components/module/use-selection";
 import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
@@ -366,7 +367,7 @@ export function PeopleView(props: {
             title: filtered ? t("directory.people.emptyFiltered") : t("directory.people.empty"),
             ...(filtered ? {} : { description: t("directory.people.emptyHint") }),
           }}
-          footer={cursor ? <Button variant="secondary" size="sm" onClick={loadMore}>{t("directory.loadMore")}</Button> : null}
+          footer={cursor ? <><Button variant="secondary" size="sm" onClick={loadMore}>{t("directory.loadMore")}</Button><PrintedRows count={items.length} /></> : null}
         />
       </ModuleListPage>
       {props.canCreate && (

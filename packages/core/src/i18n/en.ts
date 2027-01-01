@@ -472,6 +472,8 @@ export const en = {
   "views.archived": "Archived",
   "module.add": "Add",
   "module.filters": "Filters",
+  "module.print": "Print",
+  "module.printedRows": { one: "{count} row printed. The list has more: load them before you print.", other: "{count} rows printed. The list has more: load them before you print." },
   "module.clearFilters": "Clear filters",
   "module.columns": "Columns",
   "module.selected": { one: "{count} selected", other: "{count} selected" },

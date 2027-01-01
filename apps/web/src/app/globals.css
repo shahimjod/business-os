@@ -10,3 +10,29 @@
 [data-theme="dark"] {
   color-scheme: dark;
 }
+
+/* Paper: black on white in both themes, and no controls. Sort buttons stay, they hold the column's name. */
+@media print {
+  :root,
+  [data-theme="dark"] {
+    color-scheme: light;
+    --bg: #fff;
+    --surface-1: #fff;
+    --surface-2: #fff;
+    --text: #000;
+    --text-muted: #000;
+    --accent-text: #000;
+    --border: #999;
+    --border-strong: #666;
+  }
+  #main button:not(thead button),
+  #main :is(input[type="checkbox"], [role="checkbox"]) {
+    display: none;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr {
+    break-inside: avoid;
+  }
+}

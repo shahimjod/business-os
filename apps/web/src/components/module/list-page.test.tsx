@@ -13,6 +13,13 @@ const render = (over: Partial<Parameters<typeof ModuleListPage>[0]> = {}) =>
   renderToStaticMarkup(<ModuleListPage {...base} {...over} />);
 
 describe("ModuleListPage", () => {
+  it("prints the title and the rows, without search, views and filters", () => {
+    const html = render({ filters: <p>F</p> });
+    expect(html).toContain(">Print</button>");
+    expect(html).toMatch(/print:hidden">[\s\S]*VIEWS-MENU/);
+    expect(html).toMatch(/<aside[^>]*print:hidden/);
+  });
+
   it("shows the selection bar instead of the view row when count > 0", () => {
     const html = render({
       selection: { count: 2, actions: <button>Archive</button>, onClear: () => {} },

@@ -8,6 +8,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@orbit/ui";
+import { PrintButton } from "./print";
 import { SELECT_MAX } from "./use-selection";
 
 export function ModuleListPage(props: {
@@ -31,6 +32,7 @@ export function ModuleListPage(props: {
     <div className="mx-auto flex max-w-7xl flex-col gap-4 max-lg:w-full">
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-xl font-semibold">{props.title}</h1>
+        <PrintButton />
         {props.secondaryActions}
         {props.primaryAction}
       </header>
@@ -39,7 +41,7 @@ export function ModuleListPage(props: {
         {selecting ? t("module.selected", { count: selection.count }) : ""}
       </span>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
         {selecting ? (
           <div
             role="region"
@@ -88,11 +90,11 @@ export function ModuleListPage(props: {
 
       <div className="flex items-start gap-4">
         {filters !== undefined && (
-          <aside aria-label={t("module.filters")} className="hidden w-60 shrink-0 lg:block">
+          <aside aria-label={t("module.filters")} className="hidden w-60 shrink-0 lg:block print:hidden">
             {filters}
           </aside>
         )}
-        <div className="min-w-0 flex-1 max-lg:overflow-x-auto">{props.children}</div>
+        <div className="min-w-0 flex-1 max-lg:overflow-x-auto print:overflow-visible">{props.children}</div>
       </div>
     </div>
   );
