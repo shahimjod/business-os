@@ -166,7 +166,7 @@ export function BoardView({ board, newDeal, fields, pipeline, cf }: { board: Boa
         role="region"
         aria-label={t("crm.board.columns")}
         tabIndex={0}
-        className="flex items-start gap-4 overflow-x-auto pb-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        className="flex items-start gap-4 overflow-x-auto pb-2 print:flex-wrap print:overflow-visible focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
       >
         {board.columns.map((stage) => {
           const col = state.columns.find((c) => c.id === stage.id) ?? stage;

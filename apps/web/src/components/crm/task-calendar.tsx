@@ -18,7 +18,7 @@ const link = `orbit-transition rounded-(--radius-sm) hover:underline ${focusRing
 function TaskButton({ task, form }: { task: Task; form: NewTaskProps }) {
   const done = task.completedAt !== null;
   return (
-    <TaskMenu task={task} members={form.members} canAssign={form.canAssign} today={form.dueDate} className={`${link} relative block max-w-full cursor-pointer truncate text-left ${done ? "text-text-muted line-through" : ""}`}>
+    <TaskMenu task={task} members={form.members} canAssign={form.canAssign} today={form.dueDate} className={`${link} relative block print:block! max-w-full cursor-pointer truncate text-left ${done ? "text-text-muted line-through" : ""}`}>
       {task.title}
       {done && <span className="sr-only"> ({t("crm.task.done")})</span>}
     </TaskMenu>

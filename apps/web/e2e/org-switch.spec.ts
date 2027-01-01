@@ -64,7 +64,7 @@ test("the same tab shows the new organization on every page after a switch, also
   await expect(header(page, second)).toBeVisible();
 
   // Fill the client router cache with pages of the second organization.
-  await goTo(page, "Directory", "Companies");
+  await goTo(page, "Sales", "Companies");
   await expect(companies(page)).toBeVisible();
   const dialog = await fillNewCompany(page, "Second Org Ltd");
   await dialog.getByRole("button", { name: "Save" }).click();
@@ -86,13 +86,13 @@ test("the same tab shows the new organization on every page after a switch, also
   await openPalette(page, "Switch organization");
   await page.getByRole("option", { name: `Switch organization: ${second}` }).click();
   await expect(header(page, second)).toBeVisible();
-  await goTo(page, "Directory", "Companies");
+  await goTo(page, "Sales", "Companies");
   await expect(page.getByRole("link", { name: "Second Org Ltd" })).toBeVisible();
 });
 
 test("joining through an invitation while signed in shows the joined organization, also after Back", async ({ page }) => {
   const { second, invite } = await invitedToSecondOrg(page);
-  await goTo(page, "Directory", "Companies");
+  await goTo(page, "Sales", "Companies");
   await expect(companies(page)).toBeVisible();
   await accept(page, invite);
   await expect(header(page, second)).toBeVisible();
@@ -291,7 +291,7 @@ test("a member removed while a form is open does not save into another organizat
   await existing.getByRole("button", { name: "Save" }).click();
   await expect(existing).toBeHidden();
   await accept(page, invite);
-  await goTo(page, "Directory", "Companies");
+  await goTo(page, "Sales", "Companies");
   await expect(header(page, second)).toBeVisible();
   await expect(page.getByRole("link", { name: "Host Company Ltd" })).toBeVisible();
   const form = await fillNewCompany(page, "Removed Member Ltd");
@@ -323,7 +323,7 @@ test("the server refuses a tab that did not hear of the switch: nothing is saved
   await form.getByRole("button", { name: "Save" }).click();
   await expect(nothingSaved(tab)).toBeVisible();
   await expect(staleDialog(tab)).toBeVisible();
-  await goTo(page, "Directory", "Companies");
+  await goTo(page, "Sales", "Companies");
   await expect(page.getByText("No companies yet")).toBeVisible();
 
   // Switching back in the other tab releases it with its input; the first organization is still empty too.
@@ -331,7 +331,7 @@ test("the server refuses a tab that did not hear of the switch: nothing is saved
   await switchTo(page, second, own);
   await expect(header(page, own)).toBeVisible();
   await expect(staleDialog(tab)).toBeHidden();
-  await goTo(page, "Directory", "Companies");
+  await goTo(page, "Sales", "Companies");
   await expect(page.getByText("No companies yet")).toBeVisible();
   await expect(form.getByLabel("Name")).toHaveValue("Typed Before Switch Ltd");
   await form.getByRole("button", { name: "Save" }).click();
@@ -360,7 +360,7 @@ test("the server refuses a tab that did not hear of the switch: nothing is saved
 
 test("records of the active organization cannot be changed under the header of another one", async ({ page, context }) => {
   const { own, second, invite } = await invitedToSecondOrg(page);
-  await goTo(page, "Directory", "Companies");
+  await goTo(page, "Sales", "Companies");
   await createCompany(page, "Own Company Ltd");
   await accept(page, invite);
   const { tab } = await deafTab(context);
@@ -370,7 +370,7 @@ test("records of the active organization cannot be changed under the header of a
   await expect(header(page, own)).toBeVisible();
 
   // The page is built for the active organization, the header stays.
-  await goTo(tab, "Directory", "Companies");
+  await goTo(tab, "Sales", "Companies");
   await expect(tab.getByRole("link", { name: "Own Company Ltd" })).toBeVisible();
   await expect(header(tab, second)).toBeVisible();
   await tab.getByRole("checkbox", { name: "Select Own Company Ltd" }).check();
@@ -383,7 +383,7 @@ test("records of the active organization cannot be changed under the header of a
 
 test("a refused edit keeps what was typed and does not say that the record is gone", async ({ page, context }) => {
   const { own, second, invite } = await invitedToSecondOrg(page);
-  await goTo(page, "Directory", "Companies");
+  await goTo(page, "Sales", "Companies");
   await createCompany(page, "Own Company Ltd");
   const { tab, hear } = await deafTab(context);
   await tab.goto("/directory/companies");
@@ -411,7 +411,7 @@ test("a refused edit keeps what was typed and does not say that the record is go
 test("a removed member's export does not open the way for a save into another organization", async ({ page, context }) => {
   const { user, own, second, invite, host } = await invitedToSecondOrg(page);
   await accept(page, invite);
-  await goTo(page, "Directory", "Companies");
+  await goTo(page, "Sales", "Companies");
   await expect(header(page, second)).toBeVisible();
   const other = await context.newPage();
   await other.goto("/directory/companies");

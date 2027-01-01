@@ -14,7 +14,7 @@ test("sidebar: modules open one at a time and follow the page, + opens the form,
   const link = (name: string) => nav.getByRole("link", { name, exact: true });
   const group = (name: string) => nav.getByRole("button", { name, exact: true });
   await expect(link("Home")).toHaveAttribute("aria-current", "page");
-  for (const name of ["Directory", "CRM", "Finance", "Settings"]) await expect(group(name)).toHaveAttribute("aria-expanded", "false");
+  for (const name of ["Sales", "Finance", "Settings"]) await expect(group(name)).toHaveAttribute("aria-expanded", "false");
   await expect(link("Members")).toHaveCount(0);
 
   // Keyboard: skip link first, then the rows in order; a closed module's pages are not in the tab order.
@@ -24,12 +24,10 @@ test("sidebar: modules open one at a time and follow the page, + opens the form,
   await page.keyboard.press("Tab");
   await expect(link("Home")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(group("Directory")).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(group("CRM")).toBeFocused();
+  await expect(group("Sales")).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(group("CRM")).toHaveAttribute("aria-expanded", "true");
-  for (const name of ["Overview", "Deals board", "Deals list", "New deal", "Tasks", "New task", "Task calendar"]) {
+  await expect(group("Sales")).toHaveAttribute("aria-expanded", "true");
+  for (const name of ["Overview", "Companies", "New company", "People", "New person", "Deals board", "Deals list", "New deal", "Tasks", "New task", "Task calendar"]) {
     await page.keyboard.press("Tab");
     await expect(link(name)).toBeFocused();
   }
@@ -40,7 +38,7 @@ test("sidebar: modules open one at a time and follow the page, + opens the form,
 
   // Opening another module closes the first.
   await group("Settings").click();
-  await expect(group("CRM")).toHaveAttribute("aria-expanded", "false");
+  await expect(group("Sales")).toHaveAttribute("aria-expanded", "false");
   await link("Teams").click();
   await expect(page).toHaveURL(/\/settings\/teams$/);
   await expect(link("Teams")).toHaveAttribute("aria-current", "page");
@@ -49,7 +47,7 @@ test("sidebar: modules open one at a time and follow the page, + opens the form,
 
   // Another way to a page opens its module; + opens the form.
   await page.goto("/directory/people");
-  await expect(group("Directory")).toHaveAttribute("aria-expanded", "true");
+  await expect(group("Sales")).toHaveAttribute("aria-expanded", "true");
   await link("New company").click();
   await expect(page.getByRole("dialog", { name: "New company" })).toBeVisible();
   await page.keyboard.press("Escape");

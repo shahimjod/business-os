@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { t } from "@orbit/core/i18n";
 import { focusRing } from "@orbit/ui";
+import { PrintButton } from "./print";
 
 export type RecordSection = {
   id: string;
@@ -28,7 +29,7 @@ export function ModuleRecordPage(props: {
   // wrap-anywhere is inherited: a name with no place to wrap breaks instead of pushing the page sideways on a phone.
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-4 wrap-anywhere">
-      <nav aria-label={t("module.breadcrumb")} className="text-sm text-text-muted">
+      <nav aria-label={t("module.breadcrumb")} className="text-sm text-text-muted print:hidden">
         <ol className="flex items-center gap-1.5">
           {/* shrink-0: the inherited wrap-anywhere would otherwise split the label for a long title. */}
           <li className="shrink-0">
@@ -58,11 +59,14 @@ export function ModuleRecordPage(props: {
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <PrintButton />
+          {actions}
+        </div>
       </header>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[176px_minmax(0,1fr)] xl:grid-cols-[176px_minmax(0,1fr)_320px]">
-        <nav aria-label={t("module.sections")}>
+      <div className="grid items-start gap-4 print:block print:space-y-4 lg:grid-cols-[176px_minmax(0,1fr)] xl:grid-cols-[176px_minmax(0,1fr)_320px]">
+        <nav aria-label={t("module.sections")} className="print:hidden">
           <ul className="flex flex-wrap gap-1 lg:flex-col">
             {sections.map((s) => (
               <li key={s.id}>
