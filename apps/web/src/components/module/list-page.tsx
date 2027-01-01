@@ -32,9 +32,12 @@ export function ModuleListPage(props: {
     <div className="mx-auto flex max-w-7xl flex-col gap-4 max-lg:w-full">
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-xl font-semibold">{props.title}</h1>
-        <PrintButton />
-        {props.secondaryActions}
-        {props.primaryAction}
+        {/* Some actions are links (Import), which the rule for buttons on paper does not reach. */}
+        <div className="contents print:hidden">
+          <PrintButton />
+          {props.secondaryActions}
+          {props.primaryAction}
+        </div>
       </header>
 
       <span aria-live="polite" className="sr-only">

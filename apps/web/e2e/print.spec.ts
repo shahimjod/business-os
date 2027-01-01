@@ -27,7 +27,10 @@ test("paper shows the list and the record, black on white, without menu, top bar
     });
     expect(colors).toEqual(["rgb(255, 255, 255)", "rgb(0, 0, 0)", "visible"]);
   };
+  const actions = page.getByRole("link", { name: /^(Import|Export|Find duplicates)/ });
+  await expect(actions.first()).toBeVisible();
   await paper("Companies");
+  await expect(actions).toHaveCount(0);
   const table = page.getByRole("table", { name: "Companies" });
   await expect(table.getByRole("link", { name: "Dock Ltd" })).toBeVisible();
   await expect(table.getByRole("columnheader", { name: "Name" })).toBeVisible();
