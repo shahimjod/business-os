@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Fixed
+- Amounts and numbers can be typed with Indian digit groups (1,50,000). A decimal comma is still refused.
 - A file that the same person imports again within one hour does not save the same part twice; the message after a stopped import says what to do (PR #173).
 - The CRM Overview writes dates like the rest of the app, and long task titles no longer break the page (PR #179).
 - Settings pages never save values into another organization, and say when the page is out of date (PRs #171, #177).
@@ -15,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Four findings on custom fields for deals (PR #162).
 
 ### Added
+- Opening balances on Finance, Accounts: set, correct or remove what an account had before Orbit. The other side goes to account 3900. Not possible for Accounts receivable.
 - Print for lists and records, without menu and buttons. A list says how many rows are printed when it has more.
 - The menu has one group "Sales" instead of Directory and CRM.
 - Home is a dashboard: open deals and deals won this month, charts with a View button (type, measure, which charts; each also as a table), my open tasks, recent activity and quick actions. "Set up Orbit" and the key figures strip are gone.
