@@ -15,6 +15,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Four findings on custom fields for deals (PR #162).
 
 ### Added
+- "+" in the top bar creates a company, person, deal or task from any page (PR #226).
+- Filters on fields for companies and people, with conditions such as "contains" and "is empty"; they work with saved views and the export (PR #226).
+- CSV import accepts ordinary spreadsheets: country names, one column with the full name, more header names, a sample file; an optional value that is not valid is left out with a warning instead of refusing the row (PR #227).
 - Account menu in the top bar: name, email, role and organization, theme, My account, sign out. It replaces the two icons for theme and sign out.
 - My account page (`/settings/account`): change the own name, change the password (asks for the current one and signs the other devices out), see the signed-in devices and sign the others out.
 - Print for lists and records, without menu and buttons. A list says how many rows are printed when it has more.
