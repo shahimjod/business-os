@@ -64,7 +64,7 @@ function countryCodes(condition: FieldCondition, value: string): string[] {
 function countryCondition(column: SQL | AnyPgColumn, condition: FieldCondition, value: string): SQL {
   if (condition === "empty" || condition === "not_empty") return textCondition(column, condition, value);
   const codes = countryCodes(condition, value);
-  return condition === "not_contains" ? notInArray(sql`coalesce(${column}, '')`, codes) : inArray(column, codes);
+  return condition === "not_contains" ? notInArray(sql`coalesce(${column}, '')`, codes) : inArray(sql`${column}`, codes);
 }
 
 const COMPANY_COLUMN: Record<CompanyFilterField, SQL | AnyPgColumn> = {
