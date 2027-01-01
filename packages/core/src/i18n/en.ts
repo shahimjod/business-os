@@ -63,7 +63,7 @@ export const en = {
   "shell.outdated.title": "This page is out of date",
   "shell.outdated.body": "Reload it to see the current values.",
   "shell.signOut": "Sign out",
-  "shell.account": "Account: {name}",
+  "shell.account": "Account: {name}, {initials}",
   "account.title": "My account",
   "account.subtitle": "Your name, password and signed-in devices. They are the same in all your organizations.",
   "account.profile": "Name",
