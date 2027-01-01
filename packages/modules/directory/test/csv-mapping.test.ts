@@ -152,6 +152,8 @@ describe("betterKind", () => {
   it("says nothing when the file fits or cannot be told", () => {
     expect(betterKind("companies", COMPANIES)).toBeNull();
     expect(betterKind("people", ["Name", "Email", "Company", "City", "State", "Country", "Address", "Website"])).toBeNull();
+    expect(betterKind("people", ["Name", "Mobile", "Address", "City", "State", "Pincode"])).toBeNull();
+    expect(betterKind("people", ["Customer Name", "Phone", "City", "State"])).toBeNull();
     expect(betterKind("companies", ["Company", "Email", "Phone", "City"])).toBeNull();
     for (const kind of ["people", "companies"] as const) expect(betterKind(kind, ["Name", "Phone"])).toBeNull();
   });

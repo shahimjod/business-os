@@ -106,7 +106,10 @@ export function betterKind(kind: ImportKind, headers: string[]): ImportKind | nu
   const mapped = (k: ImportKind) => suggestMapping(k, headers).filter((f) => f !== null);
   const aboutPeople = PERSON_FIELDS.filter((f) => mapped("people").includes(f)).length;
   if (kind === "companies") return aboutPeople >= 2 ? "people" : null;
-  return aboutPeople === 0 && mapped("companies").length >= mapped("people").length + 2 ? "companies" : null;
+  const companies = mapped("companies");
+  // A list of contacts can have a name, a phone and a whole address; a domain or an industry belongs to a company.
+  const aboutCompanies = companies.includes("domain") || companies.includes("industry");
+  return aboutPeople === 0 && aboutCompanies && companies.length >= mapped("people").length + 2 ? "companies" : null;
 }
 
 export function mappingProblems(
