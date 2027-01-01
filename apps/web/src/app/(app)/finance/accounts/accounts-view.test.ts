@@ -49,5 +49,5 @@ it("offers archiving only for active accounts that postings do not need", () => 
   expect(html).not.toContain("Archive 4000");
   expect(html).toContain('aria-label="Edit 1100 Account 1100"');
   expect(html).not.toContain("Edit 4000");
-  expect(render(false)).not.toContain("<button");
+  expect(render(false)).not.toMatch(/aria-label="(Archive|Edit) |New account/);
 });

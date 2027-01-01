@@ -11,6 +11,7 @@ import type { CustomFields } from "@/components/custom-fields/values";
 import type { MemberOption } from "@/components/directory/members";
 import { useListView } from "@/components/directory/use-list-view";
 import { ModuleListPage } from "@/components/module/list-page";
+import { PrintedRows } from "@/components/module/print";
 import { loadMoreDealsAction } from "./actions";
 import { NewDealDialog, type DealPipeline } from "./new-deal-dialog";
 
@@ -246,7 +247,7 @@ export function DealsView(props: {
           sort={{ id: view.sort, desc: view.dir === "desc" }}
           onSortChange={(s) => go({ ...view, sort: (s?.id as View["sort"]) ?? "created", dir: s ? (s.desc ? "desc" : "asc") : "desc" })}
           empty={{ title: filtered ? t("crm.deals.noMatch") : t("crm.deals.empty") }}
-          footer={cursor ? <Button variant="secondary" size="sm" onClick={loadMore}>{t("crm.deals.loadMore")}</Button> : null}
+          footer={cursor ? <><Button variant="secondary" size="sm" onClick={loadMore}>{t("crm.deals.loadMore")}</Button><PrintedRows count={items.length} /></> : null}
         />
       </ModuleListPage>
       {props.canCreate && (

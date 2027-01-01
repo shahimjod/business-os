@@ -22,6 +22,7 @@ import { TaskMenu } from "@/components/crm/task-menu";
 import { toTaskSearchParams, type TaskView } from "@/components/crm/task-view";
 import type { MemberOption } from "@/components/directory/members";
 import { ModuleListPage } from "@/components/module/list-page";
+import { PrintedRows } from "@/components/module/print";
 import { formatDay } from "@/components/module/record-activity";
 import { TaskTabs } from "@/components/crm/task-tabs";
 import { useOrgAction } from "@/components/shell/shown-org";
@@ -237,7 +238,7 @@ export function TasksView(props: {
                   ...(props.canCreate && { action: <Button variant="secondary" onClick={newTask.showFromEmpty}>{t("crm.tasks.new")}</Button> }),
                 }
           }
-          footer={cursor ? <Button variant="secondary" size="sm" disabled={loading} onClick={loadMore}>{t("directory.loadMore")}</Button> : null}
+          footer={cursor ? <><Button variant="secondary" size="sm" disabled={loading} onClick={loadMore}>{t("directory.loadMore")}</Button><PrintedRows count={items.length} /></> : null}
         />
       </ModuleListPage>
       {newTask.dialog}
