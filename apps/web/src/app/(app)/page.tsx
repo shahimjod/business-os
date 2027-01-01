@@ -33,7 +33,8 @@ export default async function HomePage() {
   const allowed = (permission: string) => !!can(ctx.grants, permission);
   const deals = allowed("crm.deal.read");
   const tasks = allowed("crm.task.read");
-  const activity = allowed("org.audit.values");
+  const activity = allowed("org.audit.read");
+  const mine = !allowed("org.audit.values"); // then the card shows only the own actions
   const quick = QUICK.filter((q) => allowed(q.permission));
   const lists = (
     <>
@@ -43,8 +44,8 @@ export default async function HomePage() {
         </Panel>
       )}
       {activity && (
-        <Panel id="activity" title={t("home.activity")} href="/activity" linkLabel={t("home.viewAll.activity")}>
-          <Activity ctx={ctx} />
+        <Panel id="activity" title={t(mine ? "home.activity.mine" : "home.activity")} href="/activity" linkLabel={t("home.viewAll.activity")}>
+          <Activity ctx={ctx} mine={mine} />
         </Panel>
       )}
     </>
@@ -145,7 +146,7 @@ async function MyTasks({ ctx }: { ctx: RequestContext }) {
   );
 }
 
-async function Activity({ ctx }: { ctx: RequestContext }) {
+async function Activity({ ctx, mine }: { ctx: RequestContext; mine: boolean }) {
   const feed = await getActivity(ctx, { limit: 6 });
-  return <ActivityList items={feed?.items ?? []} now={new Date()} />;
+  return <ActivityList mine={mine} items={feed?.items ?? []} now={new Date()} />;
 }

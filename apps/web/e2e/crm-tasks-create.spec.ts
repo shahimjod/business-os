@@ -121,6 +121,13 @@ test("an admin creates a task for a member, who creates their own", async ({ pag
   expect(await fits()).toBe(true);
   await theirs.getByRole("button", { name: "New task", exact: true }).click();
   await expect(own.getByLabel("Due date")).toHaveValue("2027-03-10");
+
+  // 5. The member's activity has their own actions, not the admin's.
+  await theirs.goto("/activity");
+  await expect(theirs.getByRole("heading", { name: "My activity", level: 1 })).toBeVisible();
+  const rows = theirs.getByRole("main").getByRole("listitem");
+  await expect(rows.filter({ hasText: "Mo Member" }).first()).toBeVisible();
+  await expect(rows.filter({ hasNotText: "Mo Member" })).toHaveCount(0);
   await theirs.context().close();
   await admin.context().close();
 });

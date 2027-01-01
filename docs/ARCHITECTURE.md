@@ -111,7 +111,7 @@ Look here before building something new. A new module follows the same patterns;
 | Menu entry | one page in `components/shell/nav-registry.ts`; sidebar, phone menu and palette follow |
 | Chart | `components/home` (`ChartCard`, `plots.tsx` is the only file that loads Recharts), colors `--chart-*` in `packages/ui/src/tokens.css`; always with a table |
 | Task form and actions | `NewTask` (`app/(app)/crm/tasks/new-task.tsx`, asks for the record), `TaskMenu` (`components/crm/task-menu.tsx`) |
-| Activity of the organization | `readAuditFeed` (`packages/core/src/kernel/audit-timeline.ts`), needs `org.audit.values` (Owners and Admins) |
+| Activity of the organization | `readAuditFeed` (`packages/core/src/kernel/audit-timeline.ts`), everybody's actions with `org.audit.values` (Owners and Admins), the own ones with `org.audit.read` |
 | Print | `PrintButton` and `PrintedRows` (`components/module/print.tsx`), print rules in `app/globals.css`; the shared list and record page have them already |
 | Hourly limits | `lockUsage` and `consumeUsage` (`packages/core/src/kernel/usage.ts`, migration 0021) |
 
