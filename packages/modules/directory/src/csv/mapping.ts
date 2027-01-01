@@ -99,6 +99,19 @@ export function suggestMapping(
   return mapping;
 }
 
+const PERSON_FIELDS = ["firstName", "lastName", "email", "jobTitle"] as const;
+
+/** The other kind of import when the headers belong to it: a file of companies opened under People, or the reverse. */
+export function betterKind(kind: ImportKind, headers: string[]): ImportKind | null {
+  const mapped = (k: ImportKind) => suggestMapping(k, headers).filter((f) => f !== null);
+  const aboutPeople = PERSON_FIELDS.filter((f) => mapped("people").includes(f)).length;
+  if (kind === "companies") return aboutPeople >= 2 ? "people" : null;
+  const companies = mapped("companies");
+  // A list of contacts can have a name, a phone and a whole address; a domain or an industry belongs to a company.
+  const aboutCompanies = companies.includes("domain") || companies.includes("industry");
+  return aboutPeople === 0 && aboutCompanies && companies.length >= mapped("people").length + 2 ? "companies" : null;
+}
+
 export function mappingProblems(
   kind: ImportKind,
   mapping: ColumnMapping,

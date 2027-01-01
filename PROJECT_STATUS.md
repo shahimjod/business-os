@@ -40,7 +40,8 @@ _2027-01-01 (checkpoint for new sessions):_ the live state of every session is i
 
 - **2027-01-02:** the manager tests with real data on the development computer. Code freeze in the evening of 2027-01-01.
 - **Merged since the last entry:** tasks from the Tasks page (#213), invoice tables and Indian books (#201, #215), Home dashboard (#214), Sales menu and print (#221), line editor (#200), invoice status (#182).
-- **In progress:** import that accepts ordinary files, "+" menu and field filters (CRM session); own actions in the history (#223), account menu and My account (Home page session); opening balances, then invoices (Finance session).
+- **Merged in the evening:** import that accepts ordinary files (#227), "+" menu and field filters (#226), own actions in the history (#223), account menu and My account (#225), opening balances and Indian digit groups (#228). This is the version for the test on 2027-01-02.
+- **In progress:** invoices, credit and debit notes (FIN-5c, Finance session), not part of the test.
 - **Juniors:** one large task each: #217 Hinan, #218 Razeen, #219 Jamal, #220 Ashiq, after their open corrections.
 - **Rules since 2027-01-01:** compare every feature with Zoho CRM and Twenty first (ideas only, no code); one shared checkpoint and one code graph for all sessions (`CLAUDE.md`).
 - Nothing is deployed.
