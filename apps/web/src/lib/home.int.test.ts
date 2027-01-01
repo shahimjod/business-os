@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { appDb, type Db } from "@orbit/db";
-import { ForbiddenError, withTenant, type Grant, type RequestContext } from "@orbit/core";
+import { defaultRoleGrants, ForbiddenError, withTenant, type Grant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { listPipelines } from "@orbit/module-crm/service";
 import { createOrganization } from "@orbit/module-org/service";
@@ -25,7 +25,7 @@ afterAll(async () => {
 });
 
 const grant = (permission: string, scope: Grant["scope"] = "all"): Grant => ({ permission, scope });
-const AUDIT = [grant("org.audit.read")];
+const AUDIT = [grant("org.audit.values")];
 const CRM = [grant("crm.deal.read"), grant("crm.deal.create"), grant("crm.pipeline.manage"), grant("crm.pipeline.read")];
 
 async function newUser(): Promise<string> {
@@ -64,8 +64,15 @@ it("reads the organization shown", async () => {
 });
 
 describe("getActivity", () => {
-  it("is null without org.audit.read", async () => {
-    expect(await getActivity(await orgCtx([]), { limit: 5 })).toBeNull();
+  it.each(["member", "viewer", "accountant"] as const)("is null for the role %s", async (role) => {
+    expect(await getActivity(await orgCtx(defaultRoleGrants(role)), { limit: 5 })).toBeNull();
+  });
+
+  it("shows an Admin what other people did", async () => {
+    const owner = await orgCtx(AUDIT);
+    const admin = { ...owner, userId: await newUser(), grants: defaultRoleGrants("admin") };
+    const feed = await getActivity(admin, { limit: 5 });
+    expect(feed!.items.map((a) => a.action)).toEqual(["tenant.created"]);
   });
 
   it("pages newest first without gaps or repeats, and only through the own organization", async () => {

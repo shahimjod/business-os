@@ -33,7 +33,7 @@ export default async function HomePage() {
   const allowed = (permission: string) => !!can(ctx.grants, permission);
   const deals = allowed("crm.deal.read");
   const tasks = allowed("crm.task.read");
-  const activity = allowed("org.audit.read");
+  const activity = allowed("org.audit.values");
   const quick = QUICK.filter((q) => allowed(q.permission));
   const lists = (
     <>

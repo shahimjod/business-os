@@ -9,7 +9,7 @@ import { guardPage } from "@/lib/settings-guard";
 export const instant = false;
 
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { ctx } = await guardPage("org.audit.read");
+  const { ctx } = await guardPage("org.audit.values");
   const { before } = await searchParams;
   const cursor = typeof before === "string" && before ? before : undefined;
   const feed = await getActivity(ctx, { limit: 30, cursor });

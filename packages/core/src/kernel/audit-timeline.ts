@@ -211,14 +211,15 @@ export type AuditFeedItem = { id: string; action: string; actorName: string | nu
 
 /**
  * One keyset page (newest first) of all audit rows of the caller's organization: who did what and when, never the values and
- * never the record. null without org.audit.read. ValidationError for a cursor this function did not write.
+ * never the record. null without org.audit.values: everybody's history is for Owners and Admins. ValidationError for a
+ * cursor this function did not write.
  */
 export async function readAuditFeed(
   tx: AppTx,
   ctx: RequestContext,
   input: { limit: number; cursor?: string | undefined },
 ): Promise<{ items: AuditFeedItem[]; nextCursor: string | null } | null> {
-  if (!can(ctx.grants, "org.audit.read")) return null;
+  if (!can(ctx.grants, "org.audit.values")) return null;
   const after = input.cursor ? decodeCursor(input.cursor) : undefined;
   const rows = await tx
     .select({ id: auditLog.id, action: auditLog.action, actorName: user.name, createdAt: auditLog.createdAt, key: createdAtKey(auditLog.createdAt) })
