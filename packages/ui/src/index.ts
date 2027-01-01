@@ -16,4 +16,4 @@ export * from "./components/skeleton";
 export * from "./components/empty-state";
 export * from "./components/data-table";
 export * from "./components/form-field";
-export * from "./components/theme-toggle";
+export * from "./lib/theme";

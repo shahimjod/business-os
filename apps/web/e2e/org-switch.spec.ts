@@ -276,7 +276,8 @@ test("another person signing in blocks a tab that shows the previous person's or
   const other = await context.newPage();
   await other.goto("/directory/companies");
   await expect(companies(other)).toBeVisible();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: /^Account: / }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
   const { orgName } = await signUpAndLogIn(page, "SwitchNext");
   await expect(staleDialog(other)).toBeVisible();

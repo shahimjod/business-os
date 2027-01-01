@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Menu, Search } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import { t } from "@orbit/core/i18n";
-import { applyTheme, Button, Sheet, SheetContent, SheetTitle, ThemeToggle, THEME_STORAGE_KEY } from "@orbit/ui";
+import { applyTheme, Button, Sheet, SheetContent, SheetTitle, THEME_STORAGE_KEY } from "@orbit/ui";
 import { authClient } from "@/lib/auth-client";
+import type { Me } from "@/lib/account";
+import { AccountMenu } from "./account-menu";
 import { CommandPalette } from "./command-palette";
 import { registerCommand, useCommands, visibleCommands, type Command } from "./command-registry";
 import { navPages } from "./nav-registry";
@@ -16,6 +18,7 @@ import { Sidebar } from "./sidebar";
 export type AppShellProps = {
   orgs: OrgOption[];
   activeTenantId: string;
+  me: Me;
   /** Shell permissions the user holds (resolved server-side). */
   allowed: string[];
   /** Optional right panel (record detail / assistant). */
@@ -23,17 +26,10 @@ export type AppShellProps = {
   children: ReactNode;
 };
 
-const themeLabels = {
-  light: t("shell.theme.light"),
-  dark: t("shell.theme.dark"),
-  system: t("shell.theme.system"),
-  theme: t("shell.theme"),
-};
-
 const noSubscribe = () => () => {};
 const isApple = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
-export function AppShell({ orgs, activeTenantId, allowed, panel, children }: AppShellProps) {
+export function AppShell({ orgs, activeTenantId, me, allowed, panel, children }: AppShellProps) {
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -79,7 +75,7 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
           const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
           localStorage.setItem(THEME_STORAGE_KEY, next);
           applyTheme(next);
-          setThemeKey((k) => k + 1); // remount ThemeToggle so its icon reads the new preference
+          setThemeKey((k) => k + 1); // remount the account menu so it reads the new preference
         },
       },
     ];
@@ -117,10 +113,7 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
               <span className="sr-only sm:not-sr-only">{t("shell.search")}</span>
               <kbd aria-hidden className="hidden rounded-(--radius-sm) border border-border px-1 text-xs text-text-muted sm:inline">{apple ? t("shell.shortcutMac") : t("shell.shortcut")}</kbd>
             </Button>
-            <ThemeToggle key={themeKey} labels={themeLabels} />
-            <Button variant="ghost" size="icon" aria-label={t("shell.signOut")} onClick={signOut}>
-              <LogOut aria-hidden className="size-4" />
-            </Button>
+            <AccountMenu key={themeKey} me={me} orgName={org.name} onSignOut={signOut} />
           </div>
         </header>
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-6 outline-hidden print:overflow-visible print:p-0">

@@ -7,6 +7,7 @@ import { listPipelines } from "@orbit/module-crm/service";
 import { createOrganization } from "@orbit/module-org/service";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { getMe } from "./account";
 import { getActivity, getHomeDeals, getHomeOrg } from "./home";
 
 // Users and sessions are written with the app role, as Better Auth does.
@@ -61,6 +62,14 @@ it("reads the organization shown", async () => {
   const org = await getHomeOrg(await orgCtx([]));
   expect(org).toMatchObject({ status: "trial" });
   expect(org.baseCurrency).toMatch(/^[A-Z]{3}$/);
+});
+
+it("reads the signed-in person with the role in the organization shown", async () => {
+  const ctx = await orgCtx([]);
+  expect(await getMe(ctx)).toEqual({ name: "Home Owner", email: `${ctx.userId}@x.com`, role: "Owner" });
+  // Somebody who is not in that organization has no role there.
+  const other = await orgCtx([]);
+  expect(await getMe({ ...other, tenantId: ctx.tenantId })).toMatchObject({ role: "" });
 });
 
 describe("getActivity", () => {

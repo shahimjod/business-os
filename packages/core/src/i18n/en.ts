@@ -63,6 +63,7 @@ export const en = {
   "shell.outdated.title": "This page is out of date",
   "shell.outdated.body": "Reload it to see the current values.",
   "shell.signOut": "Sign out",
+  "shell.account": "Account: {name}",
   "shell.theme": "Theme",
   "shell.theme.light": "Light",
   "shell.theme.dark": "Dark",

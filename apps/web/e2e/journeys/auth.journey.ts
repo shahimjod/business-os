@@ -14,7 +14,8 @@ test("auth: bad credentials, login, sign out, protected route sends to login", a
   await loginAs("owner");
   await expect(page.getByRole("button", { name: /^Organization: / })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: /^Account: / }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
   await page.goto("/directory/companies");
   await expect(page).toHaveURL(/\/login/);
