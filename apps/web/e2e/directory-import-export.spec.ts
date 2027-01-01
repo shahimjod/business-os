@@ -150,7 +150,7 @@ test("a file of companies opened under People leads to the companies import", as
   await expect(page.getByRole("heading", { name: "Import companies", level: 1 })).toBeVisible();
   await upload(page, file);
   await expect(page.getByText("7 mapped, 0 not mapped")).toBeVisible();
-  await expect(page.getByText("This looks like")).toHaveCount(0);
+  await expect(page.getByText("This looks like").filter({ visible: true })).toHaveCount(0); // the People page stays in the DOM, hidden
 });
 
 test("list headers stay reachable at 375px", async ({ page }) => {
