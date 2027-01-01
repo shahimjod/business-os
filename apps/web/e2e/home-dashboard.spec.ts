@@ -7,6 +7,7 @@ test("Home with a deal: totals, chart types, View menu, remembered after a reloa
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.setViewportSize({ width: 1280, height: 900 });
   await signUpAndLogIn(page, "HomeCharts");
+  errors.length = 0; // the sign-up limit may answer 429 first; the helper waits and tries again
   await page.goto("/crm/deals?new=1");
   const dialog = page.getByRole("dialog", { name: "New deal" });
   await dialog.getByLabel("Name", { exact: true }).fill("Office fit-out");
