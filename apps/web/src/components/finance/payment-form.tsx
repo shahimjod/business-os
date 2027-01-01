@@ -1,20 +1,30 @@
 "use client";
 
-import { useState, type FormEvent, type ReactElement } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactElement,
+} from "react";
 import { t } from "@orbit/core/i18n";
 import {
   Button,
   FormField,
   Input,
-  cn,
-  focusRing,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@orbit/ui";
 import {
   formatAmount,
   fromMinor,
   toMinor,
-} from "@/components/crm/money";
+} from "../money";
 import {
+  calculateStillOpen,
   readPayment,
   type PaymentInput,
   type PaymentMethod,
@@ -32,14 +42,9 @@ export type PaymentFormProps = {
   onCancel: () => void;
 };
 
-const selectClass = cn(
-  "orbit-transition h-8 w-full rounded-(--radius-sm) border border-border-strong",
-  "bg-surface-1 px-3 text-sm text-text disabled:opacity-50",
-  "aria-[invalid=true]:border-danger",
-  focusRing,
-);
-
 export function PaymentForm(props: PaymentFormProps): ReactElement {
+  const formRef = useRef<HTMLFormElement>(null);
+
   const [date, setDate] = useState(props.today);
   const [amount, setAmount] = useState(
     fromMinor(props.balanceDue, props.currency),
@@ -54,10 +59,29 @@ export function PaymentForm(props: PaymentFormProps): ReactElement {
     Partial<Record<keyof PaymentInput, string>>
   >({});
 
+  // Focus the first invalid field after an unsuccessful save.
+  useEffect(() => {
+    if (Object.keys(errors).length > 0) {
+      formRef.current
+        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.focus();
+    }
+  }, [errors]);
+
   function clearError(field: keyof PaymentInput) {
     setErrors((current) => {
       const next = { ...current };
       delete next[field];
+      return next;
+    });
+  }
+
+  // Amount and TDS share a combined balance limit.
+  function clearAmountErrors() {
+    setErrors((current) => {
+      const next = { ...current };
+      delete next.amount;
+      delete next.withheld;
       return next;
     });
   }
@@ -71,14 +95,13 @@ export function PaymentForm(props: PaymentFormProps): ReactElement {
       ? toMinor(withheld, props.currency)
       : { ok: true as const, amount: 0n };
 
-  const combined =
-    parsedAmount.ok && parsedWithheld.ok
-      ? parsedAmount.amount + parsedWithheld.amount
-      : null;
-
   const stillOpen =
-    combined !== null && combined <= props.balanceDue
-      ? props.balanceDue - combined
+    parsedAmount.ok && parsedWithheld.ok
+      ? calculateStillOpen(
+          props.balanceDue,
+          parsedAmount.amount,
+          parsedWithheld.amount,
+        )
       : null;
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -114,6 +137,7 @@ export function PaymentForm(props: PaymentFormProps): ReactElement {
 
   return (
     <form
+      ref={formRef}
       onSubmit={submit}
       noValidate
       className="flex w-full flex-col gap-4"
@@ -152,7 +176,7 @@ export function PaymentForm(props: PaymentFormProps): ReactElement {
             value={amount}
             onChange={(event) => {
               setAmount(event.target.value);
-              clearError("amount");
+              clearAmountErrors();
             }}
           />
         )}
@@ -172,7 +196,7 @@ export function PaymentForm(props: PaymentFormProps): ReactElement {
               value={withheld}
               onChange={(event) => {
                 setWithheld(event.target.value);
-                clearError("withheld");
+                clearAmountErrors();
               }}
             />
           )}
@@ -184,56 +208,55 @@ export function PaymentForm(props: PaymentFormProps): ReactElement {
         error={errors.accountId}
       >
         {(p) => (
-          <select
-            {...p}
-            className={selectClass}
+          <Select
             value={accountId}
-            onChange={(event) => {
-              setAccountId(event.target.value);
+            onValueChange={(value) => {
+              setAccountId(value);
               clearError("accountId");
             }}
           >
-            {props.accounts.length === 0 && (
-              <option value="">
-                {t("finance.payment.accountPlaceholder")}
-              </option>
-            )}
-
-            {props.accounts.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger {...p}>
+              <SelectValue
+                placeholder={t("finance.payment.accountPlaceholder")}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {props.accounts.map((account) => (
+                <SelectItem key={account.id} value={account.id}>
+                  {account.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         )}
       </FormField>
 
       <FormField label={t("finance.payment.method")}>
         {(p) => (
-          <select
-            {...p}
-            className={selectClass}
+          <Select
             value={method}
-            onChange={(event) => {
-              setMethod(event.target.value as PaymentMethod);
+            onValueChange={(value) => {
+              setMethod(value as PaymentMethod);
             }}
           >
-            <option value="bank_transfer">
-              {t("finance.payment.method.bankTransfer")}
-            </option>
-
-            <option value="cash">
-              {t("finance.payment.method.cash")}
-            </option>
-
-            <option value="card">
-              {t("finance.payment.method.card")}
-            </option>
-
-            <option value="other">
-              {t("finance.payment.method.other")}
-            </option>
-          </select>
+            <SelectTrigger {...p}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="bank_transfer">
+                {t("finance.payment.method.bankTransfer")}
+              </SelectItem>
+              <SelectItem value="cash">
+                {t("finance.payment.method.cash")}
+              </SelectItem>
+              <SelectItem value="card">
+                {t("finance.payment.method.card")}
+              </SelectItem>
+              <SelectItem value="other">
+                {t("finance.payment.method.other")}
+              </SelectItem>
+            </SelectContent>
+          </Select>
         )}
       </FormField>
 
@@ -270,7 +293,7 @@ export function PaymentForm(props: PaymentFormProps): ReactElement {
           className="w-full sm:w-auto"
           onClick={props.onCancel}
         >
-          {t("finance.payment.cancel")}
+          {t("common.cancel")}
         </Button>
 
         <Button

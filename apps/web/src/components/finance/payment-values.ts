@@ -1,5 +1,5 @@
 import { t } from "@orbit/core/i18n";
-import { amountError, toMinor } from "@/components/crm/money";
+import { amountError, toMinor } from "../money";
 
 export type PaymentMethod =
   | "bank_transfer"
@@ -38,6 +38,19 @@ type PaymentResult =
       ok: false;
       errors: Partial<Record<keyof PaymentInput, string>>;
     };
+
+// Calculate the outstanding balance after received amount and TDS.
+export function calculateStillOpen(
+  balanceDue: bigint,
+  amount: bigint,
+  withheld: bigint,
+): bigint | null {
+  const combined = amount + withheld;
+
+  return combined <= balanceDue
+    ? balanceDue - combined
+    : null;
+}
 
 export function readPayment(
   input: PaymentInput,
@@ -96,18 +109,16 @@ export function readPayment(
     errors.accountId = t("errors.required");
   }
 
-  // Validate the combined payment without converting money to numbers.
+  // Validate the combined received amount and TDS.
   if (amountValid && withheldValid) {
     const total = amount + withheld;
 
     if (total === 0n) {
       errors.amount = t("errors.invalid");
     } else if (total > rules.balanceDue) {
-      if (withheld > 0n && amount <= rules.balanceDue) {
-        errors.withheld = t("errors.invalid");
-      } else {
-        errors.amount = t("errors.invalid");
-      }
+      const message = t("finance.payment.balanceExceeded");
+      errors.amount = message;
+      errors.withheld = message;
     }
   }
 

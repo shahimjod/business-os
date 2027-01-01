@@ -1,6 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
-import { readPayment, type PaymentInput } from "./payment-values";
-vi.mock("@/components/crm/money", () => import("../crm/money"));
+import { describe, expect, it } from "vitest";
+import {
+  calculateStillOpen,
+  readPayment,
+  type PaymentInput,
+} from "./payment-values";
 
 const TODAY = "2026-12-31";
 
@@ -33,12 +36,13 @@ describe("readPayment", () => {
       expect(result.values.amount).toBe(10000n);
       expect(result.values.withheld).toBe(0n);
 
-      const stillOpen =
-        defaultRules.balanceDue -
-        result.values.amount -
-        result.values.withheld;
-
-      expect(stillOpen).toBe(6500n);
+      expect(
+        calculateStillOpen(
+          defaultRules.balanceDue,
+          result.values.amount,
+          result.values.withheld,
+        ),
+      ).toBe(6500n);
     }
   });
 
@@ -73,12 +77,13 @@ describe("readPayment", () => {
       expect(result.values.amount).toBe(11600000n);
       expect(result.values.withheld).toBe(200000n);
 
-      const stillOpen =
-        11800000n -
-        result.values.amount -
-        result.values.withheld;
-
-      expect(stillOpen).toBe(0n);
+      expect(
+        calculateStillOpen(
+          11800000n,
+          result.values.amount,
+          result.values.withheld,
+        ),
+      ).toBe(0n);
     }
   });
 
@@ -212,5 +217,68 @@ describe("readPayment", () => {
     if (result.ok) {
       expect(result.values.reference).toBe("UTR-123");
     }
+  });
+
+  it("leaves 16,000.00 open after 100,000.00 received and 2,000.00 TDS", () => {
+    const result = readPayment(
+      makeInput({
+        amount: "100,000.00",
+        withheld: "2,000.00",
+      }),
+      {
+        ...defaultRules,
+        balanceDue: 11800000n,
+      },
+    );
+
+    expect(result.ok).toBe(true);
+
+    if (result.ok) {
+      expect(
+        calculateStillOpen(
+          11800000n,
+          result.values.amount,
+          result.values.withheld,
+        ),
+      ).toBe(1600000n);
+    }
+  });
+
+  it("shows the combined balance-limit error on both amount and TDS", () => {
+    const result = readPayment(
+      makeInput({
+        amount: "116,000.00",
+        withheld: "3,000.00",
+      }),
+      {
+        ...defaultRules,
+        balanceDue: 11800000n,
+      },
+    );
+
+    expect(result.ok).toBe(false);
+
+    if (!result.ok) {
+      expect(result.errors.amount).toBe(
+        "Amount received and TDS cannot exceed the outstanding balance.",
+      );
+      expect(result.errors.withheld).toBe(
+        "Amount received and TDS cannot exceed the outstanding balance.",
+      );
+    }
+  });
+});
+
+describe("calculateStillOpen", () => {
+  it("calculates the remaining balance including TDS", () => {
+    expect(
+      calculateStillOpen(11800000n, 10000000n, 200000n),
+    ).toBe(1600000n);
+  });
+
+  it("returns null when amount and TDS exceed the balance", () => {
+    expect(
+      calculateStillOpen(11800000n, 11600000n, 300000n),
+    ).toBeNull();
   });
 });

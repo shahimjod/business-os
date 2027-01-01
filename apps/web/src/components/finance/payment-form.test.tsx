@@ -2,8 +2,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { PaymentForm } from "./payment-form";
 
-vi.mock("@/components/crm/money", () => import("../crm/money"));
-
 const baseProps = {
   balanceDue: 16500n,
   currency: "USD",
@@ -32,10 +30,11 @@ it("starts with today's date and the full balance", () => {
   expect(html).toContain('value="165.00"');
 });
 
-it("starts with the first available account selected", () => {
+it("renders the account selector", () => {
   const html = render();
 
-  expect(html).toContain("Main bank");
+  expect(html).toContain('role="combobox"');
+  expect(html).toContain("Deposit account");
 });
 
 it("shows the remaining balance", () => {
@@ -77,13 +76,11 @@ it("provides labelled date, amount, account, method and reference fields", () =>
   expect(html).toContain("<label");
 });
 
-it("renders payment method choices", () => {
+it("renders the payment method selector", () => {
   const html = render();
 
-  expect(html).toContain("Bank transfer");
-  expect(html).toContain("Cash");
-  expect(html).toContain("Card");
-  expect(html).toContain("Other");
+  expect(html.match(/role="combobox"/g)).toHaveLength(2);
+  expect(html).toContain("Payment method");
 });
 
 it("provides save and cancel actions", () => {
