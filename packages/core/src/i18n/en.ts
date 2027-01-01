@@ -913,6 +913,14 @@ export const en = {
   "customFields.filter.no": "No",
   "customFields.filter.limit": "At most {max} field filters at a time.",
 
+
+  "finance.document.status.draft": "Draft",
+  "finance.document.status.open": "Open",
+  "finance.document.status.partlyPaid": "Partly paid",
+  "finance.document.status.paid": "Paid",
+  "finance.document.status.overdue": "Overdue",
+  "finance.document.status.credited": "Credited",
+
   "nav.finance": "Finance",
   "nav.financeBooks": "Books",
   "nav.financeAccounts": "Accounts",
@@ -1084,5 +1092,4 @@ export const en = {
   "errors.books_tax_rate_name_taken": "Nothing was saved. Orbit creates the usual tax rates of your country, for example \"VAT 15%\" or \"GST 18%\", but one of these names already belongs to a rate with other values. Rename that rate in Settings, Tax rates, and try again.",
   "errors.org.tax.manage": "You need the permission to manage tax rates for this. Setting up Saudi books also creates the Saudi VAT rates. Ask an owner or admin.",
 } as const satisfies Record<string, string | { one: string; other: string }>;
-
 export type MessageKey = keyof typeof en;
