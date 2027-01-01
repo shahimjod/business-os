@@ -274,6 +274,102 @@ for (const [device, width] of [["desktop", 1280], ["phone", 375]] as const) {
   });
 }
 
+test("the owner enters, corrects and removes an opening balance, and the accounts fit a phone", async ({ page }) => {
+  await signUpAndLogIn(page, "Opening");
+  await useRupeesAndApril(page);
+  await page.goto("/finance");
+  await pickCountry(page, "India");
+  await field(page, "Legal name").fill("Example Traders Pvt Ltd");
+  await field(page, "Street").fill("1 MG Road");
+  await field(page, "City").fill("Bengaluru");
+  await pickState(page, page, "KARNATAKA");
+  await field(page, "PIN code").fill("560001");
+  await page.getByRole("combobox", { name: "GST registration" }).click();
+  await page.getByRole("option", { name: "Not registered for GST" }).click();
+  await page.getByRole("button", { name: "Set up books" }).click();
+  await expect(toast(page, "Your books are set up")).toBeVisible();
+
+  await page.goto("/finance/accounts");
+  const rows = page.getByRole("table", { name: "Accounts" }).locator("tbody tr");
+  const total = page.getByText("Total of all balances").locator("..");
+  const hint = page.getByRole("note").filter({ hasText: "Start with your opening balances" });
+  await expect(page.getByRole("columnheader", { name: "Arabic name" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /opening balance of (1100|3900)/ })).toHaveCount(0);
+  await expectNoSeriousA11yViolations(page);
+
+  // The hint opens the form of the first bank or cash account.
+  await hint.getByRole("button").click();
+  const create = page.getByRole("dialog", { name: "Set opening balance" });
+  await expect(create).toContainText("The other side goes to account 3900 Opening balance.");
+  await create.getByRole("button", { name: "Save" }).click();
+  await expect(field(create, "Amount in INR")).toHaveAccessibleDescription(/This field is required\./);
+  await field(create, "Amount in INR").fill("1,50");
+  await create.getByRole("button", { name: "Save" }).click();
+  await expect(field(create, "Amount in INR")).toHaveAttribute("aria-invalid", "true");
+  await field(create, "Date").fill("2099-01-01");
+  await field(create, "Amount in INR").fill("1,50,000.50");
+  await create.getByRole("button", { name: "Save" }).click();
+  await expect(field(create, "Date")).toHaveAccessibleDescription(/Choose today or an earlier date\./);
+  await expectNoSeriousA11yViolations(page);
+  await field(create, "Date").fill("2026-03-31");
+  await create.getByRole("button", { name: "Save" }).click();
+  await expect(toast(page, "Opening balance saved")).toBeVisible();
+  await expect(create).toBeHidden();
+  await expect(hint).toHaveCount(0);
+  const first = rows.filter({ hasText: "1000" });
+  await expect(first).toContainText("150,000.50 debit");
+  await expect(rows.filter({ hasText: "3900" })).toContainText("150,000.50 credit");
+  await expect(total).toContainText("₹0.00");
+
+  // Two people correct it at once: the second one sees a text and the current values.
+  const change = (p: Page) => p.getByRole("dialog", { name: "Change opening balance" });
+  const openChange = (p: Page) => p.getByRole("button", { name: /^Change opening balance of 1000 / }).click();
+  const other = await page.context().newPage();
+  await other.goto("/finance/accounts");
+  await openChange(other);
+  await openChange(page);
+  await expect(field(change(page), "Date")).toHaveValue("2026-03-31");
+  await expect(field(change(page), "Amount in INR")).toHaveValue("150000.50");
+  await field(change(page), "Amount in INR").fill("2500");
+  await field(change(page), "What the amount means").click();
+  await page.getByRole("option", { name: "Overdrawn" }).click();
+  await change(page).getByRole("button", { name: "Save" }).click();
+  await expect(change(page)).toBeHidden();
+  await expect(first).toContainText("2,500.00 credit");
+  await expect(total).toContainText("₹0.00");
+  await field(change(other), "Amount in INR").fill("99");
+  await change(other).getByRole("button", { name: "Save" }).click();
+  await expect(toast(other, /Someone changed this opening balance in the meantime/)).toBeVisible();
+  await expect(field(change(other), "Amount in INR")).toHaveValue("2500.00");
+  await expect(field(change(other), "What the amount means")).toHaveText("Overdrawn");
+  await other.close();
+
+  // Narrow screens: the less important columns go, and neither page nor table scrolls sideways.
+  for (const width of [680, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.getByRole("columnheader", { name: "Type" })).toBeHidden();
+    await expect(first).toContainText("2,500.00 credit");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    expect(await page.getByRole("table", { name: "Accounts" }).evaluate((t) => [...document.querySelectorAll("#main *")].some((e) => e.contains(t) && e.scrollWidth > e.clientWidth))).toBe(false);
+    await expectNoSeriousA11yViolations(page);
+    await openChange(page);
+    await expectNoSeriousA11yViolations(page);
+    await page.keyboard.press("Escape");
+    await expect(change(page)).toBeHidden();
+  }
+
+  await openChange(page);
+  await field(change(page), "Amount in INR").fill("0");
+  await change(page).getByRole("button", { name: "Save" }).click();
+  await expect(toast(page, "Opening balance removed")).toBeVisible();
+  await expect(hint).toBeVisible();
+  await expect(total).toContainText("₹0.00");
+  await page.emulateMedia({ media: "print" });
+  await expect(hint).toBeHidden();
+  await expect(page.getByRole("button", { name: /opening balance of/ })).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "Type" })).toBeVisible();
+});
+
 test("saving the books from an old page or with a half-typed date keeps the lock date", async ({ page }) => {
   await signUpAndLogIn(page, "Lock");
   await page.goto("/finance");

@@ -82,4 +82,15 @@ export type CreateAccountInput = z.input<typeof createAccountInput>;
 export const updateAccountInput = z.object({ id: z.uuid(), ...z.object(accountNames).partial().shape });
 export type UpdateAccountInput = z.input<typeof updateAccountInput>;
 
+const MAX_OPENING = 999_999_999_999_999n; // minor units, as the amount fields of the app
+export const setOpeningBalanceInput = z.object({
+  accountId: z.uuid(),
+  date: calendarDate,
+  /** Base currency, minor units: positive is debit, negative is credit, 0 removes the opening balance. */
+  amount: z.bigint().min(-MAX_OPENING).max(MAX_OPENING),
+  /** The opening entry that the user saw, or null. */
+  expectedEntryId: z.uuid().nullable(),
+});
+export type SetOpeningBalanceInput = z.input<typeof setOpeningBalanceInput>;
+
 export const listJournalInput = z.object({ cursor: z.string().max(256).optional(), limit: z.number().int().min(1).max(100).default(50) });

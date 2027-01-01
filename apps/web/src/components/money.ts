@@ -4,12 +4,12 @@ import { currencyExponent, formatMoney, parseMoney } from "@orbit/core/money";
 const MAX = 999_999_999_999_999n; // 10^15 - 1 minor units, as the deals amount check
 
 /**
- * A comma or space (no-break kinds too) is only a thousands separator, one kind per number. Any other one is refused,
- * never guessed: "12,50" and "12 50" must not become 1250.
+ * A comma or space (no-break kinds too) is only a digit group separator, one kind per number: "1,234,567", or the Indian
+ * "12,34,567". Any other one is refused, never guessed: "12,50" and "12 50" must not become 1250.
  */
 export function misplacedSeparator(input: string): boolean {
   const s = input.trim().replace(/\s/g, " ");
-  return /[ ,]/.test(s) && !/^-?[1-9]\d{0,2}([ ,])\d{3}(\1\d{3})*(\.\d+)?$/.test(s);
+  return /[ ,]/.test(s) && !/^-?([1-9]\d{0,2}([ ,])\d{3}(\2\d{3})*|[1-9]\d?([ ,])(\d{2}\4)+\d{3})(\.\d+)?$/.test(s);
 }
 
 /** The message for a typed amount or number that cannot be read. */

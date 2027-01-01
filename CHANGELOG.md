@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 
 ### Fixed
 - Home and the Activity page name Finance actions, for example "set up the books", instead of "made a change".
+- Amounts and numbers can be typed with Indian digit groups (1,50,000). A decimal comma is still refused.
 - A file that the same person imports again within one hour does not save the same part twice; the message after a stopped import says what to do (PR #173).
 - The CRM Overview writes dates like the rest of the app, and long task titles no longer break the page (PR #179).
 - Settings pages never save values into another organization, and say when the page is out of date (PRs #171, #177).
@@ -19,6 +20,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - "+" in the top bar creates a company, person, deal or task from any page (PR #226).
 - Filters on fields for companies and people, with conditions such as "contains" and "is empty"; they work with saved views and the export (PR #226).
 - CSV import accepts ordinary spreadsheets: country names, one column with the full name, more header names, a sample file; an optional value that is not valid is left out with a warning instead of refusing the row (PR #227).
+- Opening balances on Finance, Accounts: set, correct or remove what an account had before Orbit. The other side goes to account 3900. Not possible for Accounts receivable.
 - Account menu in the top bar: name, email, role and organization, theme, My account, sign out. It replaces the two icons for theme and sign out.
 - My account page (`/settings/account`): change the own name, change the password (asks for the current one and signs the other devices out), see the signed-in devices and sign the others out.
 - Print for lists and records, without menu and buttons. A list says how many rows are printed when it has more.
