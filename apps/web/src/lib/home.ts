@@ -14,7 +14,7 @@ export async function getHomeOrg(ctx: RequestContext) {
   return org!;
 }
 
-/** Newest first; null without org.audit.values. A cursor that was changed by hand shows the first page. */
+/** Newest first; only the own actions without org.audit.values (`readAuditFeed`). A cursor that was changed by hand shows the first page. */
 export async function getActivity(ctx: RequestContext, input: { limit: number; cursor?: string | undefined }) {
   try {
     return await withTenant(ctx.tenantId, (tx) => readAuditFeed(tx, ctx, input));
