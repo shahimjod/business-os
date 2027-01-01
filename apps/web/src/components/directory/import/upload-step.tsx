@@ -3,8 +3,32 @@
 import Link from "next/link";
 import { useRef, useSyncExternalStore } from "react";
 import { t } from "@orbit/core/i18n";
-import { parseCsvFile, type ParseErrorCode, type ParseOutcome } from "@orbit/module-directory/csv";
+import {
+  COMPANY_FIELDS,
+  PERSON_FIELDS,
+  parseCsvFile,
+  toCsv,
+  type ImportKind,
+  type ParseErrorCode,
+  type ParseOutcome,
+} from "@orbit/module-directory/csv";
 import { Button, FormField, Input } from "@orbit/ui";
+import { fieldLabel } from "./map-step";
+
+/** Invented records, in the order of COMPANY_FIELDS and PERSON_FIELDS. */
+const SAMPLE_ROWS: Record<ImportKind, string[][]> = {
+  companies: [
+    ["Example Traders", "traders.example.com", "https://traders.example.com", "(555) 010-0100", "Retail", "1 Market Road", "Floor 2", "Pune", "Maharashtra", "411001", "India"],
+    ["Sample Foods", "foods.example.com", "https://foods.example.com", "(555) 010-0101", "Food", "2 King Street", "", "Riyadh", "", "11564", "Saudi Arabia"],
+  ],
+  people: [
+    ["Ann", "Lee", "ann.lee@example.com", "(555) 010-0102", "Buyer", "Example Traders", "traders.example.com"],
+    ["Omar", "Hassan", "omar.hassan@example.com", "(555) 010-0103", "Owner", "Sample Foods", "foods.example.com"],
+  ],
+};
+
+export const sampleCsv = (kind: ImportKind): string =>
+  toCsv((kind === "companies" ? COMPANY_FIELDS : PERSON_FIELDS).map(fieldLabel), SAMPLE_ROWS[kind]);
 
 /** Calls `then` only if no later pick started while `pending` was running. */
 export async function onlyLatest<T>(latest: { current: number }, pending: Promise<T>, then: (value: T) => void) {
@@ -16,11 +40,13 @@ export async function onlyLatest<T>(latest: { current: number }, pending: Promis
 const noSubscription = () => () => {};
 
 export function UploadStep({
+  kind,
   error,
   backHref,
   onParsed,
   requiredFields = [],
 }: {
+  kind: ImportKind;
   error?: { code: ParseErrorCode; row?: number };
   backHref: string;
   onParsed: (outcome: ParseOutcome) => void;
@@ -63,9 +89,14 @@ export function UploadStep({
           />
         )}
       </FormField>
-      <div>
+      <div className="flex gap-2">
         <Button asChild variant="secondary">
           <Link href={backHref}>{t("common.cancel")}</Link>
+        </Button>
+        <Button asChild variant="secondary">
+          <a download={`sample-${kind}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(`\uFEFF${sampleCsv(kind)}`)}`}>
+            {t("directory.import.sampleFile")}
+          </a>
         </Button>
       </div>
     </div>

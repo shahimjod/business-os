@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import { MapStep } from "./map-step";
 import { PreviewStep } from "./preview-step";
 import { ImportProgress, ResultStep } from "./result-step";
-import { onlyLatest, UploadStep } from "./upload-step";
+import { parseCsvText, suggestMapping, toRawRows, validateRows } from "@orbit/module-directory/csv";
+import { onlyLatest, sampleCsv, UploadStep } from "./upload-step";
 import { doneTitle, ImportWizard } from "./import-wizard";
 
 const totals = { created: 3, duplicates: 1, inFileDuplicates: 1, errorRows: [3], unlinked: 2 };
 const noop = () => {};
 
-const upload = renderToStaticMarkup(<UploadStep error={{ code: "malformed" }} backHref="/directory/people" onParsed={noop} />);
+const upload = renderToStaticMarkup(<UploadStep kind="people" error={{ code: "malformed" }} backHref="/directory/people" onParsed={noop} />);
 const map = renderToStaticMarkup(
   <MapStep
     kind="people"
@@ -64,6 +65,33 @@ describe("import steps", () => {
     expect(preview).toContain("Import 1 row");
     // A table that scrolls sideways must be reachable by keyboard.
     expect(preview).toMatch(/role="region" aria-label="First rows" tabindex="0"/);
+  });
+
+  it("map counts the columns and names those that are not imported, with an example", () => {
+    const html = renderToStaticMarkup(
+      <MapStep kind="people" csv={{ headers: ["Name", "Salary", "Notes"], rows: [["Ann", "", ""], ["Bob", "85000", ""]] }} mapping={["fullName", null, null]} onColumn={noop} onBack={noop} onNext={noop} />,
+    );
+    expect(html).toContain("1 mapped, 2 not mapped");
+    expect(html).toContain("These columns will not be imported");
+    expect(html).toMatch(/<li>Salary \(example: 85000\)<\/li><li>Notes \(no example in the first rows\)<\/li>/);
+    const all = renderToStaticMarkup(
+      <MapStep kind="people" csv={{ headers: ["Name"], rows: [["Ann"]] }} mapping={["fullName"]} onColumn={noop} onBack={noop} onNext={noop} />,
+    );
+    expect(all).not.toContain("These columns will not be imported");
+  });
+
+  it("upload offers a sample file that imports without changes", () => {
+    expect(upload).toMatch(/<a[^>]*download="sample-people.csv"[^>]*>Download sample file/);
+    for (const kind of ["companies", "people"] as const) {
+      const parsed = parseCsvText(sampleCsv(kind));
+      if (!parsed.ok) throw new Error(parsed.code);
+      const mapping = suggestMapping(kind, parsed.csv.headers);
+      expect(mapping).not.toContain(null);
+      const raw = toRawRows(parsed.csv, mapping);
+      const { valid, issues, warnings } = kind === "companies" ? validateRows(kind, raw) : validateRows(kind, raw);
+      expect(valid).toHaveLength(2);
+      expect([...issues, ...warnings]).toEqual([]);
+    }
   });
 
   it("map offers a full name and blocks it next to a first name", () => {
@@ -162,7 +190,7 @@ describe("import steps", () => {
 
 describe("required custom fields", () => {
   it("are named before a file is chosen, and the file input stays disabled", () => {
-    const html = renderToStaticMarkup(<UploadStep backHref="/x" onParsed={noop} requiredFields={["Account code", "Region"]} />);
+    const html = renderToStaticMarkup(<UploadStep kind="people" backHref="/x" onParsed={noop} requiredFields={["Account code", "Region"]} />);
     expect(html).toContain("Account code, Region");
     expect(html).toMatch(/<input[^>]*type="file"[^>]*disabled=""/);
   });
@@ -227,7 +255,7 @@ describe("a stopped import", () => {
 
 describe("a damaged file", () => {
   it("gets no hint about a missing quote", () => {
-    const html = renderToStaticMarkup(<UploadStep error={{ code: "damaged" }} backHref="/x" onParsed={noop} />);
+    const html = renderToStaticMarkup(<UploadStep kind="people" error={{ code: "damaged" }} backHref="/x" onParsed={noop} />);
     expect(html).toContain("The file is damaged and could not be read.");
     expect(html).not.toContain("quote");
   });

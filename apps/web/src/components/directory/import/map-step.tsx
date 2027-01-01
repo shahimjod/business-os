@@ -34,6 +34,8 @@ export function MapStep({
 }) {
   const fields = MAPPING_FIELDS[kind];
   const { missing, duplicated, nameConflict } = mappingProblems(kind, mapping);
+  const example = (index: number) => csv.rows.slice(0, 3).find((row) => row[index]?.trim())?.[index];
+  const skipped = csv.headers.flatMap((header, index) => (mapping[index] ? [] : [{ header, index }]));
   const names = (list: ImportField[]) => list.map(fieldLabel).join(", ");
 
   return (
@@ -53,7 +55,7 @@ export function MapStep({
               <tr role="row" key={index} className="border-t border-border max-sm:block max-sm:py-2">
                 <th role="rowheader" scope="row" className="max-w-[24ch] truncate py-1.5 pr-4 font-normal max-sm:block max-sm:max-w-full max-sm:py-0">{header}</th>
                 <td role="cell" className="max-w-[40ch] truncate py-1.5 pr-4 text-text-muted max-sm:block max-sm:max-w-[calc(100vw-3rem)] max-sm:py-1">
-                  {csv.rows.slice(0, 3).find((row) => row[index]?.trim())?.[index]}
+                  {example(index)}
                 </td>
                 <td role="cell" className="w-56 py-1.5 max-sm:block max-sm:w-full max-sm:py-0">
                   {/* The column header is visually hidden when rows stack; the trigger's aria-label names it for readers. */}
@@ -77,6 +79,23 @@ export function MapStep({
             ))}
           </tbody>
         </table>
+      </div>
+      <div className="flex flex-col gap-1 text-sm">
+        <p role="status" className="tabular-nums">
+          {t("directory.import.mappedCount", { mapped: csv.headers.length - skipped.length, skipped: skipped.length })}
+        </p>
+        {skipped.length > 0 && (
+          <>
+            <p>{t("directory.import.notImported")}</p>
+            <ul className="list-disc pl-5 break-words text-text-muted">
+              {skipped.map(({ header, index }) => (
+                <li key={index}>
+                  {example(index) ? t("directory.import.columnExample", { column: header, value: example(index)! }) : t("directory.import.columnNoExample", { column: header })}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
       <div role="alert" className="text-sm text-danger">
         {missing.length > 0 && <p>{t(kind === "people" ? "directory.import.missingName" : "directory.import.missing", { fields: names(missing) })}</p>}

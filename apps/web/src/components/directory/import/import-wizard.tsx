@@ -108,6 +108,7 @@ export function ImportWizard({ kind, backHref, requiredFields = [], ...actions }
       )}
       {state.step === "upload" && (
         <UploadStep
+          kind={state.kind}
           error={state.error}
           backHref={backHref}
           requiredFields={requiredFields}
