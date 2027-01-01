@@ -96,7 +96,7 @@ export function ModuleRecordPage(props: {
         {activity !== undefined && (
           <section
             aria-labelledby="record-activity"
-            className="rounded-(--radius-md) border border-border bg-surface-1 lg:col-start-2 xl:col-start-3 xl:row-start-1"
+            className="rounded-(--radius-md) border border-border bg-surface-1 lg:col-start-2 xl:col-start-3 xl:row-start-1 xl:sticky xl:top-0 xl:max-h-[calc(100dvh-8rem)] xl:overflow-y-auto"
           >
             <h2 id="record-activity" className="flex h-11 items-center px-4 text-sm font-medium">
               {t("module.activity")}

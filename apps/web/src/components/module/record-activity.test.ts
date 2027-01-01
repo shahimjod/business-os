@@ -218,3 +218,29 @@ describe("fieldLabel for custom fields", () => {
     expect(fieldLabel("customFields.tier", "company")).toBe("Unknown field");
   });
 });
+describe("showing the newest 5 entries", () => {
+  const many = (count: number): ActivityItem[] =>
+    Array.from({ length: count }, (_, i) => ({ ...activity({ kind: "note", text: `note-${i + 1}` }), id: `a${i + 1}` }));
+  const rows = (html: string) => html.match(/<li/g)?.length ?? 0;
+
+  it("shows all 5 entries and no button", () => {
+    const html = render(many(5));
+    expect(rows(html)).toBe(5);
+    expect(html).not.toContain("<button");
+  });
+
+  it("shows the first 5 of 6 entries and a closed Show more button", () => {
+    const html = render(many(6));
+    expect(rows(html)).toBe(5);
+    expect(html).toContain("note-5");
+    expect(html).not.toContain("note-6");
+    expect(html).toContain('aria-expanded="false"');
+    expect(text(html)).toContain("Show more");
+  });
+
+  it("keeps the empty state, without a button", () => {
+    const html = render([]);
+    expect(text(html)).toContain(t("directory.company.activityEmpty"));
+    expect(html).not.toContain("<button");
+  });
+});

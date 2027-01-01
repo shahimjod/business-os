@@ -1075,5 +1075,7 @@ export const en = {
   "errors.system_account": "Orbit needs this account for its postings, so it cannot be archived.",
   "errors.books_tax_rate_name_taken": "Nothing was saved. Saudi books need the tax rates \"VAT 15%\", \"Export of goods 0%\" and \"Export of services 0%\", but one of these names already belongs to a rate with other values. Rename that rate in Settings, Tax rates, and try again.",
   "errors.org.tax.manage": "You need the permission to manage tax rates for this. Setting up Saudi books also creates the Saudi VAT rates. Ask an owner or admin.",
+  "module.activityShowMore": "Show more",
+  "module.activityShowLess": "Show less",
 } as const satisfies Record<string, string | { one: string; other: string }>;
 export type MessageKey = keyof typeof en;

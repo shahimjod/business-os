@@ -1,6 +1,7 @@
 import { initials } from "@orbit/core/contact";
 import { t, en, type MessageKey } from "@orbit/core/i18n";
 import { Avatar, AvatarFallback, Badge, EmptyState } from "@orbit/ui";
+import { ActivityList } from "./record-activity-list";
 import { relativeTime } from "./relative-time";
 
 export type ActivityItem = {
@@ -123,49 +124,48 @@ export function RecordActivity({ items, entity, customLabels, now = new Date() }
   }
   const actorKey =
     entity === "company" ? "directory.company.activitySystem" : entity === "person" ? "directory.person.unknownActor" : "crm.deal.activitySystem";
-  return (
-    <ol aria-label={t(entity === "deal" ? "crm.deal.activityList" : "directory.company.activityList")} className="flex flex-col divide-y divide-border">
-      {items.map((i) => {
-        const actor = i.actorName ?? t(actorKey);
-        const fields = i.changedFields.map((f) => fieldLabel(f, entity, customLabels)).join(", ");
-        const act = i.source === "activity" ? i.activity : undefined;
-        return (
-          <li key={i.id} className="flex flex-col gap-1 px-4 py-3 text-sm">
-            <div className="flex items-center gap-2">
-              <Avatar aria-hidden className="size-6 rounded-(--radius-sm)">
-                <AvatarFallback className="text-xs">{initials(actor)}</AvatarFallback>
-              </Avatar>
-              <p className="min-w-0">
-                {act ? (
-                  activitySentence(act, actor)
-                ) : entity === "company" ? (
-                  <>
-                    <span className="font-medium">{actor}</span> {describeAction(entity, i.action)}
-                  </>
-                ) : entity === "person" ? (
-                  t("directory.person.activityBy", { actor, action: describeAction(entity, i.action) })
-                ) : (
-                  t("crm.deal.activityBy", { actor, action: describeAction(entity, i.action) })
-                )}
-              </p>
-            </div>
-            {act && <ActivityDetail a={act} />}
-            {i.lostReason && <p className="whitespace-pre-wrap break-words">{t("crm.deal.activityLostReason", { reason: i.lostReason })}</p>}
-            {i.changedFields.length > 0 && !i.action.endsWith(".created") && (
-              <p className="text-text-muted">
-                {entity === "company"
-                  ? t("directory.company.activityChanged", { fields })
-                  : entity === "person"
-                    ? t("directory.person.changed", { fields })
-                    : t("crm.deal.activityChanged", { fields })}
-              </p>
+
+  const rows = items.map((i) => {
+    const actor = i.actorName ?? t(actorKey);
+    const fields = i.changedFields.map((f) => fieldLabel(f, entity, customLabels)).join(", ");
+    const act = i.source === "activity" ? i.activity : undefined;
+    return (
+      <li key={i.id} className="flex flex-col gap-1 px-4 py-3 text-sm">
+        <div className="flex items-center gap-2">
+          <Avatar aria-hidden className="size-6 rounded-(--radius-sm)">
+            <AvatarFallback className="text-xs">{initials(actor)}</AvatarFallback>
+          </Avatar>
+          <p className="min-w-0">
+            {act ? (
+              activitySentence(act, actor)
+            ) : entity === "company" ? (
+              <>
+                <span className="font-medium">{actor}</span> {describeAction(entity, i.action)}
+              </>
+            ) : entity === "person" ? (
+              t("directory.person.activityBy", { actor, action: describeAction(entity, i.action) })
+            ) : (
+              t("crm.deal.activityBy", { actor, action: describeAction(entity, i.action) })
             )}
-            <time dateTime={i.createdAt.toISOString()} title={absolute.format(i.createdAt)} className="text-xs text-text-muted tabular-nums">
-              {relativeTime(i.createdAt, now)}
-            </time>
-          </li>
-        );
-      })}
-    </ol>
-  );
+          </p>
+        </div>
+        {act && <ActivityDetail a={act} />}
+        {i.lostReason && <p className="whitespace-pre-wrap break-words">{t("crm.deal.activityLostReason", { reason: i.lostReason })}</p>}
+        {i.changedFields.length > 0 && !i.action.endsWith(".created") && (
+          <p className="text-text-muted">
+            {entity === "company"
+              ? t("directory.company.activityChanged", { fields })
+              : entity === "person"
+                ? t("directory.person.changed", { fields })
+                : t("crm.deal.activityChanged", { fields })}
+          </p>
+        )}
+        <time dateTime={i.createdAt.toISOString()} title={absolute.format(i.createdAt)} className="text-xs text-text-muted tabular-nums">
+          {relativeTime(i.createdAt, now)}
+        </time>
+      </li>
+    );
+  });
+
+  return <ActivityList label={t(entity === "deal" ? "crm.deal.activityList" : "directory.company.activityList")} rows={rows} />;
 }
