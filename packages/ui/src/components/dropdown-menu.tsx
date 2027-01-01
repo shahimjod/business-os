@@ -21,6 +21,8 @@ export function DropdownMenuTrigger(props: React.ComponentProps<typeof M.Trigger
 }
 export const DropdownMenuGroup = M.Group;
 export const DropdownMenuRadioGroup = M.RadioGroup;
+/** Shows its children only while the checkbox or radio item around it is on. */
+export const DropdownMenuItemIndicator = M.ItemIndicator;
 
 export function DropdownMenuContent({ className, sideOffset = 4, ...props }: React.ComponentProps<typeof M.Content>) {
   const [triggerId] = React.useContext(TriggerId);
@@ -38,6 +40,17 @@ export const DropdownMenuRadioItem = ({ className, children, ...props }: React.C
   <M.RadioItem className={cn(itemClass, "data-[state=checked]:font-medium", className)} {...props}>
     {children}
   </M.RadioItem>
+);
+/** Several can be on, so the menu stays open for the next one. */
+export const DropdownMenuCheckboxItem = ({ className, onSelect, ...props }: React.ComponentProps<typeof M.CheckboxItem>) => (
+  <M.CheckboxItem
+    className={cn(itemClass, className)}
+    onSelect={(e) => {
+      e.preventDefault();
+      onSelect?.(e);
+    }}
+    {...props}
+  />
 );
 export const DropdownMenuLabel = ({ className, ...props }: React.ComponentProps<typeof M.Label>) => <M.Label className={cn("px-2 py-1 text-xs text-text-muted", className)} {...props} />;
 export const DropdownMenuSeparator = ({ className, ...props }: React.ComponentProps<typeof M.Separator>) => <M.Separator className={cn("my-1 h-px bg-border", className)} {...props} />;

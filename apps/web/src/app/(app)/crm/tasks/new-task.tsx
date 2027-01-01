@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { t } from "@orbit/core/i18n";
@@ -36,6 +36,7 @@ export function useNewTask(props: NewTaskProps & { openNew?: boolean; closeHref?
     setOpen(true);
   };
   return {
+    show,
     // The empty list's button leaves once a task shows, so nothing remembers it: closing focuses the button above.
     showFromEmpty: () => setOpen(true),
     button: props.canCreate ? (
@@ -65,11 +66,12 @@ export function useNewTask(props: NewTaskProps & { openNew?: boolean; closeHref?
   };
 }
 
-export function NewTask(props: NewTaskProps) {
-  const { button, dialog } = useNewTask(props);
+/** `trigger`: another button than the standard one, such as a day in the calendar. */
+export function NewTask({ trigger, ...props }: NewTaskProps & { trigger?: Omit<ComponentProps<"button">, "type" | "ref" | "onClick"> }) {
+  const { button, dialog, show } = useNewTask(props);
   return (
     <>
-      {button}
+      {trigger ? props.canCreate && <button type="button" {...trigger} onClick={show} /> : button}
       {dialog}
     </>
   );

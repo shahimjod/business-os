@@ -323,7 +323,7 @@ test("saving the books from an old page or with a half-typed date keeps the lock
 
 test("a member has no Finance entry in the menu and gets the 403 page", async ({ page, browser }) => {
   const owner = await signUpAndLogIn(page, "NoFinance");
-  await expect(page.getByRole("link", { name: "Journal", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Finance", exact: true })).toBeVisible();
   const { email } = await addMember(page, browser, "Mo Member");
 
   const context = await browser.newContext();
@@ -340,7 +340,8 @@ test("a member has no Finance entry in the menu and gets the 403 page", async ({
     await member.getByRole("menuitemradio", { name: owner.orgName }).click();
   }
   await expect(member.getByRole("button", { name: `Organization: ${owner.orgName}` })).toBeVisible();
-  for (const name of ["Books", "Accounts", "Journal"]) await expect(member.getByRole("link", { name, exact: true })).toHaveCount(0);
+  await expect(member.getByRole("button", { name: "CRM", exact: true })).toBeVisible();
+  await expect(member.getByRole("button", { name: "Finance", exact: true })).toHaveCount(0);
   for (const url of ["/finance/accounts", "/finance", "/finance/journal"]) {
     await member.goto(url);
     await expect(member.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible();

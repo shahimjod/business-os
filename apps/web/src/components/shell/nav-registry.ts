@@ -1,34 +1,20 @@
 import {
-  BookOpen,
   Building2,
   Handshake,
   Home,
   Landmark,
-  LayoutDashboard,
-  ListTodo,
-  ListTree,
   Settings,
   type LucideIcon,
 } from "lucide-react";
 import type { MessageKey } from "@orbit/core/i18n";
 
-export type SubNavItem = { label: MessageKey; href: string; permission?: string };
-export type NavItem = {
-  id: string;
-  label: MessageKey;
-  href: string;
-  icon: LucideIcon;
-  permission?: string;
-  /** Active for every path under this prefix (default: exact `href`). */
-  activePrefix?: string;
-  /** Optional muted count shown right-aligned. */
-  count?: number;
-  /** Sub-pages shown nested under the item while the user is inside `activePrefix`. */
-  children?: SubNavItem[];
-};
-export type NavGroup = { id: string; label?: MessageKey; items: NavItem[] };
+/** A "+" beside a page: opens its form for a new record. */
+export type NavCreate = { label: MessageKey; href: string; permission: string };
+export type NavPage = { label: MessageKey; href: string; permission?: string; create?: NavCreate };
+/** One row of the sidebar: a link (`href`) or a module that opens the list of its pages. */
+export type NavModule = { id: string; label: MessageKey; icon: LucideIcon } & ({ href: string; pages?: undefined } | { href?: undefined; pages: NavPage[] });
 
-export const settingsNav: SubNavItem[] = [
+export const settingsNav: NavPage[] = [
   { label: "settings.organization", href: "/settings/organization", permission: "org.settings.read" },
   { label: "settings.members", href: "/settings/members", permission: "org.member.read" },
   { label: "settings.teams", href: "/settings/teams", permission: "org.member.read" },
@@ -38,76 +24,55 @@ export const settingsNav: SubNavItem[] = [
   { label: "settings.customFields", href: "/settings/custom-fields", permission: "org.field.manage" },
 ];
 
-/** Sidebar groups. Filtered by permission now; by plan entitlement from Phase 0B. */
-export const navRegistry: NavGroup[] = [
-  { id: "home", items: [{ id: "home", label: "nav.home", href: "/", icon: Home }] },
+/** Sidebar rows. Filtered by permission now; by plan entitlement later. */
+export const navRegistry: NavModule[] = [
+  { id: "home", label: "nav.home", icon: Home, href: "/" },
   {
     id: "directory",
-    items: [{ id: "directory", label: "nav.directory", href: "/directory/companies", icon: Building2, permission: "directory.company.read", activePrefix: "/directory" }],
+    label: "nav.directory",
+    icon: Building2,
+    pages: [
+      { label: "directory.companies", href: "/directory/companies", permission: "directory.company.read", create: { label: "directory.newCompany", href: "/directory/companies?new=1", permission: "directory.company.create" } },
+      { label: "directory.people", href: "/directory/people", permission: "directory.person.read", create: { label: "directory.newPerson", href: "/directory/people?new=1", permission: "directory.person.create" } },
+    ],
   },
   {
-  id: "crm",
-  label: "nav.crm",
-  items: [
-    {
-      id: "crm-overview",
-      label: "nav.crmOverview",
-      href: "/crm",
-      icon: LayoutDashboard,
-      permission: "crm.deal.read",
-    },
-    {
-      id: "deals",
-      label: "nav.deals",
-      href: "/crm/deals/board",
-      icon: Handshake,
-      permission: "crm.deal.read",
-      activePrefix: "/crm/deals",
-    },
-    {
-      id: "tasks",
-      label: "nav.tasks",
-      href: "/crm/tasks",
-      icon: ListTodo,
-      permission: "crm.task.read",
-      activePrefix: "/crm/tasks",
-    },
-  ],
-},
+    id: "crm",
+    label: "nav.crm",
+    icon: Handshake,
+    pages: [
+      { label: "nav.crmOverview", href: "/crm", permission: "crm.deal.read" },
+      { label: "nav.dealsBoard", href: "/crm/deals/board", permission: "crm.deal.read" },
+      { label: "nav.dealsList", href: "/crm/deals", permission: "crm.deal.read", create: { label: "crm.deals.new", href: "/crm/deals?new=1", permission: "crm.deal.create" } },
+      { label: "nav.tasks", href: "/crm/tasks", permission: "crm.task.read", create: { label: "crm.tasks.new", href: "/crm/tasks?new=1", permission: "crm.task.create" } },
+      { label: "nav.taskCalendar", href: "/crm/tasks/calendar", permission: "crm.task.read" },
+    ],
+  },
   {
     id: "finance",
     label: "nav.finance",
-    items: [
-      { id: "finance-books", label: "nav.financeBooks", href: "/finance", icon: Landmark, permission: "finance.books.view" },
-      { id: "finance-accounts", label: "nav.financeAccounts", href: "/finance/accounts", icon: ListTree, permission: "finance.books.view" },
-      { id: "finance-journal", label: "nav.financeJournal", href: "/finance/journal", icon: BookOpen, permission: "finance.books.view", activePrefix: "/finance/journal" },
+    icon: Landmark,
+    pages: [
+      { label: "nav.financeBooks", href: "/finance", permission: "finance.books.view" },
+      { label: "nav.financeAccounts", href: "/finance/accounts", permission: "finance.books.view" },
+      { label: "nav.financeJournal", href: "/finance/journal", permission: "finance.books.view" },
     ],
   },
-  {
-    id: "organization",
-    label: "nav.organization",
-    items: [
-      { id: "settings", label: "nav.settings", href: "/settings/organization", icon: Settings, permission: "org.settings.read", activePrefix: "/settings", children: settingsNav },
-    ],
-  },
+  { id: "settings", label: "nav.settings", icon: Settings, pages: settingsNav },
 ];
 
-/** Every page the sidebar links to, for the palette's "Go to" entries; an item with sub-pages is listed through them. */
+/** Every page the sidebar links to, for the palette's "Go to" entries. */
 export const navPages = () =>
-  navRegistry.flatMap((g) =>
-    g.items.flatMap((i) => (i.children ?? [i]).map((p) => ({ label: p.label, href: p.href, permission: p.permission, section: i.children ? i.label : g.label }))),
+  navRegistry.flatMap((m) =>
+    m.pages ? m.pages.map((p) => ({ label: p.label, href: p.href, permission: p.permission, section: m.label as MessageKey | undefined })) : [{ label: m.label, href: m.href, permission: undefined, section: undefined }],
   );
 
 /** Every permission the shell (nav + built-in commands) checks; the server resolves these against the grants. */
 export const SHELL_PERMISSIONS = [
   ...new Set([
-    ...navRegistry.flatMap((g) => g.items).flatMap((i) => [i, ...(i.children ?? [])]).flatMap((i) => (i.permission ? [i.permission] : [])),
+    ...navRegistry.flatMap((m) => m.pages ?? []).flatMap((p) => [p.permission, p.create?.permission].filter((x) => x !== undefined)),
     "org.member.invite",
     "org.team.manage",
-    "crm.deal.create",
-    "crm.task.create",
-    "directory.company.create",
-    "directory.person.create",
   ]),
 ];
 
@@ -117,23 +82,18 @@ export const shellPermissions = (scopeOf: (permission: string) => string | null)
 
 export const isAllowed = (permission: string | undefined, allowed: readonly string[]) => !permission || allowed.includes(permission);
 
-/** The groups, items and sub-items the user may see; empty groups are dropped. */
-export const visibleNav = (allowed: readonly string[]): NavGroup[] =>
-  navRegistry
-    .map((g) => ({
-      ...g,
-      items: g.items
-        .filter((i) => isAllowed(i.permission, allowed))
-        .map((i) => (i.children ? { ...i, children: i.children.filter((c) => isAllowed(c.permission, allowed)) } : i)),
-    }))
-    .filter((g) => g.items.length > 0);
+/** The modules, pages and "+" links the user may see; a module without pages is dropped. */
+export const visibleNav = (allowed: readonly string[]): NavModule[] =>
+  navRegistry.flatMap((m): NavModule[] => {
+    if (!m.pages) return [m];
+    const pages = m.pages
+      .filter((p) => isAllowed(p.permission, allowed))
+      .map(({ create, ...p }) => (create && isAllowed(create.permission, allowed) ? { ...p, create } : p));
+    return pages.length ? [{ ...m, pages }] : [];
+  });
 
-/**
- * Which link of `item` is the current page: a sub-page's href (exact or nested path), "parent" when the user is
- * inside the item but on no listed sub-page, or null when outside it.
- */
-export function currentLink(item: NavItem, pathname: string): string | "parent" | null {
-  const inside = item.activePrefix ? pathname.startsWith(item.activePrefix) : pathname === item.href;
-  if (!inside) return null;
-  return item.children?.find((c) => pathname === c.href || pathname.startsWith(`${c.href}/`))?.href ?? "parent";
+/** The sidebar link of the page shown: the longest one that is the path or a parent of it ("/crm/deals/<id>" is on "/crm/deals"). */
+export function currentHref(pathname: string): string | null {
+  const hits = navPages().filter((p) => pathname === p.href || (p.href !== "/" && pathname.startsWith(`${p.href}/`)));
+  return hits.reduce<string | null>((best, p) => (best && best.length >= p.href.length ? best : p.href), null);
 }

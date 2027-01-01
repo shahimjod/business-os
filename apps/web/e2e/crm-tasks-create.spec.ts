@@ -112,14 +112,14 @@ test("an admin creates a task for a member, who creates their own", async ({ pag
 
   // 4. Calendar: today in the month view, the shown day in the week view.
   await theirs.goto("/crm/tasks/calendar");
-  await theirs.getByRole("button", { name: "New task" }).click();
+  await theirs.getByRole("button", { name: "New task", exact: true }).click();
   await expect(own.getByLabel("Due date")).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
   await expect(own.getByLabel("Title")).toBeFocused();
   await theirs.keyboard.press("Escape");
-  await expect(theirs.getByRole("button", { name: "New task" })).toBeFocused();
+  await expect(theirs.getByRole("button", { name: "New task", exact: true })).toBeFocused();
   await theirs.goto("/crm/tasks/calendar?view=week&day=2027-03-10");
   expect(await fits()).toBe(true);
-  await theirs.getByRole("button", { name: "New task" }).click();
+  await theirs.getByRole("button", { name: "New task", exact: true }).click();
   await expect(own.getByLabel("Due date")).toHaveValue("2027-03-10");
   await theirs.context().close();
   await admin.context().close();
