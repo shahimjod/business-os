@@ -153,6 +153,12 @@ describe("my account", () => {
 
     await auth.api.revokeOtherSessions({ headers });
     expect((await listDevices(userId)).map((d) => d.userAgent)).toEqual(["First"]);
+
+    // Also when there are more than the library's page of 100.
+    const expiresAt = new Date(Date.now() + 86_400_000);
+    await db.insert(session).values(Array.from({ length: 120 }, (_, i) => ({ id: `ivy-${i}`, token: `ivy-${i}`, userId, expiresAt })));
+    await auth.api.revokeOtherSessions({ headers });
+    expect(await listDevices(userId)).toHaveLength(1);
   });
 
   it("changes the own name, trimmed; not to an empty or very long one", async () => {
@@ -161,7 +167,9 @@ describe("my account", () => {
     await rename("  Kim Lee ");
     await expect(rename("   ")).rejects.toMatchObject({ body: { code: "INVALID_NAME" } });
     await expect(rename("x".repeat(101))).rejects.toMatchObject({ body: { code: "INVALID_NAME" } });
-    expect((await db.select().from(user).where(eq(user.id, userId)))[0]!.name).toBe("Kim Lee");
+    // No page sets a picture, so nobody can store one of any size on the user.
+    await expect(auth.api.updateUser({ headers, body: { image: "data:x" } })).rejects.toMatchObject({ body: { code: "IMAGE_NOT_ALLOWED" } });
+    expect((await db.select().from(user).where(eq(user.id, userId)))[0]).toMatchObject({ name: "Kim Lee", image: null });
   });
 });
 

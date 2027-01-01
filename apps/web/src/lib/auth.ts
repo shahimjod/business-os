@@ -39,7 +39,8 @@ export function createAuth(
     // Counters live in Postgres so every web process shares them (no Redis).
     rateLimit: { enabled: opts.rateLimit, storage: "database" },
     advanced: {
-      database: { generateId: () => uuidv7() },
+      // The limit is also how many sessions "sign out others" ends at once; the default is 100.
+      database: { generateId: () => uuidv7(), defaultFindManyLimit: 10_000 },
       ipAddress: { ipAddressHeaders: [TRUSTED_IP_HEADER] },
     },
     session: {
@@ -64,6 +65,9 @@ export function createAuth(
         if (!body || typeof body !== "object") return;
         if (ctx.path === "/sign-up/email" && !orgNameSchema.safeParse(body.orgName).success) {
           throw new APIError("BAD_REQUEST", { message: "Organization name is required", code: "ORG_NAME_REQUIRED" });
+        }
+        if (ctx.path === "/update-user" && "image" in body) {
+          throw new APIError("BAD_REQUEST", { message: "Pictures are not supported", code: "IMAGE_NOT_ALLOWED" });
         }
         if (ctx.path === "/update-user" && body.name !== undefined) {
           const name = typeof body.name === "string" ? body.name.trim() : "";
