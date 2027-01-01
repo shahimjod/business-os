@@ -105,6 +105,7 @@ export const SHELL_PERMISSIONS = [
     "org.member.invite",
     "org.team.manage",
     "crm.deal.create",
+    "crm.task.create",
     "directory.company.create",
     "directory.person.create",
   ]),
