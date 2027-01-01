@@ -1,5 +1,6 @@
 "use client";
-import { Check, LogOut } from "lucide-react";
+import Link from "next/link";
+import { Check, LogOut, UserRound } from "lucide-react";
 import { initials } from "@orbit/core/contact";
 import { t } from "@orbit/core/i18n";
 import {
@@ -54,6 +55,12 @@ export function AccountMenu({ me, orgName, onSignOut }: { me: Me; orgName: strin
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/settings/account">
+            <UserRound aria-hidden className="size-4" />
+            {t("account.title")}
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={onSignOut}>
           <LogOut aria-hidden className="size-4" />
           {t("shell.signOut")}

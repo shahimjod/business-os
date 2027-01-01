@@ -18,6 +18,8 @@ const normalizeEmail = (e: string) => e.trim().toLowerCase();
  */
 export const TRUSTED_IP_HEADER = process.env.TRUSTED_IP_HEADER || "x-real-ip";
 
+const MAX_NAME = 100;
+
 type CreateOrg = (input: { userId: string; name: string }) => Promise<unknown>;
 
 /** `rateLimit` overrides Better Auth's default (on only when NODE_ENV=production); tests force it on. */
@@ -63,10 +65,25 @@ export function createAuth(
         if (ctx.path === "/sign-up/email" && !orgNameSchema.safeParse(body.orgName).success) {
           throw new APIError("BAD_REQUEST", { message: "Organization name is required", code: "ORG_NAME_REQUIRED" });
         }
+        if (ctx.path === "/update-user" && body.name !== undefined) {
+          const name = typeof body.name === "string" ? body.name.trim() : "";
+          if (!name || name.length > MAX_NAME) throw new APIError("BAD_REQUEST", { message: "Invalid name", code: "INVALID_NAME" });
+          return { context: { body: { ...body, name } } };
+        }
         if (typeof body.email === "string") return { context: { body: { ...body, email: normalizeEmail(body.email) } } };
       }),
     },
     databaseHooks: {
+      session: {
+        create: {
+          // A password change replaces the session; the new one stays in the organization shown.
+          before: async (s, ctx) => {
+            if (ctx?.path !== "/change-password") return;
+            const shown = (ctx.context.session?.session as { activeTenantId?: string | null } | undefined)?.activeTenantId;
+            return { data: { ...s, activeTenantId: shown ?? null } };
+          },
+        },
+      },
       user: {
         create: {
           // Backstop for any create path that skipped the request hook; the DB CHECK is the last line.
