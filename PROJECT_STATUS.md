@@ -36,7 +36,16 @@ _Last updated: 2026-12-31 (first Finance screens merged; create and assign tasks
 
 ## Next step
 
-_2026-12-31 (checkpoint for new sessions):_ three sessions work side by side. CRM and Sales are finished first, all other modules later.
+_2027-01-01 (checkpoint for new sessions):_ the live state of every session is in the shared checkpoint `.superpowers/CHECKPOINT.md` in the main folder (local, not in git).
+
+- **2027-01-02:** the manager tests with real data on the development computer. Code freeze in the evening of 2027-01-01.
+- **Merged since the last entry:** tasks from the Tasks page (#213), invoice tables and Indian books (#201, #215), Home dashboard (#214), Sales menu and print (#221), line editor (#200), invoice status (#182).
+- **In progress:** import that accepts ordinary files, "+" menu and field filters (CRM session); own actions in the history (#223), account menu and My account (Home page session); opening balances, then invoices (Finance session).
+- **Juniors:** one large task each: #217 Hinan, #218 Razeen, #219 Jamal, #220 Ashiq, after their open corrections.
+- **Rules since 2027-01-01:** compare every feature with Zoho CRM and Twenty first (ideas only, no code); one shared checkpoint and one code graph for all sessions (`CLAUDE.md`).
+- Nothing is deployed.
+
+_2026-12-31:_ three sessions work side by side. CRM and Sales are finished first, all other modules later.
 
 - **CRM session:** merged since the last entry: CRM dates and long titles (#179), amount in words (#192) and the "days in stage" label (#189). In progress: create a task from the Tasks page and give it to somebody else (branch `feature/create-tasks`). Next: the list CRM-GAPS in the tracker. This session also reviews the juniors' pull requests.
 - **Finance session (Phase 2):** merged: the first screens (#187) and the revised plan (#181). The invoice tables (FIN-5a, migration 0025) are in PR #201. A list of items and services (migration 0026) is approved and follows after FIN-5c.
