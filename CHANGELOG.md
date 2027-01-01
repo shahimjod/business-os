@@ -15,6 +15,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Four findings on custom fields for deals (PR #162).
 
 ### Added
+- Print for lists and records, without menu and buttons. A list says how many rows are printed when it has more.
+- The menu has one group "Sales" instead of Directory and CRM.
 - Home is a dashboard: open deals and deals won this month, charts with a View button (type, measure, which charts; each also as a table), my open tasks, recent activity and quick actions. "Set up Orbit" and the key figures strip are gone.
 - The sidebar shows the modules; a click opens the pages of one module, "+" beside a page opens its form. The phone menu is the same.
 - Task calendar: click a day to add a task, click a task to open its record, mark it done or reopen it, edit or archive it.
