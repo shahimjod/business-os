@@ -28,8 +28,10 @@ export function AccountMenu({ me, orgName, onSignOut }: { me: Me; orgName: strin
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={t("shell.account", { name: me.name })}>
-          <Avatar aria-hidden className="size-7">
+        <Button variant="ghost" size="icon">
+          {/* Not an aria-label: the visible initials must be part of the name, for people who say what they see. */}
+          <span className="sr-only">{t("shell.account", { name: me.name })}</span>
+          <Avatar className="size-7">
             <AvatarFallback>{initials(me.name)}</AvatarFallback>
           </Avatar>
         </Button>
