@@ -39,6 +39,7 @@ async function pickCountry(page: Page, name: string) {
   await page.getByRole("combobox", { name: "Country" }).click();
   await page.getByPlaceholder("Search…").fill(name);
   await page.getByRole("option", { name, exact: true }).click();
+  await expect(page.getByPlaceholder("Search…")).toHaveCount(0); // closed: the next list has the same placeholder
 }
 
 test("owner sets up the books and sees accounts that add up to 0, and a journal with debit and credit", async ({ page }) => {
@@ -70,10 +71,12 @@ test("owner sets up the books and sees accounts that add up to 0, and a journal 
   await expect(page.getByRole("combobox", { name: "Country" })).toHaveAccessibleDescription(/Saudi books need SAR as currency/);
   await expectNoSeriousA11yViolations(page);
 
-  // Indian books follow later.
+  // India: this organization has another currency and financial year.
   await pickCountry(page, "India");
-  await expect(page.getByRole("combobox", { name: "Country" })).toHaveAccessibleDescription(/Indian books are not available yet\./);
-  await expect(page.getByRole("button", { name: "Set up books" })).toHaveCount(0);
+  await pickState(page, page, "KARNATAKA");
+  await field(page, "PIN code").fill("560001");
+  await page.getByRole("button", { name: "Set up books" }).click();
+  await expect(page.getByRole("combobox", { name: "Country" })).toHaveAccessibleDescription(/Indian books need INR as currency and a financial year that starts in April\./);
 
   // Another country needs less.
   await pickCountry(page, "Germany");
@@ -109,6 +112,12 @@ test("owner sets up the books and sees accounts that add up to 0, and a journal 
   await field(page, "Next number").fill("00042");
   await page.getByRole("button", { name: "Save first number" }).click();
   await expect(toast(page, /^The series starts with INV-\d{4}-0042$/)).toBeVisible();
+
+  await field(page, "Document type").click();
+  await page.getByRole("option", { name: "Debit note" }).click();
+  await field(page, "Next number").fill("7");
+  await page.getByRole("button", { name: "Save first number" }).click();
+  await expect(toast(page, /^The series starts with DN-\d{4}-0007$/)).toBeVisible();
 
   // Thirteen accounts.
   await page.getByRole("link", { name: "Accounts", exact: true }).click();
@@ -165,6 +174,105 @@ test("owner sets up the books and sees accounts that add up to 0, and a journal 
   await expect(lines).not.toContainText("-$");
   await expectNoSeriousA11yViolations(page);
 });
+
+async function useRupeesAndApril(page: Page) {
+  await page.goto("/settings/organization");
+  await page.getByRole("combobox", { name: "Base currency" }).click();
+  await page.getByPlaceholder("Search…").fill("INR");
+  await page.getByRole("option", { name: /^INR/ }).click();
+  await page.getByRole("combobox", { name: /^Fiscal year starts/ }).click();
+  await page.getByRole("option", { name: "April" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(toast(page, "Changes saved")).toBeVisible();
+}
+async function pickState(scope: Page | Locator, page: Page, name: string) {
+  await scope.getByRole("combobox", { name: "State" }).click();
+  await page.getByPlaceholder("Search…").fill(name);
+  await page.getByRole("option", { name }).click();
+  await expect(page.getByPlaceholder("Search…")).toHaveCount(0); // closed: the next list has the same placeholder
+}
+
+for (const [device, width] of [["desktop", 1280], ["phone", 375]] as const) {
+  test(`an Indian company sets up and edits its books, ${device}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await signUpAndLogIn(page, `India-${device}`);
+    await useRupeesAndApril(page);
+    const noSidewaysScroll = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+    await page.goto("/finance");
+    await pickCountry(page, "India");
+    const submit = page.getByRole("button", { name: "Set up books" });
+    const gstin = field(page, "GSTIN");
+    const einvoice = page.getByRole("combobox", { name: "Must your company issue e-invoices?" });
+    await expect(page.getByText(/one GSTIN per organization/)).toBeVisible();
+    await expect(einvoice).toHaveAccessibleDescription(/above ₹5 crore in any financial year since 2017-18.*banks, insurers and SEZ units/);
+    await submit.click();
+    for (const required of [field(page, "Legal name"), page.getByRole("combobox", { name: "State" }), field(page, "PIN code")]) {
+      await expect(required).toHaveAccessibleDescription(/This field is required\./);
+    }
+    await expectNoSeriousA11yViolations(page);
+    await noSidewaysScroll();
+
+    // What the server refuses appears at its field.
+    await field(page, "Legal name").fill("Example Traders Pvt Ltd");
+    await field(page, "Street").fill("1 MG Road");
+    await field(page, "City").fill("Bengaluru");
+    await pickState(page, page, "KARNATAKA");
+    await field(page, "PIN code").fill("56000");
+    await submit.click();
+    await expect(field(page, "PIN code")).toHaveAccessibleDescription("Enter the 6 digits of the PIN code.");
+    await field(page, "PIN code").fill("560001");
+    await submit.click();
+    await expect(gstin).toHaveAccessibleDescription(/This field is required\./);
+    await gstin.fill("27abcde1234f1z0"); // Maharashtra
+    await expect(gstin).toHaveValue("27ABCDE1234F1Z0");
+    await submit.click();
+    await expect(einvoice).toHaveAccessibleDescription(/This field is required\./);
+    await einvoice.click();
+    await page.getByRole("option", { name: "No", exact: true }).click();
+    await expect(gstin).toHaveAccessibleDescription(/the first two digits are the code of the State in your address/);
+    await submit.click();
+    await expect(gstin).toBeFocused();
+    await gstin.fill("29ABCDE1234F1ZW");
+    await field(page, "Phone (optional)").fill("080 1234 5678");
+    await field(page, "Email (optional)").fill("billing@example.com");
+    await submit.click();
+    await expect(toast(page, "Your books are set up")).toBeVisible();
+
+    for (const fact of ["KARNATAKA (29)", "29ABCDE1234F1ZW", "080 1234 5678", "billing@example.com", "INR", "April"]) {
+      await expect(page.getByText(fact, { exact: true })).toBeVisible();
+    }
+    await expect(page.getByText("1 MG Road, Bengaluru, KARNATAKA, 560001, India")).toBeVisible();
+    await expectNoSeriousA11yViolations(page);
+    await noSidewaysScroll();
+
+    // Editing: the country is fixed, and a company can say that it is not registered.
+    const edit = page.getByRole("dialog", { name: "Edit books" });
+    await page.getByRole("button", { name: "Edit books" }).click();
+    await pickCountry(page, "Germany");
+    await expect(edit.getByRole("combobox", { name: "Country" })).toHaveAccessibleDescription(/cannot be changed to or from India/);
+    await expect(edit.getByRole("button", { name: "Save" })).toHaveCount(0);
+    await pickCountry(page, "India");
+    await expect(field(edit, "GSTIN")).toHaveValue("29ABCDE1234F1ZW");
+    await expectNoSeriousA11yViolations(page);
+    await edit.getByRole("combobox", { name: "GST registration" }).click();
+    await page.getByRole("option", { name: "Not registered for GST" }).click();
+    await expect(field(edit, "GSTIN")).toHaveCount(0);
+    await edit.getByRole("button", { name: "Save" }).click();
+    await expect(edit).toBeHidden();
+    await expect(page.getByText("Not registered for GST", { exact: true })).toBeVisible();
+
+    await page.goto("/finance/accounts");
+    const rows = page.getByRole("table", { name: "Accounts" }).locator("tbody tr");
+    await expect(rows).toHaveCount(17);
+    await expect(rows.filter({ hasText: "2110" })).toContainText("Output CGST");
+    await expect(page.getByText("Total of all balances").locator("..")).toContainText("₹0.00");
+    await page.goto("/settings/tax-rates");
+    for (const rate of ["GST 5%", "GST 18%", "GST 40%", "Nil rated", "Exempt", "Export or SEZ under LUT"]) {
+      await expect(page.getByRole("cell", { name: rate, exact: true })).toBeVisible();
+    }
+  });
+}
 
 test("saving the books from an old page or with a half-typed date keeps the lock date", async ({ page }) => {
   await signUpAndLogIn(page, "Lock");

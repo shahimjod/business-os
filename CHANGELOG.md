@@ -16,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 
 ### Added
 - Screens to find, merge and undo duplicate companies and people, for Owners and Admins (PR #168).
+- Finance: Indian books (FIN-5b). A company in India sets up its books with GSTIN or "not registered", State, PIN code, Indian accounts and GST rates. All books: phone and email, a first number for debit notes, and a prefix that a document already uses cannot go to another type.
 - Finance: tables for invoices, credit notes, debit notes, quotes and payments (migration 0025, FIN-5a). The database refuses changes to issued documents. The books have a prefix for debit notes. No screens or services for documents yet.
 - Finance: first screens. Set up and edit the books, accounts with balances, journal with debit and credit; category and exemption code on tax rates at 0 % (FIN-4). India cannot be chosen until Indian books are built.
 - Finance: service for setting up the books (Saudi Arabia: 13 accounts, three VAT rates), accounts, journal, lock date and number series without gaps (FIN-3). Setup gives older tax rates above 0 % the category "standard". No screens yet.
