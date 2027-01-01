@@ -10,12 +10,16 @@ describe("visibleNav", () => {
   });
 
   it("lists the pages of a module the user may read, each by its own right", () => {
-    expect(nav(["directory.company.read"])).toEqual({ home: "/", directory: ["/directory/companies"] });
-    expect(nav(["crm.deal.read"]).crm).toEqual(["/crm", "/crm/deals/board", "/crm/deals"]);
-    expect(nav(["crm.task.read"]).crm).toEqual(["/crm/tasks", "/crm/tasks/calendar"]);
+    expect(nav(["directory.company.read"])).toEqual({ home: "/", sales: ["/directory/companies"] });
+    expect(nav(["crm.deal.read"]).sales).toEqual(["/crm", "/crm/deals/board", "/crm/deals"]);
+    expect(nav(["crm.task.read"]).sales).toEqual(["/crm/tasks", "/crm/tasks/calendar"]);
     expect(nav(["finance.books.view"]).finance).toEqual(["/finance", "/finance/accounts", "/finance/journal"]);
     expect(nav(["org.settings.read"]).settings).toEqual(["/settings/organization", "/settings/currencies", "/settings/tax-rates"]);
     expect(nav(["org.settings.read", "org.member.read"]).settings).toEqual(["/settings/organization", "/settings/members", "/settings/teams", "/settings/currencies", "/settings/tax-rates"]);
+  });
+
+  it("puts companies and people between the overview and the deals", () => {
+    expect(nav(SHELL_PERMISSIONS).sales).toEqual(["/crm", "/directory/companies", "/directory/people", "/crm/deals/board", "/crm/deals", "/crm/tasks", "/crm/tasks/calendar"]);
   });
 
   it("offers the + of a page only with the right to create", () => {
@@ -31,8 +35,8 @@ describe("visibleNav", () => {
       const grants: Grant[] = [{ permission: "finance.books.view", scope }, { permission: "crm.deal.read", scope }];
       return Object.keys(nav(shellPermissions((p) => can(grants, p))));
     };
-    for (const scope of ["own", "team"] as const) expect(modules(scope)).toEqual(["home", "crm"]);
-    expect(modules("all")).toEqual(["home", "crm", "finance"]);
+    for (const scope of ["own", "team"] as const) expect(modules(scope)).toEqual(["home", "sales"]);
+    expect(modules("all")).toEqual(["home", "sales", "finance"]);
   });
 });
 
@@ -61,6 +65,6 @@ it("lists every sidebar page once for the palette, each with its own permission"
   const pages = navPages();
   expect(pages.map((p) => p.href)).toEqual(navRegistry.flatMap((m) => m.pages?.map((p) => p.href) ?? [m.href]));
   expect(new Set(pages.map((p) => p.href)).size).toBe(pages.length);
-  expect(pages.find((p) => p.href === "/crm/tasks")).toMatchObject({ label: "nav.tasks", permission: "crm.task.read", section: "nav.crm" });
+  expect(pages.find((p) => p.href === "/crm/tasks")).toMatchObject({ label: "nav.tasks", permission: "crm.task.read", section: "nav.sales" });
   expect(pages.find((p) => p.href === "/settings/members")).toMatchObject({ permission: "org.member.read", section: "nav.settings" });
 });

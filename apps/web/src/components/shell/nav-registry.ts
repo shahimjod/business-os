@@ -1,5 +1,4 @@
 import {
-  Building2,
   Handshake,
   Home,
   Landmark,
@@ -28,20 +27,13 @@ export const settingsNav: NavPage[] = [
 export const navRegistry: NavModule[] = [
   { id: "home", label: "nav.home", icon: Home, href: "/" },
   {
-    id: "directory",
-    label: "nav.directory",
-    icon: Building2,
-    pages: [
-      { label: "directory.companies", href: "/directory/companies", permission: "directory.company.read", create: { label: "directory.newCompany", href: "/directory/companies?new=1", permission: "directory.company.create" } },
-      { label: "directory.people", href: "/directory/people", permission: "directory.person.read", create: { label: "directory.newPerson", href: "/directory/people?new=1", permission: "directory.person.create" } },
-    ],
-  },
-  {
-    id: "crm",
-    label: "nav.crm",
+    id: "sales",
+    label: "nav.sales",
     icon: Handshake,
     pages: [
       { label: "nav.crmOverview", href: "/crm", permission: "crm.deal.read" },
+      { label: "directory.companies", href: "/directory/companies", permission: "directory.company.read", create: { label: "directory.newCompany", href: "/directory/companies?new=1", permission: "directory.company.create" } },
+      { label: "directory.people", href: "/directory/people", permission: "directory.person.read", create: { label: "directory.newPerson", href: "/directory/people?new=1", permission: "directory.person.create" } },
       { label: "nav.dealsBoard", href: "/crm/deals/board", permission: "crm.deal.read" },
       { label: "nav.dealsList", href: "/crm/deals", permission: "crm.deal.read", create: { label: "crm.deals.new", href: "/crm/deals?new=1", permission: "crm.deal.create" } },
       { label: "nav.tasks", href: "/crm/tasks", permission: "crm.task.read", create: { label: "crm.tasks.new", href: "/crm/tasks?new=1", permission: "crm.task.create" } },

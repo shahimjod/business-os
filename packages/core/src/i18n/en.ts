@@ -69,7 +69,6 @@ export const en = {
   "shell.theme.system": "System",
 
   "nav.home": "Home",
-  "nav.directory": "Directory",
   "nav.settings": "Settings",
   "nav.main": "Main",
   "settings.organization": "Organization",
@@ -708,7 +707,7 @@ export const en = {
   "directory.person.action.unknown": "made a change ({action})",
   "directory.person.changed": "Changed: {fields}",
   "directory.person.unknownActor": "Someone",
-  "nav.crm": "CRM",
+  "nav.sales": "Sales",
   "nav.dealsBoard": "Deals board",
   "nav.dealsList": "Deals list",
   "crm.deals": "Deals",
@@ -773,7 +772,7 @@ export const en = {
   "crm.filter.any": "Any",
 
   "nav.crmOverview": "Overview",
-  "crm.dashboard.title": "CRM overview",
+  "crm.dashboard.title": "Sales overview",
   "crm.dashboard.byStage": "Pipeline by stage",
   "crm.dashboard.byStage.caption": "Deals and value per stage in {pipeline}",
   "crm.dashboard.wonLost": "Won and lost, last 6 months",

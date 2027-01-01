@@ -185,7 +185,7 @@ test("leaving the import page keeps the close warning while the import runs", as
   expect(await warns()).toBe(true);
 
   // A wizard that did not start the import (as after Next drops the left page) says that one is running.
-  await goTo(page, "Directory", "Companies");
+  await goTo(page, "Sales", "Companies");
   await expect(page).toHaveURL(/\/directory\/companies/);
   await page.getByRole("link", { name: "People" }).first().click();
   await expect(page.getByRole("button", { name: "New person" })).toBeVisible();

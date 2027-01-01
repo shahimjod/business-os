@@ -340,7 +340,7 @@ test("a member has no Finance entry in the menu and gets the 403 page", async ({
     await member.getByRole("menuitemradio", { name: owner.orgName }).click();
   }
   await expect(member.getByRole("button", { name: `Organization: ${owner.orgName}` })).toBeVisible();
-  await expect(member.getByRole("button", { name: "CRM", exact: true })).toBeVisible();
+  await expect(member.getByRole("button", { name: "Sales", exact: true })).toBeVisible();
   await expect(member.getByRole("button", { name: "Finance", exact: true })).toHaveCount(0);
   for (const url of ["/finance/accounts", "/finance", "/finance/journal"]) {
     await member.goto(url);
