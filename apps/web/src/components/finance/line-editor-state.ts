@@ -1,5 +1,5 @@
 import { t } from "@orbit/core/i18n";
-import { amountError, toMinor } from "../crm/money";
+import { amountError, toMinor } from "../money";
 
 export type DraftLine = {
   key: string; description: string; descriptionAr: string; itemCode: string; unit: string;

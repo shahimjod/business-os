@@ -1,6 +1,7 @@
+import { t } from "@orbit/core/i18n";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { formatAmount } from "../crm/money";
+import { formatAmount } from "../money";
 import { LineEditor } from "./line-editor";
 import { emptyLine } from "./line-editor-state";
 
@@ -49,4 +50,12 @@ it("shows the Arabic field only when bilingual", () => {
   const html = render({ bilingual: true });
   expect(html).toContain('lang="ar"');
   expect(html).toContain('dir="rtl"');
+});
+
+it("requires the Arabic description when bilingual", () => {
+  const filled = { ...line("a"), description: "Item", unitPrice: "10" };
+  const show = (descriptionAr: string) =>
+    render({ lines: [{ ...filled, descriptionAr }], bilingual: true, showErrors: true });
+  expect(show("")).toContain(t("errors.required"));
+  expect(show("تفاح")).not.toContain(t("errors.required"));
 });

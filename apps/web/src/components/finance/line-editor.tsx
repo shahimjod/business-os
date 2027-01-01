@@ -3,7 +3,7 @@
 import { t } from "@orbit/core/i18n";
 import { Button, FormField, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@orbit/ui";
 import { useEffect, useRef } from "react";
-import { formatAmount } from "../crm/money";
+import { formatAmount } from "../money";
 import { addLine, focusTarget, lineErrors, moveLine, removeLine, updateLine, type DraftLine } from "./line-editor-state";
 
 const NO_TAX = "none";
