@@ -2,6 +2,7 @@
 
 Newest first. Each entry: date · decision · why · who.
 
+- 2027-01-01 · Opening balances come before the other manual entries: one current entry per account against account 3900, corrected by reversing and posting again, without a migration; not for Accounts receivable, which must equal the open invoices · books without starting balances show 0 everywhere · Technical Lead (request), Finance session (design)
 - 2027-01-01 · My account uses Better Auth for name, password and sessions; the device list is an own query, because the library's list refuses anybody who signed in more than a day ago and returns session tokens. The email address cannot be changed there · Home session
 - 2027-01-01 · The menu has one group "Sales" with companies, people, deals and tasks; the modules and addresses stay as they are · users look for customers and deals in one place · CRM session for the Technical Lead, to be confirmed
 - 2027-01-01 · Members, Viewers and Accountants see their own actions on `/activity` and on Home, Owners and Admins everybody's. Replaces the next line, where they saw nothing · same idea as Zoho CRM; there, managers also see the actions of people below them, which Orbit cannot know yet because it has no reporting lines · Technical Lead

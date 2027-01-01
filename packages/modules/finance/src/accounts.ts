@@ -5,11 +5,12 @@ import { idInput } from "@orbit/core/contact";
 import { z } from "zod";
 import { FINANCE_ACCOUNT_ARCHIVED, FINANCE_ACCOUNT_CREATED, FINANCE_ACCOUNT_UPDATED } from "./events";
 import { financeMutation, financeQuery, MANAGE, mapUnique, requireBooks, VIEW } from "./internal";
+import { lastOpenings, type OpeningBalance } from "./opening-balances";
 import { createAccountInput, updateAccountInput } from "./schemas";
 
 export type Account = typeof ledgerAccounts.$inferSelect;
 /** `balance` is in the base currency, minor units: positive is debit, negative is credit. */
-export type AccountWithBalance = Account & { balance: bigint };
+export type AccountWithBalance = Account & { balance: bigint; opening: OpeningBalance | null };
 
 const codeTaken = { ledger_accounts_tenant_code_uq: () => new ConflictError("account_code_taken") };
 
@@ -25,13 +26,18 @@ export const listAccounts = financeQuery({
   name: "finance.account.list",
   permission: VIEW,
   input: z.object({}),
-  run: async ({ tx }): Promise<AccountWithBalance[]> =>
-    tx
+  run: async ({ tx }): Promise<AccountWithBalance[]> => {
+    const accounts = await tx
       .select({ ...getTableColumns(ledgerAccounts), balance: sql`coalesce(sum(${journalLines.amount}), 0)`.mapWith(BigInt) })
       .from(ledgerAccounts)
       .leftJoin(journalLines, eq(journalLines.accountId, ledgerAccounts.id))
       .groupBy(ledgerAccounts.id)
-      .orderBy(asc(ledgerAccounts.code)),
+      .orderBy(asc(ledgerAccounts.code));
+    // A second query: joined to the lines above, it would multiply the sums.
+    const openings = new Map((await lastOpenings(tx)).filter((o) => !o.reversed).map(({ accountId, entryId, date, amount }) => [accountId, { entryId, date, amount }]));
+    // Account 3900 has a line in every opening entry, but no opening balance of its own.
+    return accounts.map((a) => ({ ...a, opening: a.systemKey === "opening_balance" ? null : (openings.get(a.id) ?? null) }));
+  },
 });
 
 export const createAccount = financeMutation({
