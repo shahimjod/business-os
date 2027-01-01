@@ -21,7 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - The sidebar shows the modules; a click opens the pages of one module, "+" beside a page opens its form. The phone menu is the same.
 - Task calendar: click a day to add a task, click a task to open its record, mark it done or reopen it, edit or archive it.
 - "New task" on the task list, the calendar and Home; the form asks for the company, person or deal.
-- Activity page with everything that happened in the organization, 30 at a time (`/activity`), for Owners and Admins.
+- Activity page, 30 at a time (`/activity`): Owners and Admins see everything that happened in the organization, everybody else their own actions.
 - Screens to find, merge and undo duplicate companies and people, for Owners and Admins (PR #168).
 - Finance: Indian books (FIN-5b). A company in India sets up its books with GSTIN or "not registered", State, PIN code, Indian accounts and GST rates. All books: phone and email, a first number for debit notes, and a prefix that a document already uses cannot go to another type.
 - Finance: tables for invoices, credit notes, debit notes, quotes and payments (migration 0025, FIN-5a). The database refuses changes to issued documents. The books have a prefix for debit notes. No screens or services for documents yet.
