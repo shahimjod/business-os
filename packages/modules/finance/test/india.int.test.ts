@@ -106,6 +106,7 @@ describe("setup of Indian books", () => {
     ["neither GSTIN nor the statement", { taxNumber: " " }, ["taxNumber: a GSTIN, or the statement that the company is not registered"]],
     ["both GSTIN and the statement", { notRegistered: true }, ["taxNumber: a company that is not registered has no GSTIN"]],
     ["no answer on e-invoices", { einvoiceRequired: undefined }, ["einvoiceRequired: must be answered"]],
+    ["e-invoices without a GSTIN", { taxNumber: null, notRegistered: true, einvoiceRequired: true }, ["einvoiceRequired: only a company with a GSTIN issues e-invoices"]],
     ["a PIN code of 5 digits", { address: { ...INDIAN.address, postal_code: "56000" } }, ["address.postal_code: a PIN code of 6 digits"]],
     ["no State and no PIN code", { address: { ...INDIAN.address, state: "", postal_code: undefined } }, ["address.state: the GST code of a State", "address.postal_code: a PIN code of 6 digits"]],
     ["an unknown State", { address: { ...INDIAN.address, state: "28" } }, ["address.state: the GST code of a State"]],
@@ -142,7 +143,9 @@ describe("changes of Indian books", () => {
     expect(await issues(updateBooks(ctx, { taxNumber: GSTIN_27 }))).toEqual(["taxNumber: belongs to another State than the address"]);
     expect(await issues(updateBooks(ctx, { taxNumber: null }))).toEqual(["taxNumber: a GSTIN, or the statement that the company is not registered"]);
     expect(await updateBooks(ctx, { taxNumber: GSTIN_27, address: { ...INDIAN.address, state: "27" }, einvoiceRequired: true })).toMatchObject({ taxNumber: GSTIN_27, einvoiceRequired: true });
+    expect(await issues(updateBooks(ctx, { taxNumber: null, notRegistered: true }))).toEqual(["einvoiceRequired: only a company with a GSTIN issues e-invoices"]);
     expect(await updateBooks(ctx, { taxNumber: null, notRegistered: true, einvoiceRequired: false })).toMatchObject({ taxNumber: null });
+    expect(await issues(updateBooks(ctx, { einvoiceRequired: true }))).toEqual(["einvoiceRequired: only a company with a GSTIN issues e-invoices"]);
     const [last] = (await audits(ctx, "books.updated")).slice(-1);
     expect(last!.after).not.toHaveProperty("notRegistered");
   });
@@ -164,7 +167,10 @@ describe("changes of Indian books", () => {
     const ctx = await indianBooks(UNREGISTERED);
     await numbered(ctx, "invoice", "INV-2026-0001");
     await expect(updateBooks(ctx, { taxNumber: GSTIN_27, address: { ...INDIAN.address, state: "27" } })).rejects.toMatchObject({ message: "registration_fixed", fields: ["address.state"] });
-    expect((await updateBooks(ctx, { taxNumber: INDIAN.taxNumber, notRegistered: false })).taxNumber).toBe(INDIAN.taxNumber);
+    // The saved "no" is only the default: nobody was asked before.
+    expect(await issues(updateBooks(ctx, { taxNumber: INDIAN.taxNumber, notRegistered: false }))).toEqual(["einvoiceRequired: must be answered"]);
+    expect((await getBooks(ctx, {}))!.taxNumber).toBeNull();
+    expect(await updateBooks(ctx, { taxNumber: INDIAN.taxNumber, notRegistered: false, einvoiceRequired: false })).toMatchObject({ taxNumber: INDIAN.taxNumber, einvoiceRequired: false });
     await expect(updateBooks(ctx, { taxNumber: "29ABCDE1234F2ZV" })).rejects.toMatchObject({ code: "conflict", message: "registration_fixed" });
   });
 

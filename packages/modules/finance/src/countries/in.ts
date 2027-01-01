@@ -15,7 +15,11 @@ export const india: CountryRules = {
     need(b.baseCurrency === "INR", "country", "Indian books need INR as the currency of the organization");
     need(b.fiscalYearStartMonth === 4, "country", "Indian books need a financial year that starts in April");
     need(b.address.country === "IN", "address", "must be in India");
-    if (!b.taxNumber) return need(b.notRegistered, "taxNumber", "a GSTIN, or the statement that the company is not registered");
+    if (!b.taxNumber) {
+      need(b.notRegistered, "taxNumber", "a GSTIN, or the statement that the company is not registered");
+      need(!b.einvoiceRequired, "einvoiceRequired", "only a company with a GSTIN issues e-invoices");
+      return;
+    }
     const gst = parseGstin(b.taxNumber);
     need(gst?.gstin === b.taxNumber, "taxNumber", "15 digits and capital letters with a valid check character");
     need(!gst || gst.stateCode === b.address.state, "taxNumber", "belongs to another State than the address");

@@ -101,7 +101,12 @@ export const updateBooks = financeMutation({
       const [issued] = await tx.select({ id: salesDocuments.id }).from(salesDocuments).where(eq(salesDocuments.status, "issued")).limit(1);
       if (issued) throw new FieldConflict("registration_fixed", fixed);
     }
-    assertBooks({ ...next, notRegistered: notRegistered ?? !(before.taxNumber || next.taxNumber) });
+    assertBooks({
+      ...next,
+      notRegistered: notRegistered ?? !(before.taxNumber || next.taxNumber),
+      // A company without a tax number was never asked, so the saved default is no answer.
+      einvoiceRequired: before.taxNumber ? next.einvoiceRequired : patch.einvoiceRequired,
+    });
     if (!Object.keys(patch).length) return before;
     await assertPrefixesUnused(tx, patch);
     const [after] = await tx.update(financeSettings).set({ ...patch, updatedAt: new Date() }).where(eq(financeSettings.id, before.id)).returning();

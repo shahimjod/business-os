@@ -22,5 +22,5 @@ export type CountryRules = {
   defaultTaxRates: Parameters<typeof ensureTaxRate>[1][];
 };
 
-const RULES: Record<string, CountryRules> = { IN: india, SA: saudiArabia };
-export const countryRules = (country: string): CountryRules => RULES[country] ?? other;
+const RULES = new Map<string, CountryRules>([["IN", india], ["SA", saudiArabia]]);
+export const countryRules = (country: string): CountryRules => RULES.get(country) ?? other;

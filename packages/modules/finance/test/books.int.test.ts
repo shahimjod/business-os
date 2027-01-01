@@ -196,6 +196,7 @@ describe("Saudi books", () => {
     expect(await issuePaths(setupBooks(ctx, { ...SAUDI, taxNumber: undefined }))).toEqual(["taxNumber"]);
     expect(await issuePaths(setupBooks(ctx, { ...SAUDI, taxNumber: "123456789012345" }))).toEqual(["taxNumber"]);
     expect(await issuePaths(setupBooks(ctx, { ...SAUDI, addressAr: undefined, idNumber: undefined }))).toEqual(["addressAr", "idNumber"]);
+    expect(await issuePaths(setupBooks(ctx, { ...SAUDI, address: { ...SAUDI.address, state: "29" } }))).toEqual(["address.state"]);
     // an address abroad would skip the check of the address parts
     expect(await issuePaths(setupBooks(ctx, { ...SAUDI, address: GERMAN.address }))).toEqual(["address"]);
     expect(await getBooks(ctx, {})).toBeNull();

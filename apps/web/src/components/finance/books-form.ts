@@ -47,19 +47,21 @@ const addressForm = (a: Partial<AddressForm> | null): AddressForm => ({
   state: a?.state ?? "",
 });
 
+const unregisteredInIndia = (b: SavedBooks) => b.country === "IN" && !b.taxNumber;
+
 export const toBooksForm = (b: SavedBooks): BooksForm => ({
   country: b.country,
   legalName: b.legalName,
   legalNameAr: b.legalNameAr ?? "",
   address: addressForm(b.address),
   addressAr: addressForm(b.addressAr),
-  gst: b.country === "IN" && !b.taxNumber ? "unregistered" : "registered",
+  gst: unregisteredInIndia(b) ? "unregistered" : "registered",
   taxNumber: b.taxNumber ?? "",
   idType: b.idType ?? "CRN",
   idNumber: b.idNumber ?? "",
   phone: b.phone ?? "",
   email: b.email ?? "",
-  einvoiceRequired: b.einvoiceRequired ? "yes" : "no",
+  einvoiceRequired: unregisteredInIndia(b) ? "" : b.einvoiceRequired ? "yes" : "no", // not asked yet: the saved false is only the default
   paymentTermsDays: String(b.paymentTermsDays),
   invoicePrefix: b.invoicePrefix,
   creditNotePrefix: b.creditNotePrefix,
@@ -102,6 +104,8 @@ export function booksInput(f: BooksForm) {
 export function diffBooks(base: BooksForm, next: BooksForm): UpdateBooksInput {
   const input = booksInput(next);
   const changed = changedFields(booksInput(base), input);
+  // The answer on e-invoices belongs to the registration, so it goes along even if it looks unchanged.
+  if (next.gst !== base.gst) changed.einvoiceRequired = input.einvoiceRequired;
   if (next.country === base.country) return changed;
   // These mean something else in another country, so what the user saw goes along. Undefined: hidden, stays as saved.
   const { address, addressAr, legalNameAr, taxNumber, idType, idNumber } = input;

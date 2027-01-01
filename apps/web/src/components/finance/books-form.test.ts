@@ -36,9 +36,15 @@ describe("booksInput for India", () => {
     expect(diffBooks(base, base)).toEqual({});
     expect(diffBooks(base, { ...base, einvoiceRequired: "yes", phone: "080 1234 5678" })).toEqual({ einvoiceRequired: true, phone: "080 1234 5678" });
     const unregistered = toBooksForm({ ...saved, taxNumber: null });
-    expect(unregistered.gst).toBe("unregistered");
+    expect(unregistered).toMatchObject({ gst: "unregistered", einvoiceRequired: "" }); // the saved false is no answer
     expect(diffBooks(unregistered, { ...unregistered, legalName: "New" })).toEqual({ legalName: "New" });
-    expect(diffBooks(unregistered, { ...unregistered, gst: "registered", taxNumber: "29ABCDE1234F1ZW" })).toEqual({ taxNumber: "29ABCDE1234F1ZW", notRegistered: false });
+    const registers = { ...unregistered, gst: "registered", taxNumber: "29ABCDE1234F1ZW" };
+    expect(diffBooks(unregistered, registers)).toStrictEqual({ taxNumber: "29ABCDE1234F1ZW", notRegistered: false, einvoiceRequired: undefined }); // the server asks for it
+    expect(diffBooks(unregistered, { ...registers, einvoiceRequired: "no" })).toEqual({ taxNumber: "29ABCDE1234F1ZW", notRegistered: false, einvoiceRequired: false });
+    // False goes along even if the page showed "No": somebody may have saved "Yes" in the meantime.
+    for (const shown of ["yes", "no"]) {
+      expect(diffBooks({ ...base, einvoiceRequired: shown }, { ...base, einvoiceRequired: shown, gst: "unregistered" })).toEqual({ taxNumber: "", notRegistered: true, einvoiceRequired: false });
+    }
   });
 });
 
