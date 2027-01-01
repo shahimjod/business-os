@@ -390,7 +390,7 @@ test("a refused edit keeps what was typed and does not say that the record is go
   await tab.goto("/directory/companies");
   await tab.getByRole("link", { name: "Own Company Ltd" }).click();
   await tab.getByRole("button", { name: "Edit" }).click();
-  await tab.getByLabel("Phone").fill("+44 20 1");
+  await tab.getByLabel("Phone").filter({ visible: true }).fill("+44 20 1");
   await accept(page, invite);
   await expect(header(page, second)).toBeVisible();
 
@@ -404,7 +404,7 @@ test("a refused edit keeps what was typed and does not say that the record is go
   await hear();
   await switchTo(page, second, own);
   await expect(staleDialog(tab)).toBeHidden();
-  await expect(tab.getByLabel("Phone")).toHaveValue("+44 20 1");
+  await expect(tab.getByLabel("Phone").filter({ visible: true })).toHaveValue("+44 20 1");
   await tab.getByRole("button", { name: "Save" }).click();
   await expect(tab.getByText("Company saved").first()).toBeVisible();
 });

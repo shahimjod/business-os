@@ -261,7 +261,7 @@ test("a field restored while a form is open shows its stored value", async ({ pa
   await archive(true);
   await page.getByRole("link", { name }).click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  const nameInput = page.locator("form").getByLabel("Name");
+  const nameInput = page.locator("form").getByLabel("Name").filter({ visible: true });
   await expect(page.getByLabel("Seats").filter({ visible: true })).toHaveCount(0);
   await archive(false);
   await nameInput.fill("");

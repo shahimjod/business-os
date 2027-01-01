@@ -9,6 +9,7 @@ import type { Me } from "@/lib/account";
 import { AccountMenu } from "./account-menu";
 import { CommandPalette } from "./command-palette";
 import { registerCommand, useCommands, visibleCommands, type Command } from "./command-registry";
+import { CreateMenu } from "./create-menu";
 import { navPages } from "./nav-registry";
 import { OrgSwitcher, type OrgOption } from "./org-switcher";
 import { StaleOrgDialog, switchOrg, useStaleOrg } from "./org-tabs";
@@ -108,6 +109,7 @@ export function AppShell({ orgs, activeTenantId, me, allowed, panel, children }:
           </Sheet>
           <OrgSwitcher orgs={orgs} activeTenantId={activeTenantId} />
           <div className="ml-auto flex shrink-0 items-center gap-1">
+            <CreateMenu commands={commands} stale={stale} />
             <Button variant="secondary" size="sm" aria-keyshortcuts="Control+K Meta+K" onClick={() => setPaletteOpen(true)}>
               <Search aria-hidden className="size-4" />
               <span className="sr-only sm:not-sr-only">{t("shell.search")}</span>

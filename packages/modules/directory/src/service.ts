@@ -38,7 +38,7 @@ import {
   DIRECTORY_PERSON_UPDATED,
 } from "./events";
 import { lockLinkable, mergedAmong } from "./merge";
-import { readableCompanyNames, readablePersonNames, visible } from "./read";
+import { companyFieldConditions, personFieldConditions, readableCompanyNames, readablePersonNames, visible } from "./read";
 import {
   bulkIdsInput,
   bulkSetOwnerInput,
@@ -351,6 +351,7 @@ const companyList = (indexed: boolean) => defineQuery({
       q ? or(ilike(companies.name, q), ilike(companies.domain, q)) : undefined,
       indexed && q ? await searchIdsFilter(tx, "search_company_ids", companies.id, q, scopeOwnerIds(ctx, scope)) : undefined,
       input.industry ? eq(companies.industry, input.industry) : undefined,
+      ...companyFieldConditions(input.f),
       ...(await customFilters(tx, "company", companies.customFields, input.cf)),
     ]);
   },
@@ -449,6 +450,7 @@ const personList = (indexed: boolean) => defineQuery({
     const q = input.q ? likePattern(input.q) : undefined;
     const page = await listPage(tx, ctx, scope, people, "person", input, [
       input.company ? eq(people.companyId, input.company) : undefined,
+      ...personFieldConditions(ctx, input.f),
       ...(await customFilters(tx, "person", people.customFields, input.cf)),
       q ? or(ilike(sql`${people.firstName} || ' ' || coalesce(${people.lastName}, '')`, q), ilike(people.email, q)) : undefined,
       indexed && q ? await searchIdsFilter(tx, "search_people_ids", people.id, q, scopeOwnerIds(ctx, scope)) : undefined,

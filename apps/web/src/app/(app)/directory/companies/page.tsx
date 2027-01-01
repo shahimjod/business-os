@@ -2,7 +2,7 @@ import { can } from "@orbit/core";
 import { t } from "@orbit/core/i18n";
 import { customFieldFilters } from "@orbit/core/custom-fields";
 import { canMerge } from "@orbit/module-crm/service";
-import { companyViewQuery, listCompanies, listIndustries } from "@orbit/module-directory/service";
+import { companyFieldFilters, companyViewQuery, listCompanies, listIndustries } from "@orbit/module-directory/service";
 import { loadCustomFields, loadTimeZone } from "@/components/custom-fields/load";
 import { DirectoryTabs } from "@/components/directory/directory-tabs";
 import { parseView } from "@/components/directory/parse-view";
@@ -50,6 +50,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
         me={ctx.userId ?? null}
         ownerOptions={can(ctx.grants, "directory.company.read") === "own" ? ["any", "me"] : ["any", "me", "team"]}
         customFields={customFields}
+        fieldFilters={companyFieldFilters}
         canCreate={!!allowed("directory.company.create")}
         openNew={params.new === "1" && !!allowed("directory.company.create")}
         canArchive={!!allowed("directory.company.archive")}
