@@ -45,22 +45,45 @@ const isRequired = (field: ImportField): boolean =>
   field === "fullName" || Object.values(REQUIRED_FIELDS).some((fields) => fields.includes(field));
 
 const EMPTY_MARKER = /^(n\/a|--?|null|none)$/i;
+/** "Null" and "None" are real surnames; N/A is left out with a warning in validateOne. */
+const EMPTY_LAST_NAME = /^--?$/;
 
 /** What the schemas do not clean themselves (they normalize websites, domains and the case of emails). */
 function cleanValue(field: ImportField, value: string): string {
-  if (!isRequired(field) && EMPTY_MARKER.test(value)) return "";
+  if (!isRequired(field) && (field === "lastName" ? EMPTY_LAST_NAME : EMPTY_MARKER).test(value)) return "";
   if (field === "email") return value.replace(/^mailto:/i, "");
   return field === "country" ? countryCode(value) : value;
 }
 
-const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|phd|md|mba|esq)$/i;
+const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|phd|mba|esq|cpa|pharmd|dds|dvm|rn|pmp|cfa|jd)$/i;
+// Capitals only: "Md" is also a short form of Mohammed.
+const CAPITAL_SUFFIX = /^(MD|CA)$/;
+const isSuffix = (part: string): boolean => {
+  const letters = part.replace(/\./g, "");
+  return NAME_SUFFIX.test(letters) || CAPITAL_SUFFIX.test(letters);
+};
+const NAME_TITLE = /^(mr|mrs|ms|miss|dr|prof|shri|smt)\.?$/i;
 
-/** "Ann Lee" and "Lee, Ann"; a single word is a first name. */
+/** "Ann Lee" and "Lee, Ann"; a single word is a first name. Suffixes stay in the last name, a title stays before the first name. */
 function splitName(fullName: string): { firstName?: string; lastName?: string } {
   const parts = fullName.split(",").map((p) => p.trim()).filter(Boolean);
-  if (parts.length === 2 && !NAME_SUFFIX.test(parts[1]!.replace(/\./g, ""))) return { firstName: parts[1]!, lastName: parts[0]! };
-  const [firstName, ...rest] = parts.join(", ").split(/\s+/);
-  return { ...(firstName && { firstName }), ...(rest.length > 0 && { lastName: rest.join(" ") }) };
+  let end = parts.length;
+  while (end > 1 && isSuffix(parts[end - 1]!)) end--;
+
+  let first: string | undefined;
+  let last: string | undefined;
+  let extra: string[];
+  if (end > 1) {
+    [last, first, ...extra] = parts;
+  } else {
+    const words = (parts[0] ?? "").split(/\s+/).filter(Boolean);
+    const size = words.length > 2 && NAME_TITLE.test(words[0]!) ? 2 : 1;
+    first = words.slice(0, size).join(" ");
+    last = words.slice(size).join(" ");
+    extra = parts.slice(1);
+  }
+  const lastName = [last, ...extra].filter(Boolean).join(", ");
+  return { ...(first && { firstName: first }), ...(lastName && { lastName }) };
 }
 
 /**
@@ -189,6 +212,13 @@ function validateOne(
   issues: RowIssue[];
   warnings: RowWarning[];
 } {
+  const { lastName, ...others } = rawRow.values;
+  if (lastName !== undefined && /^n\/a$/i.test(lastName)) {
+    const rest = validateOne(kind, { row: rawRow.row, values: others });
+    if (!rest.value) return rest;
+    return { ...rest, warnings: [{ row: rawRow.row, field: "lastName", code: "invalid", value: lastName }, ...rest.warnings] };
+  }
+
   const input = buildInput(kind, rawRow);
 
   const result =

@@ -126,6 +126,12 @@ describe("mapping from values", () => {
     expect(column("companies", "LinkedIn", ["https://linkedin.com/x"])).toBeNull();
   });
 
+  it.each(["Supervisor Email", "Reports To", "Manager", "Emergency Contact", "Fax", "Spouse", "Referred by"])("never guesses from the values of %s", (header) => {
+    expect(column("people", header, ["a@x.com"])).toBeNull();
+    expect(column("people", header, ["+91 98765 43210"])).toBeNull();
+    expect(column("companies", header, ["+1 555 010 0100"])).toBeNull();
+  });
+
   it("does not take dates, ids, amounts or names for anything", () => {
     for (const values of [["2024-01-31"], ["31.01.2024"], ["9876543210"], ["85000"], ["Ann Lee"], [""]]) {
       expect(column("people", "Other", values)).toBeNull();

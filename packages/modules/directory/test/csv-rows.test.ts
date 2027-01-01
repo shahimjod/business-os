@@ -358,6 +358,14 @@ describe("full name column", () => {
     ["Cher", "Cher", undefined],
     ["Lee,", "Lee", undefined],
     ["John Smith, Jr.", "John", "Smith, Jr."],
+    ["Smith, John, Jr.", "John", "Smith, Jr."],
+    ["Ann Lee, CPA", "Ann", "Lee, CPA"],
+    ["Lee, Ann, M.D., Ph.D.", "Ann", "Lee, M.D., Ph.D."],
+    ["Hossain, Md", "Md", "Hossain"],
+    ["Mr. Ravi Kumar", "Mr. Ravi", "Kumar"],
+    ["Dr Ann van Dyk", "Dr Ann", "van Dyk"],
+    ["Prof. Lee", "Prof.", "Lee"],
+    ["Jennifer Null", "Jennifer", "Null"],
   ])("splits %s", (fullName, firstName, lastName) => {
     const { valid, issues } = person(fullName);
     expect(issues).toEqual([]);
@@ -366,6 +374,22 @@ describe("full name column", () => {
 
   it("refuses a row without a name", () => {
     expect(person(" ").issues).toEqual([{ row: 2, field: "firstName", code: "required" }]);
+  });
+});
+
+describe("a last name column", () => {
+  const lastName = (value: string) => validateRows("people", toRawRows({ headers: [], rows: [["Ann", value]] }, ["firstName", "lastName"]));
+
+  it.each(["Null", "None"])("keeps the surname %s", (value) => {
+    expect(lastName(value)).toEqual({ valid: [{ row: 2, firstName: "Ann", lastName: value }], issues: [], warnings: [] });
+  });
+
+  it("leaves N/A out with a warning", () => {
+    expect(lastName("N/A")).toEqual({
+      valid: [{ row: 2, firstName: "Ann" }],
+      issues: [],
+      warnings: [{ row: 2, field: "lastName", code: "invalid", value: "N/A" }],
+    });
   });
 });
 

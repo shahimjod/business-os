@@ -52,7 +52,7 @@ const VALUE_TESTS: Partial<Record<ImportField, (value: string) => boolean>> = {
 };
 
 /** Columns about somebody or something other than the record. */
-const OTHER_SUBJECT = /owner|manager|assistant|createdby|linkedin|facebook|twitter|instagram|youtube|logo|image|photo/;
+const OTHER_SUBJECT = /owner|manager|supervisor|reportsto|reportingto|assistant|emergency|nextofkin|guardian|parent|spouse|referr|fax|createdby|linkedin|facebook|twitter|instagram|youtube|logo|image|photo/;
 
 const SAMPLE = 50;
 const MATCH_SHARE = 0.8;
