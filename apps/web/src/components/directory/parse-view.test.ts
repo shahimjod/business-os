@@ -44,6 +44,15 @@ describe("toSearchParams", () => {
 });
 
 describe("custom field filters", () => {
+  it("round-trips f through one parameter; values may hold commas, percent signs and colons", () => {
+    const passes = { safeParse: (input: unknown) => ({ success: true as const, data: input }), parse: (input: unknown) => input };
+    const f = ["city:contains:a,b:c", "name:is:100%2C, 5%", "phone:empty"];
+    const query = toSearchParams({ f }, {});
+    expect(parseView(passes, Object.fromEntries(new URLSearchParams(query)))).toEqual({ f });
+    expect(toSearchParams({ f: ["city:contains:Bengaluru"] }, {})).toBe("f=city%3Acontains%3ABengaluru");
+    expect(toSearchParams({ f: [] }, {})).toBe("");
+  });
+
   it("round-trips cf through the URL as one comma-separated list", () => {
     const anything: ViewSchema<{ cf?: string[] }> = { safeParse: (i) => ({ success: true, data: i as { cf?: string[] } }), parse: (i) => i as { cf?: string[] } };
     const cf = ["tier:gold", "budget:USD:100"];

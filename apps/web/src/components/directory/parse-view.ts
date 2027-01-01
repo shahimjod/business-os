@@ -6,6 +6,10 @@ export type ViewSchema<T> = {
 };
 type Infer<S> = S extends ViewSchema<infer T> ? T : never;
 
+/** An `f` entry holds free text: its commas are escaped, so the list stays one parameter as `cf` (export and saved views read one value per key). */
+const pack = (entry: string) => entry.replace(/[%,]/g, encodeURIComponent);
+const unpack = (entry: string) => entry.replace(/%2C|%25/g, decodeURIComponent);
+
 /** URL search params to a valid view: first value of arrays; invalid keys dropped, valid ones kept. */
 export function parseView<S extends ViewSchema<unknown>>(
   schema: S,
@@ -15,8 +19,8 @@ export function parseView<S extends ViewSchema<unknown>>(
   for (const [k, v] of Object.entries(searchParams)) {
     const first = Array.isArray(v) ? v[0] : v;
     if (first === undefined) continue;
-    // Only `archived` is boolean and `columns` and `cf` lists; every other key stays a string ("true" is a valid search).
-    raw[k] = k === "archived" && (first === "true" || first === "false") ? first === "true" : k === "columns" || k === "cf" ? first.split(",").filter(Boolean) : first;
+    // Only `archived` is boolean and `columns`, `cf` and `f` lists; every other key stays a string ("true" is a valid search).
+    raw[k] = k === "archived" && (first === "true" || first === "false") ? first === "true" : k === "columns" || k === "cf" ? first.split(",").filter(Boolean) : k === "f" ? first.split(",").filter(Boolean).map(unpack) : first;
   }
   const r = schema.safeParse(raw);
   if (r.success) return r.data as Infer<S>;
@@ -32,7 +36,7 @@ export function toSearchParams(view: object, defaults: object): string {
   for (const [k, v] of Object.entries(view)) {
     if (v === undefined || v === "" || v === d[k]) continue;
     if (Array.isArray(v)) {
-      if (v.length) p.set(k, v.join(","));
+      if (v.length) p.set(k, (k === "f" ? v.map(pack) : v).join(","));
     } else p.set(k, String(v));
   }
   return p.toString();

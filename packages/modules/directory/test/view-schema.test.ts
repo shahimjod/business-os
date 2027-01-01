@@ -13,6 +13,30 @@ describe("directory view query", () => {
   });
 });
 
+describe("field filters in the view query", () => {
+  const f = (entries: unknown, schema: typeof companyViewQuery | typeof personViewQuery = companyViewQuery) => schema.parse({ f: entries }).f;
+
+  it("keeps readable entries; the value may hold colons, commas and wildcards", () => {
+    const entries = ["city:contains:a:b, c%_", "name:is:Acme", "website:not_empty", "region:empty"];
+    expect(f(entries)).toEqual(entries);
+    expect(f(["city:contains:  Pune "])).toEqual(["city:contains:Pune"]);
+    expect(f(["city:empty:left over"])).toEqual(["city:empty"]);
+    expect(f(["jobTitle:starts:Head", "company:not_contains:x"], personViewQuery)).toEqual(["jobTitle:starts:Head", "company:not_contains:x"]);
+  });
+  it("drops unreadable entries and the second one of a field, alone", () => {
+    const bad = ["city", "city:", "city:like:x", "city:contains", "city:contains: ", "owner_id:is:x", "__proto__:is:x", "constructor:empty", "phone:is:a\u0000", `phone:is:${"x".repeat(101)}`];
+    for (const entry of bad) expect(f([entry, "name:is:A"]), entry).toEqual(["name:is:A"]);
+    expect(f(["city:is:A", "city:is:B"])).toEqual(["city:is:A"]);
+    expect(f(["jobTitle:is:x"])).toBeUndefined();
+    expect(f(["city:is:x"], personViewQuery)).toBeUndefined();
+  });
+  it("takes at most 5", () => {
+    const five = ["name:is:a", "domain:is:a", "website:is:a", "phone:is:a", "city:is:a"];
+    expect(f(five)).toEqual(five);
+    expect(badKeys(companyViewQuery.safeParse({ f: [...five, "region:is:a"] }))).toEqual(["f"]);
+  });
+});
+
 describe("custom field filters in the view query", () => {
   it("takes at most 5 entries, without NUL bytes", () => {
     const five = ["a:1", "b:1", "c:1", "d:1", "e:1"];

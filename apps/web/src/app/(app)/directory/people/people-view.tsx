@@ -19,6 +19,7 @@ import {
 } from "@orbit/ui";
 import { ColumnsMenu } from "@/components/directory/columns-menu";
 import { createdDetail } from "@/components/directory/created-detail";
+import type { FieldFilterOptions } from "@/components/directory/field-filters";
 import { FilterPanel } from "@/components/directory/filter-panel";
 import type { MemberOption } from "@/components/directory/members";
 import { MergeDialog } from "@/components/directory/merge-dialog";
@@ -64,6 +65,7 @@ type View = {
   dir: "asc" | "desc";
   company?: string | undefined;
   cf?: string[] | undefined;
+  f?: string[] | undefined;
   columns?: string[] | undefined;
 };
 type Bulk = { changed: string[]; skipped: number };
@@ -90,6 +92,7 @@ export function PeopleView(props: {
   company: { id: string; name: string } | null;
   /** Person fields of the filter panel and the New person form. */
   customFields: CustomFields;
+  fieldFilters: FieldFilterOptions;
   canCreate: boolean;
   /** Open the New person dialog. */
   openNew: boolean;
@@ -185,7 +188,7 @@ export function PeopleView(props: {
     { key: "owner", label: t("directory.field.owner") },
     { key: "created", label: t("directory.field.created") },
   ];
-  const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.archived ? 1 : 0) + (view.company ? 1 : 0) + (view.cf?.length ?? 0);
+  const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.archived ? 1 : 0) + (view.company ? 1 : 0) + (view.cf?.length ?? 0) + (view.f?.length ?? 0);
 
   const columns: Column[] = [
     {
@@ -308,7 +311,7 @@ export function PeopleView(props: {
           </form>
         }
         columnsMenu={<ColumnsMenu columns={colList} visible={cols.visible} onToggle={cols.toggle} />}
-        filters={<FilterPanel view={view} ownerOptions={props.ownerChoices} customFields={props.customFields} onChange={(next) => go(next)} />}
+        filters={<FilterPanel view={view} ownerOptions={props.ownerChoices} customFields={props.customFields} fieldFilters={props.fieldFilters} onChange={(next) => go(next)} />}
         activeFilterCount={activeFilters}
         selection={{
           count: sel.selected.size,

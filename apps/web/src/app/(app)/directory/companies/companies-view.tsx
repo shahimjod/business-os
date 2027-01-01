@@ -13,6 +13,7 @@ import { createCustomFields, customFieldErrorKeys, customFieldRefused, unreadabl
 import type { MenuView } from "@/components/module/views-menu";
 import { ColumnsMenu } from "@/components/directory/columns-menu";
 import { createdDetail } from "@/components/directory/created-detail";
+import type { FieldFilterOptions } from "@/components/directory/field-filters";
 import { FilterPanel } from "@/components/directory/filter-panel";
 import type { MemberOption } from "@/components/directory/members";
 import { MergeDialog } from "@/components/directory/merge-dialog";
@@ -54,6 +55,7 @@ export function CompaniesView(props: {
   ownerOptions: readonly ("any" | "me" | "team")[];
   /** Company fields of the filter panel and the New company form. */
   customFields: CustomFields;
+  fieldFilters: FieldFilterOptions;
   canCreate: boolean;
   /** Open the New company dialog. */
   openNew: boolean;
@@ -89,7 +91,7 @@ export function CompaniesView(props: {
   const rows = useMemo(() => (extra ? [...props.rows, ...extra.rows] : props.rows), [props.rows, extra]);
   const sel = useSelection(useMemo(() => rows.map((r) => r.id), [rows]));
   const cols = useColumns("companies", OPTIONAL, OPTIONAL);
-  const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.industry ? 1 : 0) + (view.archived ? 1 : 0) + (view.cf?.length ?? 0);
+  const activeFilters = (view.owner !== "any" ? 1 : 0) + (view.created !== "any" ? 1 : 0) + (view.industry ? 1 : 0) + (view.archived ? 1 : 0) + (view.cf?.length ?? 0) + (view.f?.length ?? 0);
   const hasQuery = activeFilters > 0 || !!view.q;
   // Drops ?new=1, so that reload and Back do not reopen the dialog.
   const closeNew = () => {
@@ -100,7 +102,7 @@ export function CompaniesView(props: {
   const clear = () => {
     setCleared((n) => n + 1);
     box.reset();
-    go({ ...view, q: undefined, owner: "any", created: "any", industry: undefined, archived: false, cf: undefined });
+    go({ ...view, q: undefined, owner: "any", created: "any", industry: undefined, archived: false, cf: undefined, f: undefined });
   };
 
   const picked = rows.filter((r) => sel.selected.has(r.id));
@@ -245,7 +247,7 @@ export function CompaniesView(props: {
             onToggle={cols.toggle}
           />
         }
-        filters={<FilterPanel resetKey={cleared} view={view} ownerOptions={props.ownerOptions} industries={props.industries} customFields={props.customFields} onChange={go} />}
+        filters={<FilterPanel resetKey={cleared} view={view} ownerOptions={props.ownerOptions} industries={props.industries} customFields={props.customFields} fieldFilters={props.fieldFilters} onChange={go} />}
         activeFilterCount={activeFilters}
         selection={{
           count: sel.selected.size,
