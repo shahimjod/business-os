@@ -25,6 +25,7 @@ const preview = renderToStaticMarkup(
     mapping={["name", "city", null]}
     valid={[{ row: 2, name: "Acme", address: { city: "Leeds" } }]}
     issues={[{ row: 3, field: "name", code: "required" }]}
+    warnings={[]}
     inFileDuplicateRows={[4]}
     onBack={noop}
     onStart={noop}
@@ -35,6 +36,7 @@ const checked = renderToStaticMarkup(
     mapping={["firstName", "companyName"]}
     valid={[{ row: 2, firstName: "A" }, { row: 3, firstName: "B" }, { row: 4, firstName: "C" }]}
     issues={[]}
+    warnings={[]}
     inFileDuplicateRows={[]}
     check={{ existing: 1, nameExists: 2, linked: 1, unlinked: 1, repeatedNames: [] }}
     onBack={noop}
@@ -62,6 +64,24 @@ describe("import steps", () => {
     expect(preview).toContain("Import 1 row");
     // A table that scrolls sideways must be reachable by keyboard.
     expect(preview).toMatch(/role="region" aria-label="First rows" tabindex="0"/);
+  });
+
+  it("preview counts rows with a value left out and lists row, field, value and problem", () => {
+    const html = renderToStaticMarkup(
+      <PreviewStep
+        mapping={["name", "country"]}
+        valid={[{ row: 2, name: "Acme" }]}
+        issues={[]}
+        warnings={Array.from({ length: 51 }, (_, i) => ({ row: i + 2, field: "country", code: "invalid", value: "Atlantis" }))}
+        inFileDuplicateRows={[]}
+        onBack={noop}
+        onStart={noop}
+      />,
+    );
+    expect(html).toMatch(/Rows with a value left out<\/dt><dd[^>]*>51</);
+    expect(html).toMatch(/>2<\/td><td[^>]*>Country<\/td><td[^>]*>Atlantis<\/td><td[^>]*>Not valid \(left out\)</);
+    expect(html).toContain("1 more not shown");
+    expect(preview).not.toContain("Values left out");
   });
 
   it("preview says what exists and who will not be linked", () => {
@@ -139,6 +159,7 @@ describe("a file read as Windows-1252", () => {
         mapping={["name"]}
         valid={names.map((name, i) => ({ row: i + 2, name }))}
         issues={[]}
+        warnings={[]}
         inFileDuplicateRows={[]}
         windows1252
         onBack={noop}
@@ -162,7 +183,7 @@ describe("a file read as Windows-1252", () => {
 describe("a blocked check", () => {
   it("does not say ready and does not start", () => {
     const html = renderToStaticMarkup(
-      <PreviewStep mapping={["name"]} valid={[{ row: 2, name: "A" }]} issues={[]} inFileDuplicateRows={[]} check={{ failure: "Fields", blocked: true }} onBack={noop} onStart={noop} />,
+      <PreviewStep mapping={["name"]} valid={[{ row: 2, name: "A" }]} issues={[]} warnings={[]} inFileDuplicateRows={[]} check={{ failure: "Fields", blocked: true }} onBack={noop} onStart={noop} />,
     );
     expect(html).toContain("Fields");
     expect(html).not.toContain("Could not compare");
@@ -219,6 +240,7 @@ describe("a name used twice in the file", () => {
         mapping={["name"]}
         valid={[{ row: 2, name: "Acme" }, { row: 3, name: "Acme" }]}
         issues={[]}
+        warnings={[]}
         inFileDuplicateRows={[]}
         check={{ existing: 0, nameExists: 0, linked: 0, unlinked: 0, repeatedNames }}
         onBack={noop}

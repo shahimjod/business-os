@@ -1,7 +1,7 @@
 "use client";
 
 import { t } from "@orbit/core/i18n";
-import type { ColumnMapping, ImportField, ImportRow, RowIssue } from "@orbit/module-directory/csv";
+import type { ColumnMapping, ImportField, ImportRow, RowIssue, RowWarning } from "@orbit/module-directory/csv";
 import { Button, focusRing } from "@orbit/ui";
 import { rowList, type ImportCheck } from "./import-state";
 import { fieldLabel } from "./map-step";
@@ -13,10 +13,50 @@ function cell(row: ImportRow, field: ImportField): string {
   return String(values[key] ?? "");
 }
 
+const SHOWN_ISSUES = 50;
+
+function IssueTable({ title, hint, issues }: { title: string; hint?: string; issues: (RowIssue | RowWarning)[] }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <caption className="text-left text-sm font-medium">{title}</caption>
+          <thead className="text-xs text-text-muted">
+            <tr>
+              <th scope="col" className="py-2 pr-4 font-medium">{t("directory.import.issue.row")}</th>
+              <th scope="col" className="py-2 pr-4 font-medium">{t("directory.import.issue.field")}</th>
+              {hint && <th scope="col" className="py-2 pr-4 font-medium">{t("directory.import.issue.value")}</th>}
+              <th scope="col" className="py-2 font-medium">{t("directory.import.issue.problem")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {issues.slice(0, SHOWN_ISSUES).map((issue) => (
+              <tr key={`${issue.row}-${issue.field}`} className="border-t border-border">
+                <td className="py-1.5 pr-4 tabular-nums">{issue.row}</td>
+                <td className="py-1.5 pr-4">{fieldLabel(issue.field)}</td>
+                {"value" in issue && <td className="max-w-[40ch] truncate py-1.5 pr-4">{issue.value}</td>}
+                <td className="py-1.5">
+                  {t(`directory.import.issue.${issue.code}`, { max: issue.max ?? 0 })}
+                  {"value" in issue && ` (${t("directory.import.leftOut")})`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {issues.length > SHOWN_ISSUES && (
+        <p className="text-sm text-text-muted">{t("directory.import.moreIssues", { count: issues.length - SHOWN_ISSUES })}</p>
+      )}
+      {hint && <p className="text-sm text-text-muted">{hint}</p>}
+    </div>
+  );
+}
+
 export function PreviewStep({
   mapping,
   valid,
   issues,
+  warnings,
   inFileDuplicateRows,
   check,
   windows1252,
@@ -26,6 +66,7 @@ export function PreviewStep({
   mapping: ColumnMapping;
   valid: ImportRow[];
   issues: RowIssue[];
+  warnings: RowWarning[];
   inFileDuplicateRows: number[];
   check?: ImportCheck;
   windows1252?: boolean | undefined;
@@ -41,6 +82,7 @@ export function PreviewStep({
   const ready = blocked ? 0 : valid.length - (found?.existing ?? 0);
   const figures = [
     ["directory.import.ready", ready],
+    ["directory.import.withLeftOut", new Set(warnings.map((w) => w.row)).size],
     ["directory.import.withErrors", new Set(issues.map((i) => i.row)).size],
     ["directory.import.inFileDuplicates", inFileDuplicateRows.length],
     ...(found ? ([["directory.import.existing", found.existing]] as const) : []),
@@ -71,27 +113,8 @@ export function PreviewStep({
         )}
         {found && found.unlinked > 0 && <p>{t("directory.import.unlinkedHint")}</p>}
       </div>
-      {issues.length > 0 && (
-        <table className="w-full text-left text-sm">
-          <caption className="text-left text-sm font-medium">{t("directory.import.issues")}</caption>
-          <thead className="text-xs text-text-muted">
-            <tr>
-              <th scope="col" className="py-2 pr-4 font-medium">{t("directory.import.issue.row")}</th>
-              <th scope="col" className="py-2 pr-4 font-medium">{t("directory.import.issue.field")}</th>
-              <th scope="col" className="py-2 font-medium">{t("directory.import.issue.problem")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {issues.slice(0, 50).map((issue) => (
-              <tr key={`${issue.row}-${issue.field}`} className="border-t border-border">
-                <td className="py-1.5 pr-4 tabular-nums">{issue.row}</td>
-                <td className="py-1.5 pr-4">{fieldLabel(issue.field)}</td>
-                <td className="py-1.5">{t(`directory.import.issue.${issue.code}`, { max: issue.max ?? 0 })}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      {issues.length > 0 && <IssueTable title={t("directory.import.issues")} issues={issues} />}
+      {warnings.length > 0 && <IssueTable title={t("directory.import.leftOutTitle")} hint={t("directory.import.leftOutHint")} issues={warnings} />}
       {valid.length > 0 && (
         <div role="region" aria-label={t(sampleTitle)} tabIndex={0} className={`overflow-x-auto ${focusRing}`}>
           <table className="w-full text-left text-sm">

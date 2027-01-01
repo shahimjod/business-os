@@ -69,6 +69,8 @@ export const importCompaniesInput = z.strictObject({ rows: z.array(importCompany
 export const importPeopleInput = z.strictObject({ rows: z.array(importPersonRow).min(1).max(IMPORT_LIMITS.chunkRows) });
 
 export type RowIssue = { row: number; field: ImportField; code: "required" | "invalid" | "tooLong"; max?: number };
+/** An optional value that is not imported although its row is. */
+export type RowWarning = RowIssue & { value: string };
 
 /** What the server returns per chunk. Row numbers refer to `row` of the sent rows. */
 export type ImportChunkResult = { created: number; duplicateRows: number[]; unlinkedRows: number[] };

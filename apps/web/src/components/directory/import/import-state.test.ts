@@ -48,8 +48,9 @@ describe("importReducer", () => {
   it("toPreview splits valid / issues / in-file duplicates", () => {
     const state = run(parsed, { type: "toPreview" });
     if (state.step !== "preview") throw new Error(state.step);
-    expect(state.valid).toHaveLength(2);
-    expect(state.issues).toEqual([{ row: 3, field: "email", code: "invalid" }]);
+    expect(state.valid.map((r) => r.row)).toEqual([2, 3, 5]);
+    expect(state.issues).toEqual([]);
+    expect(state.warnings).toEqual([{ row: 3, field: "email", code: "invalid", value: "not-an-email" }]);
     expect(state.inFileDuplicateRows).toEqual([4]);
   });
 
@@ -81,7 +82,8 @@ describe("importReducer", () => {
   });
 
   it("carries invalid and in-file duplicates from the preview", () => {
-    expect(run(parsed, { type: "toPreview" }, { type: "start" }, chunk(2))).toMatchObject({
+    const noName: ImportAction = { type: "parsed", outcome: { ok: true, csv: { ...csv, rows: csv.rows.map((r, i) => (i === 1 ? ["", "bob@example.com"] : r)) } } };
+    expect(run(noName, { type: "toPreview" }, { type: "start" }, chunk(2))).toMatchObject({
       step: "done",
       totals: { created: 2, errorRows: [3], inFileDuplicates: 1 },
     });

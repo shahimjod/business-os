@@ -14,7 +14,9 @@ import {
   type ParsedCsv,
   type RawImportRow,
   type RowIssue,
+  type RowWarning,
 } from "./contract";
+import { countryCode } from "./country";
 import { FORMULA_START } from "./export-format";
 
 const ADDRESS_FIELD_MAP: Record<string, ImportField> = {
@@ -39,9 +41,21 @@ const ADDRESS_FIELDS = new Set<ImportField>([
 const unguard = (value: string): string =>
   value.startsWith("'") && FORMULA_START.test(value.slice(1)) ? value.slice(1) : value;
 
+const isRequired = (field: ImportField): boolean =>
+  Object.values(REQUIRED_FIELDS).some((fields) => fields.includes(field));
+
+const EMPTY_MARKER = /^(n\/a|--?|null|none)$/i;
+
+/** What the schemas do not clean themselves (they normalize websites, domains and the case of emails). */
+function cleanValue(field: ImportField, value: string): string {
+  if (!isRequired(field) && EMPTY_MARKER.test(value)) return "";
+  if (field === "email") return value.replace(/^mailto:/i, "");
+  return field === "country" ? countryCode(value) : value;
+}
+
 /**
  * Applies the column mapping to parsed CSV rows.
- * Values are trimmed, blank cells are omitted, and row numbers
+ * Values are trimmed and cleaned, blank cells are omitted, and row numbers
  * start at 2 because row 1 contains the CSV headers.
  */
 export function toRawRows(
@@ -56,7 +70,7 @@ export function toRawRows(
         return;
       }
 
-      const value = unguard((cells[columnIndex] ?? "").trim()).trim();
+      const value = cleanValue(field, unguard((cells[columnIndex] ?? "").trim()).trim());
 
       if (value !== "") {
         values[field] = value;
@@ -153,6 +167,7 @@ function getFieldFromIssuePath(
 
 /**
  * Validates one CSV row using the existing Directory import schema.
+ * Invalid optional values are left out with a warning; only a required field refuses the row.
  */
 function validateOne(
   kind: ImportKind,
@@ -160,6 +175,7 @@ function validateOne(
 ): {
   value: ImportRow | null;
   issues: RowIssue[];
+  warnings: RowWarning[];
 } {
   const input = buildInput(kind, rawRow);
 
@@ -172,6 +188,7 @@ function validateOne(
     return {
       value: result.data,
       issues: [],
+      warnings: [],
     };
   }
 
@@ -191,20 +208,25 @@ function validateOne(
     const isMissing =
       rawValue === undefined || rawValue.trim() === "";
 
-    const isRequired = (
-      REQUIRED_FIELDS[kind] as readonly ImportField[]
-    ).includes(field);
-
     issues.push(
       issue.code === "too_big" && issue.origin === "string"
         ? { row: rawRow.row, field, code: "tooLong", max: Number(issue.maximum) }
-        : { row: rawRow.row, field, code: isRequired && isMissing ? "required" : "invalid" },
+        : { row: rawRow.row, field, code: isRequired(field) && isMissing ? "required" : "invalid" },
     );
+  }
+
+  if (issues.length > 0 && !issues.some((issue) => isRequired(issue.field))) {
+    const values = { ...rawRow.values };
+    const warnings = issues.map((issue) => ({ ...issue, value: values[issue.field] ?? "" }));
+    for (const { field } of issues) delete values[field];
+    const rest = validateOne(kind, { row: rawRow.row, values });
+    return { ...rest, warnings: [...warnings, ...rest.warnings] };
   }
 
   return {
     value: null,
     issues,
+    warnings: [],
   };
 }
 
@@ -217,6 +239,7 @@ export function validateRows(
 ): {
   valid: ImportCompanyRow[];
   issues: RowIssue[];
+  warnings: RowWarning[];
 };
 
 /**
@@ -228,10 +251,11 @@ export function validateRows(
 ): {
   valid: ImportPersonRow[];
   issues: RowIssue[];
+  warnings: RowWarning[];
 };
 
 /**
- * Validates all rows and returns valid records and validation issues.
+ * Validates all rows. `issues`: why rows are refused. `warnings`: values left out of rows in `valid`.
  */
 export function validateRows(
   kind: ImportKind,
@@ -240,13 +264,16 @@ export function validateRows(
   | {
       valid: ImportCompanyRow[];
       issues: RowIssue[];
+      warnings: RowWarning[];
     }
   | {
       valid: ImportPersonRow[];
       issues: RowIssue[];
+      warnings: RowWarning[];
     } {
   const valid: ImportRow[] = [];
   const issues: RowIssue[] = [];
+  const warnings: RowWarning[] = [];
 
   for (const rawRow of raw) {
     const result = validateOne(kind, rawRow);
@@ -256,18 +283,21 @@ export function validateRows(
     }
 
     issues.push(...result.issues);
+    warnings.push(...result.warnings);
   }
 
   if (kind === "companies") {
     return {
       valid: valid as ImportCompanyRow[],
       issues,
+      warnings,
     };
   }
 
   return {
     valid: valid as ImportPersonRow[],
     issues,
+    warnings,
   };
 }
 

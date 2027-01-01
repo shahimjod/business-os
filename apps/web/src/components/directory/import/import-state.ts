@@ -16,6 +16,7 @@ import {
   type ParseOutcome,
   type ParsedCsv,
   type RowIssue,
+  type RowWarning,
 } from "@orbit/module-directory/csv";
 import type { ActionResult } from "@/lib/action-result";
 
@@ -48,6 +49,8 @@ export type ImportState =
       mapping: ColumnMapping;
       valid: ImportRow[];
       issues: RowIssue[];
+      /** Values left out of the rows in `valid`. */
+      warnings: RowWarning[];
       inFileDuplicateRows: number[];
       /** Absent until the server has compared the rows with the existing records. */
       check?: ImportCheck;
@@ -92,9 +95,10 @@ export function importReducer(state: ImportState, action: ImportAction): ImportS
       if (missing.length || duplicated.length) return state;
       const raw = toRawRows(state.csv, state.mapping);
       // Two calls because validateRows is overloaded per literal kind.
-      const { valid, issues } = kind === "companies" ? validateRows(kind, raw) : validateRows(kind, raw);
+      const { valid, issues, warnings } = kind === "companies" ? validateRows(kind, raw) : validateRows(kind, raw);
       const { unique, duplicateRows } = dropInFileDuplicates<ImportRow>(kind, valid);
-      return { ...state, step: "preview", valid: unique, issues, inFileDuplicateRows: duplicateRows };
+      const skipped = new Set(duplicateRows);
+      return { ...state, step: "preview", valid: unique, issues, warnings: warnings.filter((w) => !skipped.has(w.row)), inFileDuplicateRows: duplicateRows };
     }
     case "back":
       if (state.step === "preview") return { step: "map", kind, csv: state.csv, mapping: state.mapping };
