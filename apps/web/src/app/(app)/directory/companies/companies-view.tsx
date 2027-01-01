@@ -86,6 +86,7 @@ export function CompaniesView(props: {
   const bulkSetCompanyOwner = useOrgAction(bulkSetCompanyOwnerAction);
   const [ownerDialog, setOwnerDialog] = useState(false);
   const [loading, startLoad] = useTransition();
+  const loadingMore = useRef(false);
   const rows = useMemo(() => (extra ? [...props.rows, ...extra.rows] : props.rows), [props.rows, extra]);
   const sel = useSelection(useMemo(() => rows.map((r) => r.id), [rows]));
   const cols = useColumns("companies", OPTIONAL, OPTIONAL);
@@ -114,12 +115,29 @@ export function CompaniesView(props: {
   }, [more]);
 
   function loadMore() {
-    if (!cursor || loading) return;
+    if (!cursor || loadingMore.current) return;
+
+    loadingMore.current = true;
+
     startLoad(async () => {
-      const r = await loadMoreCompanies(props.view, cursor);
-      if (!r.ok) return toast({ title: r.toast ?? t("errors.conflict"), tone: "danger" });
-      landing.current = r.data.nextCursor ? null : (r.data.rows[0]?.id ?? null);
-      setMore({ base: props.rows, rows: [...(extra?.rows ?? []), ...r.data.rows], cursor: r.data.nextCursor });
+      try {
+        const r = await loadMoreCompanies(props.view, cursor);
+
+        if (!r.ok) {
+          toast({ title: r.toast ?? t("errors.conflict"), tone: "danger" });
+          return;
+        }
+
+        landing.current = r.data.nextCursor ? null : (r.data.rows[0]?.id ?? null);
+
+        setMore({
+          base: props.rows,
+          rows: [...(extra?.rows ?? []), ...r.data.rows],
+          cursor: r.data.nextCursor,
+        });
+      } finally {
+        loadingMore.current = false;
+      }
     });
   }
 
@@ -290,7 +308,18 @@ export function CompaniesView(props: {
             description: hasQuery ? undefined : t("directory.companies.emptyBody"),
             action: hasQuery ? <Button variant="secondary" onClick={clear}>{t("directory.filter.clear")}</Button> : undefined,
           }}
-          footer={cursor ? <Button variant="secondary" aria-disabled={loading || undefined} className="aria-disabled:opacity-50" onClick={loadMore}>{t("directory.loadMore")}</Button> : null}
+          footer={
+            cursor ? (
+              <Button
+                variant="secondary"
+                aria-disabled={loading || undefined}
+                className="aria-disabled:opacity-50"
+                onClick={loadMore}
+              >
+                {t("directory.loadMore")}
+              </Button>
+            ) : null
+          }
         />
       </ModuleListPage>
 

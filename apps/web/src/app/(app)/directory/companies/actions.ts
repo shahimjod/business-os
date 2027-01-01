@@ -14,7 +14,6 @@ export async function loadMoreCompaniesAction(shownOrg: unknown, view: ListView,
     return r.ok ? { ok: true, data: { rows: r.data.items.map(toRow), nextCursor: r.data.nextCursor } } : r;
   });
 }
-
 export type NewCompany = { name: string; domain: string; website: string; phone: string; industry: string; customFields: Record<string, unknown>; ownerId: string | null };
 
 /** The service makes the creator the owner; another owner is a second step, reported separately so the create is not lost. */

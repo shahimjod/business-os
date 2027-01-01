@@ -1,3 +1,4 @@
+
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { sql } from "drizzle-orm";
@@ -19,6 +20,7 @@ async function insertCompanies(email: string, count: number) {
       await tx.execute(sql`
         insert into companies (id, tenant_id, owner_id, name)
         select gen_random_uuid(), ${rows[0]!.tenant_id}, ${rows[0]!.user_id}, 'Co ' || lpad(n::text, 3, '0') from generate_series(1, ${count}::int) n`);
+
     });
   } finally {
     await db.$client.end();
@@ -86,7 +88,7 @@ test("companies list: create, search, archive/undo, archived filter, sort, valid
   await table.getByRole("checkbox", { name: "Select Mid Ltd" }).check();
   await page.getByRole("button", { name: "Archive" }).click();
   await expect(table.getByRole("link", { name: "Mid Ltd" })).toBeHidden();
-  await page.getByRole("checkbox", { name: "Archived only" }).first().click(); // URL-driven, so check() would read the state too early
+  await page.getByRole("checkbox", { name: "Archived only" }).first().click();
   await expect(page).toHaveURL(/archived=/);
   await expect(table.getByRole("link", { name: "Mid Ltd" })).toBeVisible();
   await expect(table.getByText("Archived", { exact: true })).toBeVisible();
@@ -131,7 +133,7 @@ test("companies: the search box keeps the focus while the results change", async
   const links = page.getByRole("table", { name: "Companies" }).getByRole("link");
   await box.click();
   await box.pressSequentially("Co 01");
-  await expect(links).toHaveCount(3); // Co 010, 011, 012
+  await expect(links).toHaveCount(3);
   await expect(box).toBeFocused();
   await box.pressSequentially("2");
   await expect(links).toHaveCount(1);
@@ -143,7 +145,7 @@ test("companies: the search box keeps the focus while the results change", async
 
 test("companies: Load more keeps the focus, and hands it to the new rows when nothing is left", async ({ page }) => {
   const { email } = await signUpAndLogIn(page, "LoadMore");
-  await insertCompanies(email, 101); // pages of 50
+  await insertCompanies(email, 101);
   await page.goto("/directory/companies");
   const table = page.getByRole("table", { name: "Companies" });
   const more = page.getByRole("button", { name: "Load more" });
