@@ -56,11 +56,11 @@ test("field filters: search the fields, apply, export, save as a view, reopen, c
 
   // The search narrows the fields; ticking one opens its condition and keeps the focus.
   const city = panel.getByRole("checkbox", { name: "City" });
-  await panel.getByLabel("Search fields").fill("cit");
+  await panel.getByLabel("Find a field").fill("cit");
   await expect(panel.getByRole("checkbox", { name: "Domain" })).toHaveCount(0);
   await city.press("Space");
   await expect(city).toBeFocused();
-  await panel.getByLabel("Search fields").fill("");
+  await panel.getByLabel("Find a field").fill("");
 
   // Without a value nothing is applied; typing alone applies nothing either, Enter does.
   const value = panel.getByRole("textbox", { name: "Value for City" });

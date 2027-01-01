@@ -633,7 +633,7 @@ export const en = {
   "directory.filter.clear": "Clear filters",
   "directory.filter.quick": "Quick filters",
   "directory.filter.byFields": "Filter by fields",
-  "directory.filter.searchFields": "Search fields",
+  "directory.filter.searchFields": "Find a field",
   "directory.filter.noField": "No field with this name.",
   "directory.filter.conditionFor": "Condition for {field}",
   "directory.filter.valueFor": "Value for {field}",

@@ -34,10 +34,10 @@ test("person record page: summary, edit, company link, archive and restore", asy
 
   // Edit email: invalid shows a field error, valid persists across reload.
   await page.getByRole("button", { name: "Edit" }).click();
-  await page.getByLabel("Email").fill("not-an-email");
+  await page.getByLabel("Email").filter({ visible: true }).fill("not-an-email");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Enter a valid email address.")).toBeVisible();
-  await page.getByLabel("Email").fill("ada@example.com");
+  await page.getByLabel("Email").filter({ visible: true }).fill("ada@example.com");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Changes saved").first()).toBeVisible();
   await page.reload();

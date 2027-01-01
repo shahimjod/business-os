@@ -18,11 +18,11 @@ test("company record: edit, people, archive, activity", async ({ page }) => {
 
   // Edit: invalid website, then a valid domain that survives a reload and shows in the summary.
   await page.getByRole("button", { name: "Edit" }).click();
-  await page.getByLabel("Website").fill("ftp://x");
-  await page.getByLabel("Domain").fill("acme-e2e.com");
+  await page.getByLabel("Website").filter({ visible: true }).fill("ftp://x");
+  await page.getByLabel("Domain").filter({ visible: true }).fill("acme-e2e.com");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Enter a web address such as example.com.")).toBeVisible();
-  await page.getByLabel("Website").fill("https://acme-e2e.com");
+  await page.getByLabel("Website").filter({ visible: true }).fill("https://acme-e2e.com");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Company saved").first()).toBeVisible();
   await page.reload();
