@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Fixed
+- The import says when a file of companies is opened under People, or the reverse, and links to the right import.
+- The organization menu of somebody with one organization no longer offers a switch; it links to the organization and its members. The phone menu links to My account.
 - Home and the Activity page name Finance actions, for example "set up the books", instead of "made a change".
 - Amounts and numbers can be typed with Indian digit groups (1,50,000). A decimal comma is still refused.
 - A file that the same person imports again within one hour does not save the same part twice; the message after a stopped import says what to do (PR #173).

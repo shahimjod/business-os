@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { COMPANY_FIELDS } from "../src/csv/contract";
 import {
+  betterKind,
   mappingProblems,
   normalizeHeader,
   suggestMapping,
@@ -137,5 +138,21 @@ describe("mapping from values", () => {
       expect(column("people", "Other", values)).toBeNull();
       expect(column("companies", "Other", values)).toBeNull();
     }
+  });
+});
+
+describe("betterKind", () => {
+  const COMPANIES = ["name", "domain", "website", "phone", "industry", "addressLine1", "addressLine2", "city", "region", "postalCode", "country"];
+
+  it("recognizes a companies file under People and a people file under Companies", () => {
+    expect(betterKind("people", COMPANIES)).toBe("companies");
+    expect(betterKind("companies", ["First Name", "Last Name", "Email", "Company"])).toBe("people");
+  });
+
+  it("says nothing when the file fits or cannot be told", () => {
+    expect(betterKind("companies", COMPANIES)).toBeNull();
+    expect(betterKind("people", ["Name", "Email", "Company", "City", "State", "Country", "Address", "Website"])).toBeNull();
+    expect(betterKind("companies", ["Company", "Email", "Phone", "City"])).toBeNull();
+    for (const kind of ["people", "companies"] as const) expect(betterKind(kind, ["Name", "Phone"])).toBeNull();
   });
 });

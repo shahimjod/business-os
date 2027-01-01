@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Menu, Search } from "lucide-react";
+import { Menu, Search, UserRound } from "lucide-react";
 import { t } from "@orbit/core/i18n";
-import { applyTheme, Button, Sheet, SheetContent, SheetTitle, THEME_STORAGE_KEY } from "@orbit/ui";
+import { applyTheme, Button, focusRing, Sheet, SheetContent, SheetTitle, THEME_STORAGE_KEY } from "@orbit/ui";
 import { authClient } from "@/lib/auth-client";
 import type { Me } from "@/lib/account";
 import { AccountMenu } from "./account-menu";
@@ -104,10 +105,17 @@ export function AppShell({ orgs, activeTenantId, me, allowed, panel, children }:
             </Button>
             <SheetContent side="left" closeLabel={t("common.close")} aria-describedby={undefined} className="max-w-72 gap-0 p-4">
               <SheetTitle>{t("shell.navTitle")}</SheetTitle>
-              <Sidebar allowed={allowed} onNavigate={() => setDrawerOpen(false)} className="w-auto border-0 bg-transparent px-0" />
+              <Sidebar allowed={allowed} onNavigate={() => setDrawerOpen(false)} className="min-h-0 w-auto flex-1 border-0 bg-transparent px-0" />
+              <Link href="/settings/account" onClick={() => setDrawerOpen(false)} className={`orbit-transition mt-2 flex items-center gap-2.5 rounded-(--radius-sm) border-t border-border px-2.5 py-3 text-sm hover:bg-surface-2 ${focusRing}`}>
+                <UserRound aria-hidden className="size-4 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block font-medium">{t("account.title")}</span>
+                  <span className="block truncate text-text-muted">{me.email}</span>
+                </span>
+              </Link>
             </SheetContent>
           </Sheet>
-          <OrgSwitcher orgs={orgs} activeTenantId={activeTenantId} />
+          <OrgSwitcher orgs={orgs} activeTenantId={activeTenantId} allowed={allowed} />
           <div className="ml-auto flex shrink-0 items-center gap-1">
             <CreateMenu commands={commands} stale={stale} />
             <Button variant="secondary" size="sm" aria-keyshortcuts="Control+K Meta+K" onClick={() => setPaletteOpen(true)}>

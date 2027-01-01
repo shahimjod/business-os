@@ -139,6 +139,20 @@ test("import cleans a normal spreadsheet: country name, full name, a bad optiona
   await expect(page.getByRole("table", { name: "People" }).getByRole("link", { name: "Lee, Ann" })).toBeVisible();
 });
 
+test("a file of companies opened under People leads to the companies import", async ({ page }) => {
+  await signUpAndLogIn(page, "ImportKind");
+  await page.goto("/directory/import/people");
+  const file = "name,domain,website,phone,industry,city,country\nDelta,delta.example,,,IT,Pune,India\n";
+  await upload(page, file);
+  await expect(page.getByText("This looks like a list of companies.")).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  await page.getByRole("link", { name: "Open companies import" }).click();
+  await expect(page.getByRole("heading", { name: "Import companies", level: 1 })).toBeVisible();
+  await upload(page, file);
+  await expect(page.getByText("7 mapped, 0 not mapped")).toBeVisible();
+  await expect(page.getByText("This looks like")).toHaveCount(0);
+});
+
 test("list headers stay reachable at 375px", async ({ page }) => {
   await signUpAndLogIn(page, "Narrow");
   await page.goto("/directory/companies");
