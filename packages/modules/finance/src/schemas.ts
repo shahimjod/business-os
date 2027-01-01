@@ -3,7 +3,8 @@ import { z } from "zod";
 
 const text = (max: number) => z.string().trim().min(1).max(max).refine(noNul);
 /** Blank counts as missing. */
-const optionalText = (max: number) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), text(max).optional());
+const blankable = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), schema.optional());
+const optionalText = (max: number) => blankable(text(max));
 const country = z.string().refine(isCountryCode, "ISO 3166-1 alpha-2 code");
 
 /** A calendar date, YYYY-MM-DD. The limit keeps the financial year within what the database stores. */
@@ -45,16 +46,18 @@ export const setupBooksInput = z.object({
   invoicePrefix: prefix.default("INV"),
   creditNotePrefix: prefix.default("CN"),
   quotePrefix: prefix.default("QT"),
+  /** Missing: setupBooks takes the first free one. */
+  debitNotePrefix: blankable(prefix),
 });
 export type SetupBooksInput = z.input<typeof setupBooksInput>;
 
 export const updateBooksInput = z
-  .object({ ...books, paymentTermsDays, invoicePrefix: prefix, creditNotePrefix: prefix, quotePrefix: prefix, lockDate: calendarDate.nullable() })
+  .object({ ...books, paymentTermsDays, invoicePrefix: prefix, creditNotePrefix: prefix, quotePrefix: prefix, debitNotePrefix: prefix, lockDate: calendarDate.nullable() })
   .partial();
 export type UpdateBooksInput = z.input<typeof updateBooksInput>;
 
 export const setFirstNumberInput = z.object({
-  kind: z.enum(["invoice", "credit_note", "quote"]),
+  kind: z.enum(["invoice", "credit_note", "debit_note", "quote"]),
   /** The year in which the financial year starts. */
   fiscalYear: z.number().int().min(1900).max(9999),
   /** A series ends at 999999 (nextNumber). The limit leaves room for at least 100,000 documents. */

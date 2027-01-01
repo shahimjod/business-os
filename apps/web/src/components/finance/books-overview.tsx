@@ -34,7 +34,7 @@ export function BooksOverview({ books, fiscalYear, canManageTax }: { books: Book
     [t("finance.books.idNumber"), books.idNumber ? [books.idType, books.idNumber].filter(Boolean).join(" ") : "—"],
     [t("finance.books.currency"), books.baseCurrency],
     [t("finance.books.fiscalYear"), monthName(books.fiscalYearStartMonth)],
-    [t("finance.books.prefixes"), [books.invoicePrefix, books.creditNotePrefix, books.quotePrefix].join(", ")],
+    [t("finance.books.prefixes"), [books.invoicePrefix, books.creditNotePrefix, books.quotePrefix, books.debitNotePrefix].join(", ")],
     [t("finance.books.terms"), t("finance.books.termsValue", { count: books.paymentTermsDays })],
     [t("finance.books.lockDate"), books.lockDate ? formatDate(books.lockDate) : t("finance.books.notLocked")],
   ];
@@ -98,7 +98,7 @@ function FirstNumber({ books, fiscalYear }: { books: Books; fiscalYear: number }
   const [first, setFirst] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
-  const preview = numberPreview({ invoice: books.invoicePrefix, credit_note: books.creditNotePrefix, quote: books.quotePrefix }[kind], year, first);
+  const preview = numberPreview({ invoice: books.invoicePrefix, credit_note: books.creditNotePrefix, debit_note: books.debitNotePrefix, quote: books.quotePrefix }[kind], year, first);
 
   function submit(e: FormEvent) {
     e.preventDefault();

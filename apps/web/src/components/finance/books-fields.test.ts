@@ -20,3 +20,9 @@ it("says at the country that Indian books are not available, and offers nothing 
   }
   expect(render("DE", null)).toContain('type="submit"');
 });
+
+it("offers the debit note prefix, which may stay empty during setup only", () => {
+  expect(render("DE", null)).toContain(t("finance.books.debitNotePrefix"));
+  expect(render("DE", null)).toContain(t("finance.books.debitNotePrefixHint"));
+  expect(render("DE", "DE")).not.toContain(t("finance.books.debitNotePrefixHint"));
+});

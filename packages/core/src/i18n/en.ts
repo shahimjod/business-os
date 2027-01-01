@@ -843,6 +843,14 @@ export const en = {
   "crm.tasks.list": "List",
   "crm.tasks.calendar": "Calendar",
   "crm.tasks.new": "New task",
+  "crm.tasks.new.linked": "Linked to",
+  "crm.tasks.new.linkedPlaceholder": "Search companies, people and deals",
+  "crm.tasks.new.linkedEmpty": "No results. Type at least 2 characters.",
+  "crm.tasks.new.kind.company": "Company",
+  "crm.tasks.new.kind.person": "Person",
+  "crm.tasks.new.kind.deal": "Deal",
+  "crm.tasks.new.created": "Task created",
+  "crm.tasks.new.createdFor": "Task created for {name}",
   "crm.tasks.empty": "No tasks yet",
   "crm.tasks.noMatch": "No tasks match these filters",
   "crm.task.field.title": "Title",
@@ -913,6 +921,14 @@ export const en = {
   "customFields.filter.no": "No",
   "customFields.filter.limit": "At most {max} field filters at a time.",
 
+
+  "finance.document.status.draft": "Draft",
+  "finance.document.status.open": "Open",
+  "finance.document.status.partlyPaid": "Partly paid",
+  "finance.document.status.paid": "Paid",
+  "finance.document.status.overdue": "Overdue",
+  "finance.document.status.credited": "Credited",
+
   "nav.finance": "Finance",
   "nav.financeBooks": "Books",
   "nav.financeAccounts": "Accounts",
@@ -957,10 +973,12 @@ export const en = {
   "finance.books.idNumberOptional": "Company id number (optional)",
   "finance.books.documents": "Document numbers",
   "finance.books.prefixHint": "Each number starts with its prefix, for example INV-2026-0001. Use 1 to 4 letters, different for each type.",
-  "finance.books.prefixes": "Prefixes (invoice, credit note, quote)",
+  "finance.books.prefixes": "Prefixes (invoice, credit note, quote, debit note)",
   "finance.books.invoicePrefix": "Invoice prefix",
   "finance.books.creditNotePrefix": "Credit note prefix",
   "finance.books.quotePrefix": "Quote prefix",
+  "finance.books.debitNotePrefix": "Debit note prefix",
+  "finance.books.debitNotePrefixHint": "Leave it empty to use DN, or another free prefix.",
   "finance.books.terms": "Payment terms in days",
   "finance.books.termsHint": "New invoices are due this many days after their issue date.",
   "finance.books.termsValue": { one: "{count} day", other: "{count} days" },
@@ -1079,5 +1097,4 @@ export const en = {
   "finance.lines.net": "Net",
   "finance.lines.total": "Total",
 } as const satisfies Record<string, string | { one: string; other: string }>;
-
 export type MessageKey = keyof typeof en;
