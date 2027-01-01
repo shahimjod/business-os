@@ -26,10 +26,10 @@ import type { Me } from "@/lib/account";
 export function AccountMenu({ me, orgName, onSignOut }: { me: Me; orgName: string; onSignOut: () => void }) {
   const [theme, setTheme] = useTheme();
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" aria-label={t("shell.account", { name: me.name })}>
-          <Avatar className="size-7">
+          <Avatar aria-hidden className="size-7">
             <AvatarFallback>{initials(me.name)}</AvatarFallback>
           </Avatar>
         </Button>
