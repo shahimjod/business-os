@@ -4,6 +4,7 @@ Commercial multi-tenant SaaS business OS (CRM, Finance, HR, Projects, Inventory,
 
 ## Start of every session (mandatory)
 
+0. Read the shared checkpoint `.superpowers/CHECKPOINT.md` in the main folder (local, not in git; from a worktree it is in the main checkout, not in the worktree). It says what every session is doing now and how to find code with the shared graph.
 1. Read `PROJECT_STATUS.md` (current phase, next step) and `TASK_TRACKER.md` (every task's status, lanes, open questions, rulings, deferred issues).
 2. Run `git status`, `git branch --show-current`, `git log --oneline -15`, `git worktree list`.
 3. If a plan is executing, read its ledger: `.superpowers/sdd/<plan-name>/progress.md` (git-ignored scratch; if missing, reconstruct from `git log` + `TASK_TRACKER.md`).
@@ -48,6 +49,8 @@ Rules:
 
 - No architectural change without user approval; record approved ones in `docs/DECISIONS.md` and the spec.
 - Test-first; never skip tests. Integration tests run against real Postgres (Docker).
+- **Checkpoint after every finished task:** update your own section of the shared checkpoint and the memory (state, decisions, next step; replace old facts, no diary), then the tracking documents below.
+- **One shared code graph:** search `graphify-out/graph.json` in the main folder before broad text searches and before building anything new. It is rebuilt daily and after merges; sessions do not build their own.
 - After each task: tests green → update `TASK_TRACKER.md`, `PROJECT_STATUS.md`, `CHANGELOG.md`, plan checkboxes, `docs/ARCHITECTURE.md` (if structure changed), `docs/ROADMAP.md` (on phase change), `docs/DECISIONS.md` (on decisions) → commit.
 - Work on feature branches, never commit to `main` without explicit user consent.
 - Windows dev machine: Node/pnpm scripts only, no bash-only scripts.
