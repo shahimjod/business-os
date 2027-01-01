@@ -2,6 +2,7 @@
 
 Newest first. Each entry: date · decision · why · who.
 
+- 2027-01-01 · My account uses Better Auth for name, password and sessions; the device list is an own query, because the library's list refuses anybody who signed in more than a day ago and returns session tokens. The email address cannot be changed there · Home session
 - 2027-01-01 · The menu has one group "Sales" with companies, people, deals and tasks; the modules and addresses stay as they are · users look for customers and deals in one place · CRM session for the Technical Lead, to be confirmed
 - 2027-01-01 · The history of the whole organization (`/activity`, the activity card on Home) needs `org.audit.values`, so only Owners and Admins see it; the history on a single record is unchanged · real customer data goes in, and Zoho CRM also shows everybody's history to administrators only · CRM session for the Technical Lead, to be confirmed
 - 2026-12-17 · Root full-gate script is `check` (plan said `ci`) · `pnpm ci` is pnpm's built-in clean install and deletes node_modules · Claude
