@@ -19,6 +19,13 @@ describe("runBooksAction", () => {
     });
     expect(r).toEqual({ ok: false, toast: t("errors.books_tax_rate_name_taken") });
   });
+  it("shows a conflict at its fields", async () => {
+    const r = await runBooksAction(async () => {
+      throw Object.assign(new ConflictError("registration_fixed"), { fields: ["taxNumber", "address.state"] });
+    });
+    const text = t("errors.registration_fixed");
+    expect(r).toEqual({ ok: false, fieldErrors: { taxNumber: text, "address.state": text } });
+  });
   it("passes success and other errors on", async () => {
     expect(await runBooksAction(async () => 1)).toEqual({ ok: true, data: 1 });
     await expect(runBooksAction(async () => { throw new Error("boom"); })).rejects.toThrow("boom");
@@ -26,6 +33,6 @@ describe("runBooksAction", () => {
 });
 
 it("has a text for every conflict of the Finance service", () => {
-  const codes = ["books_exist", "books_locked", "series_used", "series_full", "already_posted", "already_reversed", "account_code_taken", "system_account", "archived", "books_tax_rate_name_taken", "org.tax.manage"];
+  const codes = ["books_exist", "books_locked", "series_used", "series_full", "already_posted", "already_reversed", "account_code_taken", "system_account", "archived", "books_tax_rate_name_taken", "org.tax.manage", "prefix_used", "country_fixed", "registration_fixed"];
   expect(codes.filter((c) => !(`errors.${c}` in en))).toEqual([]);
 });

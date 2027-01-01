@@ -66,6 +66,7 @@ An organization that the old version creates after 0024 has run gets no Accounta
 - Every function in `./service` uses `financeMutation` or `financeQuery` (`src/internal.ts`), which refuse a Finance grant with a scope other than `all`.
 - `postEntry` and `reverseEntry` (`src/posting.ts`) are the only way into the journal. They always use the base currency and read the settings `FOR SHARE`, so a new lock date and a running posting wait for each other. They write an audit row but no event: the document that posts emits its own.
 - `nextNumber` (`src/numbers.ts`) keeps the counter row locked until the transaction ends, so a rollback leaves no gap. Checks that depend on the order of numbers come after it. `updated_at = created_at` means that a series has not given a number yet: no other code may change `updated_at` there. Document numbers end at 999999 (`series_full`); the journal has no limit.
+- Country rules: the core asks for no country itself. What differs is in `countries/{in,sa,other}.ts` of the Finance module, behind `countryRules(country)`. The web app imports the GSTIN check and the list of States from `@orbit/module-finance/gstin`, which has no server code. The country cannot change to or from India after setup, GSTIN and State are fixed after the first issued document.
 - Documents and payments (migration 0025): `sales_documents` holds invoices, credit notes, debit notes and quotes, with `sales_document_lines` and `sales_document_taxes`; `payments` with `payment_allocations`; `customer_billing_profiles`. Triggers freeze issued documents with their lines and tax rows, only `balance_due` and `updated_at` may change. What the services must check themselves is listed in the plan under FIN-5c and FIN-6.
 - Screens are in `apps/web/src/app/(app)/finance` and `components/finance`. Pages use `guardFinance` (scope `all`), and `shellPermissions` shows a `finance.*` menu entry only with scope `all`. Edit forms send only changed fields (`components/finance/changed-fields.ts`), so an old page cannot undo a newer lock date.
 - `listAccounts` includes archived accounts, because balances add up to 0 only with them. Screens must mark them.
@@ -107,6 +108,11 @@ Look here before building something new. A new module follows the same patterns;
 | Record page | `ModuleRecordPage`, `RecordActivity` (`components/module`), notes and tasks (`components/crm`) |
 | Forms | `FormField`, `Combobox` and other parts of `packages/ui`; `runAction` for server actions (`apps/web/src/lib/action-result.ts`) |
 | CSV import and export | `packages/modules/directory/src/csv`, `components/directory/import`, `apps/web/src/lib/directory-export.ts` |
+| Menu entry | one page in `components/shell/nav-registry.ts`; sidebar, phone menu and palette follow |
+| Chart | `components/home` (`ChartCard`, `plots.tsx` is the only file that loads Recharts), colors `--chart-*` in `packages/ui/src/tokens.css`; always with a table |
+| Task form and actions | `NewTask` (`app/(app)/crm/tasks/new-task.tsx`, asks for the record), `TaskMenu` (`components/crm/task-menu.tsx`) |
+| Activity of the organization | `readAuditFeed` (`packages/core/src/kernel/audit-timeline.ts`), everybody's actions with `org.audit.values` (Owners and Admins), the own ones with `org.audit.read` |
+| Print | `PrintButton` and `PrintedRows` (`components/module/print.tsx`), print rules in `app/globals.css`; the shared list and record page have them already |
 | Hourly limits | `lockUsage` and `consumeUsage` (`packages/core/src/kernel/usage.ts`, migration 0021) |
 
 Some shared parts still live in a CRM or Directory folder. A second module that needs one moves it to a shared place instead of copying it.

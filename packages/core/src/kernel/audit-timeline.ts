@@ -71,7 +71,7 @@ const createdAtKey = (col: AnyPgColumn) => sql<string>`to_char(${col} at time zo
 const encodeCursor = (createdAt: string, id: string) => Buffer.from(JSON.stringify([createdAt, id])).toString("base64url");
 function decodeCursor(cursor: string): [string, string] {
   try {
-    const r = z.tuple([z.iso.datetime().refine(hasRealYear), z.uuid()]).safeParse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
+    const r = z.tuple([z.iso.datetime({ precision: 6 }).refine(hasRealYear), z.uuid()]).safeParse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
     if (r.success) return r.data;
   } catch {
     // fall through
@@ -204,5 +204,42 @@ export async function readRecordTimeline(
           },
     ),
     nextCursor: rows.length > PAGE && last ? encodeCursor(last.key, last.id) : null,
+  };
+}
+
+export type AuditFeedItem = { id: string; action: string; actorName: string | null; createdAt: Date };
+
+/**
+ * One keyset page (newest first) of the audit rows of the caller's organization: who did what and when, never the values and
+ * never the record. Everybody's rows only with org.audit.values (Owners and Admins); with org.audit.read the caller's own.
+ * null without either. ValidationError for a cursor this function did not write.
+ */
+export async function readAuditFeed(
+  tx: AppTx,
+  ctx: RequestContext,
+  input: { limit: number; cursor?: string | undefined },
+): Promise<{ items: AuditFeedItem[]; nextCursor: string | null } | null> {
+  const everybody = !!can(ctx.grants, "org.audit.values");
+  if (!everybody && !(ctx.userId && can(ctx.grants, "org.audit.read"))) return null;
+  const after = input.cursor ? decodeCursor(input.cursor) : undefined;
+  const rows = await tx
+    .select({ id: auditLog.id, action: auditLog.action, actorName: user.name, createdAt: auditLog.createdAt, key: createdAtKey(auditLog.createdAt) })
+    .from(auditLog)
+    .leftJoin(user, eq(user.id, auditLog.actorUserId))
+    // shortcut: no index on the actor, so own rows are found by walking the organization's; add one when this page gets slow
+    .where(
+      and(
+        eq(auditLog.tenantId, ctx.tenantId),
+        everybody ? undefined : eq(auditLog.actorUserId, ctx.userId!),
+        olderThan(auditLog.createdAt, auditLog.id, after),
+      ),
+    )
+    .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
+    .limit(input.limit + 1);
+  const page = rows.slice(0, input.limit);
+  const last = page.at(-1);
+  return {
+    items: page.map(({ id, action, actorName, createdAt }) => ({ id, action, actorName, createdAt })),
+    nextCursor: rows.length > input.limit && last ? encodeCursor(last.key, last.id) : null,
   };
 }

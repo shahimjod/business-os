@@ -1,141 +1,70 @@
 import { can, type Grant } from "@orbit/core";
 import { describe, expect, it } from "vitest";
-import { currentLink, navPages, navRegistry, SHELL_PERMISSIONS, shellPermissions, visibleNav } from "./nav-registry";
+import { currentHref, navPages, navRegistry, SHELL_PERMISSIONS, shellPermissions, visibleNav } from "./nav-registry";
 
-const ids = (allowed: string[]) =>
-  visibleNav(allowed).map((g) => ({ group: g.id, items: g.items.map((i) => [i.id, ...(i.children ?? []).map((c) => c.href)]) }));
+const nav = (allowed: string[]) => Object.fromEntries(visibleNav(allowed).map((m) => [m.id, m.pages?.map((p) => p.href) ?? m.href]));
 
-describe("nav registry", () => {
-  it("Overview is visible with crm.deal.read and hidden without it", () => {
-  const groups = visibleNav(["crm.deal.read"]);
-  const crm = groups.find((g) => g.id === "crm")!;
-
-  expect(crm.items[0]).toMatchObject({
-    id: "crm-overview",
-    label: "nav.crmOverview",
-    href: "/crm",
-  });
-
-  expect(visibleNav(["directory.company.read"]).map((g) => g.id))
-    .not.toContain("crm");
-});
-
-it("Overview is active only on /crm", () => {
-  const overview = navRegistry
-    .find((g) => g.id === "crm")!
-    .items.find((i) => i.id === "crm-overview")!;
-
-  expect(currentLink(overview, "/crm")).toBe("parent");
-  expect(currentLink(overview, "/crm/deals")).toBeNull();
-});
+describe("visibleNav", () => {
   it("shows Home only when the user holds no shell permission", () => {
-    expect(ids([])).toEqual([{ group: "home", items: [["home"]] }]);
+    expect(nav([])).toEqual({ home: "/" });
   });
 
-  it("nests the Settings pages the user may read under Organization", () => {
-    expect(ids(["org.settings.read"])).toEqual([
-      { group: "home", items: [["home"]] },
-      { group: "organization", items: [["settings", "/settings/organization", "/settings/currencies", "/settings/tax-rates"]] },
-    ]);
-    expect(ids(["org.settings.read", "org.member.read"])[1]!.items[0]).toEqual([
-      "settings",
-      "/settings/organization",
-      "/settings/members",
-      "/settings/teams",
-      "/settings/currencies",
-      "/settings/tax-rates",
-    ]);
+  it("lists the pages of a module the user may read, each by its own right", () => {
+    expect(nav(["directory.company.read"])).toEqual({ home: "/", sales: ["/directory/companies"] });
+    expect(nav(["crm.deal.read"]).sales).toEqual(["/crm", "/crm/deals/board", "/crm/deals"]);
+    expect(nav(["crm.task.read"]).sales).toEqual(["/crm/tasks", "/crm/tasks/calendar"]);
+    expect(nav(["finance.books.view"]).finance).toEqual(["/finance", "/finance/accounts", "/finance/journal"]);
+    expect(nav(["org.settings.read"]).settings).toEqual(["/settings/organization", "/settings/currencies", "/settings/tax-rates"]);
+    expect(nav(["org.settings.read", "org.member.read"]).settings).toEqual(["/settings/organization", "/settings/members", "/settings/teams", "/settings/currencies", "/settings/tax-rates"]);
   });
 
-  it("lists every permission the nav checks", () => {
-    expect(SHELL_PERMISSIONS).toEqual(expect.arrayContaining(["org.settings.read", "org.member.read", "org.member.invite", "org.team.manage"]));
+  it("puts companies and people between the overview and the deals", () => {
+    expect(nav(SHELL_PERMISSIONS).sales).toEqual(["/crm", "/directory/companies", "/directory/people", "/crm/deals/board", "/crm/deals", "/crm/tasks", "/crm/tasks/calendar"]);
   });
 
-  it("shows Directory only with directory.company.read", () => {
-    expect(visibleNav([]).map((g) => g.id)).toEqual(["home"]);
-    const groups = visibleNav(["directory.company.read"]);
-    expect(groups.map((g) => g.id)).toEqual(["home", "directory"]);
-    expect(groups[1]!.items[0]).toMatchObject({ href: "/directory/companies", activePrefix: "/directory" });
-    expect(SHELL_PERMISSIONS).toContain("directory.company.read");
-  });
-
-  it("Deals is visible with crm.deal.read", () => {
-    const groups = visibleNav(["crm.deal.read"]);
-    expect(groups.map((g) => g.id)).toEqual(["home", "crm"]);
-    expect(groups[1]!.items.find((i) => i.id === "deals")).toMatchObject({
-  id: "deals",
-  href: "/crm/deals/board",
-  activePrefix: "/crm/deals",
-});
-    expect(SHELL_PERMISSIONS).toContain("crm.deal.read");
-  });
-
-  it("Deals is hidden without it", () => {
-    expect(visibleNav(["directory.company.read"]).map((g) => g.id)).not.toContain("crm");
-  });
-
-  it("currentLink is parent on /crm/deals/abc", () => {
-    const deals = navRegistry
-  .find((g) => g.id === "crm")!
-  .items.find((i) => i.id === "deals")!;
-    expect(currentLink(deals, "/crm/deals/abc")).toBe("parent");
-    expect(currentLink(deals, "/directory/companies")).toBeNull();
-  });
-
-  it("Tasks is visible with crm.task.read", () => {
-    const crm = visibleNav(["crm.task.read"]).find((g) => g.id === "crm")!;
-    expect(crm.items.find((i) => i.id === "tasks")).toMatchObject({ label: "nav.tasks", href: "/crm/tasks", activePrefix: "/crm/tasks" });
-    expect(SHELL_PERMISSIONS).toContain("crm.task.read");
-  });
-
-  it("Tasks is hidden without it", () => {
-    const crm = visibleNav(["crm.deal.read"]).find((g) => g.id === "crm")!;
-    expect(crm.items.map((i) => i.id)).not.toContain("tasks");
-  });
-
-  it("currentLink is parent on /crm/tasks/calendar", () => {
-    const tasks = navRegistry.find((g) => g.id === "crm")!.items.find((i) => i.id === "tasks")!;
-    expect(currentLink(tasks, "/crm/tasks/calendar")).toBe("parent");
-    expect(currentLink(tasks, "/crm/deals")).toBeNull();
-  });
-
-  it("shows Finance only with finance.books.view", () => {
-    expect(visibleNav(["directory.company.read"]).map((g) => g.id)).not.toContain("finance");
-    const finance = visibleNav(["finance.books.view"]).find((g) => g.id === "finance")!;
-    expect(finance.items.map((i) => i.href)).toEqual(["/finance", "/finance/accounts", "/finance/journal"]);
-    expect(currentLink(finance.items[0]!, "/finance/accounts")).toBeNull();
-    expect(currentLink(finance.items[2]!, "/finance/journal/abc")).toBe("parent");
-    expect(SHELL_PERMISSIONS).toContain("finance.books.view");
+  it("offers the + of a page only with the right to create", () => {
+    const creates = (allowed: string[]) => visibleNav(allowed).flatMap((m) => m.pages ?? []).flatMap((p) => (p.create ? [p.create.href] : []));
+    expect(creates(["crm.deal.read", "crm.task.read", "directory.company.read"])).toEqual([]);
+    expect(creates(["crm.deal.read", "crm.deal.create"])).toEqual(["/crm/deals?new=1"]);
+    expect(creates(["crm.deal.create"])).toEqual([]); // no + without the page itself
+    expect(creates(SHELL_PERMISSIONS)).toEqual(["/directory/companies?new=1", "/directory/people?new=1", "/crm/deals?new=1", "/crm/tasks?new=1"]);
   });
 
   it("offers Finance only for scope all, as its pages do; other modules for any scope", () => {
-    const groups = (scope: Grant["scope"]) => {
+    const modules = (scope: Grant["scope"]) => {
       const grants: Grant[] = [{ permission: "finance.books.view", scope }, { permission: "crm.deal.read", scope }];
-      return ids(shellPermissions((p) => can(grants, p))).map((g) => g.group);
+      return Object.keys(nav(shellPermissions((p) => can(grants, p))));
     };
-    for (const scope of ["own", "team"] as const) expect(groups(scope)).toEqual(["home", "crm"]);
-    expect(groups("all")).toEqual(["home", "crm", "finance"]);
-  });
-
-  it("marks the matching sub-page current, else the parent while inside its section", () => {
-    const settings = navRegistry.find((g) => g.id === "organization")!.items[0]!;
-    expect(currentLink(settings, "/")).toBeNull();
-    expect(currentLink(settings, "/settings/teams")).toBe("/settings/teams");
-    expect(currentLink(settings, "/settings/tax-rates/abc")).toBe("/settings/tax-rates");
-    expect(currentLink(settings, "/settings/unknown")).toBe("parent");
-    const home = navRegistry[0]!.items[0]!;
-    expect(currentLink(home, "/")).toBe("parent");
-    expect(currentLink(home, "/settings/teams")).toBeNull();
+    for (const scope of ["own", "team"] as const) expect(modules(scope)).toEqual(["home", "sales"]);
+    expect(modules("all")).toEqual(["home", "sales", "finance"]);
   });
 });
 
+it("knows every permission the shell checks", () => {
+  expect(SHELL_PERMISSIONS).toEqual(
+    expect.arrayContaining(["org.settings.read", "org.member.read", "org.member.invite", "org.team.manage", "directory.company.read", "directory.company.create", "directory.person.create", "crm.deal.read", "crm.deal.create", "crm.task.read", "crm.task.create", "finance.books.view"]),
+  );
+});
+
+it.each([
+  ["/", "/"],
+  ["/crm", "/crm"],
+  ["/crm/deals", "/crm/deals"],
+  ["/crm/deals/abc", "/crm/deals"],
+  ["/crm/deals/board", "/crm/deals/board"],
+  ["/crm/tasks/calendar", "/crm/tasks/calendar"],
+  ["/directory/companies/duplicates", "/directory/companies"],
+  ["/finance/accounts", "/finance/accounts"],
+  ["/finance/journal/abc", "/finance/journal"],
+  ["/settings/tax-rates/abc", "/settings/tax-rates"],
+  ["/settings/unknown", null],
+  ["/activity", null],
+])("the page %s is on the link %s", (path, href) => expect(currentHref(path)).toBe(href));
+
 it("lists every sidebar page once for the palette, each with its own permission", () => {
   const pages = navPages();
-  expect(pages.map((p) => p.href)).toEqual(
-    navRegistry.flatMap((g) => g.items).flatMap((i) => (i.children ?? [i]).map((x) => x.href)),
-  );
+  expect(pages.map((p) => p.href)).toEqual(navRegistry.flatMap((m) => m.pages?.map((p) => p.href) ?? [m.href]));
   expect(new Set(pages.map((p) => p.href)).size).toBe(pages.length);
-  expect(pages.find((p) => p.href === "/crm/tasks")).toMatchObject({ label: "nav.tasks", permission: "crm.task.read", section: "nav.crm" });
+  expect(pages.find((p) => p.href === "/crm/tasks")).toMatchObject({ label: "nav.tasks", permission: "crm.task.read", section: "nav.sales" });
   expect(pages.find((p) => p.href === "/settings/members")).toMatchObject({ permission: "org.member.read", section: "nav.settings" });
-  expect(SHELL_PERMISSIONS).toContain("crm.deal.create");
 });

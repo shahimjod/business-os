@@ -4,54 +4,53 @@ import { fillSignup, signUpAndLogIn, uniqueStamp, verifyAndLogIn } from "./helpe
 import { latestEmailTo } from "./helpers/mailpit";
 import { openPalette } from "./helpers/palette";
 
-test("sidebar: groups, active row, nested settings pages, keyboard navigation", async ({ page }) => {
+test("sidebar: modules open one at a time and follow the page, + opens the form, keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await signUpAndLogIn(page, "Shell");
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav).toBeVisible();
   expect((await nav.boundingBox())!.width).toBe(232);
 
-  const home = nav.getByRole("link", { name: "Home", exact: true });
-  const settings = nav.getByRole("link", { name: "Settings", exact: true });
-  await expect(home).toHaveAttribute("aria-current", "page");
-  await expect(nav.getByRole("list", { name: "Organization" })).toContainText("Settings");
-  // Sub-pages only appear inside Settings.
-  await expect(nav.getByRole("link", { name: "Members", exact: true })).toHaveCount(0);
+  const link = (name: string) => nav.getByRole("link", { name, exact: true });
+  const group = (name: string) => nav.getByRole("button", { name, exact: true });
+  await expect(link("Home")).toHaveAttribute("aria-current", "page");
+  for (const name of ["Sales", "Finance", "Settings"]) await expect(group(name)).toHaveAttribute("aria-expanded", "false");
+  await expect(link("Members")).toHaveCount(0);
 
-  // Keyboard: skip link first, then the sidebar rows in order.
+  // Keyboard: skip link first, then the rows in order; a closed module's pages are not in the tab order.
   await page.goto("/");
-  await expect(home).toBeVisible();
+  await expect(link("Home")).toBeVisible();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
-  await expect(home).toBeFocused();
+  await expect(link("Home")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(nav.getByRole("link", { name: "Directory", exact: true })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(nav.locator('a[href="/crm"]')).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(nav.getByRole("link", { name: "Deals", exact: true })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(nav.getByRole("link", { name: "Tasks", exact: true })).toBeFocused();
-  for (const name of ["Books", "Accounts", "Journal"]) {
-    await page.keyboard.press("Tab");
-    await expect(nav.getByRole("link", { name, exact: true })).toBeFocused();
-  }
-  await page.keyboard.press("Tab");
-  await expect(settings).toBeFocused();
+  await expect(group("Sales")).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/settings\/organization$/);
-
-  await expect(home).not.toHaveAttribute("aria-current", "page");
-  await expect(settings).not.toHaveAttribute("aria-current", "page");
-  await expect(nav.getByRole("link", { name: "Organization", exact: true })).toHaveAttribute("aria-current", "page");
-  for (const name of ["Members", "Teams", "Currencies", "Tax rates"]) {
-    await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+  await expect(group("Sales")).toHaveAttribute("aria-expanded", "true");
+  for (const name of ["Overview", "Companies", "New company", "People", "New person", "Deals board", "Deals list", "New deal", "Tasks", "New task", "Task calendar"]) {
+    await page.keyboard.press("Tab");
+    await expect(link(name)).toBeFocused();
   }
-  await nav.getByRole("link", { name: "Teams", exact: true }).click();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/crm\/tasks\/calendar$/);
+  await expect(link("Task calendar")).toHaveAttribute("aria-current", "page");
+  await expect(link("Tasks")).not.toHaveAttribute("aria-current", "page");
+
+  // Opening another module closes the first.
+  await group("Settings").click();
+  await expect(group("Sales")).toHaveAttribute("aria-expanded", "false");
+  await link("Teams").click();
   await expect(page).toHaveURL(/\/settings\/teams$/);
-  await expect(nav.getByRole("link", { name: "Teams", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(nav.getByRole("link", { name: "Organization", exact: true })).not.toHaveAttribute("aria-current", "page");
+  await expect(link("Teams")).toHaveAttribute("aria-current", "page");
+  await expect(link("Organization")).not.toHaveAttribute("aria-current", "page");
   await expectNoSeriousA11yViolations(page);
+
+  // Another way to a page opens its module; + opens the form.
+  await page.goto("/directory/people");
+  await expect(group("Sales")).toHaveAttribute("aria-expanded", "true");
+  await link("New company").click();
+  await expect(page.getByRole("dialog", { name: "New company" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // Below 1024px the sidebar moves into the drawer.
   await page.setViewportSize({ width: 1023, height: 800 });
@@ -59,21 +58,16 @@ test("sidebar: groups, active row, nested settings pages, keyboard navigation", 
   await expect(page.getByRole("button", { name: "Open navigation" })).toBeVisible();
 });
 
-test("Home: title, trial line, setup progress; axe in light and dark", async ({ page }) => {
+test("Home of a new organization: trial line, quick actions, empty cards, activity page; axe in light and dark", async ({ page }) => {
   const user = await signUpAndLogIn(page, "ShellHome");
   await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
   await expect(page.getByText(/^Trial ends .+, 14 days left$/)).toBeVisible();
-  const figures = page.getByRole("group", { name: "Key figures" });
-  for (const [label, n] of [["Companies", "0"], ["People", "0"], ["Members", "1"]]) {
-    const cell = figures.locator("dl > div").filter({ has: page.getByRole("term").filter({ hasText: label }) });
-    await expect(cell.locator("dd").first()).toHaveText(n);
-    if (label === "Companies") await expect(cell).toContainText("Same as last week");
-  }
-  const progress = page.getByRole("progressbar", { name: "Setup progress" });
-  await expect(progress).toHaveAttribute("aria-valuemin", "0");
-  await expect(progress).toHaveAttribute("aria-valuemax", "3");
-  await expect(progress).toHaveAttribute("aria-valuenow", "0");
-  await expect(page.getByRole("region", { name: "Set up Orbit" })).toContainText("0 of 3");
+  const quick = page.getByRole("navigation", { name: "Quick actions" });
+  await expect(quick.getByRole("link")).toHaveText(["New deal", "New company", "New person", "New task"]);
+  await expect(page.getByText(/^0 deals in /)).toBeVisible();
+  await expect(page.getByText("No won deals yet this month")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Won deals by month" })).toContainText("No won deals yet");
+  await expect(page.getByRole("region", { name: "My open tasks" })).toContainText("No open tasks");
   // The owner's own signup is the first activity row, with initials.
   const activity = page.getByRole("region", { name: "Recent activity" });
   await expect(activity.getByRole("listitem").first()).toContainText(user.name.split(" ").map((w) => w[0]).join("")); // "ShellHome User" gives "SU"
@@ -83,6 +77,13 @@ test("Home: title, trial line, setup progress; axe in light and dark", async ({ 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+
+  await activity.getByRole("link", { name: "View all activity" }).click();
+  await expect(page.getByRole("heading", { name: "Activity", level: 1 })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("listitem").first()).toContainText(user.name);
+  await page.goto("/activity?before=nonsense");
+  await expect(page.getByRole("main").getByRole("listitem").first()).toContainText(user.name);
   await expectNoSeriousA11yViolations(page);
 });
 
@@ -96,7 +97,10 @@ test.describe("mobile", () => {
     const nav = drawer.getByRole("navigation", { name: "Main" });
     await expect(nav.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
     await expectNoSeriousA11yViolations(page);
-    await nav.getByRole("link", { name: "Settings", exact: true }).click();
+    const settings = nav.getByRole("button", { name: "Settings", exact: true });
+    expect((await settings.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await settings.click();
+    await nav.getByRole("link", { name: "Organization", exact: true }).click();
     await expect(page).toHaveURL(/\/settings\/organization$/);
     await expect(drawer).toBeHidden();
     await page.getByRole("button", { name: "Open navigation" }).click();

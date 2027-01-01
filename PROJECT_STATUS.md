@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-31 (first Finance screens merged; create and assign tasks in progress; new home page in its own session; repository public)_
+_Last updated: 2026-12-31 (first Finance screens merged; create and assign tasks in progress; new home page with charts, module menu and task calendar actions in review; repository public)_
 
 **Current phase:** 1 — CRM (Directory done; CRM Deals T1–T9 merged; Tasks and Notes, CRM Overview, CSV import/export and custom fields for companies, people and deals merged; the rest of Phase 1 is being finished). 2 — Finance: planning started 2026-12-27 in its own session. 0A done (`v0.1.0-phase0a`); 0B items run alongside
 **Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
@@ -36,7 +36,16 @@ _Last updated: 2026-12-31 (first Finance screens merged; create and assign tasks
 
 ## Next step
 
-_2026-12-31 (checkpoint for new sessions):_ three sessions work side by side. CRM and Sales are finished first, all other modules later.
+_2027-01-01 (checkpoint for new sessions):_ the live state of every session is in the shared checkpoint `.superpowers/CHECKPOINT.md` in the main folder (local, not in git).
+
+- **2027-01-02:** the manager tests with real data on the development computer. Code freeze in the evening of 2027-01-01.
+- **Merged since the last entry:** tasks from the Tasks page (#213), invoice tables and Indian books (#201, #215), Home dashboard (#214), Sales menu and print (#221), line editor (#200), invoice status (#182).
+- **In progress:** import that accepts ordinary files, "+" menu and field filters (CRM session); own actions in the history (#223), account menu and My account (Home page session); opening balances, then invoices (Finance session).
+- **Juniors:** one large task each: #217 Hinan, #218 Razeen, #219 Jamal, #220 Ashiq, after their open corrections.
+- **Rules since 2027-01-01:** compare every feature with Zoho CRM and Twenty first (ideas only, no code); one shared checkpoint and one code graph for all sessions (`CLAUDE.md`).
+- Nothing is deployed.
+
+_2026-12-31:_ three sessions work side by side. CRM and Sales are finished first, all other modules later.
 
 - **CRM session:** merged since the last entry: CRM dates and long titles (#179), amount in words (#192) and the "days in stage" label (#189). In progress: create a task from the Tasks page and give it to somebody else (branch `feature/create-tasks`). Next: the list CRM-GAPS in the tracker. This session also reviews the juniors' pull requests.
 - **Finance session (Phase 2):** merged: the first screens (#187) and the revised plan (#181). The invoice tables (FIN-5a, migration 0025) are in PR #201. A list of items and services (migration 0026) is approved and follows after FIN-5c.
@@ -55,7 +64,7 @@ _2026-12-29 (checkpoint for new sessions):_ two sessions work side by side.
 _2026-12-27, night:_ two sessions work side by side.
 
 - **CRM session (rest of Phase 1):** merged: custom fields on deals (#158, #160, #162), merging duplicates on the server (#159, #165), the organization check (#161) and the faster Ctrl+K search (#167, migration 0023). In review: the merge screens (#168). Then: two settings pages that can keep values of the previous organization (R-1), the 5 s limit of integration tests, and a proposal for two imports of the same file at once.
-- **Finance session (Phase 2):** the plan is decided (`docs/superpowers/plans/2026-12-27-finance.md`), with Saudi Arabia as the first country; since 2026-12-29 India is the primary market and Saudi Arabia the second, and the revised plan with migration 0025 is approved. FIN-1 (tax rounding) is done. The tables of the books and the Accountant role (FIN-2, migration 0024) are done, and so is the service that sets up the books and posts to the journal (FIN-3). The screens for the books (FIN-4) and the invoice tables with migration 0025 (FIN-5a) are done. Next: FIN-5b, Indian books.
+- **Finance session (Phase 2):** the plan is decided (`docs/superpowers/plans/2026-12-27-finance.md`), with Saudi Arabia as the first country; since 2026-12-29 India is the primary market and Saudi Arabia the second, and the revised plan with migration 0025 is approved. FIN-1 (tax rounding) is done. The tables of the books and the Accountant role (FIN-2, migration 0024) are done, and so is the service that sets up the books and posts to the journal (FIN-3). The screens for the books (FIN-4) and the invoice tables with migration 0025 (FIN-5a) are done. An Indian company can set up its books with GSTIN, State, accounts and GST rates (FIN-5b). Next: FIN-5c, the service for invoices and notes.
 - Rules since 2026-12-27: reuse first, and one session per module (`CLAUDE.md`, "Rules").
 
 _2026-12-27:_ merged since the last entry: table rows that keep their identity (#153), small screen problems found by the simulated company (#151), custom field filters in the lists (#154), leftovers from the reviews (#155) and import follow-ups (#156). In progress: custom fields on deals (plan item 3) and the server part of merging duplicates (plan item 2, migration 0022). Then the merge screens, the organization check on every create (ORG-2) and the measurement for search and filters with 500,000 people, which is still required before the filter item counts as closed. Nothing is deployed.

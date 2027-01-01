@@ -15,6 +15,11 @@
   --danger: #b91c1c;
   --info: #1d4ed8;
   --focus-ring: #4f46e5;
+  /* Charts: two series that stay apart for color-blind readers, and one ramp for ordered steps. */
+  --chart-1: #4f46e5;
+  --chart-2: #b45309;
+  --chart-ramp-from: #8b84ee;
+  --chart-ramp-to: #2f27a3;
 
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -54,4 +59,8 @@
   --danger: #f87171;
   --info: #60a5fa;
   --focus-ring: #818cf8;
+  --chart-1: #818cf8;
+  --chart-2: #d97706;
+  --chart-ramp-from: #c7d2fe;
+  --chart-ramp-to: #6366f1;
 }
