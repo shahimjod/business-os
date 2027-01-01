@@ -2,6 +2,8 @@
 
 Newest first. Each entry: date · decision · why · who.
 
+- 2027-01-01 · The menu has one group "Sales" with companies, people, deals and tasks; the modules and addresses stay as they are · users look for customers and deals in one place · CRM session for the Technical Lead, to be confirmed
+- 2027-01-01 · The history of the whole organization (`/activity`, the activity card on Home) needs `org.audit.values`, so only Owners and Admins see it; the history on a single record is unchanged · real customer data goes in, and Zoho CRM also shows everybody's history to administrators only · CRM session for the Technical Lead, to be confirmed
 - 2026-12-17 · Root full-gate script is `check` (plan said `ci`) · `pnpm ci` is pnpm's built-in clean install and deletes node_modules · Claude
 - 2026-12-17 · Production-mode e2e keeps Better Auth's default rate limit enforced; test helpers honour 429 `x-retry-after` (max 4 attempts) · no test-only auth override in the app · Claude
 
@@ -74,6 +76,9 @@ Newest first. Each entry: date · decision · why · who.
 - 2026-12-29 · The existing hosting stays; the platform is not moved to Saudi Arabia. Saudi rules on data residency, access, archiving and cross-border transfer are verified before a Saudi customer goes into production · user
 - 2026-12-29 · The revised Finance plan is approved: decisions D10 to D18, migration 0025 and FIN-5a to FIN-10 (GST with one GSTIN per organization, debit notes in part 1, exports in rupees only, companies that must use e-invoicing are blocked until the connection exists) · user
 - 2026-12-31 · Finance gets a list of items and services: one table `items` in the same database, migration 0026, task FIN-5d. Invoice lines copy the values. No stock; Inventory later uses the same list · user
+- 2026-12-31 · Home shows charts; this replaces "no charts on Home this round" (2026-12-22). Drawing `docs/design/home-dashboard-mockup.html`, plan `docs/superpowers/plans/2026-12-31-home-dashboard.md`. Recharts (MIT) is the one chart library of the app, loaded only where a chart is shown. The choices of the View menus stay in the browser. Finance figures follow when Finance has the read function · user
+- 2026-12-31 · The sidebar is one list of modules; a click opens the pages of a module, one module at a time · user
+- 2026-12-31 · Tasks can be added, edited, completed and archived from the calendar. "Delete" is the existing Archive · user
 - 2026-12-31 · Only Owners and Admins give tasks to other people, as before; a task always belongs to a company, a person or a deal · no change of roles and no migration · Technical Lead
 - 2026-12-31 · The repository is public until further notice · the free check minutes of a private repository were used up · Technical Lead
 - 2026-12-31 · CRM and Sales are finished first, all other modules later. Areas of the juniors: Sales for Hinan, Razeen and Ashiq, Settings for Jamal; they build components, the Technical Lead's sessions build database, saving, permissions and pages · Technical Lead

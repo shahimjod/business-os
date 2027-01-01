@@ -1,4 +1,5 @@
 import { expect, openCompany, test } from "./fixtures";
+import { goTo } from "../helpers/nav";
 
 // Known-bug checks: each asserts the CORRECT behaviour, so it fails while the bug is open (marked test.fail()).
 // When a fix lands, Playwright reports "expected to fail but passed": remove test.fail() and close the bug file.
@@ -7,7 +8,7 @@ import { expect, openCompany, test } from "./fixtures";
 test("BUG-001 Deals nav link opens a page, not a 404 @known-bug", async ({ page, loginAs }, testInfo) => {
   test.fail(true, "qa/bugs/BUG-001.md: nav item shipped (#62) before the board route");
   await loginAs("owner");
-  await page.getByRole("link", { name: "Deals" }).click();
+  await goTo(page, "Sales", "Deals board");
   await expect(page).toHaveURL(/\/crm\/deals/);
   await page.screenshot({ path: testInfo.outputPath("screenshot.png") });
   await expect(page.getByText("This page could not be found.")).toHaveCount(0);

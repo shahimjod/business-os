@@ -71,7 +71,7 @@ const createdAtKey = (col: AnyPgColumn) => sql<string>`to_char(${col} at time zo
 const encodeCursor = (createdAt: string, id: string) => Buffer.from(JSON.stringify([createdAt, id])).toString("base64url");
 function decodeCursor(cursor: string): [string, string] {
   try {
-    const r = z.tuple([z.iso.datetime().refine(hasRealYear), z.uuid()]).safeParse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
+    const r = z.tuple([z.iso.datetime({ precision: 6 }).refine(hasRealYear), z.uuid()]).safeParse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
     if (r.success) return r.data;
   } catch {
     // fall through
@@ -204,5 +204,34 @@ export async function readRecordTimeline(
           },
     ),
     nextCursor: rows.length > PAGE && last ? encodeCursor(last.key, last.id) : null,
+  };
+}
+
+export type AuditFeedItem = { id: string; action: string; actorName: string | null; createdAt: Date };
+
+/**
+ * One keyset page (newest first) of all audit rows of the caller's organization: who did what and when, never the values and
+ * never the record. null without org.audit.values: everybody's history is for Owners and Admins. ValidationError for a
+ * cursor this function did not write.
+ */
+export async function readAuditFeed(
+  tx: AppTx,
+  ctx: RequestContext,
+  input: { limit: number; cursor?: string | undefined },
+): Promise<{ items: AuditFeedItem[]; nextCursor: string | null } | null> {
+  if (!can(ctx.grants, "org.audit.values")) return null;
+  const after = input.cursor ? decodeCursor(input.cursor) : undefined;
+  const rows = await tx
+    .select({ id: auditLog.id, action: auditLog.action, actorName: user.name, createdAt: auditLog.createdAt, key: createdAtKey(auditLog.createdAt) })
+    .from(auditLog)
+    .leftJoin(user, eq(user.id, auditLog.actorUserId))
+    .where(and(eq(auditLog.tenantId, ctx.tenantId), olderThan(auditLog.createdAt, auditLog.id, after)))
+    .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
+    .limit(input.limit + 1);
+  const page = rows.slice(0, input.limit);
+  const last = page.at(-1);
+  return {
+    items: page.map(({ id, action, actorName, createdAt }) => ({ id, action, actorName, createdAt })),
+    nextCursor: rows.length > input.limit && last ? encodeCursor(last.key, last.id) : null,
   };
 }

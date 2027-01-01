@@ -14,8 +14,8 @@
     "@node-rs/argon2": "^2.2.2",
     "@orbit/core": "workspace:*",
     "@orbit/db": "workspace:*",
-    "@orbit/module-directory": "workspace:*",
     "@orbit/module-crm": "workspace:*",
+    "@orbit/module-directory": "workspace:*",
     "@orbit/module-finance": "workspace:*",
     "@orbit/module-org": "workspace:*",
     "@orbit/ui": "workspace:*",
@@ -27,6 +27,7 @@
     "nodemailer": "^10.6.7",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "recharts": "^3.11.3",
     "uuidv7": "^1.2.1"
   },
   "devDependencies": {

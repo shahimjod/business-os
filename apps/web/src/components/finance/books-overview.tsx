@@ -3,6 +3,7 @@ import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { COUNTRIES } from "@orbit/core/contact";
 import { t } from "@orbit/core/i18n";
+import { GST_STATES } from "@orbit/module-finance/gstin";
 import type { Books, SetFirstNumberInput } from "@orbit/module-finance/service";
 import { Button, FormField, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Sheet, SheetContent, SheetDescription, SheetTitle } from "@orbit/ui";
 import { PageHeader } from "@/components/settings/page-states";
@@ -15,7 +16,8 @@ import { numberPreview, toBooksForm } from "./books-form";
 import { formatDate, monthName } from "./dates";
 
 const countryName = (code: string) => COUNTRIES.find((c) => c.code === code)?.name ?? code;
-const addressText = (a: Books["address"]) => [a.street, a.building_no, a.district, a.city, a.postal_code, countryName(a.country)].filter(Boolean).join(", ");
+const stateName = (code: string) => GST_STATES.find((s) => s.code === code)?.name ?? code;
+const addressText = (a: Books["address"]) => [a.street, a.building_no, a.district, a.city, a.state && stateName(a.state), a.postal_code, countryName(a.country)].filter(Boolean).join(", ");
 
 /** `fiscalYear` is the current one, or null for people who may only read. */
 export function BooksOverview({ books, fiscalYear, canManageTax }: { books: Books; fiscalYear: number | null; canManageTax: boolean }) {
@@ -25,13 +27,22 @@ export function BooksOverview({ books, fiscalYear, canManageTax }: { books: Book
   const [editing, setEditing] = useState(false);
   const focus = useReturnFocus();
 
+  const indian = books.country === "IN";
   const facts: [string, ReactNode][] = [
     [t("finance.books.legalName"), books.legalName],
     ...(books.legalNameAr ? ([[t("finance.books.legalNameAr"), <span key="ar" dir="rtl" lang="ar">{books.legalNameAr}</span>]] as [string, ReactNode][]) : []),
     [t("finance.books.country"), countryName(books.country)],
     [t("finance.address.title"), addressText(books.address)],
-    [t("finance.books.taxNumber"), books.taxNumber ?? "—"],
+    ...(indian
+      ? ([
+          [t("finance.address.state"), `${stateName(books.address.state!)} (${books.address.state})`],
+          [t("finance.books.gstin"), books.taxNumber ?? t("finance.books.gst.unregistered")],
+          [t("finance.books.einvoice.fact"), books.einvoiceRequired ? t("finance.books.einvoice.yes") : t("finance.books.einvoice.no")],
+        ] as [string, ReactNode][])
+      : ([[t("finance.books.taxNumber"), books.taxNumber ?? "—"]] as [string, ReactNode][])),
     [t("finance.books.idNumber"), books.idNumber ? [books.idType, books.idNumber].filter(Boolean).join(" ") : "—"],
+    [t("finance.books.phone"), books.phone ?? "—"],
+    [t("finance.books.email"), books.email ?? "—"],
     [t("finance.books.currency"), books.baseCurrency],
     [t("finance.books.fiscalYear"), monthName(books.fiscalYearStartMonth)],
     [t("finance.books.prefixes"), [books.invoicePrefix, books.creditNotePrefix, books.quotePrefix, books.debitNotePrefix].join(", ")],
@@ -88,7 +99,7 @@ export function BooksOverview({ books, fiscalYear, canManageTax }: { books: Book
   );
 }
 
-const KINDS = ["invoice", "credit_note", "quote"] as const;
+const KINDS = ["invoice", "credit_note", "debit_note", "quote"] as const;
 
 function FirstNumber({ books, fiscalYear }: { books: Books; fiscalYear: number }) {
   const toast = useToast();

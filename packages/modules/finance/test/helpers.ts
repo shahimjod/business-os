@@ -1,8 +1,8 @@
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { appDb, auditLog, outboxEvents, type Db } from "@orbit/db";
-import { defaultRoleGrants, withTenant, type RequestContext, type Scope } from "@orbit/core";
+import { defaultRoleGrants, withTenant, type AppTx, type RequestContext, type Scope } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { createOrganization, updateOrganization } from "@orbit/module-org/service";
 import { setupBooks } from "../src/service";
@@ -49,6 +49,15 @@ export const SAUDI = {
 };
 export const GERMAN = { legalName: "Test GmbH", country: "DE", address: { street: "Hauptstr. 1", city: "Berlin", country: "DE" } };
 
+/** For an organization with INR and a financial year from April. */
+export const INDIAN = {
+  legalName: "Test Pvt Ltd",
+  country: "IN",
+  address: { street: "1 MG Road", city: "Bengaluru", postal_code: "560001", state: "29", country: "IN" },
+  taxNumber: "29ABCDE1234F1ZW",
+  einvoiceRequired: false,
+};
+
 /** A new organization without books. */
 export async function newOrg(user: string, org: { baseCurrency?: string; fiscalYearStartMonth?: number } = {}): Promise<RequestContext> {
   const { tenantId } = await createOrganization({ userId: user, name: "Finance Co" });
@@ -67,6 +76,24 @@ export async function newBooks(user: string, org: Parameters<typeof newOrg>[1] =
 export const audits = (ctx: RequestContext, action: string) =>
   withTenant(ctx.tenantId, (tx) => tx.select().from(auditLog).where(eq(auditLog.action, action)).orderBy(auditLog.id));
 export const events = (ctx: RequestContext) => withTenant(ctx.tenantId, async (tx) => (await tx.select().from(outboxEvents)).map((e) => e.type));
+
+/** Writes a document that has its number, directly by SQL: an issued one, or a sent quote. */
+export async function addNumbered(tx: AppTx, ctx: RequestContext, type: "invoice" | "credit_note" | "debit_note" | "quote", number: string, originalId: string | null = null): Promise<string> {
+  const [id, company] = [crypto.randomUUID(), crypto.randomUUID()];
+  await tx.execute(sql`insert into companies (id, tenant_id, owner_id, name) values (${company}, ${ctx.tenantId}, ${ctx.userId}, 'Customer')`);
+  await tx.execute(sql`
+    insert into sales_documents (id, tenant_id, type, company_id, original_id, reason, currency, net, total)
+    select ${id}, ${ctx.tenantId}, ${type}, coalesce((select company_id from sales_documents where id = ${originalId}), ${company}), ${originalId}, ${originalId && "Test"}, base_currency, 100, 100 from finance_settings`);
+  await tx.execute(
+    type === "quote"
+      ? sql`update sales_documents set status = 'sent', number = ${number} where id = ${id}`
+      : sql`update sales_documents set status = 'issued', number = ${number}, issue_date = '2026-05-01', issued_at = now(), seller = '{}', customer = '{}',
+              balance_due = case when type <> 'credit_note' then total end where id = ${id}`,
+  );
+  return id;
+}
+export const numbered = (ctx: RequestContext, ...args: [type: Parameters<typeof addNumbered>[2], number: string, originalId?: string]) =>
+  withTenant(ctx.tenantId, (tx) => addNumbered(tx, ctx, ...args));
 
 /** Runs `fn` in a transaction that stays open until `finish("commit" | "rollback")`. `result` is there while it is open. */
 export async function openTx<T>(ctx: RequestContext, fn: (tx: Parameters<Parameters<typeof withTenant>[1]>[0]) => Promise<T>) {

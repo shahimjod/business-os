@@ -4,6 +4,7 @@ export type GstinResult = {
   stateCode: string;
 };
 
+// Codes: https://einvoice1.gst.gov.in/Documents/EINVOICE_SCHEMA.xlsx, sheet "Master Codes". 21 may have its old name (Orissa) there; Odisha is the official name since 2011.
 export const GST_STATES: readonly { code: string; name: string }[] = [
   { code: "01", name: "JAMMU AND KASHMIR" },
   { code: "02", name: "HIMACHAL PRADESH" },
@@ -25,7 +26,7 @@ export const GST_STATES: readonly { code: string; name: string }[] = [
   { code: "18", name: "ASSAM" },
   { code: "19", name: "WEST BENGAL" },
   { code: "20", name: "JHARKHAND" },
-  { code: "21", name: "ORISSA" },
+  { code: "21", name: "ODISHA" },
   { code: "22", name: "CHHATTISGARH" },
   { code: "23", name: "MADHYA PRADESH" },
   { code: "24", name: "GUJARAT" },

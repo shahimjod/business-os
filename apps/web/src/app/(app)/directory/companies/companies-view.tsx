@@ -22,6 +22,7 @@ import { toSearchParams } from "@/components/directory/parse-view";
 import { useColumns } from "@/components/directory/use-columns";
 import { useListView } from "@/components/directory/use-list-view";
 import { ModuleListPage } from "@/components/module/list-page";
+import { PrintedRows } from "@/components/module/print";
 import { useSelection } from "@/components/module/use-selection";
 import { tableLabels } from "@/components/settings/table-labels";
 import { useOrgAction } from "@/components/shell/shown-org";
@@ -292,7 +293,7 @@ export function CompaniesView(props: {
             description: hasQuery ? undefined : t("directory.companies.emptyBody"),
             action: hasQuery ? <Button variant="secondary" onClick={clear}>{t("directory.filter.clear")}</Button> : undefined,
           }}
-          footer={cursor ? <Button variant="secondary" aria-disabled={loading || undefined} className="aria-disabled:opacity-50" onClick={loadMore}>{t("directory.loadMore")}</Button> : null}
+          footer={cursor ? <><Button variant="secondary" aria-disabled={loading || undefined} className="aria-disabled:opacity-50" onClick={loadMore}>{t("directory.loadMore")}</Button><PrintedRows count={rows.length} /></> : null}
         />
       </ModuleListPage>
 

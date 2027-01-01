@@ -1,6 +1,6 @@
 import type { ledgerAccounts } from "@orbit/db";
 
-type DefaultAccount = Pick<typeof ledgerAccounts.$inferInsert, "code" | "name" | "type" | "systemKey" | "isPaymentAccount"> & { nameAr: string };
+export type DefaultAccount = Pick<typeof ledgerAccounts.$inferInsert, "code" | "name" | "nameAr" | "type" | "systemKey" | "isPaymentAccount">;
 
 /** Accounts with a system key are found by it in postings and reports, so they cannot be archived. The key never changes. */
 export const DEFAULT_ACCOUNTS: DefaultAccount[] = [

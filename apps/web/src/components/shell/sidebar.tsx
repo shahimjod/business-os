@@ -1,66 +1,86 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ChevronDown, Plus } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { cn, focusRing } from "@orbit/ui";
-import { currentLink, visibleNav, type NavItem } from "./nav-registry";
+import { currentHref, visibleNav, type NavModule } from "./nav-registry";
 
-const row = "orbit-transition flex h-8 items-center gap-2.5 rounded-(--radius-sm) px-2.5 text-sm text-text-muted hover:bg-surface-2 hover:text-text";
+const row = `orbit-transition flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-(--radius-sm) px-2.5 text-sm text-text-muted hover:bg-surface-2 hover:text-text lg:h-8 ${focusRing}`;
 const activeRow = "bg-surface-2 font-medium text-text shadow-[inset_0_0_0_1px_var(--border)]";
 
-/** The one app sidebar: labeled groups from the nav registry; a section's sub-pages nest under it while inside it. */
+/** The one app sidebar: a row per module that opens the list of its pages. One module is open at a time, first the one of the page shown. */
 export function Sidebar({ allowed, onNavigate, className }: { allowed: readonly string[]; onNavigate?: () => void; className?: string }) {
-  const pathname = usePathname();
+  const current = currentHref(usePathname());
+  const modules = visibleNav(allowed);
+  const active = modules.find((m) => m.pages?.some((p) => p.href === current))?.id ?? null;
+  const [open, setOpen] = useState(active);
+  const [seen, setSeen] = useState(active);
+  if (seen !== active) {
+    setSeen(active);
+    if (active) setOpen(active); // the page moved to another module, for example through the palette
+  }
   return (
     <nav aria-label={t("nav.main")} className={cn("w-58 shrink-0 overflow-y-auto border-r border-border bg-bg px-2.5 py-3", className)}>
-      {visibleNav(allowed).map((g) => (
-        <div key={g.id}>
-          {g.label && (
-            <div id={`nav-group-${g.id}`} className="px-2.5 pt-6 pb-2 text-xs text-text-muted">
-              {t(g.label)}
-            </div>
-          )}
-          <ul aria-labelledby={g.label ? `nav-group-${g.id}` : undefined} className="flex flex-col gap-0.5">
-            {g.items.map((i) => (
-              <Item key={i.id} item={i} pathname={pathname} onNavigate={onNavigate} />
-            ))}
-          </ul>
-        </div>
-      ))}
+      <ul className="flex flex-col gap-0.5">
+        {modules.map((m) => (
+          <Module key={m.id} module={m} current={current} open={open === m.id} onToggle={() => setOpen(open === m.id ? null : m.id)} onNavigate={onNavigate} />
+        ))}
+      </ul>
     </nav>
   );
 }
 
-function Item({ item: i, pathname, onNavigate }: { item: NavItem; pathname: string; onNavigate?: () => void }) {
-  const current = currentLink(i, pathname);
-  const nested = current && i.children?.length ? i.children : null;
+function Module(props: { module: NavModule; current: string | null; open: boolean; onToggle: () => void; onNavigate?: () => void }) {
+  const { module: m, current, open, onNavigate } = props;
+  const label = (
+    <>
+      <m.icon aria-hidden className="size-4 shrink-0" />
+      <span className="truncate">{t(m.label)}</span>
+    </>
+  );
+  if (!m.pages) {
+    const here = current === m.href;
+    return (
+      <li className="flex">
+        <Link href={m.href} onClick={onNavigate} aria-current={here ? "page" : undefined} className={cn(row, here && activeRow)}>
+          {label}
+        </Link>
+      </li>
+    );
+  }
+  const id = `nav-${m.id}`;
+  const inside = m.pages.some((p) => p.href === current);
   return (
     <li>
-      <Link
-        href={i.href}
-        onClick={onNavigate}
-        // The current sub-page carries the active state; the parent only when no sub-page matches.
-        aria-current={current === "parent" ? "page" : undefined}
-        className={cn(row, current === "parent" ? activeRow : current && "font-medium text-text", focusRing)}
-      >
-        <i.icon aria-hidden className="size-4 shrink-0" />
-        <span className="truncate">{t(i.label)}</span>
-        {i.count !== undefined && <span className="ml-auto text-xs text-text-muted tabular-nums">{i.count}</span>}
-      </Link>
-      {nested && (
-        <ul aria-label={t(i.label)} className="mt-0.5 flex flex-col gap-0.5">
-          {nested.map((c) => {
-            const active = current === c.href;
-            return (
-              <li key={c.href}>
-                <Link href={c.href} onClick={onNavigate} aria-current={active ? "page" : undefined} className={cn(row, "pl-9", active && activeRow, focusRing)}>
-                  <span className="truncate">{t(c.label)}</span>
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={props.onToggle} className={cn(row, "w-full", inside && "font-medium text-text")}>
+        {label}
+        <ChevronDown aria-hidden className={cn("ml-auto size-4 shrink-0 motion-safe:transition-transform", open && "rotate-180")} />
+      </button>
+      <ul id={id} hidden={!open} aria-label={t(m.label)} className={open ? "mt-0.5 flex flex-col gap-0.5 pb-1" : undefined}>
+        {m.pages.map((p) => {
+          const here = p.href === current;
+          return (
+            <li key={p.href} className="flex items-center gap-0.5">
+              <Link href={p.href} onClick={onNavigate} aria-current={here ? "page" : undefined} className={cn(row, "pl-9", here && activeRow)}>
+                <span className="truncate">{t(p.label)}</span>
+              </Link>
+              {p.create && (
+                <Link
+                  href={p.create.href}
+                  onClick={onNavigate}
+                  aria-label={t(p.create.label)}
+                  title={t(p.create.label)}
+                  className={`orbit-transition flex size-11 shrink-0 items-center justify-center rounded-(--radius-sm) text-text-muted hover:bg-surface-2 hover:text-text lg:size-8 ${focusRing}`}
+                >
+                  <Plus aria-hidden className="size-4" />
                 </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </li>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, gridRange, monthGrid, parseDay, parseMonth, shiftMonth, weekDays } from "./calendar";
+import { addDays, gridRange, monthGrid, parseDay, parseMonth, shiftMonth, weekDays, weekRangeLabel } from "./calendar";
 
 describe("calendar helper", () => {
   it("builds a 6x7 Monday-first grid", () => {
@@ -47,5 +47,10 @@ describe("calendar helper", () => {
 
   it("gives the first and last grid cell", () => {
     expect(gridRange("2026-12")).toEqual({ from: "2026-11-30", to: "2027-01-10" });
+  });
+
+  it("formats a week range as readable dates", () => {
+    expect(weekRangeLabel("2026-12-21", "2026-12-27")).toBe("Dec 21\u2009–\u200927, 2026");
+    expect(weekRangeLabel("2026-12-28", "2027-01-03")).toBe("Dec 28, 2026\u2009–\u2009Jan 3, 2027");
   });
 });

@@ -95,13 +95,13 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
   }
 
   return (
-    <div className="flex h-dvh bg-bg text-text">
+    <div className="flex h-dvh bg-bg text-text print:block print:h-auto">
       <a href="#main" className="sr-only rounded-(--radius-sm) bg-surface-1 px-3 py-2 text-sm focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50">
         {t("shell.skip")}
       </a>
-      <Sidebar allowed={allowed} className="hidden lg:block" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface-1 px-3">
+      <Sidebar allowed={allowed} className="hidden lg:block print:hidden" />
+      <div className="flex min-w-0 flex-1 flex-col print:block">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface-1 px-3 print:hidden">
           <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
             <Button variant="ghost" size="icon" aria-label={t("shell.openNav")} className="lg:hidden" onClick={() => setDrawerOpen(true)}>
               <Menu aria-hidden className="size-4" />
@@ -125,13 +125,13 @@ export function AppShell({ orgs, activeTenantId, allowed, panel, children }: App
             </Button>
           </div>
         </header>
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-6 outline-hidden">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-6 outline-hidden print:overflow-visible print:p-0">
           {/* The key: no form or dialog of the organization shown before is filled in here, also not from a page Next kept. */}
           <ShownOrgProvider key={org.tenantId} value={org}>{children}</ShownOrgProvider>
         </main>
       </div>
       {panel && (
-        <aside className="hidden w-80 shrink-0 border-l border-border bg-surface-1 lg:block">
+        <aside className="hidden w-80 shrink-0 border-l border-border bg-surface-1 lg:block print:hidden">
           <ShownOrgProvider key={org.tenantId} value={org}>{panel}</ShownOrgProvider>
         </aside>
       )}

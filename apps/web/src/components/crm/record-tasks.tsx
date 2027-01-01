@@ -101,7 +101,7 @@ export function RecordTasks(props: {
               {t("crm.tasks.new")}
             </Button>
           )}
-          <Link href="/crm/tasks?owner=any" className={`orbit-transition rounded-(--radius-sm) px-1 text-sm text-accent-text hover:underline ${focusRing}`}>
+          <Link href="/crm/tasks?owner=any" className={`print:hidden orbit-transition rounded-(--radius-sm) px-1 text-sm text-accent-text hover:underline ${focusRing}`}>
             {t("home.tasks.viewAll")}
           </Link>
         </div>
