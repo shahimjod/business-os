@@ -19,8 +19,10 @@ import {
 } from "@orbit/ui";
 import { taskHref } from "@/components/crm/task-calendar-data";
 import { TaskMenu } from "@/components/crm/task-menu";
-import { toTaskSearchParams, type TaskView } from "@/components/crm/task-view";
+import { TaskSearch } from "@/components/crm/task-search";
+import { TASK_DEFAULTS, toTaskSearchParams, type TaskView } from "@/components/crm/task-view";
 import type { MemberOption } from "@/components/directory/members";
+import { useListView } from "@/components/directory/use-list-view";
 import { ModuleListPage } from "@/components/module/list-page";
 import { PrintedRows } from "@/components/module/print";
 import { formatDay } from "@/components/module/record-activity";
@@ -78,12 +80,9 @@ export function TasksView(props: {
   openNew: boolean;
   ownerChoices: readonly Owner[];
 }) {
-  const { view } = props;
   const router = useRouter();
-  const go = (next: TaskView) => {
-    const qs = toTaskSearchParams(next);
-    router.push(qs ? `${LIST}?${qs}` : LIST);
-  };
+  // `view` is the one asked for while it loads; `props.view` is the one the rows belong to.
+  const { view, go, search } = useListView<TaskView>(props.view, TASK_DEFAULTS, (query, replace) => router[replace ? "replace" : "push"](query ? `${LIST}?${query}` : LIST));
 
   // Extra pages belong to the server page they were loaded after; a refreshed page drops them.
   const [more, setMore] = useState<{ base: Task[]; items: Task[]; cursor: string | null } | null>(null);
@@ -97,7 +96,7 @@ export function TasksView(props: {
     cursor &&
     startLoad(async () => {
       try {
-        const page = await loadMoreTasksAction(view, cursor);
+        const page = await loadMoreTasksAction(props.view, cursor);
         setMore({ base: props.items, items: [...(extra?.items ?? []), ...page.items], cursor: page.nextCursor });
       } catch {
         toast({ title: t("errors.invalid"), tone: "danger" });
@@ -217,8 +216,8 @@ export function TasksView(props: {
 
   return (
     <div className="flex flex-col gap-4">
-      <TaskTabs active="list" />
-      <ModuleListPage title={t("crm.tasks")} primaryAction={newTask.button} search={null} filters={filters} activeFilterCount={activeFilters}>
+      <TaskTabs active="list" view={view} />
+      <ModuleListPage title={t("crm.tasks")} primaryAction={newTask.button} search={<TaskSearch search={search} />} filters={filters} activeFilterCount={activeFilters}>
         <DataTable
           caption={t("crm.tasks")}
           columns={columns}
@@ -231,7 +230,7 @@ export function TasksView(props: {
           sort={null}
           onSortChange={() => {}}
           empty={
-            activeFilters > 0
+            activeFilters > 0 || view.q
               ? { title: t("crm.tasks.noMatch") }
               : {
                   title: t("crm.tasks.empty"),

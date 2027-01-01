@@ -1,8 +1,9 @@
 type Params = Record<string, string | string[] | undefined>;
-export type TaskView = { owner: "me" | "team" | "any"; status: "open" | "done" | "any"; due: "any" | "overdue" | "today" | "next7" };
+export type TaskView = { owner: "me" | "team" | "any"; status: "open" | "done" | "any"; due: "any" | "overdue" | "today" | "next7"; q?: string | undefined };
 
-const DEFAULTS: TaskView = { owner: "me", status: "open", due: "any" };
-const CHOICES: { [K in keyof TaskView]: readonly TaskView[K][] } = {
+export const TASK_DEFAULTS = { owner: "me", status: "open", due: "any" } as const satisfies TaskView;
+type Choice = Exclude<keyof TaskView, "q">;
+const CHOICES: { [K in Choice]: readonly TaskView[K][] } = {
   owner: ["me", "team", "any"],
   status: ["open", "done", "any"],
   due: ["any", "overdue", "today", "next7"],
@@ -10,17 +11,21 @@ const CHOICES: { [K in keyof TaskView]: readonly TaskView[K][] } = {
 
 /** URL params to a view: first value of arrays; unknown values fall back to the default. */
 export function parseTaskView(sp: Params): TaskView {
-  const pick = <K extends keyof TaskView>(k: K): TaskView[K] => {
+  const pick = <K extends Choice>(k: K): TaskView[K] => {
     const v = Array.isArray(sp[k]) ? sp[k][0] : sp[k];
-    return CHOICES[k].find((c) => c === v) ?? DEFAULTS[k];
+    return CHOICES[k].find((c) => c === v) ?? TASK_DEFAULTS[k];
   };
-  return { owner: pick("owner"), status: pick("status"), due: pick("due") };
+  const q = [sp.q].flat()[0];
+  const text = typeof q === "string" ? q.trim() : "";
+  // The service takes at most 200 characters and no NUL; anything else is no search.
+  return { owner: pick("owner"), status: pick("status"), due: pick("due"), q: text && text.length <= 200 && !text.includes("\0") ? text : undefined };
 }
 
 /** Query string (no "?") with only the keys that differ from the defaults. */
 export function toTaskSearchParams(v: TaskView): string {
   const p = new URLSearchParams();
-  for (const k of ["owner", "status", "due"] as const) if (v[k] !== DEFAULTS[k]) p.set(k, v[k]);
+  for (const k of ["owner", "status", "due"] as const) if (v[k] !== TASK_DEFAULTS[k]) p.set(k, v[k]);
+  if (v.q) p.set("q", v.q);
   return p.toString();
 }
 

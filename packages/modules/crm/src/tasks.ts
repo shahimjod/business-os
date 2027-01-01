@@ -1,7 +1,8 @@
-import { and, asc, count, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
-import { activities, user } from "@orbit/db";
-import { can, defineMutation, defineQuery, ForbiddenError, ValidationError, withTenant, type AppTx, type RequestContext, type Scope } from "@orbit/core";
+import { and, asc, count, eq, exists, ilike, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { activities, companies, deals, people, user } from "@orbit/db";
+import { can, defineMutation, defineQuery, ForbiddenError, likePattern, ValidationError, withTenant, type AppTx, type RequestContext, type Scope } from "@orbit/core";
 import { hasRealYear } from "@orbit/core/contact";
+import { visible } from "@orbit/module-directory/service";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import {
@@ -15,7 +16,7 @@ import {
   type SubjectType,
 } from "./activity-schemas";
 import { CRM_TASK_ARCHIVED, CRM_TASK_COMPLETED, CRM_TASK_CREATED, CRM_TASK_REOPENED, CRM_TASK_UPDATED } from "./events";
-import { actor, assertActiveMember, covers, invalid, ownerRuleViolation, tenantToday, userName, visibleActivities } from "./internal";
+import { actor, assertActiveMember, covers, invalid, ownerRuleViolation, tenantToday, userName, visibleActivities, visibleDeals } from "./internal";
 import { activityEvent, readRecordNotes, type Note } from "./notes";
 import { assertSubject, lockActivity, subjectNames, type Activity, type SubjectRef } from "./subjects";
 
@@ -76,6 +77,31 @@ const taskScope = (ctx: RequestContext, scope: Scope, owner: "me" | "team" | "an
 
 const taskRows = (tx: AppTx) => tx.select({ row: activities, ownerName: user.name }).from(activities).leftJoin(user, eq(user.id, activities.ownerId));
 
+/**
+ * Title, assignee or linked record contains the text. The rule of `subjectNames` is part of it: a task whose linked record the
+ * caller cannot read matches nothing, not even by its title. Dropping it after the page query would still show in the cursor.
+ */
+function taskSearch(tx: AppTx, ctx: RequestContext, q: string | undefined): SQL | undefined {
+  if (!q) return undefined;
+  const text = likePattern(q);
+  const onTask = or(ilike(activities.title, text), ilike(user.name, text));
+  const [company, person, deal] = [can(ctx.grants, "directory.company.read"), can(ctx.grants, "directory.person.read"), can(ctx.grants, "crm.deal.read")];
+  const one = { one: sql`1` };
+  const personName = sql`${people.firstName} || ' ' || coalesce(${people.lastName}, '')`;
+  return or(
+    sql`false`, // no readable kind: nothing matches
+    company
+      ? and(eq(activities.subjectType, "company"), exists(tx.select(one).from(companies).where(and(eq(companies.id, activities.subjectId), visible(ctx, company, companies.ownerId), or(onTask, ilike(companies.name, text))))))
+      : undefined,
+    person
+      ? and(eq(activities.subjectType, "person"), exists(tx.select(one).from(people).where(and(eq(people.id, activities.subjectId), visible(ctx, person, people.ownerId), or(onTask, ilike(personName, text))))))
+      : undefined,
+    deal
+      ? and(eq(activities.subjectType, "deal"), exists(tx.select(one).from(deals).where(and(eq(deals.id, activities.subjectId), visibleDeals(ctx, deal), or(onTask, ilike(deals.name, text))))))
+      : undefined,
+  );
+}
+
 /** Drops rows whose subject the caller cannot read; maps the rest. */
 async function readableTasks(tx: AppTx, ctx: RequestContext, rows: Array<{ row: Activity; ownerName: string | null }>, today: string): Promise<Task[]> {
   const names = await subjectNames(tx, ctx, rows.map((r) => r.row));
@@ -117,6 +143,7 @@ export const listTasks = defineQuery({
       .where(
         and(
           ...taskScope(ctx, scope, input.owner),
+          taskSearch(tx, ctx, input.q),
           input.status === "open" ? isNull(activities.completedAt) : input.status === "done" ? isNotNull(activities.completedAt) : undefined,
           due,
           after ? sql`(${activities.dueDate}, ${activities.id}) > (${after[0]}::date, ${after[1]}::uuid)` : undefined,
@@ -147,7 +174,7 @@ export const getTaskCalendar = defineQuery({
   run: async ({ tx, ctx, input, scope }): Promise<{ items: Task[]; today: string; truncated: boolean }> => {
     const today = await tenantToday(tx, ctx);
     const rows = await taskRows(tx)
-      .where(and(...taskScope(ctx, scope, input.owner), sql`${activities.dueDate} between ${input.from}::date and ${input.to}::date`))
+      .where(and(...taskScope(ctx, scope, input.owner), taskSearch(tx, ctx, input.q), sql`${activities.dueDate} between ${input.from}::date and ${input.to}::date`))
       .orderBy(asc(activities.dueDate), sql`${activities.completedAt} is not null`, asc(activities.id))
       .limit(CALENDAR_CAP + 1);
     return { items: await readableTasks(tx, ctx, rows.slice(0, CALENDAR_CAP), today), today, truncated: rows.length > CALENDAR_CAP };
