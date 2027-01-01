@@ -32,9 +32,24 @@ test("paper shows the list and the record, black on white, without menu, top bar
   await expect(table.getByRole("link", { name: "Dock Ltd" })).toBeVisible();
   await expect(table.getByRole("columnheader", { name: "Name" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Filters" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "People" })).toHaveCount(0);
 
   await page.emulateMedia({ media: "screen" });
   await table.getByRole("link", { name: "Dock Ltd" }).click();
   await expect(page.getByRole("heading", { name: "Dock Ltd", level: 1 })).toBeVisible();
   await paper("Dock Ltd");
+
+  // The titles in the calendar are buttons (they open the task's menu), and still belong on paper.
+  await page.emulateMedia({ media: "screen" });
+  await page.goto("/crm/tasks/calendar");
+  await page.getByRole("button", { name: /^New task on / }).first().click();
+  const task = page.getByRole("dialog", { name: "New task" });
+  await task.getByLabel("Title").fill("Call the dock");
+  await task.getByRole("combobox", { name: "Linked to" }).click();
+  await page.keyboard.type("Dock");
+  await page.getByRole("option", { name: /^Dock Ltd/ }).click();
+  await task.getByRole("button", { name: "Save" }).click();
+  await expect(task).toBeHidden();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator("#main").getByText("Call the dock").filter({ visible: true })).toHaveCount(1);
 });

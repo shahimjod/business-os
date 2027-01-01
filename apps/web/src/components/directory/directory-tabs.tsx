@@ -9,7 +9,7 @@ const TABS = [
 
 export function DirectoryTabs({ active }: { active: "companies" | "people" }) {
   return (
-    <nav aria-label={t("directory.tabs")} className="flex gap-1 border-b border-border">
+    <nav aria-label={t("directory.tabs")} className="flex gap-1 border-b border-border print:hidden">
       {TABS.map((tab) => (
         <Link
           key={tab.id}
