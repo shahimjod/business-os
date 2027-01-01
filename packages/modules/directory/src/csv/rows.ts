@@ -14,7 +14,9 @@ import {
   type ParsedCsv,
   type RawImportRow,
   type RowIssue,
+  type RowWarning,
 } from "./contract";
+import { countryCode } from "./country";
 import { FORMULA_START } from "./export-format";
 
 const ADDRESS_FIELD_MAP: Record<string, ImportField> = {
@@ -36,12 +38,57 @@ const ADDRESS_FIELDS = new Set<ImportField>([
 ]);
 
 // Our export prefixes formula-like cells with an apostrophe; take it off so the file imports back.
-const unguard = (value: string): string =>
+export const unguard = (value: string): string =>
   value.startsWith("'") && FORMULA_START.test(value.slice(1)) ? value.slice(1) : value;
+
+const isRequired = (field: ImportField): boolean =>
+  field === "fullName" || Object.values(REQUIRED_FIELDS).some((fields) => fields.includes(field));
+
+const EMPTY_MARKER = /^(n\/a|--?|null|none)$/i;
+/** "Null" and "None" are real surnames; N/A is left out with a warning in validateOne. */
+const EMPTY_LAST_NAME = /^--?$/;
+
+/** What the schemas do not clean themselves (they normalize websites, domains and the case of emails). */
+function cleanValue(field: ImportField, value: string): string {
+  if (!isRequired(field) && (field === "lastName" ? EMPTY_LAST_NAME : EMPTY_MARKER).test(value)) return "";
+  if (field === "email") return value.replace(/^mailto:/i, "");
+  return field === "country" ? countryCode(value) : value;
+}
+
+const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|phd|mba|esq|cpa|pharmd|dds|dvm|rn|pmp|cfa|jd)$/i;
+// Capitals only: "Md" is also a short form of Mohammed.
+const CAPITAL_SUFFIX = /^(MD|CA)$/;
+const isSuffix = (part: string): boolean => {
+  const letters = part.replace(/\./g, "");
+  return NAME_SUFFIX.test(letters) || CAPITAL_SUFFIX.test(letters);
+};
+const NAME_TITLE = /^(mr|mrs|ms|miss|dr|prof|shri|smt)\.?$/i;
+
+/** "Ann Lee" and "Lee, Ann"; a single word is a first name. Suffixes stay in the last name, a title stays before the first name. */
+function splitName(fullName: string): { firstName?: string; lastName?: string } {
+  const parts = fullName.split(",").map((p) => p.trim()).filter(Boolean);
+  let end = parts.length;
+  while (end > 1 && isSuffix(parts[end - 1]!)) end--;
+
+  let first: string | undefined;
+  let last: string | undefined;
+  let extra: string[];
+  if (end > 1) {
+    [last, first, ...extra] = parts;
+  } else {
+    const words = (parts[0] ?? "").split(/\s+/).filter(Boolean);
+    const size = words.length > 2 && NAME_TITLE.test(words[0]!) ? 2 : 1;
+    first = words.slice(0, size).join(" ");
+    last = words.slice(size).join(" ");
+    extra = parts.slice(1);
+  }
+  const lastName = [last, ...extra].filter(Boolean).join(", ");
+  return { ...(first && { firstName: first }), ...(lastName && { lastName }) };
+}
 
 /**
  * Applies the column mapping to parsed CSV rows.
- * Values are trimmed, blank cells are omitted, and row numbers
+ * Values are trimmed and cleaned, blank cells are omitted, and row numbers
  * start at 2 because row 1 contains the CSV headers.
  */
 export function toRawRows(
@@ -56,9 +103,11 @@ export function toRawRows(
         return;
       }
 
-      const value = unguard((cells[columnIndex] ?? "").trim()).trim();
+      const value = cleanValue(field, unguard((cells[columnIndex] ?? "").trim()).trim());
 
-      if (value !== "") {
+      if (field === "fullName") {
+        Object.assign(values, splitName(value));
+      } else if (value !== "") {
         values[field] = value;
       }
     });
@@ -153,6 +202,7 @@ function getFieldFromIssuePath(
 
 /**
  * Validates one CSV row using the existing Directory import schema.
+ * Invalid optional values are left out with a warning; only a required field refuses the row.
  */
 function validateOne(
   kind: ImportKind,
@@ -160,7 +210,15 @@ function validateOne(
 ): {
   value: ImportRow | null;
   issues: RowIssue[];
+  warnings: RowWarning[];
 } {
+  const { lastName, ...others } = rawRow.values;
+  if (lastName !== undefined && /^n\/a$/i.test(lastName)) {
+    const rest = validateOne(kind, { row: rawRow.row, values: others });
+    if (!rest.value) return rest;
+    return { ...rest, warnings: [{ row: rawRow.row, field: "lastName", code: "invalid", value: lastName }, ...rest.warnings] };
+  }
+
   const input = buildInput(kind, rawRow);
 
   const result =
@@ -172,6 +230,7 @@ function validateOne(
     return {
       value: result.data,
       issues: [],
+      warnings: [],
     };
   }
 
@@ -191,20 +250,25 @@ function validateOne(
     const isMissing =
       rawValue === undefined || rawValue.trim() === "";
 
-    const isRequired = (
-      REQUIRED_FIELDS[kind] as readonly ImportField[]
-    ).includes(field);
-
     issues.push(
       issue.code === "too_big" && issue.origin === "string"
         ? { row: rawRow.row, field, code: "tooLong", max: Number(issue.maximum) }
-        : { row: rawRow.row, field, code: isRequired && isMissing ? "required" : "invalid" },
+        : { row: rawRow.row, field, code: isRequired(field) && isMissing ? "required" : "invalid" },
     );
+  }
+
+  if (issues.length > 0 && !issues.some((issue) => isRequired(issue.field))) {
+    const values = { ...rawRow.values };
+    const warnings = issues.map((issue) => ({ ...issue, value: values[issue.field] ?? "" }));
+    for (const { field } of issues) delete values[field];
+    const rest = validateOne(kind, { row: rawRow.row, values });
+    return { ...rest, warnings: [...warnings, ...rest.warnings] };
   }
 
   return {
     value: null,
     issues,
+    warnings: [],
   };
 }
 
@@ -217,6 +281,7 @@ export function validateRows(
 ): {
   valid: ImportCompanyRow[];
   issues: RowIssue[];
+  warnings: RowWarning[];
 };
 
 /**
@@ -228,10 +293,11 @@ export function validateRows(
 ): {
   valid: ImportPersonRow[];
   issues: RowIssue[];
+  warnings: RowWarning[];
 };
 
 /**
- * Validates all rows and returns valid records and validation issues.
+ * Validates all rows. `issues`: why rows are refused. `warnings`: values left out of rows in `valid`.
  */
 export function validateRows(
   kind: ImportKind,
@@ -240,13 +306,16 @@ export function validateRows(
   | {
       valid: ImportCompanyRow[];
       issues: RowIssue[];
+      warnings: RowWarning[];
     }
   | {
       valid: ImportPersonRow[];
       issues: RowIssue[];
+      warnings: RowWarning[];
     } {
   const valid: ImportRow[] = [];
   const issues: RowIssue[] = [];
+  const warnings: RowWarning[] = [];
 
   for (const rawRow of raw) {
     const result = validateOne(kind, rawRow);
@@ -256,18 +325,21 @@ export function validateRows(
     }
 
     issues.push(...result.issues);
+    warnings.push(...result.warnings);
   }
 
   if (kind === "companies") {
     return {
       valid: valid as ImportCompanyRow[],
       issues,
+      warnings,
     };
   }
 
   return {
     valid: valid as ImportPersonRow[],
     issues,
+    warnings,
   };
 }
 

@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import { MapStep } from "./map-step";
 import { PreviewStep } from "./preview-step";
 import { ImportProgress, ResultStep } from "./result-step";
-import { onlyLatest, UploadStep } from "./upload-step";
+import { parseCsvText, suggestMapping, toRawRows, validateRows } from "@orbit/module-directory/csv";
+import { onlyLatest, sampleCsv, UploadStep } from "./upload-step";
 import { doneTitle, ImportWizard } from "./import-wizard";
 
 const totals = { created: 3, duplicates: 1, inFileDuplicates: 1, errorRows: [3], unlinked: 2 };
 const noop = () => {};
 
-const upload = renderToStaticMarkup(<UploadStep error={{ code: "malformed" }} backHref="/directory/people" onParsed={noop} />);
+const upload = renderToStaticMarkup(<UploadStep kind="people" error={{ code: "malformed" }} backHref="/directory/people" onParsed={noop} />);
 const map = renderToStaticMarkup(
   <MapStep
     kind="people"
@@ -25,6 +26,7 @@ const preview = renderToStaticMarkup(
     mapping={["name", "city", null]}
     valid={[{ row: 2, name: "Acme", address: { city: "Leeds" } }]}
     issues={[{ row: 3, field: "name", code: "required" }]}
+    warnings={[]}
     inFileDuplicateRows={[4]}
     onBack={noop}
     onStart={noop}
@@ -35,6 +37,7 @@ const checked = renderToStaticMarkup(
     mapping={["firstName", "companyName"]}
     valid={[{ row: 2, firstName: "A" }, { row: 3, firstName: "B" }, { row: 4, firstName: "C" }]}
     issues={[]}
+    warnings={[]}
     inFileDuplicateRows={[]}
     check={{ existing: 1, nameExists: 2, linked: 1, unlinked: 1, repeatedNames: [] }}
     onBack={noop}
@@ -62,6 +65,67 @@ describe("import steps", () => {
     expect(preview).toContain("Import 1 row");
     // A table that scrolls sideways must be reachable by keyboard.
     expect(preview).toMatch(/role="region" aria-label="First rows" tabindex="0"/);
+  });
+
+  it("map counts the columns and names those that are not imported, with an example", () => {
+    const html = renderToStaticMarkup(
+      <MapStep kind="people" csv={{ headers: ["Name", "Salary", "Notes"], rows: [["Ann", "", ""], ["Bob", "85000", ""]] }} mapping={["fullName", null, null]} onColumn={noop} onBack={noop} onNext={noop} />,
+    );
+    expect(html).toContain("1 mapped, 2 not mapped");
+    expect(html).toContain("These columns will not be imported");
+    expect(html).toMatch(/<li>Salary \(example: 85000\)<\/li><li>Notes \(no example in the first rows\)<\/li>/);
+    const all = renderToStaticMarkup(
+      <MapStep kind="people" csv={{ headers: ["Name"], rows: [["Ann"]] }} mapping={["fullName"]} onColumn={noop} onBack={noop} onNext={noop} />,
+    );
+    expect(all).not.toContain("These columns will not be imported");
+  });
+
+  it("upload offers a sample file that imports without changes", () => {
+    expect(upload).toMatch(/<a[^>]*download="sample-people.csv"[^>]*>Download sample file/);
+    for (const kind of ["companies", "people"] as const) {
+      const parsed = parseCsvText(sampleCsv(kind));
+      if (!parsed.ok) throw new Error(parsed.code);
+      const mapping = suggestMapping(kind, parsed.csv.headers);
+      expect(mapping).not.toContain(null);
+      const raw = toRawRows(parsed.csv, mapping);
+      const { valid, issues, warnings } = kind === "companies" ? validateRows(kind, raw) : validateRows(kind, raw);
+      expect(valid).toHaveLength(2);
+      expect([...issues, ...warnings]).toEqual([]);
+    }
+  });
+
+  it("map offers a full name and blocks it next to a first name", () => {
+    const html = renderToStaticMarkup(
+      <MapStep kind="people" csv={{ headers: ["Name", "First"], rows: [] }} mapping={["fullName", "firstName"]} onColumn={noop} onBack={noop} onNext={noop} />,
+    );
+    expect(html).toContain("Use either Full name, or First name and Last name.");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Next/);
+  });
+
+  it("preview shows a full name as first and last name", () => {
+    const html = renderToStaticMarkup(
+      <PreviewStep mapping={["fullName"]} valid={[{ row: 2, firstName: "Ann", lastName: "Lee" }]} issues={[]} warnings={[]} inFileDuplicateRows={[]} onBack={noop} onStart={noop} />,
+    );
+    expect(html).toMatch(/>First name<\/th><th[^>]*>Last name</);
+    expect(html).toMatch(/>Ann<\/td><td[^>]*>Lee</);
+  });
+
+  it("preview counts rows with a value left out and lists row, field, value and problem", () => {
+    const html = renderToStaticMarkup(
+      <PreviewStep
+        mapping={["name", "country"]}
+        valid={[{ row: 2, name: "Acme" }]}
+        issues={[]}
+        warnings={Array.from({ length: 51 }, (_, i) => ({ row: i + 2, field: "country", code: "invalid", value: "Atlantis" }))}
+        inFileDuplicateRows={[]}
+        onBack={noop}
+        onStart={noop}
+      />,
+    );
+    expect(html).toMatch(/Rows with a value left out<\/dt><dd[^>]*>51</);
+    expect(html).toMatch(/>2<\/td><td[^>]*>Country<\/td><td[^>]*>Atlantis<\/td><td[^>]*>Not valid \(left out\)</);
+    expect(html).toContain("1 more not shown");
+    expect(preview).not.toContain("Values left out");
   });
 
   it("preview says what exists and who will not be linked", () => {
@@ -126,7 +190,7 @@ describe("import steps", () => {
 
 describe("required custom fields", () => {
   it("are named before a file is chosen, and the file input stays disabled", () => {
-    const html = renderToStaticMarkup(<UploadStep backHref="/x" onParsed={noop} requiredFields={["Account code", "Region"]} />);
+    const html = renderToStaticMarkup(<UploadStep kind="people" backHref="/x" onParsed={noop} requiredFields={["Account code", "Region"]} />);
     expect(html).toContain("Account code, Region");
     expect(html).toMatch(/<input[^>]*type="file"[^>]*disabled=""/);
   });
@@ -139,6 +203,7 @@ describe("a file read as Windows-1252", () => {
         mapping={["name"]}
         valid={names.map((name, i) => ({ row: i + 2, name }))}
         issues={[]}
+        warnings={[]}
         inFileDuplicateRows={[]}
         windows1252
         onBack={noop}
@@ -162,7 +227,7 @@ describe("a file read as Windows-1252", () => {
 describe("a blocked check", () => {
   it("does not say ready and does not start", () => {
     const html = renderToStaticMarkup(
-      <PreviewStep mapping={["name"]} valid={[{ row: 2, name: "A" }]} issues={[]} inFileDuplicateRows={[]} check={{ failure: "Fields", blocked: true }} onBack={noop} onStart={noop} />,
+      <PreviewStep mapping={["name"]} valid={[{ row: 2, name: "A" }]} issues={[]} warnings={[]} inFileDuplicateRows={[]} check={{ failure: "Fields", blocked: true }} onBack={noop} onStart={noop} />,
     );
     expect(html).toContain("Fields");
     expect(html).not.toContain("Could not compare");
@@ -190,7 +255,7 @@ describe("a stopped import", () => {
 
 describe("a damaged file", () => {
   it("gets no hint about a missing quote", () => {
-    const html = renderToStaticMarkup(<UploadStep error={{ code: "damaged" }} backHref="/x" onParsed={noop} />);
+    const html = renderToStaticMarkup(<UploadStep kind="people" error={{ code: "damaged" }} backHref="/x" onParsed={noop} />);
     expect(html).toContain("The file is damaged and could not be read.");
     expect(html).not.toContain("quote");
   });
@@ -219,6 +284,7 @@ describe("a name used twice in the file", () => {
         mapping={["name"]}
         valid={[{ row: 2, name: "Acme" }, { row: 3, name: "Acme" }]}
         issues={[]}
+        warnings={[]}
         inFileDuplicateRows={[]}
         check={{ existing: 0, nameExists: 0, linked: 0, unlinked: 0, repeatedNames }}
         onBack={noop}
