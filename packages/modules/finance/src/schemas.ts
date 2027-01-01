@@ -1,15 +1,17 @@
 import { isCountryCode, noNul, opt } from "@orbit/core/contact";
 import { z } from "zod";
+import { countryRules } from "./countries";
 
 const text = (max: number) => z.string().trim().min(1).max(max).refine(noNul);
 /** Blank counts as missing. */
-const optionalText = (max: number) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), text(max).optional());
+const blankable = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), schema.optional());
+const optionalText = (max: number) => blankable(text(max));
 const country = z.string().refine(isCountryCode, "ISO 3166-1 alpha-2 code");
 
 /** A calendar date, YYYY-MM-DD. The limit keeps the financial year within what the database stores. */
 export const calendarDate = z.iso.date().refine((d) => d >= "1900-01-01", "too early");
 
-/** Street, city and country are always required, all parts only in Saudi Arabia. */
+/** Street, city and country are always required, the other parts by the rules of the country. */
 export const financeAddress = z
   .object({
     street: text(200),
@@ -17,14 +19,15 @@ export const financeAddress = z
     district: optionalText(100),
     city: text(100),
     postal_code: optionalText(20),
+    /** GST State code, only in India. */
+    state: optionalText(2),
     country,
   })
-  .superRefine((a, issues) => {
-    if (a.country !== "SA") return;
-    for (const part of ["building_no", "district", "postal_code"] as const) {
-      if (!a[part]) issues.addIssue({ code: "custom", path: [part], message: "required in Saudi Arabia" });
-    }
-  });
+  .superRefine((a, issues) =>
+    countryRules(a.country).checkAddress(a, (ok, part, message) => {
+      if (!ok) issues.addIssue({ code: "custom", path: [part], message });
+    }),
+  );
 
 const prefix = z.string().regex(/^[A-Z]{1,4}$/, "1 to 4 letters A-Z");
 const paymentTermsDays = z.number().int().min(0).max(365);
@@ -37,6 +40,12 @@ const books = {
   taxNumber: opt(text(50)),
   idType: opt(text(20)),
   idNumber: opt(text(50)),
+  phone: opt(text(50)),
+  email: opt(z.string().trim().toLowerCase().pipe(z.email().max(254))),
+  /** India: the company must register its invoices with the e-invoice portal. Setup needs an answer from a company with a GSTIN. */
+  einvoiceRequired: z.boolean().optional(),
+  /** India: the statement that the company has no GSTIN. Not saved: saved books without a GSTIN mean the same. */
+  notRegistered: z.boolean().optional(),
 };
 
 export const setupBooksInput = z.object({
@@ -45,16 +54,18 @@ export const setupBooksInput = z.object({
   invoicePrefix: prefix.default("INV"),
   creditNotePrefix: prefix.default("CN"),
   quotePrefix: prefix.default("QT"),
+  /** Missing: setupBooks takes the first free one. */
+  debitNotePrefix: blankable(prefix),
 });
 export type SetupBooksInput = z.input<typeof setupBooksInput>;
 
 export const updateBooksInput = z
-  .object({ ...books, paymentTermsDays, invoicePrefix: prefix, creditNotePrefix: prefix, quotePrefix: prefix, lockDate: calendarDate.nullable() })
+  .object({ ...books, paymentTermsDays, invoicePrefix: prefix, creditNotePrefix: prefix, quotePrefix: prefix, debitNotePrefix: prefix, lockDate: calendarDate.nullable() })
   .partial();
 export type UpdateBooksInput = z.input<typeof updateBooksInput>;
 
 export const setFirstNumberInput = z.object({
-  kind: z.enum(["invoice", "credit_note", "quote"]),
+  kind: z.enum(["invoice", "credit_note", "debit_note", "quote"]),
   /** The year in which the financial year starts. */
   fiscalYear: z.number().int().min(1900).max(9999),
   /** A series ends at 999999 (nextNumber). The limit leaves room for at least 100,000 documents. */

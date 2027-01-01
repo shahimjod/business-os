@@ -1,5 +1,5 @@
 import { financeSettings } from "@orbit/db";
-import { actorFor, can, defineMutation, defineQuery, ForbiddenError, NotFoundError, ValidationError, type AppTx, type RequestContext } from "@orbit/core";
+import { actorFor, can, ConflictError, defineMutation, defineQuery, ForbiddenError, NotFoundError, ValidationError, type AppTx, type RequestContext } from "@orbit/core";
 import type { ZodType } from "zod";
 
 export const actor = actorFor("finance");
@@ -19,6 +19,13 @@ const allOnly =
   };
 export const financeMutation = <I, O>(def: Parameters<typeof defineMutation<I, O>>[0]): Service<O> => allOnly(def.permission, defineMutation(def));
 export const financeQuery = <I, O>(def: Parameters<typeof defineQuery<I, O>>[0]): Service<O> => allOnly(def.permission, defineQuery(def));
+
+/** A conflict that belongs to certain fields of the input, so that a form can show it there. */
+export class FieldConflict extends ConflictError {
+  constructor(code: string, readonly fields: string[]) {
+    super(code);
+  }
+}
 
 /** Checks what another part of the module passes in, so that the database never has to refuse it. */
 export function parse<T>(schema: ZodType<T>, value: unknown): T {

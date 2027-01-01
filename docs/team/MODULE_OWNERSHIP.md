@@ -1,6 +1,6 @@
 # Module ownership
 
-**Status: approved by the Technical Lead on 2026-12-17.** Changes to ownership need Technical Lead approval and an update here.
+**Status: approved by the Technical Lead on 2026-12-17; areas of the junior developers changed on 2026-12-31.** Changes to ownership need Technical Lead approval and an update here.
 
 ## Rules
 
@@ -28,14 +28,18 @@ Phases 3–11 (AI, Projects, Support, Automation, HR, Inventory, Marketing, Comm
 
 ## Allocation
 
-Team: one Technical Lead + three junior developers (Hinan, Ashiq, Razeen), 5–7 h per working day each. Juniors take well-patterned feature work on top of the existing kernel; everything security-critical or schema-defining stays with the Technical Lead.
+Team: one Technical Lead + four junior developers (Hinan, Ashiq, Razeen, Jamal). Hinan, Ashiq and Razeen work 5–7 h per working day; Jamal's capacity is not recorded yet. Juniors take well-patterned feature work on top of the existing kernel; everything security-critical or schema-defining stays with the Technical Lead.
+
+Since 2026-12-31 CRM and Sales come first, and the juniors build components for them: display, forms and pure functions. Database, saving, permissions, pages and the connection stay with the Technical Lead.
 
 | Workstream | Owner | Junior's part | Technical Lead's part |
 |---|---|---|---|
-| Directory: companies + people (#13) → Phase 1 CRM | **Hinan** | Services (via `defineMutation`), list/detail/form screens, tests, then CRM screens | Schema design + migration, permissions, review |
-| Demo tenant seed (#6) → 0B-f audit-log viewer + custom-field UI (#12, UI parts) | **Ashiq** | Seed script, walkthrough doc; viewer and custom-field screens over existing queries | Any new query/permission, export/delete-tenant and FX parts of #12 |
-| 0B-d notifications (in-app) and files UI (#10) | **Razeen** | Notification list/badge UI, mark-read, email-digest template; upload/download UI | S3 key scoping, signed URLs, worker job design, schema + migration |
+| Sales: line editor, list of invoices and quotes; CRM: activity column, close dates of deals | **Hinan** | #193, #194, #206, #207 | Tables, services, permissions, pages, review |
+| Sales: invoice status, printed invoice, payments, table of items (work without a database) | **Ashiq** | #175, #176, #184, #195, #210, #211 | Tables, services, permissions, pages, review |
+| Sales: billing details, items; CRM: report of lost reasons | **Razeen** | #17, #196, #208, #209 | Tables, services, permissions, pages, review |
+| Settings: start page; first task: status badge for quotes | **Jamal** | #197, #198 | Menu link, permissions, review |
 | Core, db, ui, shell, CI; auth extras (#8), API keys/webhooks (#9), platform admin (#11), billing (#7), security (#3, #4), invite-aware signup (#5) | **@shahimjod** | — | All |
+| Later, not assigned: Directory core (#13), audit-log viewer and tenant export (#12), notifications and files (#10; the list component is #184) | — | — | Assigned again when CRM and Sales are finished |
 
 ### First week (onboarding)
 

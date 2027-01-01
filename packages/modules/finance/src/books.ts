@@ -1,45 +1,48 @@
-import { eq } from "drizzle-orm";
-import { financeSettings, ledgerAccounts, tenants } from "@orbit/db";
-import { ConflictError, defined, invalid, NotFoundError, ValidationError } from "@orbit/core";
+import { and, eq, ne, or, sql } from "drizzle-orm";
+import { financeSettings, ledgerAccounts, salesDocuments, tenants } from "@orbit/db";
+import { ConflictError, defined, invalid, NotFoundError, ValidationError, type AppTx } from "@orbit/core";
 import { ensureStandardCategory, ensureTaxRate } from "@orbit/module-org/service";
 import { z } from "zod";
-import { DEFAULT_ACCOUNTS } from "./default-accounts";
+import { countryRules, type BooksValues, type CountryRules, type Need } from "./countries";
 import { FINANCE_BOOKS_CREATED, FINANCE_BOOKS_UPDATED } from "./events";
-import { financeMutation, financeQuery, MANAGE, requireBooks, VIEW, type Books } from "./internal";
+import { FieldConflict, financeMutation, financeQuery, MANAGE, requireBooks, VIEW, type Books } from "./internal";
 import { setupBooksInput, updateBooksInput } from "./schemas";
 
 /** Rules over several fields, checked on the whole row. Names every wrong field. */
-function assertBooks(b: Omit<typeof financeSettings.$inferInsert, "tenantId">): void {
+function assertBooks(b: BooksValues): void {
   const issues: ValidationError["issues"] = [];
-  const need = (ok: unknown, path: string, message: string) => {
+  const need: Need = (ok, path, message) => {
     if (!ok) issues.push(...invalid(path, message).issues);
   };
   need(b.creditNotePrefix !== b.invoicePrefix, "creditNotePrefix", "the prefixes must differ");
   need(b.quotePrefix !== b.invoicePrefix && b.quotePrefix !== b.creditNotePrefix, "quotePrefix", "the prefixes must differ");
-  if (b.country === "SA") {
-    need(b.baseCurrency === "SAR", "country", "Saudi books need SAR as the currency of the organization");
-    need(b.legalNameAr, "legalNameAr", "required for Saudi books");
-    need(b.addressAr, "addressAr", "required for Saudi books");
-    need(/^3\d{13}3$/.test(b.taxNumber ?? ""), "taxNumber", "15 digits, starting and ending with 3");
-    need(b.idNumber, "idNumber", "required for Saudi books");
-    need(b.address.country === "SA", "address", "must be in Saudi Arabia");
-    need(!b.addressAr || b.addressAr.country === "SA", "addressAr", "must be in Saudi Arabia");
-  }
+  need(![b.invoicePrefix, b.creditNotePrefix, b.quotePrefix].includes(b.debitNotePrefix), "debitNotePrefix", "the prefixes must differ");
+  countryRules(b.country).checkBooks(b, need);
   if (issues.length) throw new ValidationError(issues);
 }
 
-const plain = { inclusive: false, compound: false, reverseCharge: false };
-const SAUDI_TAX_RATES: Parameters<typeof ensureTaxRate>[1][] = [
-  { name: "VAT 15%", rateBps: 1500, category: "standard", ...plain },
-  { name: "Export of goods 0%", rateBps: 0, category: "zero", exemptionCode: "VATEX-SA-32", ...plain },
-  { name: "Export of services 0%", rateBps: 0, category: "zero", exemptionCode: "VATEX-SA-33", ...plain },
-];
-async function ensureSaudiTaxRates(write: Parameters<typeof ensureTaxRate>[0]): Promise<void> {
+/** In the order of migration 0025. One is always free, because only three can be taken. */
+const DEBIT_NOTE_PREFIXES = ["DN", "DBN", "DEB", "DNT"];
+
+async function ensureTaxRates(rules: CountryRules, write: Parameters<typeof ensureTaxRate>[0]): Promise<void> {
+  if (!rules.defaultTaxRates.length) return;
   await ensureStandardCategory(write); // first, so that an old "VAT 15%" counts as existing
-  for (const rate of SAUDI_TAX_RATES) await ensureTaxRate(write, rate);
+  for (const rate of rules.defaultTaxRates) await ensureTaxRate(write, rate);
 }
 
-/** Creates settings, accounts and (Saudi Arabia) tax rates. Currency and financial year are the books' own copy from here on. */
+const PREFIXES = { invoicePrefix: "invoice", creditNotePrefix: "credit_note", debitNotePrefix: "debit_note", quotePrefix: "quote" } as const;
+
+/** Numbers are unique across all types (D18), so a prefix stays with the type that gave a number with it. */
+async function assertPrefixesUnused(tx: AppTx, patch: Partial<Record<keyof typeof PREFIXES, string>>): Promise<void> {
+  const fields = (Object.keys(PREFIXES) as (keyof typeof PREFIXES)[]).filter((f) => patch[f]);
+  if (!fields.length) return;
+  const prefix = sql<string>`split_part(${salesDocuments.number}, '-', 1)`;
+  const taken = or(...fields.map((f) => and(eq(prefix, patch[f]!), ne(salesDocuments.type, PREFIXES[f]))));
+  const used = await tx.selectDistinct({ prefix }).from(salesDocuments).where(taken);
+  if (used.length) throw new FieldConflict("prefix_used", fields.filter((f) => used.some((u) => u.prefix === patch[f])));
+}
+
+/** Creates settings, accounts and the tax rates of the country. Currency and financial year are the books' own copy from here on. */
 export const setupBooks = financeMutation({
   name: "finance.books.setup",
   permission: MANAGE,
@@ -51,8 +54,12 @@ export const setupBooks = financeMutation({
       .from(tenants)
       .where(eq(tenants.id, ctx.tenantId));
     if (!org) throw new NotFoundError("organization");
-    const values = { ...input, ...org };
-    assertBooks(values);
+    const { notRegistered, ...details } = input;
+    const taken = [input.invoicePrefix, input.creditNotePrefix, input.quotePrefix];
+    const debitNotePrefix = input.debitNotePrefix ?? DEBIT_NOTE_PREFIXES.find((p) => !taken.includes(p))!;
+    const values = { ...details, ...org, debitNotePrefix };
+    const rules = countryRules(input.country);
+    assertBooks({ ...values, notRegistered });
     // A second call at the same moment waits here for the first one.
     const [books] = await tx
       .insert(financeSettings)
@@ -62,9 +69,9 @@ export const setupBooks = financeMutation({
     if (!books) throw new ConflictError("books_exist");
     audit({ action: "books.created", entityType: "finance_settings", entityId: books.id, after: books });
     emit(FINANCE_BOOKS_CREATED, { tenantId: ctx.tenantId });
-    const accounts = await tx.insert(ledgerAccounts).values(DEFAULT_ACCOUNTS.map((a) => ({ tenantId: ctx.tenantId, ...a }))).returning();
+    const accounts = await tx.insert(ledgerAccounts).values(rules.defaultAccounts.map((a) => ({ tenantId: ctx.tenantId, ...a }))).returning();
     auditMany(accounts.map((after) => ({ action: "ledger_account.created", entityType: "ledger_account", entityId: after.id, after })));
-    if (books.country === "SA") await ensureSaudiTaxRates({ tx, ctx, audit, emit });
+    await ensureTaxRates(rules, { tx, ctx, audit, emit });
     return books;
   },
 });
@@ -83,13 +90,29 @@ export const updateBooks = financeMutation({
   input: updateBooksInput,
   run: async ({ tx, ctx, input, audit, emit }): Promise<Books> => {
     const before = await requireBooks(tx, "update"); // waits for running postings, see postEntry
-    const patch = defined(input);
+    const { notRegistered, ...patch } = defined(input);
+    if (!Object.keys(patch).length && notRegistered === undefined) return before;
+    const next = { ...before, ...patch };
+    const rules = countryRules(next.country);
+    if (rules.defaultAccounts !== countryRules(before.country).defaultAccounts) throw new FieldConflict("country_fixed", ["country"]);
+    // The lock above makes a running issue, which reads the settings FOR SHARE, finish first.
+    const fixed = rules.fixedAfterIssue(before, next);
+    if (fixed.length) {
+      const [issued] = await tx.select({ id: salesDocuments.id }).from(salesDocuments).where(eq(salesDocuments.status, "issued")).limit(1);
+      if (issued) throw new FieldConflict("registration_fixed", fixed);
+    }
+    assertBooks({
+      ...next,
+      notRegistered: notRegistered ?? !(before.taxNumber || next.taxNumber),
+      // A company without a tax number was never asked, so the saved default is no answer.
+      einvoiceRequired: before.taxNumber ? next.einvoiceRequired : patch.einvoiceRequired,
+    });
     if (!Object.keys(patch).length) return before;
-    assertBooks({ ...before, ...patch });
+    await assertPrefixesUnused(tx, patch);
     const [after] = await tx.update(financeSettings).set({ ...patch, updatedAt: new Date() }).where(eq(financeSettings.id, before.id)).returning();
     audit({ action: "books.updated", entityType: "finance_settings", entityId: before.id, before, after });
     emit(FINANCE_BOOKS_UPDATED, { tenantId: ctx.tenantId, changed: Object.keys(patch) });
-    if (after!.country === "SA" && before.country !== "SA") await ensureSaudiTaxRates({ tx, ctx, audit, emit });
+    if (after!.country !== before.country) await ensureTaxRates(rules, { tx, ctx, audit, emit });
     return after!;
   },
 });

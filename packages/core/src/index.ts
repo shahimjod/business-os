@@ -20,7 +20,7 @@ export { defaultRoleGrants } from "./rbac/default-roles";
 export { defineMutation, defineQuery } from "./kernel/mutation";
 export { writeAudit, type AuditEntry } from "./kernel/audit";
 export { emitEvent } from "./kernel/outbox";
-export { changedFields, readRecordTimeline, type Timeline, type TimelineItem } from "./kernel/audit-timeline";
+export { changedFields, readAuditFeed, readRecordTimeline, type AuditFeedItem, type Timeline, type TimelineItem } from "./kernel/audit-timeline";
 export { ACTIVITY_READ, activityReadFilter, type ActivityKind } from "./kernel/activity-kinds";
 export { consumeUsage, lockUsage, UsageBusyError, UsageLimitError } from "./kernel/usage";
 export { searchIdsFilter } from "./kernel/search-ids";

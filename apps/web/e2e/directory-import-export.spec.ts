@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./helpers/a11y";
 import { signUpAndLogIn } from "./helpers/auth";
+import { goTo } from "./helpers/nav";
 
 async function addCompany(page: Page, name: string, domain: string) {
   await page.getByRole("button", { name: "New company" }).click();
@@ -184,7 +185,7 @@ test("leaving the import page keeps the close warning while the import runs", as
   expect(await warns()).toBe(true);
 
   // A wizard that did not start the import (as after Next drops the left page) says that one is running.
-  await page.getByRole("link", { name: "Directory" }).first().click();
+  await goTo(page, "Directory", "Companies");
   await expect(page).toHaveURL(/\/directory\/companies/);
   await page.getByRole("link", { name: "People" }).first().click();
   await expect(page.getByRole("button", { name: "New person" })).toBeVisible();

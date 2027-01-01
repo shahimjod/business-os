@@ -11,8 +11,18 @@ main        released, reviewed code only (Technical Lead merges from develop)
 ```
 
 - `develop` is the GitHub default branch, so new PRs target it automatically. Phase 0A is on `main` as `v0.1.0-phase0a`.
-- Never push directly to `main` or `develop`. The current GitHub plan cannot enforce this, so it is a team rule; a direct push is reverted.
+- Never push directly to `main` or `develop`. GitHub does not enforce this, so it is a team rule; a direct push is reverted.
 - One issue → one branch → one PR. Keep PRs small (≤ ~400 changed lines excluding generated files) where possible.
+
+## Public repository
+
+The repository is public since 2026-12-31. Everybody can read the code, the history, issues, pull requests and the logs of the checks.
+
+- No passwords, keys or tokens, no real customer data, and no private details in code, commit messages, issues, pull requests, logs or screenshots. Use invented test data.
+- Names: first names or GitHub names only. No phone numbers, no email addresses.
+- Found a security problem? Tell the Technical Lead directly, never in an issue or a pull request.
+- Pushed something secret by mistake? Tell the Technical Lead at once. Deleting it is not enough, it must be replaced.
+- Push branches to the main repository, not to a fork: the checks do not run for the old private copies.
 
 ## Daily loop
 

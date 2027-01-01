@@ -136,8 +136,8 @@ describe("getCrmDashboard", () => {
     const ctx = await freshTenant("CRM D Zone");
     await asTenant(env.owner, ctx.tenantId, (c) => c.query("update tenants set time_zone = 'Pacific/Auckland' where id = $1", [ctx.tenantId]));
     const p = await pipelineOf(ctx);
-    // 2 hours before the current UTC month starts: still last month in UTC, but already this month in Auckland.
-    const edge = sql`(date_trunc('month', now() at time zone 'UTC') at time zone 'UTC') - interval '2 hours'`;
+    // The first moment of this month in Auckland is still last month in UTC. Taken from the clock there: on the last day of a month Auckland is a month ahead.
+    const edge = sql`date_trunc('month', now() at time zone 'Pacific/Auckland') at time zone 'Pacific/Auckland'`;
     await insertDeals(ctx, p.id, [{ owner: OWNER, stage: stage(p, "Won"), amount: 1n, status: "won", closedAt: edge }]);
     const d = await getCrmDashboard(ctx, {});
     expect(d.wonLost[5]!.won).toBe(1);

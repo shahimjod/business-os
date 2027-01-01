@@ -77,7 +77,7 @@ test("tasks and notes: add on records, complete, calendar, home, a11y", async ({
   await expect(page.locator('td[aria-current="date"] time')).toHaveAttribute("datetime", today);
   if (soon.slice(0, 7) !== today.slice(0, 7)) await page.getByRole("link", { name: "Next month", exact: true }).click();
   const cell = page.locator("td").filter({ has: page.locator(`time[datetime="${soon}"]`) });
-  await expect(cell.getByRole("link", { name: "Follow up", exact: true })).toBeVisible();
+  await expect(cell.getByRole("button", { name: "Follow up", exact: true })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
 
   await page.getByRole("link", { name: "Week", exact: true }).click();
@@ -231,7 +231,8 @@ test("record page task dialogs return focus to what opened them", async ({ page,
   const dialog = page.getByRole("dialog");
   for (const opener of [edit, add]) {
     await opener.click();
-    await expect(dialog).toBeVisible();
+    // Shown is not yet listening for Escape; focus inside the dialog comes with that.
+    await expect(dialog.getByLabel("Title")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(opener).toBeFocused();
@@ -281,4 +282,84 @@ test("record page task dialogs return focus to what opened them", async ({ page,
   await expect(dialog).toHaveCount(0);
   await expect(add).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Tasks", level: 2, exact: true })).toBeFocused();
+});
+
+test("calendar: click a day to add, click a task to open, complete, edit and archive it; month, week and phone", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signUpAndLogIn(page, "TaskCalendar");
+  await page.goto("/directory/companies?new=1");
+  const create = page.getByRole("dialog", { name: "New company" });
+  await create.getByLabel("Name").fill("Initrode");
+  await create.getByRole("button", { name: /^(Save|Create)/ }).click();
+  await expect(page.getByRole("link", { name: "Initrode", exact: true })).toBeVisible();
+
+  await page.goto("/crm/tasks/calendar");
+  const today = utcDay(0);
+  const cell = (day: string) => page.locator("td").filter({ has: page.locator(`time[datetime="${day}"]`) });
+  const task = (day: string, title: string) => cell(day).getByRole("button", { name: title });
+  const choose = async (day: string, title: string, item: string | RegExp) => {
+    await expect(page.locator("[role=menu]")).toHaveCount(0); // the last one may still be animating out
+    await task(day, title).click();
+    await page.getByRole("menuitem", { name: item }).click();
+  };
+
+  // Add: the day is filled in, the record is required.
+  const newTask = page.getByRole("dialog", { name: "New task" });
+  await expect(async () => {
+    await cell(today).getByRole("button", { name: /^New task on / }).click();
+    await expect(newTask).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await expect(newTask.getByLabel("Due date", { exact: true })).toHaveValue(today);
+  await newTask.getByLabel("Title", { exact: true }).fill("Call back");
+  const save = newTask.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeDisabled();
+  await newTask.getByRole("combobox", { name: /^Linked to/ }).click();
+  await page.getByPlaceholder("Search…").fill("Initro");
+  await page.getByRole("option", { name: /Initrode/ }).click();
+  await expectNoSeriousA11yViolations(page);
+  await save.click();
+  await expect(newTask).toBeHidden();
+  await expect(task(today, "Call back")).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+
+  // Done and back.
+  await choose(today, "Call back", "Mark as done");
+  await expect(task(today, "Call back")).toContainText("(Done)");
+  await choose(today, "Call back", "Reopen");
+  await expect(task(today, "Call back")).not.toContainText("(Done)");
+
+  // Edit; closing returns the focus to the task.
+  await choose(today, "Call back", "Edit task");
+  const edit = page.getByRole("dialog", { name: "Edit task" });
+  await page.keyboard.press("Escape");
+  await expect(edit).toBeHidden();
+  await expect(task(today, "Call back")).toBeFocused();
+  await choose(today, "Call back", "Edit task");
+  await edit.getByLabel("Title", { exact: true }).fill("Call again");
+  await edit.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(task(today, "Call again")).toBeVisible();
+
+  // Open the record.
+  await choose(today, "Call again", "Open Initrode");
+  await expect(page.getByRole("heading", { name: "Initrode", level: 1 })).toBeVisible();
+
+  // Week view and phone offer the same.
+  await page.goto("/crm/tasks/calendar?view=week&owner=me");
+  await expect(page.getByRole("button", { name: /^New task on / })).toHaveCount(7);
+  await expect(page.getByRole("button", { name: "Call again" })).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/crm/tasks/calendar");
+  await page.getByRole("button", { name: "Call again" }).click();
+  await page.getByRole("menuitem", { name: "Archive task" }).click();
+  const confirm = page.getByRole("dialog", { name: "Archive task" });
+  await confirm.getByRole("button", { name: "Archive task" }).click();
+  await expect(page.getByRole("button", { name: "Call again" })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await expectNoSeriousA11yViolations(page);
+
+  // The + of the menu and the quick action on Home use the same address; closing removes ?new=1.
+  await page.goto("/crm/tasks?new=1");
+  await expect(newTask).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/crm\/tasks$/);
 });

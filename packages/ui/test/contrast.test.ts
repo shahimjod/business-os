@@ -28,6 +28,10 @@ describe.each(["light", "dark"] as const)("%s theme contrast", (theme) => {
     "%s on %s >= 3",
     (fg, bg) => expect(contrastRatio(tokens[fg]!, tokens[bg]!)).toBeGreaterThanOrEqual(3),
   );
+  // WCAG 1.4.11: chart shapes on their card
+  it.each(["chart-1", "chart-2", "chart-ramp-from", "chart-ramp-to"])("%s on surface-1 >= 3", (fg) => {
+    expect(contrastRatio(tokens[fg]!, tokens["surface-1"]!)).toBeGreaterThanOrEqual(3);
+  });
   // accent used as text (Badge accent tone)
   it.each(["bg", "surface-1", "surface-2"])("accent-text on %s >= 4.5", (bg) => {
     expect(contrastRatio(tokens["accent-text"]!, tokens[bg]!)).toBeGreaterThanOrEqual(4.5);

@@ -10,7 +10,8 @@ export const instant = false;
 
 export default async function TasksPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx } = await guardPage("crm.task.read");
-  const view = parseTaskView(await searchParams);
+  const sp = await searchParams;
+  const view = parseTaskView(sp);
   const [page, members] = await Promise.all([
     loadTasksPage(ctx, view),
     loadMemberOptions(ctx).catch(() => []), // no org.member.read: page renders with an empty owner list
@@ -24,6 +25,9 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       today={page.today}
       members={members}
       canAssign={assign === "team" || assign === "all"}
+      canCreate={!!assign}
+      userId={ctx.userId!}
+      openNew={sp.new === "1"}
       ownerChoices={scopeOf(ctx.grants, "crm.task.read") === "own" ? (["any", "me"] as const) : (["any", "me", "team"] as const)}
     />
   );

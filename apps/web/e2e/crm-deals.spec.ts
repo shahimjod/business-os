@@ -149,11 +149,8 @@ test("deals: create, move by drag and by keyboard, won, a11y", async ({ page }) 
 
   // 7. Home: no open deals remain.
   await page.goto("/");
-  const cell = page
-    .getByRole("group", { name: "Key figures" })
-    .locator("dl > div")
-    .filter({ has: page.getByRole("term").filter({ hasText: "Open deals" }) });
-  await expect(cell.locator("dd").first()).toHaveText("0");
+  await expect(page.getByText(/^0 deals in /)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Open deals by stage" })).toContainText("No open deals");
 });
 
 test("deals: a decimal comma and an unfinished close date are refused, not guessed or cleared", async ({ page }) => {
