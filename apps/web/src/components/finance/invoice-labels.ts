@@ -1,4 +1,3 @@
-
 export const invoiceLabels = {
   taxInvoice: { en: "Tax invoice", ar: "فاتورة ضريبية" },
   invoice: { en: "Invoice", ar: "فاتورة" },
@@ -31,13 +30,19 @@ export const invoiceLabels = {
   description: { en: "Description", ar: "الوصف" },
   hsnSac: { en: "HSN/SAC" },
   quantity: { en: "Quantity", ar: "الكمية" },
-  unit: { en: "Unit" },
+  unit: { en: "Unit", ar: "الوحدة" },
+
   unitPriceWithoutVat: {
     en: "Unit price without VAT",
     ar: "سعر الوحدة بدون الضريبة",
   },
+  unitPriceWithoutGst: {
+    en: "Unit price without GST",
+  },
+
   vatRate: { en: "VAT rate", ar: "نسبة الضريبة" },
   gstRate: { en: "GST rate" },
+
   netAmount: { en: "Net amount", ar: "المبلغ الصافي" },
   taxableAmount: {
     en: "Taxable amount",
@@ -53,8 +58,16 @@ export const invoiceLabels = {
 
   total: { en: "Total", ar: "الإجمالي" },
   reason: { en: "Reason", ar: "السبب" },
-  originalInvoice: { en: "Original invoice", ar: "الفاتورة الأصلية" },
-  originalDate: { en: "Original date" },
+
+  originalInvoice: {
+    en: "Original invoice",
+    ar: "الفاتورة الأصلية",
+  },
+  originalDate: {
+    en: "Original invoice date",
+    ar: "تاريخ الفاتورة الأصلية",
+  },
+
   rounding: { en: "Rounding", ar: "التقريب" },
   amountDue: { en: "Amount due", ar: "المبلغ المستحق" },
   amountInWords: { en: "Amount in words" },

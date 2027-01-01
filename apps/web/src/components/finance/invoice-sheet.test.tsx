@@ -108,6 +108,19 @@ function render(props: InvoiceSheetProps = base): string {
 }
 
 describe("InvoiceSheet", () => {
+  it("renders accessible column headers for invoice tables", () => {
+  const html = render({
+    ...base,
+    bilingual: false,
+  });
+
+  const headers = html.match(/<th\b[^>]*>/g) ?? [];
+
+  expect(headers.length).toBeGreaterThan(0);
+  expect(
+    headers.every((header) => /\bscope="col"/.test(header)),
+  ).toBe(true);
+});
   it("renders an English invoice without Arabic when bilingual is false", () => {
     const html = render({
       ...base,
@@ -281,18 +294,20 @@ describe("InvoiceSheet", () => {
     expect(html).not.toContain("Reverse charge");
   });
 
-  it("renders Bill of supply title", () => {
-    const html = render({
-      ...base,
-      title: "bill_of_supply",
-      tax: 0n,
-      total: 8000000n,
-      taxes: [],
-    });
-
-    expect(html).toContain("Bill of supply");
+  it("renders Bill of supply title without an empty tax breakdown", () => {
+  const html = render({
+    ...base,
+    title: "bill_of_supply",
+    tax: 0n,
+    total: 8000000n,
+    taxes: [],
   });
 
+  expect(html).toContain("Bill of supply");
+
+  // The invoice line table remains, but the tax breakdown table is hidden.
+  expect(html.match(/<table\b/g) ?? []).toHaveLength(1);
+});
   it("renders Debit note title and original invoice details", () => {
     const html = render({
       ...base,

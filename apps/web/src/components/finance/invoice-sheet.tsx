@@ -1,4 +1,5 @@
-import { Fragment } from "react";
+
+import { Fragment, type ReactNode } from "react";
 import { formatMoney } from "@orbit/core/money";
 import { formatDay } from "@/components/module/record-activity";
 import { invoiceLabels } from "./invoice-labels";
@@ -145,6 +146,81 @@ function Money({
   );
 }
 
+/**
+ * Reusable semantic label/value field.
+ * Must be rendered inside a <dl>.
+ */
+function Field({
+  label,
+  bilingual,
+  children,
+  className,
+  labelClassName,
+  valueClassName,
+}: {
+  label: LabelKey;
+  bilingual: boolean;
+  children: ReactNode;
+  className?: string;
+  labelClassName?: string;
+  valueClassName?: string;
+}) {
+  return (
+    <div className={className}>
+      <dt className={labelClassName}>
+        <Label name={label} bilingual={bilingual} />
+      </dt>
+      <dd className={valueClassName}>{children}</dd>
+    </div>
+  );
+}
+
+/**
+ * Reusable monetary row for invoice totals and notes.
+ * Must be rendered inside a <dl>.
+ */
+function AmountRow({
+  label,
+  bilingual,
+  amount,
+  currency,
+  className,
+}: {
+  label: LabelKey;
+  bilingual: boolean;
+  amount: bigint;
+  currency: string;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <dt>
+        <Label name={label} bilingual={bilingual} />
+      </dt>
+      <dd>
+        <Money amount={amount} currency={currency} />
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * Reusable accessible table heading.
+ */
+function Th({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <th scope="col" className={className}>
+      {children}
+    </th>
+  );
+}
+
 function formatAddress(address: Address): string {
   return [
     address.street,
@@ -206,29 +282,32 @@ function InvoiceHeader({
       )}
 
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-        <div>
-          <dt className="font-semibold">
-            <Label name="issueDate" bilingual={bilingual} />
-          </dt>
-          <dd>{formatDay(issueDate)}</dd>
-        </div>
+        <Field
+          label="issueDate"
+          bilingual={bilingual}
+          labelClassName="font-semibold"
+        >
+          {formatDay(issueDate)}
+        </Field>
 
         {supplyDate && supplyDate !== issueDate && (
-          <div>
-            <dt className="font-semibold">
-              <Label name="supplyDate" bilingual={bilingual} />
-            </dt>
-            <dd>{formatDay(supplyDate)}</dd>
-          </div>
+          <Field
+            label="supplyDate"
+            bilingual={bilingual}
+            labelClassName="font-semibold"
+          >
+            {formatDay(supplyDate)}
+          </Field>
         )}
 
         {dueDate && (
-          <div>
-            <dt className="font-semibold">
-              <Label name="dueDate" bilingual={bilingual} />
-            </dt>
-            <dd>{formatDay(dueDate)}</dd>
-          </div>
+          <Field
+            label="dueDate"
+            bilingual={bilingual}
+            labelClassName="font-semibold"
+          >
+            {formatDay(dueDate)}
+          </Field>
         )}
       </dl>
     </header>
@@ -349,40 +428,41 @@ function InvoiceContext({
   }
 
   return (
-    <section className="mb-6 grid grid-cols-2 gap-4 text-sm">
-      {placeOfSupply && (
-        <div>
-          <dt className="font-semibold">
-            <Label name="placeOfSupply" bilingual={bilingual} />
-          </dt>
-          <dd>
+    <section className="mb-6">
+      <dl className="grid grid-cols-2 gap-4 text-sm">
+        {placeOfSupply && (
+          <Field
+            label="placeOfSupply"
+            bilingual={bilingual}
+            labelClassName="font-semibold"
+          >
             {placeOfSupply.name} ({placeOfSupply.code})
-          </dd>
-        </div>
-      )}
+          </Field>
+        )}
 
-      {deliveryAddress && (
-        <div>
-          <dt className="font-semibold">
-            <Label name="deliveryAddress" bilingual={bilingual} />
-          </dt>
-          <dd>{formatAddress(deliveryAddress)}</dd>
-        </div>
-      )}
+        {deliveryAddress && (
+          <Field
+            label="deliveryAddress"
+            bilingual={bilingual}
+            labelClassName="font-semibold"
+          >
+            {formatAddress(deliveryAddress)}
+          </Field>
+        )}
 
-      {reverseCharge !== undefined && (
-        <div>
-          <dt className="font-semibold">
-            <Label name="reverseCharge" bilingual={bilingual} />
-          </dt>
-          <dd>
+        {reverseCharge !== undefined && (
+          <Field
+            label="reverseCharge"
+            bilingual={bilingual}
+            labelClassName="font-semibold"
+          >
             <Label
               name={reverseCharge ? "yes" : "no"}
               bilingual={bilingual}
             />
-          </dd>
-        </div>
-      )}
+          </Field>
+        )}
+      </dl>
     </section>
   );
 }
@@ -391,50 +471,60 @@ function InvoiceLines({
   lines,
   currency,
   bilingual,
+  taxLabels,
 }: {
   lines: InvoiceSheetProps["lines"];
   currency: string;
   bilingual: boolean;
+  taxLabels: "vat" | "gst";
 }) {
   const showItemCode = lines.some((line) => Boolean(line.itemCode));
   const showUnit = lines.some((line) => Boolean(line.unit));
+
+  const unitPriceLabel: LabelKey =
+    taxLabels === "gst"
+      ? "unitPriceWithoutGst"
+      : "unitPriceWithoutVat";
+
+  const taxRateLabel: LabelKey =
+    taxLabels === "gst" ? "gstRate" : "vatRate";
 
   return (
     <div className="mb-6 overflow-x-auto">
       <table className="w-full border-collapse text-sm">
         <thead className="print:table-header-group">
           <tr className="border-b-2 border-black">
-            <th className="py-2 pr-3 text-left">
+            <Th className="py-2 pr-3 text-left">
               <Label name="description" bilingual={bilingual} />
-            </th>
+            </Th>
 
             {showItemCode && (
-              <th className="px-2 py-2 text-left">
+              <Th className="px-2 py-2 text-left">
                 <Label name="hsnSac" bilingual={bilingual} />
-              </th>
+              </Th>
             )}
 
-            <th className="px-2 py-2 text-right">
+            <Th className="px-2 py-2 text-right">
               <Label name="quantity" bilingual={bilingual} />
-            </th>
+            </Th>
 
             {showUnit && (
-              <th className="px-2 py-2 text-left">
+              <Th className="px-2 py-2 text-left">
                 <Label name="unit" bilingual={bilingual} />
-              </th>
+              </Th>
             )}
 
-            <th className="px-2 py-2 text-right">
-              <Label name="unitPriceWithoutVat" bilingual={bilingual} />
-            </th>
+            <Th className="px-2 py-2 text-right">
+              <Label name={unitPriceLabel} bilingual={bilingual} />
+            </Th>
 
-            <th className="px-2 py-2 text-right">
-              <Label name="vatRate" bilingual={bilingual} />
-            </th>
+            <Th className="px-2 py-2 text-right">
+              <Label name={taxRateLabel} bilingual={bilingual} />
+            </Th>
 
-            <th className="py-2 pl-2 text-right">
+            <Th className="py-2 pl-2 text-right">
               <Label name="netAmount" bilingual={bilingual} />
-            </th>
+            </Th>
           </tr>
         </thead>
 
@@ -506,100 +596,105 @@ function InvoiceTotals({
   const taxTotalLabel: LabelKey =
     taxLabels === "gst" ? "gst" : "vat";
 
+  const taxRateLabel: LabelKey =
+    taxLabels === "gst" ? "gstRate" : "vatRate";
+
   return (
     <section className="mb-6 ml-auto w-full max-w-md">
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-gray-400">
-            <th className="py-2 text-left">
-              <Label name="description" bilingual={bilingual} />
-            </th>
-            <th className="py-2 text-right">
-              <Label name="taxableAmount" bilingual={bilingual} />
-            </th>
-            <th className="py-2 text-right">
-              <Label name="vatRate" bilingual={bilingual} />
-            </th>
-            <th className="py-2 text-right">
-              <Label name={taxTotalLabel} bilingual={bilingual} />
-            </th>
-          </tr>
-        </thead>
+      {taxes.length > 0 && (
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-gray-400">
+              <Th className="py-2 text-left">
+                <Label name="description" bilingual={bilingual} />
+              </Th>
 
-        <tbody>
-          {taxes.map((item) => (
-            <Fragment key={item.id}>
-              <tr className="border-b border-gray-200">
-                <td className="py-2">
-                  {item.name}
-                  {item.reason && (
-                    <p className="text-xs text-gray-600">
-                      <Label name="reason" bilingual={bilingual} />: {" "}
-                      {item.reason}
-                    </p>
-                  )}
-                </td>
+              <Th className="py-2 text-right">
+                <Label name="taxableAmount" bilingual={bilingual} />
+              </Th>
 
-                <td className="py-2 text-right tabular-nums">
-                  <Money amount={item.taxable} currency={currency} />
-                </td>
+              <Th className="py-2 text-right">
+                <Label name={taxRateLabel} bilingual={bilingual} />
+              </Th>
 
-                <td className="py-2" />
-                <td className="py-2" />
-              </tr>
+              <Th className="py-2 text-right">
+                <Label name={taxTotalLabel} bilingual={bilingual} />
+              </Th>
+            </tr>
+          </thead>
 
-              {item.parts.map((part) => (
-                <tr
-                  key={`${item.id}-${part.key}`}
-                  className="border-b border-gray-200"
-                >
-                  <td className="py-2 pl-4">
-                    <Label name={part.key} bilingual={bilingual} />
+          <tbody>
+            {taxes.map((item) => (
+              <Fragment key={item.id}>
+                <tr className="border-b border-gray-200">
+                  <td className="py-2">
+                    {item.name}
+                    {item.reason && (
+                      <p className="text-xs text-gray-600">
+                        <Label name="reason" bilingual={bilingual} />:{" "}
+                        {item.reason}
+                      </p>
+                    )}
+                  </td>
+
+                  <td className="py-2 text-right tabular-nums">
+                    <Money amount={item.taxable} currency={currency} />
                   </td>
 
                   <td className="py-2" />
-
-                  <td className="py-2 text-right tabular-nums">
-                    {part.ratePercent}%
-                  </td>
-
-                  <td className="py-2 text-right tabular-nums">
-                    <Money amount={part.tax} currency={currency} />
-                  </td>
+                  <td className="py-2" />
                 </tr>
-              ))}
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
+
+                {item.parts.map((part) => (
+                  <tr
+                    key={`${item.id}-${part.key}`}
+                    className="border-b border-gray-200"
+                  >
+                    <td className="py-2 pl-4">
+                      <Label name={part.key} bilingual={bilingual} />
+                    </td>
+
+                    <td className="py-2" />
+
+                    <td className="py-2 text-right tabular-nums">
+                      {part.ratePercent}%
+                    </td>
+
+                    <td className="py-2 text-right tabular-nums">
+                      <Money amount={part.tax} currency={currency} />
+                    </td>
+                  </tr>
+                ))}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      )}
 
       <dl className="mt-4 space-y-2">
-        <div className="flex justify-between gap-4">
-          <dt>
-            <Label name="netAmount" bilingual={bilingual} />
-          </dt>
-          <dd>
-            <Money amount={net} currency={currency} />
-          </dd>
-        </div>
+        <AmountRow
+          label="netAmount"
+          bilingual={bilingual}
+          amount={net}
+          currency={currency}
+          className="flex justify-between gap-4"
+        />
 
-        <div className="flex justify-between gap-4">
-          <dt>
-            <Label name={taxTotalLabel} bilingual={bilingual} />
-          </dt>
-          <dd>
-            <Money amount={tax} currency={currency} />
-          </dd>
-        </div>
+        <AmountRow
+          label={taxTotalLabel}
+          bilingual={bilingual}
+          amount={tax}
+          currency={currency}
+          className="flex justify-between gap-4"
+        />
 
-        <div className="flex justify-between gap-4 border-t-2 border-black pt-3 text-lg font-bold">
-          <dt>
-            <Label name="total" bilingual={bilingual} />
-          </dt>
-          <dd>
-            <Money amount={total} currency={currency} />
-          </dd>
-        </div>
+        <AmountRow
+          label="total"
+          bilingual={bilingual}
+          amount={total}
+          currency={currency}
+          className="flex justify-between gap-4 border-t-2 border-black pt-3 text-lg font-bold"
+        />
       </dl>
     </section>
   );
@@ -617,47 +712,48 @@ function NoteDetails({
   return (
     <section className="mb-6 border-t border-gray-400 pt-4">
       <dl className="space-y-3 text-sm">
-        <div>
-          <dt className="font-semibold">
-            <Label name="originalInvoice" bilingual={bilingual} />
-          </dt>
-          <dd>{note.originalNumber}</dd>
-        </div>
+        <Field
+          label="originalInvoice"
+          bilingual={bilingual}
+          labelClassName="font-semibold"
+        >
+          {note.originalNumber}
+        </Field>
 
-        <div>
-          <dt className="font-semibold">
-            <Label name="originalDate" bilingual={bilingual} />
-          </dt>
-          <dd>{formatDay(note.originalDate)}</dd>
-        </div>
+        <Field
+          label="originalDate"
+          bilingual={bilingual}
+          labelClassName="font-semibold"
+        >
+          {formatDay(note.originalDate)}
+        </Field>
 
-        <div>
-          <dt className="font-semibold">
-            <Label name="reason" bilingual={bilingual} />
-          </dt>
-          <dd>{note.reason}</dd>
-        </div>
+        <Field
+          label="reason"
+          bilingual={bilingual}
+          labelClassName="font-semibold"
+        >
+          {note.reason}
+        </Field>
 
         {note.rounding !== 0n && (
-          <div className="flex justify-between gap-4">
-            <dt>
-              <Label name="rounding" bilingual={bilingual} />
-            </dt>
-            <dd>
-              <Money amount={note.rounding} currency={currency} />
-            </dd>
-          </div>
+          <AmountRow
+            label="rounding"
+            bilingual={bilingual}
+            amount={note.rounding}
+            currency={currency}
+            className="flex justify-between gap-4"
+          />
         )}
 
         {note.amountDue !== null && (
-          <div className="flex justify-between gap-4 border-t border-black pt-3 font-bold">
-            <dt>
-              <Label name="amountDue" bilingual={bilingual} />
-            </dt>
-            <dd>
-              <Money amount={note.amountDue} currency={currency} />
-            </dd>
-          </div>
+          <AmountRow
+            label="amountDue"
+            bilingual={bilingual}
+            amount={note.amountDue}
+            currency={currency}
+            className="flex justify-between gap-4 border-t border-black pt-3 font-bold"
+          />
         )}
       </dl>
     </section>
@@ -759,31 +855,11 @@ export function InvoiceSheet(props: InvoiceSheetProps) {
             size: A4;
             margin: 15mm;
           }
-
-          @media print {
-            .invoice-sheet {
-              width: 100%;
-              max-width: none;
-              margin: 0;
-              padding: 0;
-              color: black;
-              background: white;
-            }
-
-            .invoice-sheet tr {
-              break-inside: avoid;
-              page-break-inside: avoid;
-            }
-
-            .invoice-sheet thead {
-              display: table-header-group;
-            }
-          }
         `}
       </style>
 
       <article
-        className="invoice-sheet mx-auto w-full max-w-[210mm] bg-white p-8 text-black"
+        className="invoice-sheet mx-auto w-full max-w-[210mm] bg-white p-8 text-black print:mx-0 print:w-full print:max-w-none print:p-0"
         dir="ltr"
       >
         {notValidNote && (
@@ -810,6 +886,7 @@ export function InvoiceSheet(props: InvoiceSheetProps) {
           lines={lines}
           currency={currency}
           bilingual={bilingual}
+          taxLabels={taxLabels}
         />
 
         <InvoiceTotals
