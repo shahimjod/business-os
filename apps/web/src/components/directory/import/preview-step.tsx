@@ -73,10 +73,10 @@ export function PreviewStep({
   onBack: () => void;
   onStart: () => void;
 }) {
-  const fields = mapping.filter((f): f is ImportField => f !== null);
+  const fields = mapping.flatMap((f): ImportField[] => (f === "fullName" ? ["firstName", "lastName"] : f ? [f] : []));
   // A wrong decoding only shows in letters outside ASCII, so those rows lead the sample.
   const special = windows1252 ? valid.filter((row) => fields.some((f) => /[^\x00-\x7f]/.test(cell(row, f)))) : [];
-  const sample = [...special, ...valid.filter((row) => !special.includes(row))].slice(0, 10);
+  const sample = [...new Set([...special, ...valid])].slice(0, 10);
   const found = check && "existing" in check ? check : undefined;
   const blocked = check && "failure" in check && check.blocked;
   const ready = blocked ? 0 : valid.length - (found?.existing ?? 0);

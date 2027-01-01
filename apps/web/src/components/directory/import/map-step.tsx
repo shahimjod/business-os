@@ -2,8 +2,7 @@
 
 import { t } from "@orbit/core/i18n";
 import {
-  COMPANY_FIELDS,
-  PERSON_FIELDS,
+  MAPPING_FIELDS,
   mappingProblems,
   type ColumnMapping,
   type ImportField,
@@ -16,7 +15,7 @@ import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue }
 const SKIP = "__skip";
 
 export const fieldLabel = (f: ImportField): string =>
-  t(f === "companyDomain" || f === "companyName" ? `directory.import.field.${f}` : `directory.field.${f}`);
+  t(f === "companyDomain" || f === "companyName" || f === "fullName" ? `directory.import.field.${f}` : `directory.field.${f}`);
 
 export function MapStep({
   kind,
@@ -33,8 +32,8 @@ export function MapStep({
   onBack: () => void;
   onNext: () => void;
 }) {
-  const fields: readonly ImportField[] = kind === "companies" ? COMPANY_FIELDS : PERSON_FIELDS;
-  const { missing, duplicated } = mappingProblems(kind, mapping);
+  const fields = MAPPING_FIELDS[kind];
+  const { missing, duplicated, nameConflict } = mappingProblems(kind, mapping);
   const names = (list: ImportField[]) => list.map(fieldLabel).join(", ");
 
   return (
@@ -80,12 +79,13 @@ export function MapStep({
         </table>
       </div>
       <div role="alert" className="text-sm text-danger">
-        {missing.length > 0 && <p>{t("directory.import.missing", { fields: names(missing) })}</p>}
+        {missing.length > 0 && <p>{t(kind === "people" ? "directory.import.missingName" : "directory.import.missing", { fields: names(missing) })}</p>}
+        {nameConflict && <p>{t("directory.import.nameConflict")}</p>}
         {duplicated.length > 0 && <p>{t("directory.import.duplicated", { fields: names(duplicated) })}</p>}
       </div>
       <div className="flex gap-2">
         <Button type="button" variant="secondary" onClick={onBack}>{t("directory.import.back")}</Button>
-        <Button type="button" disabled={missing.length + duplicated.length > 0} onClick={onNext}>
+        <Button type="button" disabled={missing.length + duplicated.length > 0 || nameConflict} onClick={onNext}>
           {t("directory.import.next")}
         </Button>
       </div>

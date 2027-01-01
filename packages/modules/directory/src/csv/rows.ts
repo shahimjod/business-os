@@ -38,11 +38,11 @@ const ADDRESS_FIELDS = new Set<ImportField>([
 ]);
 
 // Our export prefixes formula-like cells with an apostrophe; take it off so the file imports back.
-const unguard = (value: string): string =>
+export const unguard = (value: string): string =>
   value.startsWith("'") && FORMULA_START.test(value.slice(1)) ? value.slice(1) : value;
 
 const isRequired = (field: ImportField): boolean =>
-  Object.values(REQUIRED_FIELDS).some((fields) => fields.includes(field));
+  field === "fullName" || Object.values(REQUIRED_FIELDS).some((fields) => fields.includes(field));
 
 const EMPTY_MARKER = /^(n\/a|--?|null|none)$/i;
 
@@ -51,6 +51,16 @@ function cleanValue(field: ImportField, value: string): string {
   if (!isRequired(field) && EMPTY_MARKER.test(value)) return "";
   if (field === "email") return value.replace(/^mailto:/i, "");
   return field === "country" ? countryCode(value) : value;
+}
+
+const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|phd|md|mba|esq)$/i;
+
+/** "Ann Lee" and "Lee, Ann"; a single word is a first name. */
+function splitName(fullName: string): { firstName?: string; lastName?: string } {
+  const parts = fullName.split(",").map((p) => p.trim()).filter(Boolean);
+  if (parts.length === 2 && !NAME_SUFFIX.test(parts[1]!.replace(/\./g, ""))) return { firstName: parts[1]!, lastName: parts[0]! };
+  const [firstName, ...rest] = parts.join(", ").split(/\s+/);
+  return { ...(firstName && { firstName }), ...(rest.length > 0 && { lastName: rest.join(" ") }) };
 }
 
 /**
@@ -72,7 +82,9 @@ export function toRawRows(
 
       const value = cleanValue(field, unguard((cells[columnIndex] ?? "").trim()).trim());
 
-      if (value !== "") {
+      if (field === "fullName") {
+        Object.assign(values, splitName(value));
+      } else if (value !== "") {
         values[field] = value;
       }
     });

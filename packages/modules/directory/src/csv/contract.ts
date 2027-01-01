@@ -20,7 +20,10 @@ export const COMPANY_FIELDS = ["name", "domain", "website", "phone", "industry",
 export const PERSON_FIELDS = ["firstName", "lastName", "email", "phone", "jobTitle", "companyName", "companyDomain"] as const;
 export type CompanyField = (typeof COMPANY_FIELDS)[number];
 export type PersonField = (typeof PERSON_FIELDS)[number];
-export type ImportField = CompanyField | PersonField;
+/** `fullName` only exists in a mapping: toRawRows splits it into first and last name. */
+export type ImportField = CompanyField | PersonField | "fullName";
+/** What a column can be mapped to. */
+export const MAPPING_FIELDS: Record<ImportKind, readonly ImportField[]> = { companies: COMPANY_FIELDS, people: ["fullName", ...PERSON_FIELDS] };
 export const REQUIRED_FIELDS: Record<ImportKind, readonly ImportField[]> = { companies: ["name"], people: ["firstName"] };
 
 /** One entry per CSV column index; null = "Don't import". */

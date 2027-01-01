@@ -84,15 +84,15 @@ export function importReducer(state: ImportState, action: ImportAction): ImportS
       if (state.step !== "upload") return state;
       const { outcome } = action;
       if (!outcome.ok) return { step: "upload", kind, error: { code: outcome.code, row: outcome.row } };
-      return { step: "map", kind, csv: outcome.csv, mapping: suggestMapping(kind, outcome.csv.headers) };
+      return { step: "map", kind, csv: outcome.csv, mapping: suggestMapping(kind, outcome.csv.headers, outcome.csv.rows) };
     }
     case "setColumn":
       if (state.step !== "map") return state;
       return { ...state, mapping: state.mapping.map((f, i) => (i === action.index ? action.field : f)) };
     case "toPreview": {
       if (state.step !== "map") return state;
-      const { missing, duplicated } = mappingProblems(kind, state.mapping);
-      if (missing.length || duplicated.length) return state;
+      const { missing, duplicated, nameConflict } = mappingProblems(kind, state.mapping);
+      if (missing.length || duplicated.length || nameConflict) return state;
       const raw = toRawRows(state.csv, state.mapping);
       // Two calls because validateRows is overloaded per literal kind.
       const { valid, issues, warnings } = kind === "companies" ? validateRows(kind, raw) : validateRows(kind, raw);

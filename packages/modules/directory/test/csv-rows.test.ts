@@ -12,7 +12,9 @@ import {
   toRawRows,
   validateRows,
 } from "../src/csv/rows";
-import { toCsv } from "../src/csv/export-format";
+import { t } from "@orbit/core/i18n";
+import { COMPANY_EXPORT_HEADER_KEYS, companyCsvRow, toCsv } from "../src/csv/export-format";
+import { suggestMapping } from "../src/csv/mapping";
 import { parseCsvText } from "../src/csv/parse";
 
 describe("toRawRows", () => {
@@ -343,5 +345,37 @@ describe("cleaned values", () => {
   it("does not invent a domain from a website", () => {
     const { valid } = validateRows("companies", toRawRows({ headers: [], rows: [["Acme", "www.acme.com"]] }, ["name", "website"]));
     expect(valid).toEqual([{ row: 2, name: "Acme", website: "https://www.acme.com" }]);
+  });
+});
+
+describe("full name column", () => {
+  const person = (fullName: string) => validateRows("people", toRawRows({ headers: [], rows: [[fullName]] }, ["fullName"]));
+
+  it.each([
+    ["Ann Lee", "Ann", "Lee"],
+    ["  Maria   del  Carmen ", "Maria", "del Carmen"],
+    ["Lee, Ann Marie", "Ann Marie", "Lee"],
+    ["Cher", "Cher", undefined],
+    ["Lee,", "Lee", undefined],
+    ["John Smith, Jr.", "John", "Smith, Jr."],
+  ])("splits %s", (fullName, firstName, lastName) => {
+    const { valid, issues } = person(fullName);
+    expect(issues).toEqual([]);
+    expect(valid).toEqual([{ row: 2, firstName, ...(lastName && { lastName }) }]);
+  });
+
+  it("refuses a row without a name", () => {
+    expect(person(" ").issues).toEqual([{ row: 2, field: "firstName", code: "required" }]);
+  });
+});
+
+describe("export then import", () => {
+  it("gives the same records again", () => {
+    const company = { name: "=Evil", domain: "evil.example.com", website: "https://evil.example.com", phone: "+1 555 0100", industry: "Retail", address: { line1: "1 Road", line2: "Floor 2", city: "Pune", region: "MH", postalCode: "411001", country: "IN" } };
+    const text = toCsv(COMPANY_EXPORT_HEADER_KEYS.map((k) => t(k)), [companyCsvRow({ ...company, ownerName: "Ann", createdAt: new Date() })]);
+    const parsed = parseCsvText(text);
+    if (!parsed.ok) throw new Error(parsed.code);
+    const result = validateRows("companies", toRawRows(parsed.csv, suggestMapping("companies", parsed.csv.headers, parsed.csv.rows)));
+    expect(result).toEqual({ valid: [{ row: 2, ...company }], issues: [], warnings: [] });
   });
 });

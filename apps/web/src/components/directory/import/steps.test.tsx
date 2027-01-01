@@ -66,6 +66,22 @@ describe("import steps", () => {
     expect(preview).toMatch(/role="region" aria-label="First rows" tabindex="0"/);
   });
 
+  it("map offers a full name and blocks it next to a first name", () => {
+    const html = renderToStaticMarkup(
+      <MapStep kind="people" csv={{ headers: ["Name", "First"], rows: [] }} mapping={["fullName", "firstName"]} onColumn={noop} onBack={noop} onNext={noop} />,
+    );
+    expect(html).toContain("Use either Full name, or First name and Last name.");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Next/);
+  });
+
+  it("preview shows a full name as first and last name", () => {
+    const html = renderToStaticMarkup(
+      <PreviewStep mapping={["fullName"]} valid={[{ row: 2, firstName: "Ann", lastName: "Lee" }]} issues={[]} warnings={[]} inFileDuplicateRows={[]} onBack={noop} onStart={noop} />,
+    );
+    expect(html).toMatch(/>First name<\/th><th[^>]*>Last name</);
+    expect(html).toMatch(/>Ann<\/td><td[^>]*>Lee</);
+  });
+
   it("preview counts rows with a value left out and lists row, field, value and problem", () => {
     const html = renderToStaticMarkup(
       <PreviewStep
