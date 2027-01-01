@@ -8,11 +8,11 @@ import { relativeTime } from "@/components/module/relative-time";
 const exact = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
 
 /** Who did what and when, on Home and on the activity page. */
-export function ActivityList({ items, now }: { items: AuditFeedItem[]; now: Date }) {
+export function ActivityList({ items, mine, now }: { items: AuditFeedItem[]; mine: boolean; now: Date }) {
   if (!items.length) {
     return (
       <div className="border-t border-border">
-        <EmptyState title={t("home.activity.empty")} description={t("home.activity.emptyBody")} />
+        <EmptyState title={t("home.activity.empty")} description={t(mine ? "home.activity.emptyMine" : "home.activity.emptyBody")} />
       </div>
     );
   }
