@@ -516,6 +516,6 @@ test("one mouse click on a row checkbox leaves a filter input and selects the ro
   const box = page.getByRole("checkbox", { name: "Select Acme" });
   await box.click();
   // The filter was requested: without this the test would pass even if leaving the input did nothing.
-  await expect(page.getByRole("link", { name: "Export" })).toHaveAttribute("href", /cf=/);
+  await expect(page.getByRole("link", { name: "Export", exact: true })).toHaveAttribute("href", /cf=/);
   await expect(box).toBeChecked();
 });

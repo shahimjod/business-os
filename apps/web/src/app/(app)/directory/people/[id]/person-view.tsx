@@ -166,7 +166,7 @@ function PersonForm({ person, custom, owners, onDone }: { person: PersonData; cu
 
   return (
     <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
-      <FormField label={t("directory.field.firstName")} error={errors.firstName}>
+      <FormField label={t("directory.field.firstName")} required error={errors.firstName}>
         {(p) => <Input {...p} value={v.firstName} onChange={set("firstName")} required maxLength={200} />}
       </FormField>
       <FormField label={t("directory.field.lastName")} error={errors.lastName}>
@@ -210,7 +210,7 @@ function PersonForm({ person, custom, owners, onDone }: { person: PersonData; cu
         </fieldset>
       )}
       <div className="flex justify-end gap-2 sm:col-span-2">
-        <Button type="button" variant="ghost" onClick={onDone}>
+        <Button type="button" variant="ghost" disabled={pending} onClick={onDone}>
           {t("directory.person.cancel")}
         </Button>
         <Button type="submit" disabled={pending}>

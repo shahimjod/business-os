@@ -53,7 +53,7 @@ export default async function TasksCalendarPage({ searchParams }: { searchParams
     return `/crm/tasks/calendar?${query}`;
   };
   const list = toTaskSearchParams({ ...TASK_DEFAULTS, owner, q });
-  const nav = `orbit-transition flex h-8 items-center rounded-(--radius-sm) border border-border px-3 text-sm hover:bg-surface-2 aria-[current=page]:bg-surface-2 aria-[current=page]:font-medium ${focusRing}`;
+  const nav = `orbit-transition flex h-8 items-center rounded-(--radius-sm) border border-border-strong px-3 text-sm hover:bg-surface-2 aria-[current=page]:bg-surface-2 aria-[current=page]:font-medium ${focusRing}`;
   const assign = scopeOf(ctx.grants, "crm.task.create");
   const form = {
     canCreate: !!assign,

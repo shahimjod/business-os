@@ -48,6 +48,8 @@ export const companyViewQuery = z.object({
   cf: z.array(z.string().max(120).refine(noNul)).max(CUSTOM_FILTERS_MAX).optional(),
   /** Field filters, "field:condition:value". */
   f: fieldFilters(companyFieldFilters.fields),
+  /** "Export selected": narrows the list further, never past the read scope. Unreadable ids find nothing, not everything. Not part of a saved view. */
+  ids: z.array(z.uuid()).max(100).catch([]).optional(),
   archived: z.boolean().default(false),
   sort: z.enum(["name", "created"]).default("name"),
   dir: z.enum(["asc", "desc"]).default("asc"),

@@ -4,6 +4,7 @@ import { t } from "@orbit/core/i18n";
 import { dealViewQuery, getBoard, listPipelines } from "@orbit/module-crm/service";
 import { EmptyState } from "@orbit/ui";
 import { DealTabs } from "@/components/crm/deal-tabs";
+import { createLinks } from "@/components/crm/link-options";
 import { loadCustomFields } from "@/components/custom-fields/load";
 import { parseView } from "@/components/directory/parse-view";
 import { guardPage } from "@/lib/settings-guard";
@@ -40,7 +41,7 @@ export default async function DealsBoardPage({ searchParams }: { searchParams: P
       {board ? (
         <BoardView
           board={board}
-          newDeal={pipelines && currencies && { pipelines, currencies }}
+          newDeal={pipelines && currencies && { pipelines, currencies, canCreateLinks: createLinks(can) }}
           fields={customFields}
           pipeline={typeof pipeline === "string" ? board.pipeline.id : undefined}
           cf={cf}

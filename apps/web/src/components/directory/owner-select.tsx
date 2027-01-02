@@ -1,9 +1,8 @@
 "use client";
 import { useId } from "react";
 import { t } from "@orbit/core/i18n";
-import { Combobox } from "@orbit/ui";
+import { Combobox, Label } from "@orbit/ui";
 import type { MemberOption } from "./members";
-
 
 export function OwnerSelect(props: {
   options: readonly MemberOption[];
@@ -12,10 +11,13 @@ export function OwnerSelect(props: {
   label: string;
   error?: string;
 }) {
+  const id = useId();
   const errorId = useId();
   return (
     <div className="flex flex-col gap-1">
+      <Label htmlFor={id}>{props.label}</Label>
       <Combobox
+        id={id}
         aria-label={props.label}
         options={props.options.map((o) => ({ value: o.id, label: o.name }))}
         value={props.value}

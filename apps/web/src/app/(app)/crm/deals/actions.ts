@@ -2,6 +2,7 @@
 import { createDeal, dealViewQuery } from "@orbit/module-crm/service";
 import { listPeople } from "@orbit/module-directory/service";
 import { byCustomField } from "@/components/custom-fields/errors";
+import type { PersonOption } from "@/components/crm/link-options";
 import { runAction, type ActionResult } from "@/lib/action-result";
 import { getRequestContext } from "@/lib/request-context";
 import { inShownOrg } from "@/lib/shown-org";
@@ -38,15 +39,19 @@ export async function createDealAction(shownOrg: unknown, f: NewDealInput): Prom
   });
 }
 
-/** Person picker search (name or email); empty when the caller cannot read people. */
-export async function searchPeopleAction(q: string): Promise<{ value: string; label: string }[]> {
+/** Person picker search (name or email); empty when the caller cannot read people. `company`: the person's, if the caller may read it. */
+export async function searchPeopleAction(q: string): Promise<PersonOption[]> {
   const ctx = await getRequestContext();
   const r = await runAction(() => listPeople(ctx, { q: q.trim() || undefined, limit: 20 }));
-  return r.ok ? r.data.items.map((p) => ({ value: p.id, label: [p.firstName, p.lastName].filter(Boolean).join(" ") })) : [];
+  return r.ok ? r.data.items.map((p) => ({
+    value: p.id,
+    label: [p.firstName, p.lastName].filter(Boolean).join(" "),
+    // Not an archived one: the company picker does not offer it either.
+    ...(p.companyId && p.companyName && !p.companyArchived ? { company: { value: p.companyId, label: p.companyName } } : {}),
+  })) : [];
 }
 
 /** Next keyset page for the current URL view. */
-export async function loadMoreDealsAction(view: unknown, cursor: string) {
-  const ctx = await getRequestContext();
-  return loadDealsPage(ctx, dealViewQuery.parse(view), cursor);
+export async function loadMoreDealsAction(shownOrg: unknown, view: unknown, cursor: string): Promise<ActionResult<Awaited<ReturnType<typeof loadDealsPage>>>> {
+  return inShownOrg(shownOrg, (ctx) => runAction(() => loadDealsPage(ctx, dealViewQuery.parse(view), cursor)));
 }

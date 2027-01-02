@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
 import {
   Button,
-  Combobox,
   type ComboboxOption,
   Dialog,
   DialogContent,
@@ -21,11 +20,12 @@ import {
 } from "@orbit/ui";
 import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
 import { createCustomFields, customFieldErrorKeys, customFieldRefused, unreadableInputs, type CustomFields, type CustomForm } from "@/components/custom-fields/values";
+import { isPastDue, type CreateLinks } from "@/components/crm/link-options";
 import { amountError, toMinor } from "@/components/crm/money";
 import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
-import { searchCompaniesAction } from "../../directory/people/actions";
-import { createDealAction, searchPeopleAction } from "./actions";
+import { createDealAction } from "./actions";
+import { DealLinks } from "./deal-links";
 import { hasUnplacedError } from "../../directory/companies/[id]/company-form";
 
 export type DealPipeline = {
@@ -43,6 +43,9 @@ export function NewDealDialog(props: {
   pipelines: DealPipeline[];
   currencies: { base: string | null; codes: string[] };
   customFields: CustomFields;
+  /** The organization's date. */
+  today: string;
+  canCreateLinks: CreateLinks;
   onCreated(id: string): void;
   /** Preselected pipeline; the default one when absent. */
   pipelineId?: string;
@@ -63,8 +66,10 @@ export function NewDealDialog(props: {
   const [custom, setCustom] = useState<CustomForm>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [linking, setLinking] = useState(false);
 
   const pipeline = props.pipelines.find((p) => p.id === pipelineId);
+  const open = pipeline?.stages.find((s) => s.id === stageId)?.kind === "open";
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -111,7 +116,7 @@ export function NewDealDialog(props: {
           <DialogTitle>{t("crm.deals.new")}</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-          <FormField label={t("crm.deal.field.name")} error={errors.name}>
+          <FormField required label={t("crm.deal.field.name")} error={errors.name}>
             {(p) => <Input {...p} required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />}
           </FormField>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -169,17 +174,8 @@ export function NewDealDialog(props: {
               )}
             </FormField>
           </div>
-          <FormField label={t("crm.deal.field.company")} error={errors.companyId}>
-            {(p) => (
-              <Combobox {...p} aria-label={t("crm.deal.field.company")} options={company ? [company] : []} value={company?.value ?? null} onValueChange={(_, o) => setCompany(o)} onSearch={searchCompaniesAction} loadingText={t("common.loading")} errorText={t("auth.genericError")} />
-            )}
-          </FormField>
-          <FormField label={t("crm.deal.field.person")} error={errors.personId}>
-            {(p) => (
-              <Combobox {...p} aria-label={t("crm.deal.field.person")} options={person ? [person] : []} value={person?.value ?? null} onValueChange={(_, o) => setPerson(o)} onSearch={searchPeopleAction} loadingText={t("common.loading")} errorText={t("auth.genericError")} />
-            )}
-          </FormField>
-          <FormField label={t("crm.deal.field.expectedCloseDate")} error={errors.expectedCloseDate}>
+          <DealLinks company={company} person={person} onCompany={setCompany} onPerson={setPerson} canCreate={props.canCreateLinks} errors={errors} onBusy={setLinking} />
+          <FormField label={t("crm.deal.field.expectedCloseDate")} hint={isPastDue(close, open, props.today) ? t("crm.deal.pastDueHint") : undefined} error={errors.expectedCloseDate}>
             {(p) => <Input {...p} name="expectedCloseDate" type="date" className="tabular-nums" value={close} onChange={(e) => setClose(e.target.value)} />}
           </FormField>
           <CustomFieldInputs fields={props.customFields} form={custom} errors={errors} onChange={setCustom} />
@@ -187,7 +183,7 @@ export function NewDealDialog(props: {
             <Button type="button" variant="secondary" onClick={() => props.onOpenChange(false)}>
               {t("crm.deal.cancel")}
             </Button>
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || linking}>
               {t("crm.deal.create")}
             </Button>
           </DialogFooter>

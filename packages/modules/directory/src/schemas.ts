@@ -19,6 +19,27 @@ export const domainSchema = z
   .transform((s) => s.replace(/^[a-z][a-z0-9+.-]*:\/\//, "").replace(/[/?#].*$/s, "").replace(/:\d+$/, "").replace(/^www\./, ""))
   .pipe(z.string().regex(/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/, "invalid domain"));
 
+/** Free mail, and hosts where many companies have a page: their domain says nothing about the company. */
+const SHARED_HOSTS = [
+  "gmail.com", "googlemail.com", "msn.com", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com",
+  "mail.com", "zohomail.com", "ymail.com", "rediffmail.com", "qq.com", "163.com",
+  "facebook.com", "fb.com", "instagram.com", "linkedin.com", "twitter.com", "x.com", "youtube.com", "tiktok.com", "linktr.ee", "carrd.co",
+  "goo.gl", "g.page", "business.site", "bit.ly", "wa.me", "whatsapp.com", "t.me", "indiamart.com", "justdial.com", "tradeindia.com", "exportersindia.com", "etsy.com",
+  "github.com", "github.io", "gitlab.io", "wordpress.com", "blogspot.com", "wixsite.com", "weebly.com", "squarespace.com", "webflow.io", "myshopify.com",
+  "godaddysites.com", "netlify.app", "vercel.app", "pages.dev", "web.app", "firebaseapp.com", "herokuapp.com", "azurewebsites.net", "amazonaws.com",
+  "cloudfront.net", "notion.site", "medium.com", "tumblr.com",
+];
+
+/** The same under every country ending: outlook.in, google.co.in, yandex.com.tr. Not live.acme.com. */
+const SHARED_IN_ALL_COUNTRIES = /(^|\.)(yahoo|hotmail|outlook|live|google|amazon|zoho|yandex|gmx)\.((com?)\.)?[a-z]{2,3}$/;
+
+/** The domain a website address stands for; undefined for a shared host, an IP address or anything unreadable. */
+export function domainFromWebsite(website: string | null | undefined): string | undefined {
+  const domain = domainSchema.safeParse(website && URL.canParse(website) ? new URL(website).hostname : "").data;
+  if (!domain || /\.\d+$/.test(domain) || SHARED_IN_ALL_COUNTRIES.test(domain)) return undefined;
+  return SHARED_HOSTS.some((h) => domain === h || domain.endsWith(`.${h}`)) ? undefined : domain;
+}
+
 export const countrySchema = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, "ISO 3166-1 alpha-2 country code");
 
 const addressSchema = z.object({

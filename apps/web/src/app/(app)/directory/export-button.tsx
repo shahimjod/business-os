@@ -20,7 +20,7 @@ function save(blob: Blob, filename: string) {
 }
 
 /** `list`: the export route with the list's query ("...?" when it has none). */
-export function ExportButton({ list }: { list: string }) {
+export function ExportButton({ list, label = t("directory.export") }: { list: string; label?: string }) {
   const toast = useToast();
   const org = useShownOrg();
   const href = `${list}&org=${org.tenantId}`;
@@ -51,7 +51,7 @@ export function ExportButton({ list }: { list: string }) {
     <Button variant="secondary" asChild className="aria-busy:cursor-progress aria-busy:opacity-50">
       <a href={href} aria-busy={working || undefined} download onClick={(event) => void download(event)}>
         <Download aria-hidden="true" className="size-4" />
-        {t("directory.export")}
+        {label}
       </a>
     </Button>
   );

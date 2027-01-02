@@ -34,7 +34,7 @@ const AmountPlot = dynamic(() => import("./plots").then((m) => m.AmountPlot), { 
 const WonLostPlot = dynamic(() => import("./plots").then((m) => m.WonLostPlot), { ssr: false, loading });
 const RingPlot = dynamic(() => import("./plots").then((m) => m.RingPlot), { ssr: false, loading });
 
-const button = `orbit-transition inline-flex h-11 items-center gap-1.5 rounded-(--radius-sm) border border-border bg-surface-1 px-3 text-sm hover:bg-surface-2 lg:h-8 ${focusRing}`;
+const button = `orbit-transition inline-flex h-11 items-center gap-1.5 rounded-(--radius-sm) border border-border-strong bg-surface-1 px-3 text-sm hover:bg-surface-2 lg:h-8 ${focusRing}`;
 const menuRow = "h-11 lg:h-8";
 
 /** The two big cards and the charts. One currency choice drives all amounts. */

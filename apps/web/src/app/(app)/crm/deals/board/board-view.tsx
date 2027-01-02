@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
 import { t } from "@orbit/core/i18n";
+import { isPastDue, type CreateLinks } from "@/components/crm/link-options";
 import { formatAmount, formatTotals } from "@/components/crm/money";
 import type { CustomFields } from "@/components/custom-fields/values";
 import { toSearchParams } from "@/components/directory/parse-view";
 import { useListView } from "@/components/directory/use-list-view";
 import type { Board, BoardCard } from "@orbit/module-crm/service";
 import {
+  Badge,
   Button,
   DropdownMenu,
   DropdownMenuContent,
@@ -42,7 +44,7 @@ const withReason = (s: BoardState, id: string, lostReason: string | null | undef
 /** What the board's URL holds. */
 type View = { q?: string | undefined; pipeline?: string | undefined; cf?: string[] | undefined };
 
-type NewDeal = { pipelines: DealPipeline[]; currencies: { base: string | null; codes: string[] } };
+type NewDeal = { pipelines: DealPipeline[]; currencies: { base: string | null; codes: string[] }; canCreateLinks: CreateLinks };
 
 /** `newDeal`: what the New deal dialog needs; absent without the right to create. */
 export function BoardView({ board, newDeal, fields, pipeline, cf }: { board: Board; newDeal?: NewDeal; fields: CustomFields; pipeline: string | undefined; cf: string[] | undefined }) {
@@ -206,7 +208,7 @@ export function BoardView({ board, newDeal, fields, pipeline, cf }: { board: Boa
               <ul className="flex flex-col gap-2">
                 {col.cards.map((card) => (
                   <li key={card.id}>
-                    <DealCard card={card} stages={board.columns.filter((s) => s.id !== col.id)} onMove={(to) => move(card.id, to)} />
+                    <DealCard card={card} pastDue={isPastDue(card.expectedCloseDate, col.kind === "open", board.today)} stages={board.columns.filter((s) => s.id !== col.id)} onMove={(to) => move(card.id, to)} />
                   </li>
                 ))}
               </ul>
@@ -235,6 +237,8 @@ export function BoardView({ board, newDeal, fields, pipeline, cf }: { board: Boa
           onCloseAutoFocus={focus.onCloseAutoFocus}
           pipelines={newDeal.pipelines}
           currencies={newDeal.currencies}
+          today={board.today}
+          canCreateLinks={newDeal.canCreateLinks}
           customFields={fields}
           pipelineId={board.pipeline.id}
           // Stays on the board, filters kept; a filter can hide the new card, so say it was made.
@@ -258,7 +262,7 @@ export function BoardView({ board, newDeal, fields, pipeline, cf }: { board: Boa
   );
 }
 
-function DealCard({ card, stages, onMove }: { card: BoardCard; stages: { id: string; name: string }[]; onMove(to: string): void }) {
+function DealCard({ card, pastDue, stages, onMove }: { card: BoardCard; pastDue: boolean; stages: { id: string; name: string }[]; onMove(to: string): void }) {
   return (
     <article
       draggable={card.canChange}
@@ -300,7 +304,10 @@ function DealCard({ card, stages, onMove }: { card: BoardCard; stages: { id: str
       <span className="tabular-nums text-text">{formatAmount(card.amount, card.currency)}</span>
       {card.companyName && <span className="truncate text-text-muted">{card.companyName}</span>}
       {card.expectedCloseDate && (
-        <span className="tabular-nums text-xs text-text-muted">{dateFmt.format(new Date(card.expectedCloseDate))}</span>
+        <span className="flex flex-wrap items-center gap-2 tabular-nums text-xs text-text-muted">
+          {dateFmt.format(new Date(card.expectedCloseDate))}
+          {pastDue && <Badge tone="warning">{t("crm.deal.pastDue")}</Badge>}
+        </span>
       )}
     </article>
   );

@@ -105,7 +105,8 @@ export function AppShell({ orgs, activeTenantId, me, allowed, panel, children }:
             </Button>
             <SheetContent side="left" closeLabel={t("common.close")} aria-describedby={undefined} className="max-w-72 gap-0 p-4">
               <SheetTitle>{t("shell.navTitle")}</SheetTitle>
-              <Sidebar allowed={allowed} onNavigate={() => setDrawerOpen(false)} className="min-h-0 w-auto flex-1 border-0 bg-transparent px-0" />
+              {/* My account stays at the bottom of this drawer on every page, so the menu's own entry is hidden here. */}
+              <Sidebar allowed={allowed} onNavigate={() => setDrawerOpen(false)} className="min-h-0 w-auto flex-1 border-0 bg-transparent px-0 [&_li:has(>a[href='/settings/account'])]:hidden" />
               <Link href="/settings/account" onClick={() => setDrawerOpen(false)} className={`orbit-transition mt-2 flex items-center gap-2.5 rounded-(--radius-sm) border-t border-border px-2.5 py-3 text-sm hover:bg-surface-2 ${focusRing}`}>
                 <UserRound aria-hidden className="size-4 shrink-0" />
                 <span className="min-w-0">
@@ -126,7 +127,8 @@ export function AppShell({ orgs, activeTenantId, me, allowed, panel, children }:
             <AccountMenu key={themeKey} me={me} orgName={orgs.find((o) => o.tenantId === activeTenantId)?.name ?? ""} onSignOut={signOut} />
           </div>
         </header>
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-6 outline-hidden print:overflow-visible print:p-0">
+        {/* relative: hidden absolute elements (sr-only, Radix native selects) stay in this scroller, so the page itself never scrolls under the top bar. */}
+        <main id="main" tabIndex={-1} className="relative min-w-0 flex-1 overflow-y-auto p-6 outline-hidden print:overflow-visible print:p-0">
           {/* The key: no form or dialog of the organization shown before is filled in here, also not from a page Next kept. */}
           <ShownOrgProvider key={org.tenantId} value={org}>{children}</ShownOrgProvider>
         </main>

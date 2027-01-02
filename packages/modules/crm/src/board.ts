@@ -3,7 +3,7 @@ import { deals, pipelines } from "@orbit/db";
 import { can, defineQuery, NotFoundError } from "@orbit/core";
 import { readableCompanyNames } from "@orbit/module-directory/service";
 import { z } from "zod";
-import { dealCustomFilters, dealReadFilter, ensureDefaultPipeline } from "./internal";
+import { dealCustomFilters, dealReadFilter, ensureDefaultPipeline, tenantToday } from "./internal";
 import { loadStages, type StageView } from "./pipelines-read";
 import { dealViewQuery } from "./view-schema";
 
@@ -23,7 +23,8 @@ export type BoardCard = {
   canChange: boolean;
 };
 export type BoardColumn = StageView & { count: number; totals: MoneyTotal[]; cards: BoardCard[] };
-export type Board = { pipeline: { id: string; name: string }; pipelines: { id: string; name: string }[]; columns: BoardColumn[] };
+/** `today` is the tenant's date. */
+export type Board = { pipeline: { id: string; name: string }; pipelines: { id: string; name: string }[]; columns: BoardColumn[]; today: string };
 
 
 export const getBoard = defineQuery({
@@ -94,6 +95,7 @@ export const getBoard = defineQuery({
     return {
       pipeline: { id: pipeline.id, name: pipeline.name },
       pipelines: active.map((p) => ({ id: p.id, name: p.name })),
+      today: await tenantToday(tx, ctx),
       columns: stages.map((s) => {
         const mine = sums.filter((r) => r.stageId === s.id);
         return {

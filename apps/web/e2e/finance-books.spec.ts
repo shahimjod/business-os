@@ -108,7 +108,7 @@ test("owner sets up the books and sees accounts that add up to 0, and a journal 
   await expect(edit).toBeHidden();
   await page.reload();
   await expect(page.getByText("14 days", { exact: true })).toBeVisible();
-  await expect(page.getByText("Dec 31, 2025", { exact: true })).toBeVisible();
+  await expect(page.getByText("Dec 31, 2025", { exact: true }).filter({ visible: true })).toBeVisible();
   await field(page, "Next number").fill("00042");
   await page.getByRole("button", { name: "Save first number" }).click();
   await expect(toast(page, /^The series starts with INV-\d{4}-0042$/)).toBeVisible();
@@ -397,7 +397,7 @@ test("saving the books from an old page or with a half-typed date keeps the lock
   await old.close();
   await page.reload();
   await expect(page.getByText("21 days", { exact: true })).toBeVisible();
-  await expect(page.getByText("Dec 31, 2025", { exact: true })).toBeVisible();
+  await expect(page.getByText("Dec 31, 2025", { exact: true }).filter({ visible: true })).toBeVisible();
 
   // The browser reports a half-typed date as empty.
   await open(page);
@@ -407,7 +407,7 @@ test("saving the books from an old page or with a half-typed date keeps the lock
   await expect(field(dialog(page), "Lock date")).toHaveAccessibleDescription(/Check this value\./);
   await page.keyboard.press("Escape");
   await page.reload();
-  await expect(page.getByText("Dec 31, 2025", { exact: true })).toBeVisible();
+  await expect(page.getByText("Dec 31, 2025", { exact: true }).filter({ visible: true })).toBeVisible();
 
   // Emptied on purpose, the lock is removed.
   await open(page);

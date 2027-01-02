@@ -8,7 +8,7 @@ async function create(page: Page, url: string, button: string, fields: Record<st
   await page.goto(url);
   await page.getByRole("button", { name: button }).click();
   const dialog = page.getByRole("dialog", { name: button });
-  for (const [label, value] of Object.entries(fields)) await dialog.getByLabel(label, { exact: true }).fill(value);
+  for (const [label, value] of Object.entries(fields)) await dialog.getByRole("textbox", { name: label, exact: true }).fill(value);
   await dialog.getByRole("button", { name: save }).click();
 }
 
@@ -26,12 +26,12 @@ test("record pages at 375 px do not scroll sideways for a long member name", asy
   await expect(page.getByRole("heading", { name: "Globex", level: 1 })).toBeVisible();
   urls.push(page.url());
   await create(page, "/directory/people", "New person", { "First name": "Ada", "Last name": "Lovelace" }, /^Create/);
-  await page.getByRole("link", { name: "Lovelace, Ada" }).first().click();
+  await page.getByRole("link", { name: "Ada Lovelace" }).first().click();
   await expect(page.getByRole("heading", { name: "Ada Lovelace", level: 1 })).toBeVisible();
   urls.push(page.url());
   await page.goto("/crm/deals?new=1");
   const deal = page.getByRole("dialog", { name: "New deal" });
-  await deal.getByLabel("Name", { exact: true }).fill("Renewal");
+  await deal.getByRole("textbox", { name: "Name", exact: true }).fill("Renewal");
   await deal.getByRole("button", { name: "Create deal", exact: true }).click();
   await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
   urls.push(page.url());

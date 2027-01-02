@@ -49,6 +49,9 @@ const renderColumn = <P,>(content: string | ((props: P) => React.ReactNode) | un
 
 const defaultLabels: DataTableLabels = { previous: "Previous", next: "Next", outOfRangeTitle: "This page no longer exists", lastPage: "Go to last page", range: (a: number, b: number, t: number) => `${a}–${b} of ${t}` };
 
+/** Stays in the visible part when the list page scrolls a wide table sideways. px-5: 100cqw includes the scroll bar. */
+const footerRow = "sticky left-0 flex max-w-[100cqw] items-center justify-between border-t border-border px-5 py-2 text-text-muted";
+
 export function DataTable<TData>({
   caption, columns, rows, getRowId, total, page, pageSize, onPageChange, sort, onSortChange, loading = false,
   empty = { title: "Nothing here yet" }, labels = defaultLabels, footer,
@@ -85,17 +88,17 @@ export function DataTable<TData>({
     onSortChange(!sort || sort.id !== id ? { id, desc: false } : sort.desc ? null : { id, desc: true });
 
   return (
-    <div className="rounded-(--radius-md) border border-border bg-surface-1">
-      <table ref={tableRef} tabIndex={-1} className={cn("w-full border-collapse text-sm", focusRing)} aria-busy={loading}>
+    <div className="relative w-fit min-w-full rounded-(--radius-md) border border-border bg-surface-1">
+      <table ref={tableRef} tabIndex={-1} className={cn("w-full border-collapse text-sm [&_td]:border-border [&_td+td]:border-l [&_th]:border-border [&_th+th]:border-l", focusRing, "focus-visible:-outline-offset-2")} aria-busy={loading}>
         <caption className="sr-only">{caption}</caption>
-        <thead>
+        <thead className="bg-surface-2">
           {table.getHeaderGroups().map((hg) => (
-            <tr key={hg.id} className="border-b border-border text-left text-text-muted">
+            <tr key={hg.id} className="border-b-2 border-border text-left text-text-muted">
               {hg.headers.map((h) => {
                 const sortable = h.column.getCanSort();
                 const dir = sort?.id === h.column.id ? (sort.desc ? "descending" : "ascending") : "none";
                 return (
-                  <th key={h.id} scope="col" aria-sort={sortable ? dir : undefined} className="h-8 px-3 font-medium">
+                  <th key={h.id} scope="col" aria-sort={sortable ? dir : undefined} className="h-8 px-3 font-medium first:rounded-tl-(--radius-md) last:rounded-tr-(--radius-md)">
                     {h.isPlaceholder ? null : sortable ? (
                       <button type="button" onClick={() => toggleSort(h.column.id)} className={cn("inline-flex items-center gap-1 rounded-(--radius-sm) hover:text-text", focusRing)}>
                         {renderColumn(h.column.columnDef.header, h.getContext())}
@@ -145,9 +148,9 @@ export function DataTable<TData>({
         </tbody>
       </table>
       {footer !== undefined ? (
-        footer && <div className="flex items-center justify-between border-t border-border px-3 py-2 text-text-muted">{footer}</div>
+        footer && <div className={footerRow}>{footer}</div>
       ) : (
-      <div className="flex items-center justify-between border-t border-border px-3 py-2 text-text-muted">
+      <div className={footerRow}>
         <span aria-live="polite">{labels.range(from, to, total)}</span>
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" disabled={page <= 1 || loading} onClick={() => onPageChange(Math.min(page - 1, lastPage))}>{labels.previous}</Button>

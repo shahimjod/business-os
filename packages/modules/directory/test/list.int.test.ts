@@ -272,6 +272,20 @@ describe("canChange and industries", () => {
     expect(await names(noCompany)).toEqual([null, null]);
   });
 
+  it("people rows say that their company is archived, only to those who may read the company", async () => {
+    const c = await createCompany(admin, { name: "Gone co" });
+    await createPerson(admin, { firstName: "Gcp", lastName: "A", companyId: c.id });
+    await createPerson(admin, { firstName: "Gcp", lastName: "B" });
+    const flags = async (ctx: RequestContext) =>
+      (await listPeople(ctx, { q: "Gcp", sort: "name", dir: "asc" })).items.map((p) => p.companyArchived);
+    expect(await flags(admin)).toEqual([false, false]);
+    await tenantQuery(admin.tenantId, "update companies set archived_at = now() where id = $1", [c.id]);
+    expect(await flags(admin)).toEqual([true, false]);
+    const read = { permission: "directory.person.read", scope: "all" as const };
+    expect(await flags({ ...m1, grants: [read, { permission: "directory.company.read", scope: "own" as const }] })).toEqual([false, false]);
+    expect(await flags({ ...m1, grants: [read] })).toEqual([false, false]);
+  });
+
   it("listIndustries returns distinct sorted values", async () => {
     const t = await createOrganization({ userId: "ls-solo", name: "List ind" });
     const ctx = mk("ls-solo", t.tenantId, "owner");

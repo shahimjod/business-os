@@ -52,6 +52,13 @@ test("people: create linked to a company, search, validation, company filter, bu
   await expect(page.getByRole("row", { name: new RegExp(`Ada${stamp}`) })).toBeVisible();
   await expect(page.getByRole("row", { name: new RegExp(`Bob${stamp}`) })).toHaveCount(0);
 
+  // the Created column is off at first and can be shown
+  await expect(page.getByRole("columnheader", { name: "Created" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Columns" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Created" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("columnheader", { name: "Created" })).toBeVisible();
+
   // company filter chip
   await page.goto("/directory/people");
   const href = await page.getByRole("row", { name: new RegExp(`Ada${stamp}`) }).getByRole("link", { name: company }).getAttribute("href");
@@ -175,4 +182,25 @@ test("people: leaving the search box applies what was typed", async ({ page }) =
   await box.blur();
   await expect(page).toHaveURL(/q=zz/);
   await expect(box).toHaveValue("zz");
+});
+
+test("people: Export selected takes the view of the rows on screen, not one still loading", async ({ page }) => {
+  await signUpAndLogIn(page, "HeldExportPe");
+  await page.goto("/directory/people");
+  await createPerson(page, "Shown");
+  await page.getByRole("checkbox", { name: "Select Shown" }).check();
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/directory\/people\?.*archived=true/, async (route) => {
+    await held;
+    await route.continue().catch(() => {});
+  });
+  const archived = page.getByRole("complementary", { name: "Filters" }).getByRole("checkbox", { name: "Archived only" });
+  await archived.click();
+  await expect(archived).toBeChecked();
+  const exported = page.getByRole("link", { name: "Export selected" });
+  await expect(exported).toHaveAttribute("href", /ids=/);
+  await expect(exported).not.toHaveAttribute("href", /archived=true/);
+  release();
+  await expect(page).toHaveURL(/archived=true/);
 });

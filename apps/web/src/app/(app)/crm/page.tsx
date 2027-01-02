@@ -175,10 +175,7 @@ export default async function CrmOverviewPage({
           </h2>
 
           {wonLostEmpty ? (
-            <EmptyState
-              title={t("crm.dashboard.empty")}
-              description={t("crm.dashboard.emptyBody")}
-            />
+            <EmptyState title={t("crm.dashboard.wonLost.empty")} />
           ) : (
             <div className="mt-3 overflow-x-auto">
               <table className="w-full min-w-[32rem] text-sm">
@@ -248,10 +245,7 @@ export default async function CrmOverviewPage({
           </h2>
 
           {ownerEmpty ? (
-            <EmptyState
-              title={t("crm.dashboard.empty")}
-              description={t("crm.dashboard.emptyBody")}
-            />
+            <EmptyState title={t("crm.dashboard.byOwner.empty")} />
           ) : (
             <div className="mt-3 overflow-x-auto">
               <table className="w-full min-w-[28rem] text-sm">
@@ -312,8 +306,8 @@ export default async function CrmOverviewPage({
 
           {activityEmpty ? (
             <EmptyState
-              title={t("crm.dashboard.empty")}
-              description={t("crm.dashboard.emptyBody")}
+              title={t("crm.dashboard.activity.empty")}
+              description={t("crm.dashboard.activity.emptyBody")}
             />
           ) : (
             <>

@@ -20,13 +20,13 @@ function searchRecord(request: Request): Record<string, string> | null {
 }
 
 /** Owner id to name, as on the list; unknown owners export as an empty cell. */
-async function ownerNames(ctx: RequestContext) {
+export async function ownerNames(ctx: RequestContext) {
   const names = new Map((await loadMemberOptions(ctx)).map((m) => [m.id, m.name]));
   return (ownerId: string | null) => (ownerId && names.get(ownerId)) || null;
 }
 
 /** As the list page: only the custom field filters the list applies are kept, so the audit entry names no other. */
-async function usableFilters(ctx: RequestContext, objectType: FieldObjectType, cf: string[] | undefined) {
+export async function usableFilters(ctx: RequestContext, objectType: FieldObjectType, cf: string[] | undefined) {
   if (!cf) return undefined;
   const kept = customFieldFilters(await listFieldDefinitions(ctx, { objectType }), cf).map((f) => f.entry);
   return kept.length ? kept : undefined;
@@ -36,7 +36,7 @@ async function usableFilters(ctx: RequestContext, objectType: FieldObjectType, c
  * Every page of a list query as CSV rows, up to the export cap, so full records are not kept.
  * null once the client has gone: a partial file must be neither sent nor audited.
  */
-async function allRows<T>(
+export async function allRows<T>(
   signal: AbortSignal,
   list: (cursor?: string) => Promise<{ items: T[]; nextCursor: string | null }>,
   toRow: (item: T) => (string | null)[],
@@ -54,14 +54,13 @@ async function allRows<T>(
 }
 
 /** 499 "client closed request": nobody is left to read it. */
-const aborted = () => new Response(null, { status: 499 });
+export const aborted = () => new Response(null, { status: 499 });
 
 /** The page shows another organization than the active one: its button then offers to reload. */
 const orgSwitched = () => new Response(null, { status: 403, headers: { "X-Orbit-Org-Switched": "1" } });
 
-/** The caller and query of a request that may export, or the response that ends it. */
-async function admit(request: Request, kind: "companies" | "people") {
-  const permission = kind === "companies" ? "directory.company.read" : "directory.person.read";
+/** The caller and query of a request that may export, or the response that ends it. `count` uses up one export of the hour. */
+export async function admit(request: Request, permission: string, count: (ctx: RequestContext) => Promise<void>) {
   // Another site must not be able to start a download (and its audit entry). Older clients send no header.
   if (request.headers.get("sec-fetch-site") === "cross-site") return new Response(null, { status: 403 });
   // A redirect to the login page would be saved as the .csv file.
@@ -81,7 +80,7 @@ async function admit(request: Request, kind: "companies" | "people") {
   if (!params) return new Response(null, { status: 400 });
   // Counted last: a request that ends above delivers nothing and costs nothing.
   try {
-    await consumeExport(ctx, kind);
+    await count(ctx);
   } catch (e) {
     if (!(e instanceof UsageLimitError)) throw e;
     return new Response(null, { status: 429, headers: { "Retry-After": String(e.retryAfterSeconds) } });
@@ -89,7 +88,7 @@ async function admit(request: Request, kind: "companies" | "people") {
   return { ctx, params };
 }
 
-function csvResponse(name: string, headerKeys: readonly MessageKey[], rows: (string | null)[][], truncated: boolean) {
+export function csvResponse(name: string, headerKeys: readonly MessageKey[], rows: (string | null)[][], truncated: boolean) {
   return new Response("\uFEFF" + toCsv(headerKeys.map((k) => t(k)), rows), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
@@ -101,7 +100,7 @@ function csvResponse(name: string, headerKeys: readonly MessageKey[], rows: (str
 }
 
 export async function exportCompanies(request: Request): Promise<Response> {
-  const admitted = await admit(request, "companies");
+  const admitted = await admit(request, "directory.company.read", (ctx) => consumeExport(ctx, "companies"));
   if (admitted instanceof Response) return admitted;
   const { ctx, params } = admitted;
   const parsed = parseView(companyViewQuery, params);
@@ -120,7 +119,7 @@ export async function exportCompanies(request: Request): Promise<Response> {
 }
 
 export async function exportPeople(request: Request): Promise<Response> {
-  const admitted = await admit(request, "people");
+  const admitted = await admit(request, "directory.person.read", (ctx) => consumeExport(ctx, "people"));
   if (admitted instanceof Response) return admitted;
   const { ctx, params } = admitted;
   const parsed = parseView(personViewQuery, params);
