@@ -20,8 +20,6 @@ async function signInAt(browser: Browser, email: string, orgName: string) {
   await page.getByLabel("Password").fill(PASSWORD);
   await clickAuth(page, "Log in");
   await expect(page).toHaveURL(/\/$/);
-  await page.getByRole("button", { name: /^Organization: / }).click();
-  await page.getByRole("menuitemradio", { name: orgName }).click();
   await expect(page.getByRole("button", { name: `Organization: ${orgName}` })).toBeVisible();
   return page;
 }

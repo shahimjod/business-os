@@ -203,6 +203,21 @@ type InvitationLookup = {
   revoked_at: Date | string | null;
 };
 
+/** Cross-tenant lookup by exact hash through the SECURITY DEFINER function (no owner credentials). Only an open invitation. */
+async function openInvitation(token: string): Promise<InvitationLookup | undefined> {
+  const inv = await withoutTenant((tx) =>
+    tx.execute<InvitationLookup>(sql`select * from invitation_by_token_hash(${sha256(token)})`),
+  ).then((r) => r.rows[0]);
+  return !inv || inv.accepted_at || inv.revoked_at || new Date(inv.expires_at).getTime() <= Date.now() ? undefined : inv;
+}
+
+/** Signup asks this before it skips the own organization. False for every reason alike: a caller learns nothing more. */
+export async function isInvited(raw: { token: unknown; email: string }): Promise<boolean> {
+  const input = acceptInvitationInput.safeParse({ token: raw.token });
+  const inv = input.success ? await openInvitation(input.data.token) : undefined;
+  return !!inv && inv.email === raw.email;
+}
+
 /**
  * Not a defineMutation: the caller is not yet a member of the invitation's tenant, so there are no grants
  * to check. The token is the authorization, bound to the session user's verified email.
@@ -212,11 +227,8 @@ export async function acceptInvitation(ctx: RequestContext, raw: unknown): Promi
   const userId = ctx.userId;
   if (!userId) throw invalidInvitation();
 
-  // Cross-tenant lookup by exact hash through the SECURITY DEFINER function (no owner credentials).
-  const inv = await withoutTenant((tx) =>
-    tx.execute<InvitationLookup>(sql`select * from invitation_by_token_hash(${sha256(token)})`),
-  ).then((r) => r.rows[0]);
-  if (!inv || inv.accepted_at || inv.revoked_at || new Date(inv.expires_at).getTime() <= Date.now()) throw invalidInvitation();
+  const inv = await openInvitation(token);
+  if (!inv) throw invalidInvitation();
 
   // The email comes from the user row, never from input.
   const [me] = await withoutTenant((tx) => tx.select({ email: user.email }).from(user).where(eq(user.id, userId)));

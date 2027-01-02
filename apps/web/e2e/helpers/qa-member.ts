@@ -16,7 +16,7 @@ export async function addMember(page: Page, browser: Browser, name: string): Pro
   const b = await ctx.newPage();
   await b.goto(link!);
   await b.getByRole("link", { name: "Create an account" }).click();
-  await fillSignup(b, { name, email, orgName: `QA Own ${uniqueStamp()}` });
+  await fillSignup(b, { name, email });
   await verifyAndLogIn(b, email);
   await expect(b).toHaveURL(/\/invite\//);
   await b.getByRole("button", { name: "Accept invitation" }).click();

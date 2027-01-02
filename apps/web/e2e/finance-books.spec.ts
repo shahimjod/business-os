@@ -429,12 +429,6 @@ test("a member has no Finance entry in the menu and gets the 403 page", async ({
   await member.getByLabel("Password").fill(PASSWORD);
   await clickAuth(member, "Log in");
   await expect(member.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
-  // The member also has an organization of their own; there they are the owner.
-  const shown = member.getByRole("button", { name: /^Organization: / });
-  if (!(await shown.getAttribute("aria-label"))?.includes(owner.orgName)) {
-    await shown.click();
-    await member.getByRole("menuitemradio", { name: owner.orgName }).click();
-  }
   await expect(member.getByRole("button", { name: `Organization: ${owner.orgName}` })).toBeVisible();
   await expect(member.getByRole("button", { name: "Sales", exact: true })).toBeVisible();
   await expect(member.getByRole("button", { name: "Finance", exact: true })).toHaveCount(0);

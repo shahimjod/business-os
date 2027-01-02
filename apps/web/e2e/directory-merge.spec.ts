@@ -146,11 +146,6 @@ test("duplicates: find, merge, undo, merge from two rows, and a Member sees no M
   await m.getByLabel("Password").fill(PASSWORD);
   await clickAuth(m, "Log in");
   await expect(m.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
-  const switcher = m.getByRole("button", { name: /^Organization: / });
-  if (!(await switcher.textContent())?.includes(owner.orgName)) {
-    await switcher.click();
-    await m.getByRole("menuitemradio", { name: owner.orgName }).click();
-  }
   await expect(m.getByRole("button", { name: `Organization: ${owner.orgName}` })).toBeVisible();
 
   await m.goto("/directory/companies/duplicates");

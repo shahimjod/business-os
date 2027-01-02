@@ -43,7 +43,7 @@ export const en = {
   "auth.invite.invalid": "This invitation is invalid, expired, or for a different email address.",
   "auth.invite.alreadyMember": "You are already a member of this organization.",
   "auth.noOrg.title": "You are not in any organization",
-  "auth.noOrg.body": "Your account is no longer a member of an organization. Ask an owner or admin to invite you again, then open the invitation link.",
+  "auth.noOrg.body": "If you have an invitation, open the link in that email and accept it. Otherwise ask an owner or admin of the organization to invite you.",
   "auth.signOut": "Sign out",
   "errors.page.title": "Something went wrong",
   "errors.page.body": "This page could not be loaded. Try again, or come back later.",

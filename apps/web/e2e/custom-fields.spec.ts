@@ -218,7 +218,7 @@ test("admin manages custom fields; a viewer is forbidden", async ({ page, browse
   const viewer = await context.newPage();
   await viewer.goto(link!);
   await viewer.getByRole("link", { name: "Create an account" }).click();
-  await fillSignup(viewer, { name: "Vera Viewer", email, orgName: `Own ${uniqueStamp()}` });
+  await fillSignup(viewer, { name: "Vera Viewer", email });
   await verifyAndLogIn(viewer, email);
   await expect(viewer).toHaveURL(/\/invite\//);
   await viewer.getByRole("button", { name: "Accept invitation" }).click();

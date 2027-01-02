@@ -6,7 +6,7 @@ import { nextCookies } from "better-auth/next-js";
 import { eq } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { appDb, authSchema, user, type Db } from "@orbit/db";
-import { createOrganization, orgNameSchema } from "@orbit/module-org/service";
+import { createOrganization, isInvited, orgNameSchema } from "@orbit/module-org/service";
 import { baseUrl } from "./base-url";
 import { linkMail, sendMail, type SendMail } from "./mailer";
 import { SHOWN_USER_HEADER } from "./shown-user";
@@ -68,7 +68,12 @@ export function createAuth(
         }
         const body = ctx.body as Record<string, unknown> | undefined;
         if (!body || typeof body !== "object") return;
-        if (ctx.path === "/sign-up/email" && !orgNameSchema.safeParse(body.orgName).success) {
+        if (ctx.path === "/sign-up/email" && body.inviteToken !== undefined) {
+          const email = typeof body.email === "string" ? normalizeEmail(body.email) : "";
+          if (!(await isInvited({ token: body.inviteToken, email }))) {
+            throw new APIError("BAD_REQUEST", { message: "Invalid invitation", code: "INVITATION_INVALID" });
+          }
+        } else if (ctx.path === "/sign-up/email" && !orgNameSchema.safeParse(body.orgName).success) {
           throw new APIError("BAD_REQUEST", { message: "Organization name is required", code: "ORG_NAME_REQUIRED" });
         }
         if (ctx.path === "/update-user" && "image" in body) {
@@ -100,8 +105,11 @@ export function createAuth(
           // Runs after Better Auth commits the user + account, so it cannot share that transaction.
           // On failure remove the user (cascades account/session) so no org-less user remains, then fail signup.
           after: async (u, ctx) => {
+            const body = ctx?.body as { orgName?: string; inviteToken?: unknown } | undefined;
+            // Invited (checked in the request hook): joins that organization after the email is verified.
+            if (ctx?.path === "/sign-up/email" && body?.inviteToken !== undefined) return;
             try {
-              await createOrg({ userId: u.id, name: (ctx?.body as { orgName?: string } | undefined)?.orgName ?? "" });
+              await createOrg({ userId: u.id, name: body?.orgName ?? "" });
             } catch (e) {
               try {
                 await db.delete(user).where(eq(user.id, u.id));

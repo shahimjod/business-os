@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Fixed
+- Somebody who signs up from an invitation link joins that organization and no longer gets an extra one of their own.
 - The import says when a file of companies is opened under People, or the reverse, and links to the right import.
 - The organization menu of somebody with one organization no longer offers a switch; it links to the organization and its members. The phone menu links to My account.
 - Home and the Activity page name Finance actions, for example "set up the books", instead of "made a change".

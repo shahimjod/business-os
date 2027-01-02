@@ -1,8 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
-import { account, appDb, memberships, session, user, type Db } from "@orbit/db";
-import { createOrganization } from "@orbit/module-org/service";
-import { withTenant } from "@orbit/core";
+import { account, appDb, invitations, memberships, roles, session, user, type Db } from "@orbit/db";
+import { createOrganization, inviteMember, revokeInvitation } from "@orbit/module-org/service";
+import { withTenant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { listDevices } from "./account";
@@ -15,8 +15,8 @@ process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)))
 let db: Db;
 const sent: Mail[] = [];
 let auth: ReturnType<typeof createAuth>;
-// orgName is read by the signup hooks; Better Auth's inferred body type does not list it.
-const signUp = (body: { name: string; email: string; password: string; orgName?: string }) =>
+// orgName and inviteToken are read by the signup hooks; Better Auth's inferred body type does not list them.
+const signUp = (body: { name: string; email: string; password: string; orgName?: string; inviteToken?: unknown }) =>
   auth.api.signUpEmail({ body: body as { name: string; email: string; password: string } });
 
 beforeAll(() => {
@@ -67,6 +67,46 @@ describe("email signup", () => {
       failing.api.signUpEmail({ body: { name: "Di", email: "di@x.com", password: "correct horse battery", orgName: "Di Co" } as { name: string; email: string; password: string } }),
     ).rejects.toThrow("org creation exploded");
     expect(await db.select().from(user).where(eq(user.email, "di@x.com"))).toHaveLength(0);
+  });
+});
+
+describe("signup from an invitation", () => {
+  const org = async (host: string) => {
+    await signUp({ name: host, email: `${host}@x.com`, password: PW, orgName: `${host} Co` });
+    const [h] = await db.select().from(user).where(eq(user.email, `${host}@x.com`));
+    const [{ tenant_id: tenantId }] = (await db.execute<{ tenant_id: string }>(`select tenant_id from user_memberships('${h!.id}')`)).rows as [{ tenant_id: string }];
+    const ctx: RequestContext = { userId: h!.id, tenantId, grants: [{ permission: "*", scope: "all" }], teamUserIds: [], via: "ui" };
+    const [member] = await withTenant(tenantId, (tx) => tx.select().from(roles).where(eq(roles.key, "member")));
+    return { ctx, invite: async (email: string) => ({ ...(await inviteMember(ctx, { email, roleId: member!.id })), ctx }) };
+  };
+  const usersOf = (email: string) => db.select().from(user).where(eq(user.email, email));
+
+  it("creates the user without an organization of their own, even if a name is sent along", async () => {
+    const { invite } = await org("host1");
+    const { token } = await invite("guest1@x.com");
+    await signUp({ name: "Guest", email: " Guest1@X.com ", password: PW, inviteToken: token, orgName: "Sneaky Co" });
+    const [u] = await usersOf("guest1@x.com");
+    expect(u).toMatchObject({ emailVerified: false });
+    expect((await db.execute(`select tenant_id from user_memberships('${u!.id}')`)).rows).toHaveLength(0);
+    expect(sent.at(-1)).toMatchObject({ to: "guest1@x.com" });
+  });
+
+  it("refuses an invitation that is unknown, malformed, revoked, expired, used or for somebody else, and creates no user", async () => {
+    const { ctx, invite } = await org("host2");
+    const other = await invite("other@x.com");
+    const revoked = await invite("guest2@x.com");
+    await revokeInvitation(ctx, { invitationId: revoked.invitationId });
+    // A newer invitation to the same address revokes the older one, so these two come from other organizations.
+    const expired = await (await org("host3")).invite("guest2@x.com");
+    const used = await (await org("host4")).invite("guest2@x.com");
+    const set = (ctx: RequestContext, id: string, values: Partial<typeof invitations.$inferInsert>) =>
+      withTenant(ctx.tenantId, (tx) => tx.update(invitations).set(values).where(eq(invitations.id, id)).returning({ id: invitations.id }));
+    expect(await set(expired.ctx, expired.invitationId, { expiresAt: new Date(Date.now() - 1000) })).toHaveLength(1);
+    expect(await set(used.ctx, used.invitationId, { acceptedAt: new Date() })).toHaveLength(1);
+    for (const inviteToken of ["unknown", "", null, {}, "a\u0000b", other.token, revoked.token, expired.token, used.token]) {
+      await expect(signUp({ name: "Guest", email: "guest2@x.com", password: PW, inviteToken, orgName: "Own Co" })).rejects.toThrow("Invalid invitation");
+    }
+    expect(await usersOf("guest2@x.com")).toHaveLength(0);
   });
 });
 
