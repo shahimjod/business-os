@@ -5,6 +5,17 @@ const orgNameSchema = z.string().trim().min(1).max(100).refine(noNul);
 
 const zones = new Set<string>(Intl.supportedValuesOf("timeZone"));
 const timeZone = z.string().refine((z) => z === "UTC" || zones.has(z), "unknown time zone");
+/** The zone a browser reports at signup. Only a suggestion: anything that is not a known zone becomes UTC. */
+export const suggestedTimeZone = z.unknown().optional().transform((v) => {
+  if (typeof v !== "string") return "UTC";
+  try {
+    // To the name `supportedValuesOf` uses: browsers say Asia/Kolkata or Asia/Calcutta for the same zone.
+    const zone = new Intl.DateTimeFormat("en", { timeZone: v }).resolvedOptions().timeZone;
+    return zones.has(zone) ? zone : "UTC";
+  } catch {
+    return "UTC";
+  }
+});
 const currencyCode = z.string().regex(/^[A-Z]{3}$/, "ISO 4217 code");
 
 export const updateOrganizationInput = z.object({

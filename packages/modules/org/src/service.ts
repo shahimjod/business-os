@@ -50,24 +50,24 @@ const isSlugConflict = (e: unknown): boolean => {
 export async function createOrganization(raw: CreateOrganizationInput): Promise<{ tenantId: string }> {
   const parsed = createOrganizationInput.safeParse(raw);
   if (!parsed.success) throw new ValidationError(parsed.error.issues);
-  const { userId, name } = parsed.data;
+  const { userId, name, timeZone } = parsed.data;
   try {
-    return await create(userId, name, slugify(name));
+    return await create(userId, name, timeZone, slugify(name));
   } catch (e) {
     // Concurrent signup took the same slug between check and insert: retry once with a random suffix.
     if (!isSlugConflict(e)) throw e;
-    return create(userId, name, `${slugify(name).slice(0, 43)}-${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`);
+    return create(userId, name, timeZone, `${slugify(name).slice(0, 43)}-${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`);
   }
 }
 
-async function create(userId: string, name: string, baseSlug: string): Promise<{ tenantId: string }> {
+async function create(userId: string, name: string, timeZone: string, baseSlug: string): Promise<{ tenantId: string }> {
   const tenantId = uuidv7();
   const ctx: RequestContext = { userId, tenantId, grants: [], teamUserIds: [], via: "system" };
   return withTenant(tenantId, async (tx) => {
     const slug = await freeSlug(tx, baseSlug);
     const [tenant] = await tx
       .insert(tenants)
-      .values({ id: tenantId, name, slug, status: "trial", trialEndsAt: new Date(Date.now() + TRIAL_MS) })
+      .values({ id: tenantId, name, slug, timeZone, status: "trial", trialEndsAt: new Date(Date.now() + TRIAL_MS) })
       .returning();
 
     const created = await tx
