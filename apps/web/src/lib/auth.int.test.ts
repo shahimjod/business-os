@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
-import { account, appDb, memberships, roles, session, user, type Db } from "@orbit/db";
+import { account, appDb, invitations, memberships, roles, session, user, type Db } from "@orbit/db";
 import { createOrganization, inviteMember, revokeInvitation } from "@orbit/module-org/service";
 import { withTenant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
@@ -77,7 +77,7 @@ describe("signup from an invitation", () => {
     const [{ tenant_id: tenantId }] = (await db.execute<{ tenant_id: string }>(`select tenant_id from user_memberships('${h!.id}')`)).rows as [{ tenant_id: string }];
     const ctx: RequestContext = { userId: h!.id, tenantId, grants: [{ permission: "*", scope: "all" }], teamUserIds: [], via: "ui" };
     const [member] = await withTenant(tenantId, (tx) => tx.select().from(roles).where(eq(roles.key, "member")));
-    return { ctx, invite: (email: string) => inviteMember(ctx, { email, roleId: member!.id }) };
+    return { ctx, invite: async (email: string) => ({ ...(await inviteMember(ctx, { email, roleId: member!.id })), ctx }) };
   };
   const usersOf = (email: string) => db.select().from(user).where(eq(user.email, email));
 
@@ -91,12 +91,19 @@ describe("signup from an invitation", () => {
     expect(sent.at(-1)).toMatchObject({ to: "guest1@x.com" });
   });
 
-  it("refuses an invitation that is unknown, malformed, revoked or for somebody else, and creates no user", async () => {
+  it("refuses an invitation that is unknown, malformed, revoked, expired, used or for somebody else, and creates no user", async () => {
     const { ctx, invite } = await org("host2");
     const other = await invite("other@x.com");
     const revoked = await invite("guest2@x.com");
     await revokeInvitation(ctx, { invitationId: revoked.invitationId });
-    for (const inviteToken of ["unknown", "", null, {}, "a\u0000b", other.token, revoked.token]) {
+    // A newer invitation to the same address revokes the older one, so these two come from other organizations.
+    const expired = await (await org("host3")).invite("guest2@x.com");
+    const used = await (await org("host4")).invite("guest2@x.com");
+    const set = (ctx: RequestContext, id: string, values: Partial<typeof invitations.$inferInsert>) =>
+      withTenant(ctx.tenantId, (tx) => tx.update(invitations).set(values).where(eq(invitations.id, id)).returning({ id: invitations.id }));
+    expect(await set(expired.ctx, expired.invitationId, { expiresAt: new Date(Date.now() - 1000) })).toHaveLength(1);
+    expect(await set(used.ctx, used.invitationId, { acceptedAt: new Date() })).toHaveLength(1);
+    for (const inviteToken of ["unknown", "", null, {}, "a\u0000b", other.token, revoked.token, expired.token, used.token]) {
       await expect(signUp({ name: "Guest", email: "guest2@x.com", password: PW, inviteToken, orgName: "Own Co" })).rejects.toThrow("Invalid invitation");
     }
     expect(await usersOf("guest2@x.com")).toHaveLength(0);
