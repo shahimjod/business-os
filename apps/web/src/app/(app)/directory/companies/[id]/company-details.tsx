@@ -146,7 +146,7 @@ export function CompanyDetails({ id, initial, custom, ownerId, ownerName, ownerO
       {header}
       <form onSubmit={submit} noValidate className="flex flex-col gap-4 px-4 pb-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label={t("directory.field.requiredMark", { field: t("directory.field.name") })} error={errors.name}>
+          <FormField label={t("directory.field.name")} required error={errors.name}>
             {(p) => <Input {...p} value={form.name} onChange={(e) => set("name")(e.target.value)} required maxLength={200} />}
           </FormField>
           {FIELDS.map((k) => (

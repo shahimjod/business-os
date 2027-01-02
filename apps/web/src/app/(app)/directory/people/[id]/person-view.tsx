@@ -166,7 +166,7 @@ function PersonForm({ person, custom, owners, onDone }: { person: PersonData; cu
 
   return (
     <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
-      <FormField label={t("directory.field.requiredMark", { field: t("directory.field.firstName") })} error={errors.firstName}>
+      <FormField label={t("directory.field.firstName")} required error={errors.firstName}>
         {(p) => <Input {...p} value={v.firstName} onChange={set("firstName")} required maxLength={200} />}
       </FormField>
       <FormField label={t("directory.field.lastName")} error={errors.lastName}>

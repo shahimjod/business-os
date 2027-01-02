@@ -367,8 +367,8 @@ function NewCompanyForm(props: { customFields: CustomFields; members: MemberOpti
   }
 
   const field = (k: keyof typeof f, label: string, extra?: { required?: boolean; hint?: string }) => (
-    <FormField label={extra?.required ? t("directory.field.requiredMark", { field: label }) : label} hint={extra?.hint} error={errors[k]}>
-      {(p) => <Input {...p} value={f[k]} onChange={set(k)} required={extra?.required} aria-required={extra?.required} />}
+    <FormField label={label} required={extra?.required} hint={extra?.hint} error={errors[k]}>
+      {(p) => <Input {...p} value={f[k]} onChange={set(k)} required={extra?.required} />}
     </FormField>
   );
   return (

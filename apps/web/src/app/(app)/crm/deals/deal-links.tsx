@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "@orbit/core/i18n";
 import { Combobox, type ComboboxOption, FormField } from "@orbit/ui";
-import { companyToFill, createName, latestRequest, nameParts, withCreate, type CreateLinks, type PersonOption } from "@/components/crm/link-options";
+import { companyToFill, createName, createRequests, nameParts, withCreate, type CreateLinks, type PersonOption } from "@/components/crm/link-options";
 import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { createCompanyAction } from "../../directory/companies/actions";
@@ -26,21 +26,20 @@ export function DealLinks(props: {
   const createPerson = useOrgAction(createPersonAction);
   const { onBusy } = props;
   // A newer choice, or a closed form, makes a slow create answer late.
-  const [latest] = useState(latestRequest);
+  const [requests] = useState(createRequests);
   const mounted = useRef(false);
-  const running = useRef(0);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      latest.drop();
+      requests.drop();
       onBusy(false);
     };
-  }, [latest, onBusy]);
+  }, [requests, onBusy]);
 
   async function create(kind: "company" | "person", name: string) {
-    const counts = latest.start(kind);
-    running.current++;
+    const request = requests.start(kind, name);
+    if (!request) return;
     onBusy(true);
     try {
       const r =
@@ -48,7 +47,7 @@ export function DealLinks(props: {
           ? await createCompany({ name, domain: "", website: "", phone: "", industry: "", customFields: {}, ownerId: null })
           : await createPerson({ ...nameParts(name), email: "", phone: "", jobTitle: "", companyId: null, customFields: {} });
       if (r.ok) {
-        if (counts()) (kind === "company" ? props.onCompany : props.onPerson)({ value: r.data.id, label: name });
+        if (request.counts()) (kind === "company" ? props.onCompany : props.onPerson)({ value: r.data.id, label: name });
         toast({ title: t(kind === "company" ? "crm.deal.companyCreated" : "crm.deal.personCreated", { name }) });
       } else {
         // Field errors (a required custom field, a name that is too long) have no field here.
@@ -57,15 +56,15 @@ export function DealLinks(props: {
     } catch {
       toast({ title: t("auth.genericError"), tone: "danger" });
     } finally {
-      running.current--;
-      if (mounted.current) onBusy(running.current > 0);
+      request.end();
+      if (mounted.current) onBusy(requests.busy());
     }
   }
 
   function pick(kind: "company" | "person", o: ComboboxOption | null) {
     const name = o && createName(o);
     if (name) return void create(kind, name);
-    latest.start(kind);
+    requests.choose(kind);
     if (kind === "company") return props.onCompany(o);
     props.onPerson(o);
     const company = companyToFill(o as PersonOption | null, props.company, !!props.companyHidden);

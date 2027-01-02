@@ -540,7 +540,6 @@ export const en = {
   "directory.field.mergedInto": "Merged into",
   "directory.field.companyId": "Company",
   "directory.field.unknown": "Unknown field",
-  "directory.field.requiredMark": "{field} *",
   "directory.field.nameByLast": "Name (by last name)",
   "directory.field.domainHint": "If you leave it empty, it is taken from the website.",
   "directory.companies": "Companies",

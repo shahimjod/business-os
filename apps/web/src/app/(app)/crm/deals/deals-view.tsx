@@ -100,8 +100,7 @@ export function DealsView(props: {
   const extra = more && more.base === props.items ? more : null;
   const items = useMemo(() => (extra ? [...props.items, ...extra.items] : props.items), [props.items, extra]);
   const cursor = extra ? extra.cursor : props.nextCursor;
-  // Only the storage key depends on the name; the type lists the Directory's two lists.
-  const cols = useColumns("deals" as "companies", OPTIONAL, OPTIONAL);
+  const cols = useColumns("deals", OPTIONAL, OPTIONAL);
   const ownerNames = new Map(props.members.map((m) => [m.id, m.name]));
 
   async function loadMore() {

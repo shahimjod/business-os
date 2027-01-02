@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { appDb, auditLog, type Db } from "@orbit/db";
 import { withTenant, type Grant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
@@ -133,6 +133,40 @@ it("refuses without permission, session, the shown organization, or from another
   expect(await head.text()).toBe("");
   state.ctx = undefined;
   expect((await get()).status).toBe(401);
+  expect(await audits(ctx)).toEqual([]);
+});
+
+it("stops at 10,000 rows and says so only when there are more", async () => {
+  const ctx = await tenant();
+  const first = await createDeal(ctx, { name: "D 0" });
+  const insert = (from: number, to: number) =>
+    withTenant(ctx.tenantId, (tx) =>
+      tx.execute(sql`insert into deals (id, tenant_id, owner_id, name, amount, currency, pipeline_id, stage_id, status)
+        select gen_random_uuid(), ${ctx.tenantId}, ${ctx.userId}, 'D ' || g, 100, 'USD', ${first.pipelineId}, ${first.stageId}, 'open' from generate_series(${from}::int, ${to}::int) g`),
+    );
+  state.ctx = ctx;
+  await insert(1, 9_999);
+  const full = await get();
+  expect(full.headers.get("x-orbit-export-truncated")).toBeNull();
+  expect(new Set((await lines(full)).slice(1)).size).toBe(10_000);
+  await insert(10_000, 10_000);
+  const capped = await get();
+  expect(capped.headers.get("x-orbit-export-truncated")).toBe("1");
+  expect((await lines(capped)).slice(1)).toHaveLength(10_000);
+  expect((await audits(ctx)).map((a) => a.count)).toEqual([10_000, 10_000]);
+}, 60_000);
+
+it("answers 429 with Retry-After when the hour's exports of all lists are used up, and audits nothing", async () => {
+  const ctx = await tenant();
+  await withTenant(ctx.tenantId, (tx) =>
+    tx.execute(sql`insert into usage_counters (tenant_id, user_id, action, window_start, used)
+      values (${ctx.tenantId}, ${ctx.userId}, 'directory.export', now() - interval '45 minutes', ${IMPORT_LIMITS.exportsPerHour})`),
+  );
+  state.ctx = ctx;
+  const res = await get();
+  expect(res.status).toBe(429);
+  expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
+  expect(await res.text()).toBe("");
   expect(await audits(ctx)).toEqual([]);
 });
 

@@ -3,6 +3,7 @@ import { appDb, type Db } from "@orbit/db";
 import { defaultRoleGrants, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { createDeal } from "@orbit/module-crm/service";
+import { archiveCompany, createCompany, createPerson } from "@orbit/module-directory/service";
 import { createOrganization } from "@orbit/module-org/service";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
@@ -13,7 +14,7 @@ vi.mock("@/lib/request-context", () => ({ getRequestContext: async () => session
 vi.mock("@/lib/action-result", () => import("../../../../lib/action-result"));
 vi.mock("@/lib/shown-org", () => import("../../../../lib/shown-org"));
 vi.mock("@/components/custom-fields/errors", () => import("../../../../components/custom-fields/errors"));
-const { loadMoreDealsAction } = await import("./actions");
+const { loadMoreDealsAction, searchPeopleAction } = await import("./actions");
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../../../../.env", import.meta.url)));
 let db: Db;
@@ -24,6 +25,19 @@ beforeAll(() => {
 afterAll(async () => {
   setAppDb(undefined);
   await db.$client.end();
+});
+
+it("a person brings their company along, but not an archived one: the company picker does not offer it either", async () => {
+  const userId = `fill-${Date.now()}`;
+  await db.$client.query(`insert into "user" (id, name, email) values ($1, 'U', $2)`, [userId, `${userId}@x.com`]);
+  const ctx: RequestContext = { userId, tenantId: (await createOrganization({ userId, name: "Fill" })).tenantId, grants: defaultRoleGrants("owner"), teamUserIds: [], via: "ui" };
+  const [acme, old] = [await createCompany(ctx, { name: "Acme" }), await createCompany(ctx, { name: "Old" })];
+  const ann = await createPerson(ctx, { firstName: "Ann", companyId: acme.id });
+  const bob = await createPerson(ctx, { firstName: "Bob", companyId: old.id });
+  await archiveCompany(ctx, { id: old.id });
+  session.ctx = ctx;
+  expect(await searchPeopleAction("ann")).toEqual([{ value: ann.id, label: "Ann", company: { value: acme.id, label: "Acme" } }]);
+  expect(await searchPeopleAction("bob")).toEqual([{ value: bob.id, label: "Bob" }]);
 });
 
 it("Load more adds no deals of another organization than the one on the page", async () => {

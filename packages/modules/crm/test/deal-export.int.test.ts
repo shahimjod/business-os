@@ -49,6 +49,20 @@ it("deals, companies and people share one hourly export limit per user", async (
   await countDealExport(outsider, {});
 });
 
+it("today is the organization's date, also where it is not the UTC date", async () => {
+  const dayIn = (timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+  // UTC+14 and UTC-11: at every moment at least one of them has another date than UTC.
+  const zones = ["Pacific/Kiritimati", "Pacific/Pago_Pago"];
+  expect(zones.some((z) => dayIn(z) !== dayIn("UTC"))).toBe(true);
+  const deal = await createDeal(outsider, { name: "Zone" });
+  for (const zone of zones) {
+    await env.owner.query("update tenants set time_zone = $1 where id = $2", [zone, outsider.tenantId]);
+    expect((await listDeals(outsider, {})).today).toBe(dayIn(zone));
+    expect((await getBoard(outsider, {})).today).toBe(dayIn(zone));
+    expect((await getDeal(outsider, { id: deal.id })).today).toBe(dayIn(zone));
+  }
+});
+
 it("the list names the person only for a caller who may read them, and every read carries the organization's date", async () => {
   const person = await createPerson(owner, { firstName: "Ann", lastName: "Lee" });
   const company = await createCompany(owner, { name: "Hidden Co" });

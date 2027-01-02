@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { companyToFill, createLinks, createName, isPastDue, latestRequest, nameParts, withCreate } from "./link-options";
+import { companyToFill, createLinks, createName, createRequests, isPastDue, nameParts, withCreate } from "./link-options";
 
 const acme = { value: "1", label: "Acme" };
 const label = (name: string) => `Create ${name}`;
@@ -28,14 +28,39 @@ it("creating needs the right to read as well: a record nobody may read cannot be
 });
 
 it("a late answer counts only while nothing newer was chosen in its field", () => {
-  const latest = latestRequest();
-  const company = latest.start("company");
-  const person = latest.start("person");
-  expect([company(), person()]).toEqual([true, true]);
-  latest.start("company");
-  expect([company(), person()]).toEqual([false, true]);
-  latest.drop();
-  expect(person()).toBe(false);
+  const requests = createRequests();
+  const company = requests.start("company", "Acme")!;
+  const person = requests.start("person", "Ann")!;
+  expect([company.counts(), person.counts()]).toEqual([true, true]);
+  requests.choose("company");
+  expect([company.counts(), person.counts()]).toEqual([false, true]);
+  const other = requests.start("company", "Globex")!;
+  expect([company.counts(), other.counts()]).toEqual([false, true]);
+  requests.drop();
+  expect([other.counts(), person.counts()]).toEqual([false, false]);
+});
+
+it("the same name is not created twice while the first request runs; the first answer then counts again", () => {
+  const requests = createRequests();
+  const first = requests.start("company", "Acme")!;
+  expect(requests.start("company", " acme ")).toBeNull();
+  expect(requests.start("person", "Acme")).not.toBeNull();
+  requests.choose("company");
+  expect(first.counts()).toBe(false);
+  expect(requests.start("company", "Acme")).toBeNull();
+  expect(first.counts()).toBe(true);
+  first.end();
+  expect(requests.start("company", "Acme")).not.toBeNull();
+});
+
+it("is busy until the last request ends", () => {
+  const requests = createRequests();
+  const a = requests.start("company", "Acme")!;
+  const b = requests.start("person", "Ann")!;
+  a.end();
+  expect(requests.busy()).toBe(true);
+  b.end();
+  expect(requests.busy()).toBe(false);
 });
 
 it("splits a typed name: the last word is the last name", () => {

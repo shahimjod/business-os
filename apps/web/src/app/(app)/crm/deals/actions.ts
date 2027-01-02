@@ -46,7 +46,8 @@ export async function searchPeopleAction(q: string): Promise<PersonOption[]> {
   return r.ok ? r.data.items.map((p) => ({
     value: p.id,
     label: [p.firstName, p.lastName].filter(Boolean).join(" "),
-    ...(p.companyId && p.companyName ? { company: { value: p.companyId, label: p.companyName } } : {}),
+    // Not an archived one: the company picker does not offer it either.
+    ...(p.companyId && p.companyName && !p.companyArchived ? { company: { value: p.companyId, label: p.companyName } } : {}),
   })) : [];
 }
 
