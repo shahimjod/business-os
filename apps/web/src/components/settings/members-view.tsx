@@ -277,7 +277,7 @@ function InviteForm({ roles, onDone, onError }: { roles: Role[]; onDone: (ok: bo
         </FormField>
       </div>
       <DialogFooter>
-        <CancelButton />
+        <CancelButton disabled={pending} />
         <Button type="submit" disabled={pending}>{t("members.send")}</Button>
       </DialogFooter>
     </form>
@@ -321,7 +321,7 @@ function RemoveForm({ member, candidates, defaultTo, onDone, onError }: { member
         )}
       </FormField>
       <DialogFooter>
-        <CancelButton />
+        <CancelButton disabled={pending} />
         <Button type="submit" variant="danger" disabled={pending || !to}>{t("members.remove")}</Button>
       </DialogFooter>
     </form>

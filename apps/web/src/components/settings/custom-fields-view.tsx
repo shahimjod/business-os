@@ -441,7 +441,7 @@ function FieldForm({ objectType, types, field, onSaved, onFailed }: { objectType
         )}
       </div>
       <DialogFooter>
-        <CancelButton />
+        <CancelButton disabled={pending} />
         <Button type="submit" disabled={pending}>
           {t("common.save")}
         </Button>

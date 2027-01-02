@@ -229,7 +229,7 @@ export function TaxRateForm({ rate, readOnly, onSaved, onError }: { rate: TaxRat
       </FormField>
       {!readOnly && (
         <div className="flex justify-end gap-2">
-          <CancelButton />
+          <CancelButton disabled={pending} />
           <Button type="submit" disabled={pending}>{t("common.save")}</Button>
         </div>
       )}

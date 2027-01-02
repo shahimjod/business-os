@@ -247,7 +247,7 @@ function DialogForm({ title, description, onSubmit, submitLabel, danger, childre
       </DialogHeader>
       {children && <div className="flex flex-col gap-4">{children}</div>}
       <DialogFooter>
-        <CancelButton />
+        <CancelButton disabled={pending} />
         <Button type="submit" variant={danger ? "danger" : "primary"} disabled={pending}>
           {submitLabel}
         </Button>

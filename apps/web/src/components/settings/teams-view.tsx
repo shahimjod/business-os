@@ -123,7 +123,7 @@ function NameForm({ title, initial, onSubmit }: { title: string; initial: string
         {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />}
       </FormField>
       <DialogFooter>
-        <CancelButton />
+        <CancelButton disabled={pending} />
         <Button type="submit" disabled={pending}>{t("common.save")}</Button>
       </DialogFooter>
     </form>
@@ -139,7 +139,7 @@ function DeleteForm({ team, onConfirm }: { team: Team; onConfirm: () => Promise<
         <DialogDescription>{t("teams.deleteBody")}</DialogDescription>
       </DialogHeader>
       <DialogFooter>
-        <CancelButton />
+        <CancelButton disabled={pending} />
         <Button type="submit" variant="danger" disabled={pending}>{t("common.delete")}</Button>
       </DialogFooter>
     </form>
@@ -169,7 +169,7 @@ function MembersForm({ team, members, onSubmit }: { team: Team; members: Member[
         ))}
       </fieldset>
       <DialogFooter>
-        <CancelButton />
+        <CancelButton disabled={pending} />
         <Button type="submit" disabled={pending}>{t("common.save")}</Button>
       </DialogFooter>
     </form>
