@@ -75,6 +75,7 @@ describe("table lines and control borders", () => {
     expect(html).toContain("[&amp;_td+td]:border-l");
   });
   // Without it, an sr-only header cell escapes a sideways-scrolling wrapper and widens the page.
+  it("keeps the page buttons in sight when a wide table scrolls sideways", () => expect(html).toMatch(/sticky left-0 [^"]*max-w-\[100cqw\]/));
   it("keeps hidden header text inside the table box", () => expect(html).toMatch(/^<div class="relative /));
   it("secondary buttons have a control border", () => expect(buttonVariants({ variant: "secondary" })).toContain("border-border-strong"));
   it.each(["light", "dark"] as const)("%s: header text is readable and lines are visible", (theme) => {

@@ -268,7 +268,7 @@ export function PeopleView(props: {
             id: "created",
             header: t("directory.field.created"),
             accessorFn: (p: Item) => p.createdAt,
-            cell: ({ row }) => <span className="tabular-nums">{DATE.format(new Date(row.original.createdAt))}</span>,
+            cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{DATE.format(new Date(row.original.createdAt))}</span>,
           } satisfies Column,
         ]
       : []),

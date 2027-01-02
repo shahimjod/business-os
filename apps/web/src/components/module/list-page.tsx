@@ -99,7 +99,7 @@ export function ModuleListPage(props: {
           </aside>
         )}
         {/* Own scroll area, so that a wide table shows its scroll bar in the window. The scroll margin keeps a focused row out from under the heading or the bar. */}
-        <div className={`min-w-0 flex-1 overflow-x-auto lg:max-h-[max(20rem,calc(100dvh-15rem))] lg:overflow-auto lg:[&_tbody_*]:scroll-mt-16 lg:[&_thead]:sticky lg:[&_thead]:top-0 lg:[&_thead]:z-[1] lg:[&_thead]:shadow-[0_-2px_0_var(--surface-2),0_1px_0_var(--border)] print:max-h-none! print:overflow-visible!${selecting ? " max-lg:[&_tbody_*]:scroll-mt-32" : ""}`}>{props.children}</div>
+        <div className={`@container min-w-0 flex-1 overflow-x-auto lg:max-h-[max(20rem,calc(100dvh-15rem))] lg:overflow-auto lg:[&_tbody_*]:scroll-mt-16 lg:[&_thead]:sticky lg:[&_thead]:top-0 lg:[&_thead]:z-[1] lg:[&_thead]:shadow-[0_-2px_0_var(--surface-2),0_1px_0_var(--border)] print:max-h-none! print:overflow-visible!${selecting ? " max-lg:[&_tbody_*]:scroll-mt-32" : ""}`}>{props.children}</div>
       </div>
     </div>
   );
