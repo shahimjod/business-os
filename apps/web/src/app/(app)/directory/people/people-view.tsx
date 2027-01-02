@@ -329,7 +329,7 @@ export function PeopleView(props: {
               {props.canUpdate && allChangeable && props.members.length > 0 && (
                 <Button variant="secondary" onClick={() => setOwnerOpen(true)}>{t("directory.changeOwner")}</Button>
               )}
-              <ExportButton label={t("directory.exportSelected")} list={`${LIST}/export?${toSearchParams({ archived: view.archived, sort: view.sort, dir: view.dir, ids: [...sel.selected] }, props.defaults)}`} />
+              <ExportButton label={t("directory.exportSelected")} list={`${LIST}/export?${toSearchParams({ archived: props.view.archived, sort: props.view.sort, dir: props.view.dir, ids: [...sel.selected] }, props.defaults)}`} />
               {props.canMerge && chosen.length === 2 && !chosen.some((c) => c.archivedAt) && (
                 <MergeDialog
                   kind="person"

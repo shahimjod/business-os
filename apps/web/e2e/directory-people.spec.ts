@@ -183,3 +183,24 @@ test("people: leaving the search box applies what was typed", async ({ page }) =
   await expect(page).toHaveURL(/q=zz/);
   await expect(box).toHaveValue("zz");
 });
+
+test("people: Export selected takes the view of the rows on screen, not one still loading", async ({ page }) => {
+  await signUpAndLogIn(page, "HeldExportPe");
+  await page.goto("/directory/people");
+  await createPerson(page, "Shown");
+  await page.getByRole("checkbox", { name: "Select Shown" }).check();
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/directory\/people\?.*archived=true/, async (route) => {
+    await held;
+    await route.continue().catch(() => {});
+  });
+  const archived = page.getByRole("complementary", { name: "Filters" }).getByRole("checkbox", { name: "Archived only" });
+  await archived.click();
+  await expect(archived).toBeChecked();
+  const exported = page.getByRole("link", { name: "Export selected" });
+  await expect(exported).toHaveAttribute("href", /ids=/);
+  await expect(exported).not.toHaveAttribute("href", /archived=true/);
+  release();
+  await expect(page).toHaveURL(/archived=true/);
+});

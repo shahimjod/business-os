@@ -266,7 +266,7 @@ export function CompaniesView(props: {
               {props.canAssign && picked.length > 0 && picked.every((r) => r.canChange) && (
                 <Button variant="secondary" onClick={() => setOwnerDialog(true)}>{t("directory.changeOwner")}</Button>
               )}
-              <ExportButton label={t("directory.exportSelected")} list={`/directory/companies/export?${toSearchParams({ archived: view.archived, sort: view.sort, dir: view.dir, ids: [...sel.selected] }, DEFAULT_VIEW)}`} />
+              <ExportButton label={t("directory.exportSelected")} list={`/directory/companies/export?${toSearchParams({ archived: props.view.archived, sort: props.view.sort, dir: props.view.dir, ids: [...sel.selected] }, DEFAULT_VIEW)}`} />
               {props.canMerge && picked.length === 2 && picked.every((r) => !r.archived) && (
                 <MergeDialog
                   kind="company"

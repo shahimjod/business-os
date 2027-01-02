@@ -156,3 +156,24 @@ test("companies: Load more keeps the focus, and hands it to the new rows when no
   await expect(more).toHaveCount(0);
   await expect(table.getByRole("link", { name: "Co 101", exact: true })).toBeFocused();
 });
+
+test("companies: Export selected takes the view of the rows on screen, not one still loading", async ({ page }) => {
+  await signUpAndLogIn(page, "HeldExportCo");
+  await page.goto("/directory/companies");
+  await addCompany(page, "Shown Ltd");
+  await page.getByRole("checkbox", { name: "Select Shown Ltd" }).check();
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/directory\/companies\?.*archived=true/, async (route) => {
+    await held;
+    await route.continue().catch(() => {});
+  });
+  const archived = page.getByRole("complementary", { name: "Filters" }).getByRole("checkbox", { name: "Archived only" });
+  await archived.click();
+  await expect(archived).toBeChecked();
+  const exported = page.getByRole("link", { name: "Export selected" });
+  await expect(exported).toHaveAttribute("href", /ids=/);
+  await expect(exported).not.toHaveAttribute("href", /archived=true/);
+  release();
+  await expect(page).toHaveURL(/archived=true/);
+});

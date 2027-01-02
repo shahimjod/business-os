@@ -118,12 +118,12 @@ test("duplicates: find, merge, undo, merge from two rows, and a Member sees no M
   await addPerson(page, "Ada", "Byron");
   await page.goto("/directory/people");
   const people = page.getByRole("table", { name: "People" });
-  await people.getByRole("checkbox", { name: "Select Lovelace, Ada" }).check();
-  await people.getByRole("checkbox", { name: "Select Byron, Ada" }).check();
+  await people.getByRole("checkbox", { name: "Select Ada Lovelace" }).check();
+  await people.getByRole("checkbox", { name: "Select Ada Byron" }).check();
   await page.getByRole("button", { name: "Merge", exact: true }).click();
   const personDialog = page.getByRole("dialog", { name: "Merge two people" });
-  await expect(personDialog.getByRole("radio", { name: /^Lovelace.*Merge User.*[AP]M/ })).toBeVisible();
-  await personDialog.getByRole("radio", { name: /^Lovelace/ }).check();
+  await expect(personDialog.getByRole("radio", { name: /^Ada Lovelace.*Merge User.*[AP]M/ })).toBeVisible();
+  await personDialog.getByRole("radio", { name: /^Ada Lovelace/ }).check();
   await personDialog.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(people.getByRole("link")).toHaveCount(1);
   await page.getByRole("button", { name: "Undo" }).click();
