@@ -32,6 +32,7 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never", outputFolder: "playwright-report/qa" }]] : "list",
   // Traces and screenshots record typed values: hosted runs use real test-account passwords, so they keep neither.
   use: {
+    timezoneId: "UTC",
     baseURL,
     trace: local ? "retain-on-failure" : "off",
     screenshot: local ? "only-on-failure" : "off",

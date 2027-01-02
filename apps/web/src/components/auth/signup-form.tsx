@@ -7,6 +7,7 @@ import { Button, FormField, Input } from "@orbit/ui";
 import { authClient } from "@/lib/auth-client";
 import { safeNext } from "@/lib/safe-next";
 import { FormError } from "./auth-card";
+import { PasswordInput } from "./password-input";
 
 export function SignupForm() {
   const router = useRouter();
@@ -23,12 +24,12 @@ export function SignupForm() {
     setPending(true);
     setError(null);
     setPasswordError(undefined);
-    // orgName and inviteToken are extra body fields read by the server's sign-up hook; not in the client's types.
+    // orgName, timeZone and inviteToken are extra body fields read by the server's sign-up hook; not in the client's types.
     const body = {
       name: String(f.get("name")),
       email: String(f.get("email")),
       password: String(f.get("password")),
-      ...(inviteToken ? { inviteToken } : { orgName: String(f.get("orgName")) }),
+      ...(inviteToken ? { inviteToken } : { orgName: String(f.get("orgName")), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
       // The verification link lands on login (no auto sign-in: the password must still be proven).
       callbackURL: next === "/" ? "/login?verified=1" : `/login?verified=1&next=${encodeURIComponent(next)}`,
     };
@@ -48,7 +49,7 @@ export function SignupForm() {
         {(p) => <Input {...p} name="email" type="email" autoComplete="email" required />}
       </FormField>
       <FormField label={t("auth.password")} hint={passwordError ? undefined : t("auth.passwordHint")} error={passwordError}>
-        {(p) => <Input {...p} name="password" type="password" autoComplete="new-password" minLength={8} required />}
+        {(p) => <PasswordInput {...p} name="password" autoComplete="new-password" minLength={8} required />}
       </FormField>
       {!inviteToken && (
         <FormField label={t("auth.orgName")}>

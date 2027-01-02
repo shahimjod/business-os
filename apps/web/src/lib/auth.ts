@@ -21,7 +21,7 @@ export const TRUSTED_IP_HEADER = process.env.TRUSTED_IP_HEADER || "x-real-ip";
 
 const MAX_NAME = 100;
 
-type CreateOrg = (input: { userId: string; name: string }) => Promise<unknown>;
+type CreateOrg = (input: { userId: string; name: string; timeZone?: unknown }) => Promise<unknown>;
 
 /** `rateLimit` overrides Better Auth's default (on only when NODE_ENV=production); tests force it on. */
 export function createAuth(
@@ -105,11 +105,11 @@ export function createAuth(
           // Runs after Better Auth commits the user + account, so it cannot share that transaction.
           // On failure remove the user (cascades account/session) so no org-less user remains, then fail signup.
           after: async (u, ctx) => {
-            const body = ctx?.body as { orgName?: string; inviteToken?: unknown } | undefined;
+            const body = ctx?.body as { orgName?: string; inviteToken?: unknown; timeZone?: unknown } | undefined;
             // Invited (checked in the request hook): joins that organization after the email is verified.
             if (ctx?.path === "/sign-up/email" && body?.inviteToken !== undefined) return;
             try {
-              await createOrg({ userId: u.id, name: body?.orgName ?? "" });
+              await createOrg({ userId: u.id, name: body?.orgName ?? "", timeZone: body?.timeZone });
             } catch (e) {
               try {
                 await db.delete(user).where(eq(user.id, u.id));

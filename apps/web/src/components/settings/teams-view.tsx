@@ -8,6 +8,7 @@ import { createTeamAction, deleteTeamAction, renameTeamAction, setTeamMembersAct
 import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/action-result";
+import { CancelButton } from "./cancel-button";
 import { CheckField } from "./check-field";
 import { PageHeader } from "./page-states";
 import { useReturnFocus } from "@/components/use-return-focus";
@@ -122,6 +123,7 @@ function NameForm({ title, initial, onSubmit }: { title: string; initial: string
         {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />}
       </FormField>
       <DialogFooter>
+        <CancelButton disabled={pending} />
         <Button type="submit" disabled={pending}>{t("common.save")}</Button>
       </DialogFooter>
     </form>
@@ -137,6 +139,7 @@ function DeleteForm({ team, onConfirm }: { team: Team; onConfirm: () => Promise<
         <DialogDescription>{t("teams.deleteBody")}</DialogDescription>
       </DialogHeader>
       <DialogFooter>
+        <CancelButton disabled={pending} />
         <Button type="submit" variant="danger" disabled={pending}>{t("common.delete")}</Button>
       </DialogFooter>
     </form>
@@ -166,6 +169,7 @@ function MembersForm({ team, members, onSubmit }: { team: Team; members: Member[
         ))}
       </fieldset>
       <DialogFooter>
+        <CancelButton disabled={pending} />
         <Button type="submit" disabled={pending}>{t("common.save")}</Button>
       </DialogFooter>
     </form>

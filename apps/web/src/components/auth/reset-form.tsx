@@ -6,6 +6,7 @@ import { t } from "@orbit/core/i18n";
 import { Button, FormField, Input } from "@orbit/ui";
 import { authClient } from "@/lib/auth-client";
 import { AuthCard, FormError } from "./auth-card";
+import { PasswordInput } from "./password-input";
 
 export function ResetForm() {
   const params = useSearchParams();
@@ -42,7 +43,7 @@ export function ResetForm() {
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         {token ? (
           <FormField label={t("auth.newPassword")} hint={t("auth.passwordHint")}>
-            {(p) => <Input {...p} name="password" type="password" autoComplete="new-password" minLength={8} required />}
+            {(p) => <PasswordInput {...p} name="password" autoComplete="new-password" minLength={8} required />}
           </FormField>
         ) : (
           <FormField label={t("auth.email")}>
