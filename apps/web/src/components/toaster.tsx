@@ -28,7 +28,7 @@ export function Toaster({ children }: { children: ReactNode }) {
               <ToastAction
                 altText={x.action.label}
                 onClick={x.action.onClick}
-                className="rounded-(--radius-sm) border border-border px-2 py-0.5 text-sm font-medium hover:bg-surface-2"
+                className="rounded-(--radius-sm) border border-border-strong px-2 py-0.5 text-sm font-medium hover:bg-surface-2"
               >
                 {x.action.label}
               </ToastAction>

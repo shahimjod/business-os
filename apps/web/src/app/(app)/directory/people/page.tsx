@@ -33,7 +33,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const cf = customFieldFilters(customFields.defs, parsed.cf).map((f) => f.entry);
   const view = { ...known, cf: cf.length ? cf : undefined };
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
       <h1 className="sr-only">{t("directory.people")}</h1>
       <DirectoryTabs active="people" />
       <PeopleView

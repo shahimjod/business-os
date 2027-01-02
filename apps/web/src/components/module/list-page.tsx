@@ -29,7 +29,7 @@ export function ModuleListPage(props: {
   const { selection, filters } = props;
   const selecting = !!selection && selection.count > 0;
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-4 max-lg:w-full">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-xl font-semibold">{props.title}</h1>
         {/* Some actions are links (Import), which the rule for buttons on paper does not reach. */}
@@ -44,7 +44,8 @@ export function ModuleListPage(props: {
         {selecting ? t("module.selected", { count: selection.count }) : ""}
       </span>
 
-      <div className="flex flex-wrap items-center gap-2 print:hidden">
+      {/* -top-6 undoes the scroller's p-6, so the selection bar sticks to its very top. */}
+      <div className={`flex flex-wrap items-center gap-2 print:hidden${selecting ? " sticky -top-6 z-10 -my-2 bg-bg py-2" : ""}`}>
         {selecting ? (
           <div
             role="region"
@@ -97,7 +98,8 @@ export function ModuleListPage(props: {
             {filters}
           </aside>
         )}
-        <div className="min-w-0 flex-1 max-lg:overflow-x-auto print:overflow-visible">{props.children}</div>
+        {/* The scroll margin keeps a row that takes focus out from under the stuck bar. */}
+        <div className={`min-w-0 flex-1 max-lg:overflow-x-auto print:overflow-visible${selecting ? " [&_tbody_*]:scroll-mt-32 lg:[&_tbody_*]:scroll-mt-16" : ""}`}>{props.children}</div>
       </div>
     </div>
   );

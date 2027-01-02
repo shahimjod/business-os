@@ -13,11 +13,22 @@ const render = (over: Partial<Parameters<typeof ModuleListPage>[0]> = {}) =>
   renderToStaticMarkup(<ModuleListPage {...base} {...over} />);
 
 describe("ModuleListPage", () => {
+  // Inside a flex column, auto side margins without a width shrink the page to its content.
+  it("fills its column, whatever the table holds", () => {
+    expect(render()).toMatch(/^<div class="mx-auto flex w-full max-w-7xl /);
+  });
   it("prints the title and the rows, without search, views and filters", () => {
     const html = render({ filters: <p>F</p> });
     expect(html).toContain(">Print</button>");
     expect(html).toMatch(/print:hidden">[\s\S]*VIEWS-MENU/);
     expect(html).toMatch(/<aside[^>]*print:hidden/);
+  });
+
+  it("keeps the selection bar in sight, and only it", () => {
+    const html = render({ selection: { count: 1, actions: null, onClear: () => {} } });
+    expect(html).toMatch(/<div class="[^"]*print:hidden sticky -top-6 z-10 -my-2 bg-bg py-2"/);
+    expect(html).toContain("scroll-mt-32");
+    expect(render()).not.toMatch(/sticky|scroll-mt/);
   });
 
   it("shows the selection bar instead of the view row when count > 0", () => {
