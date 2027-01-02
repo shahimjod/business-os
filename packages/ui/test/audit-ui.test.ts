@@ -1,5 +1,6 @@
 import { createElement as h, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import * as SelectPrimitive from "@radix-ui/react-select";
 import { compile } from "tailwindcss";
 import { describe, expect, it } from "vitest";
 import { buttonVariants } from "../src/components/button";
@@ -32,6 +33,16 @@ describe("menus stay inside the screen and scroll", () => {
   });
 });
 
+it("select shows that there is more to scroll to", () => {
+  const types: unknown[] = [];
+  const walk = (el: El) => {
+    types.push(el.type);
+    for (const c of [el.props.children].flat()) if (c && typeof c === "object") walk(c);
+  };
+  walk(SelectContent({}) as El);
+  expect(types).toEqual(expect.arrayContaining([SelectPrimitive.ScrollUpButton, SelectPrimitive.ScrollDownButton]));
+});
+
 describe("dialog", () => {
   it("is never taller than the screen", () => {
     const c = classes(DialogContent({}) as El);
@@ -52,6 +63,8 @@ describe("table lines and control borders", () => {
     expect(html).toMatch(/<thead class="bg-surface-2/);
     expect(html).toContain("[&amp;_td+td]:border-l");
   });
+  // Without it, an sr-only header cell escapes a sideways-scrolling wrapper and widens the page.
+  it("keeps hidden header text inside the table box", () => expect(html).toMatch(/^<div class="relative /));
   it("secondary buttons have a control border", () => expect(buttonVariants({ variant: "secondary" })).toContain("border-border-strong"));
   it.each(["light", "dark"] as const)("%s: header text is readable and lines are visible", (theme) => {
     const t = readTokens(theme);

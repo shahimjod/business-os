@@ -108,8 +108,8 @@ export function Combobox({
         {selected?.label ?? placeholder}
         <ChevronDown aria-hidden className="size-4 text-text-muted" />
       </PopoverTrigger>
-      <PopoverContent className="w-(--radix-popover-trigger-width) p-1">
-        <Command shouldFilter={!remote}>
+      <PopoverContent className="flex w-(--radix-popover-trigger-width) flex-col p-1">
+        <Command shouldFilter={!remote} className="flex min-h-0 flex-col">
           <Command.Input
             {...(remote && {
               value: query,
@@ -133,7 +133,7 @@ export function Combobox({
               <Command.Empty className="px-2 py-2">{emptyText}</Command.Empty>
             )}
           </div>
-          <Command.List className="max-h-60 overflow-y-auto">
+          <Command.List className="max-h-60 min-h-0 overflow-y-auto">
             {listed.map((o) => (
               <Command.Item
                 key={o.value}

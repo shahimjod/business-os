@@ -105,7 +105,8 @@ export function AppShell({ orgs, activeTenantId, me, allowed, panel, children }:
             </Button>
             <SheetContent side="left" closeLabel={t("common.close")} aria-describedby={undefined} className="max-w-72 gap-0 p-4">
               <SheetTitle>{t("shell.navTitle")}</SheetTitle>
-              <Sidebar allowed={allowed} onNavigate={() => setDrawerOpen(false)} className="min-h-0 w-auto flex-1 border-0 bg-transparent px-0" />
+              {/* My account stays at the bottom of this drawer on every page, so the menu's own entry is hidden here. */}
+              <Sidebar allowed={allowed} onNavigate={() => setDrawerOpen(false)} className="min-h-0 w-auto flex-1 border-0 bg-transparent px-0 [&_li:has(>a[href='/settings/account'])]:hidden" />
               <Link href="/settings/account" onClick={() => setDrawerOpen(false)} className={`orbit-transition mt-2 flex items-center gap-2.5 rounded-(--radius-sm) border-t border-border px-2.5 py-3 text-sm hover:bg-surface-2 ${focusRing}`}>
                 <UserRound aria-hidden className="size-4 shrink-0" />
                 <span className="min-w-0">

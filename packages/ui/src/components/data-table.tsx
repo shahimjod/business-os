@@ -85,7 +85,7 @@ export function DataTable<TData>({
     onSortChange(!sort || sort.id !== id ? { id, desc: false } : sort.desc ? null : { id, desc: true });
 
   return (
-    <div className="rounded-(--radius-md) border border-border bg-surface-1">
+    <div className="relative rounded-(--radius-md) border border-border bg-surface-1">
       <table ref={tableRef} tabIndex={-1} className={cn("w-full border-collapse text-sm [&_td]:border-border [&_td+td]:border-l [&_th]:border-border [&_th+th]:border-l", focusRing)} aria-busy={loading}>
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-surface-2">
