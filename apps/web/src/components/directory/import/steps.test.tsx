@@ -80,6 +80,25 @@ describe("import steps", () => {
     expect(all).not.toContain("These columns will not be imported");
   });
 
+  it("map marks each column as mapped, skipped or in conflict", () => {
+    const columns = (mapping: Parameters<typeof MapStep>[0]["mapping"]) => {
+      const html = renderToStaticMarkup(
+        <MapStep kind="people" csv={{ headers: ["A", "B", "C"], rows: [["1", "2", "3"]] }} mapping={mapping} onColumn={noop} onBack={noop} onNext={noop} />,
+      );
+      return { invalid: html.match(/aria-invalid="true"/g)?.length ?? 0, status: [...html.matchAll(/>(Mapped|Skipped|Conflict)</g)].map((m) => m[1]) };
+    };
+    expect(columns(["fullName", "email", null])).toEqual({ invalid: 0, status: ["Mapped", "Mapped", "Skipped"] });
+    expect(columns(["firstName", "email", "email"])).toEqual({ invalid: 2, status: ["Mapped", "Conflict", "Conflict"] });
+    expect(columns(["fullName", "lastName", "email"])).toEqual({ invalid: 2, status: ["Conflict", "Conflict", "Mapped"] });
+  });
+
+  it("the wizard shows its four steps and where the user is", () => {
+    expect(wizard).toMatch(/<ol aria-label="Import steps"/);
+    expect(wizard.match(/<li/g)).toHaveLength(4);
+    expect(wizard).toMatch(/<li aria-current="step"[^>]*>.*?Upload a file/);
+    expect(wizard.match(/aria-current/g)).toHaveLength(1);
+  });
+
   it("upload offers a sample file that imports without changes", () => {
     expect(upload).toMatch(/<a[^>]*download="sample-people.csv"[^>]*>Download sample file/);
     for (const kind of ["companies", "people"] as const) {

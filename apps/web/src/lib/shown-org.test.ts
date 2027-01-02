@@ -27,7 +27,6 @@ describe("inShownOrg", () => {
 const WITHOUT_CHECK: Record<string, string> = {
   acceptInviteAction: "outside the shell; it chooses the organization",
   switchOrgAction: "chooses the organization; it must work from a page that shows another one",
-  loadMoreDealsAction: "reads only",
   loadMorePeopleAction: "reads only",
   loadMoreTasksAction: "reads only",
   searchCompaniesAction: "reads only",

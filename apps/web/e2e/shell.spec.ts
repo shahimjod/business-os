@@ -227,7 +227,7 @@ async function dealWithTwoLostStages(page: Page): Promise<string> {
 
   await page.goto("/crm/deals?new=1");
   const create = page.getByRole("dialog", { name: "New deal" });
-  await create.getByLabel("Name", { exact: true }).fill("Acme renewal");
+  await create.getByRole("textbox", { name: "Name", exact: true }).fill("Acme renewal");
   await create.getByRole("button", { name: "Create deal" }).click();
   await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
 

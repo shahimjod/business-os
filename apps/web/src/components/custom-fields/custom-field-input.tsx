@@ -29,7 +29,7 @@ export function CustomFieldInput({ def, fields, value, base, error, onChange }: 
   const zone = def.type === "datetime" ? t("customFields.timeZone", { zone: fields.timeZone }) : "";
   return (
     // relative: Radix adds a hidden absolute <select>, which would otherwise stretch the page behind the scrolling main area.
-    <FormField className="relative" label={def.label} hint={[def.helpText, zone].filter(Boolean).join(" ") || undefined} error={error}>
+    <FormField className="relative" label={def.label} required={def.required} hint={[def.helpText, zone].filter(Boolean).join(" ") || undefined} error={error}>
       {(p) => <Control p={p} def={def} fields={fields} value={value} base={base} onChange={onChange} />}
     </FormField>
   );
@@ -97,7 +97,7 @@ function MultiSelect({ def, value, base, error, onChange }: Omit<Props, "fields"
   const describedBy = [def.helpText && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
   return (
     <fieldset aria-describedby={describedBy} className="flex min-w-0 flex-col gap-1">
-      <legend className="mb-1 text-sm font-medium">{def.label}</legend>
+      <legend className="mb-1 text-sm font-medium">{def.label}{def.required && <span aria-hidden> *</span>}</legend>
       <div className="flex max-h-48 flex-col gap-2 overflow-y-auto p-1">
         {options.map((o) => (
           <CheckField

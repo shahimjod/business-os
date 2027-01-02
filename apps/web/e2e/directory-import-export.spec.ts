@@ -136,7 +136,7 @@ test("import cleans a normal spreadsheet: country name, full name, a bad optiona
   await expect(page.getByText("1 record created")).toBeVisible();
   await page.getByRole("link", { name: "Back to list" }).click();
   // The list shows the last name first.
-  await expect(page.getByRole("table", { name: "People" }).getByRole("link", { name: "Lee, Ann" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "People" }).getByRole("link", { name: "Ann Lee" })).toBeVisible();
 });
 
 test("a file of companies opened under People leads to the companies import", async ({ page }) => {

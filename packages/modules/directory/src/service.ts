@@ -38,13 +38,14 @@ import {
   DIRECTORY_PERSON_UPDATED,
 } from "./events";
 import { lockLinkable, mergedAmong } from "./merge";
-import { companyFieldConditions, personFieldConditions, readableCompanyNames, readablePersonNames, visible } from "./read";
+import { companyFieldConditions, personFieldConditions, readableCompanies, readableCompanyNames, readablePersonNames, visible } from "./read";
 import {
   bulkIdsInput,
   bulkSetOwnerInput,
   CUSTOM_FIELDS_MAX,
   createCompanyInput,
   createPersonInput,
+  domainFromWebsite,
   idInput,
   listCompaniesInput,
   listPeopleInput,
@@ -97,6 +98,7 @@ const CREATED_SINCE = {
 type ListInput = {
   owner: "any" | "me" | "team";
   created: "any" | "7d" | "30d" | "year";
+  ids?: string[] | undefined;
   archived: boolean;
   sort: Sort;
   dir: Dir;
@@ -132,6 +134,7 @@ async function listPage<T extends typeof companies | typeof people>(
       and(
         visible(ctx, scope, t.ownerId),
         input.owner === "any" ? undefined : visible(ctx, input.owner === "me" ? "own" : "team", t.ownerId),
+        input.ids && inArray(t.id, input.ids),
         input.archived ? isNotNull(t.archivedAt) : isNull(t.archivedAt),
         input.created === "any" ? undefined : gte(t.createdAt, CREATED_SINCE[input.created]),
         ...extra,
@@ -404,7 +407,7 @@ export const createCompany = defineMutation({
     const customFields = await resolveCustomFields(tx, "company", CUSTOM_FIELDS_MAX, input.customFields);
     const [row] = await tx
       .insert(companies)
-      .values({ ...input, customFields, tenantId: ctx.tenantId, ownerId: actor(ctx) })
+      .values({ ...input, domain: input.domain ?? domainFromWebsite(input.website), customFields, tenantId: ctx.tenantId, ownerId: actor(ctx) })
       .returning();
     audit({ action: "company.created", entityType: "company", entityId: row!.id, after: row });
     emit(DIRECTORY_COMPANY_CREATED, { tenantId: ctx.tenantId, companyId: row!.id });
@@ -455,9 +458,16 @@ const personList = (indexed: boolean) => defineQuery({
       q ? or(ilike(sql`${people.firstName} || ' ' || coalesce(${people.lastName}, '')`, q), ilike(people.email, q)) : undefined,
       indexed && q ? await searchIdsFilter(tx, "search_people_ids", people.id, q, scopeOwnerIds(ctx, scope)) : undefined,
     ]);
-    // One query for the page's company names, same rule as readableCompany (getPerson).
-    const nameOf = await readableCompanyNames(tx, ctx, page.items.flatMap((p) => (p.companyId ? [p.companyId] : [])));
-    return { ...page, items: page.items.map((p) => ({ ...p, companyName: (p.companyId && nameOf.get(p.companyId)) || null })) };
+    // One query for the page's companies, same rule as readableCompany (getPerson).
+    const readable = await readableCompanies(tx, ctx, page.items.flatMap((p) => (p.companyId ? [p.companyId] : [])));
+    return {
+      ...page,
+      items: page.items.map((p) => {
+        const c = p.companyId ? readable.get(p.companyId) : undefined;
+        /** `companyArchived` is false as well when the caller may not read the company. */
+        return { ...p, companyName: c?.name ?? null, companyArchived: !!c?.archivedAt };
+      }),
+    };
   },
 });
 

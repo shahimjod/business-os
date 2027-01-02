@@ -13,6 +13,7 @@ vi.mock("@orbit/module-crm/timeline", () => ({ getDealTimeline: async () => ({ i
 vi.mock("@/lib/settings-guard", () => ({ guardPage: async () => ({ ctx: { grants: new Map() }, can: () => false }) }));
 vi.mock("@/lib/directory", () => ({ loadMemberOptions: async () => [] }));
 vi.mock("@/components/directory/members", () => ({ memberNameMap: () => new Map() }));
+vi.mock("@/components/crm/link-options", () => import("../../../../../components/crm/link-options"));
 vi.mock("@/components/crm/money", () => import("../../../../../components/crm/money"));
 vi.mock("@/components/module/record-page", () => import("../../../../../components/module/record-page"));
 vi.mock("@/components/module/record-activity", () => ({ RecordActivity: () => null }));
@@ -21,13 +22,16 @@ vi.mock("@/components/crm/record-tasks", () => ({ RecordTasks: () => null }));
 vi.mock("../load", () => ({ loadCurrencies: async () => ({ codes: ["USD"] }) }));
 vi.mock("./deal-actions", () => ({ DealActions: () => null }));
 vi.mock("@/components/custom-fields/load", () => ({ loadCustomFieldsAndLabels: async () => ({ fields: { defs: [] }, labels: {} }), recordCustomFields: () => ({}) }));
-vi.mock("./deal-details", () => ({ DealDetails: () => null }));
+type Linked = { name: string | null; archived: boolean };
+vi.mock("./deal-details", () => ({
+  DealDetails: ({ deal: d }: { deal: { company: Linked; person: Linked; companyHidden: boolean } }) => (d.companyHidden ? "hidden company" : "") + [d.company, d.person].map((l) => (l.archived ? `Archived ${l.name}` : "")).join(),
+}));
 
 const stage = { id: "s", name: "Lost" };
 const base = {
   id: "d", name: "Deal", amount: 100n, currency: "USD", expectedCloseDate: null, stageId: "s", stage, pipeline: { stages: [stage] },
   ownerId: "u", status: "lost", lostReason: null, archivedAt: null, canChange: true,
-  companyId: null, companyName: null, personId: null, personName: null,
+  companyId: null, companyName: null, companyHidden: false, personId: null, personName: null, today: "2027-01-02",
 };
 
 const render = async () => renderToStaticMarkup(createElement(Fragment, null, await DealPage({ params: Promise.resolve({ id: "d" }) })));
@@ -58,4 +62,11 @@ it("marks an archived company and person, and only those", async () => {
   expect((await render()).match(/Archived/g)).toHaveLength(1);
   archivedAt.person = new Date();
   expect((await render()).match(/Archived/g)).toHaveLength(2);
+});
+
+it("tells only a caller who may edit the deal that a company is linked they cannot see", async () => {
+  deal.current.companyHidden = true;
+  expect(await render()).toContain("hidden company");
+  deal.current.canChange = false;
+  expect(await render()).not.toContain("hidden company");
 });

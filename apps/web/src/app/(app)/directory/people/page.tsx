@@ -18,7 +18,7 @@ export const instant = false;
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, can } = await guardPage("directory.person.read");
   const params = await searchParams;
-  const parsed = parseView(personViewQuery, params);
+  const parsed = { ...parseView(personViewQuery, params), ids: undefined }; // only the export takes ids
   // An unknown or invisible company is ignored: no filter, no chip.
   const company = parsed.company ? await getCompany(ctx, { id: parsed.company }).catch(() => null) : null;
   const known = company ? parsed : { ...parsed, company: undefined };
@@ -33,7 +33,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const cf = customFieldFilters(customFields.defs, parsed.cf).map((f) => f.entry);
   const view = { ...known, cf: cf.length ? cf : undefined };
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
       <h1 className="sr-only">{t("directory.people")}</h1>
       <DirectoryTabs active="people" />
       <PeopleView

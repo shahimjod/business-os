@@ -1,6 +1,6 @@
 import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { cn, focusRing, highlightItem } from "../lib/cn";
 
 export const Select = SelectPrimitive.Root;
@@ -30,13 +30,20 @@ export function SelectContent({ className, children, ...props }: React.Component
       <SelectPrimitive.Content
         position="popper"
         sideOffset={4}
+        collisionPadding={8}
         className={cn(
-          "orbit-pop z-50 min-w-(--radix-select-trigger-width) overflow-hidden rounded-(--radius-md) border border-border bg-surface-1 p-1 text-text shadow-md",
+          "orbit-pop z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden rounded-(--radius-md) border border-border bg-surface-1 p-1 text-text shadow-md",
           className,
         )}
         {...props}
       >
+        <SelectPrimitive.ScrollUpButton className="flex h-6 shrink-0 cursor-default items-center justify-center text-text-muted">
+          <ChevronUp aria-hidden className="size-4" />
+        </SelectPrimitive.ScrollUpButton>
         <SelectPrimitive.Viewport>{children}</SelectPrimitive.Viewport>
+        <SelectPrimitive.ScrollDownButton className="flex h-6 shrink-0 cursor-default items-center justify-center text-text-muted">
+          <ChevronDown aria-hidden className="size-4" />
+        </SelectPrimitive.ScrollDownButton>
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   );

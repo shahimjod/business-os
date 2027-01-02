@@ -72,7 +72,7 @@ export function NewPersonDialog(props: {
           <DialogTitle>{t("directory.newPerson")}</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-          <FormField label={t("directory.field.firstName")} error={errors.firstName}>
+          <FormField label={t("directory.field.firstName")} required error={errors.firstName}>
             {(p) => <Input {...p} required value={f.firstName} onChange={set("firstName")} />}
           </FormField>
           <FormField label={t("directory.field.lastName")} error={errors.lastName}>
@@ -106,7 +106,7 @@ export function NewPersonDialog(props: {
           </FormField>
           <CustomFieldInputs fields={props.customFields} form={custom} errors={errors} onChange={setCustom} />
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => props.onOpenChange(false)}>
+            <Button type="button" variant="secondary" disabled={busy} onClick={() => props.onOpenChange(false)}>
               {t("directory.people.cancel")}
             </Button>
             <Button type="submit" disabled={busy}>

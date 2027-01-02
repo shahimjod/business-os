@@ -10,7 +10,7 @@ test("Home with a deal: totals, chart types, View menu, remembered after a reloa
   errors.length = 0; // the sign-up limit may answer 429 first; the helper waits and tries again
   await page.goto("/crm/deals?new=1");
   const dialog = page.getByRole("dialog", { name: "New deal" });
-  await dialog.getByLabel("Name", { exact: true }).fill("Office fit-out");
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Office fit-out");
   await dialog.getByLabel("Amount", { exact: true }).fill("125000");
   await dialog.getByRole("button", { name: /^(Save|Create)/ }).click();
   await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/); // the new deal opens

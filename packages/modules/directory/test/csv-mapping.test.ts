@@ -41,6 +41,12 @@ describe("CSV column mapping", () => {
     ]);
   });
 
+  it.each(["employee_id", "Employee ID", "id", "customer_id", "contact id", "user_id"])("never takes the id column %s for a name", (id) => {
+    const rows = [["EMP-0001", "Ann Lee"], ["EMP-0002", "Bob Roy"]];
+    expect(suggestMapping("people", [id, "name"], rows)).toEqual([null, "fullName"]);
+    expect(suggestMapping("companies", [id, "name"], rows)).toEqual([null, "name"]);
+  });
+
   it("returns null for unknown headers", () => {
     expect(suggestMapping("companies", ["Favourite colour"])).toEqual([null]);
   });

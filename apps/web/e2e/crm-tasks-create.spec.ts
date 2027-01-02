@@ -7,7 +7,7 @@ import { addMember } from "./helpers/qa-member";
 async function newDeal(page: Page, name: string) {
   await page.goto("/crm/deals?new=1");
   const dialog = page.getByRole("dialog", { name: "New deal" });
-  await dialog.getByLabel("Name", { exact: true }).fill(name);
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(name);
   await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
   await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
 }

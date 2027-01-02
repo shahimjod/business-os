@@ -51,7 +51,7 @@ test("tasks and notes: add on records, complete, calendar, home, a11y", async ({
   // 3. Deal "Globex renewal" with a task due in 3 days.
   await page.goto("/crm/deals?new=1");
   const dealDialog = page.getByRole("dialog", { name: "New deal" });
-  await dealDialog.getByLabel("Name", { exact: true }).fill("Globex renewal");
+  await dealDialog.getByRole("textbox", { name: "Name", exact: true }).fill("Globex renewal");
   await dealDialog.getByRole("button", { name: "Create deal", exact: true }).click();
   await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Globex renewal", level: 1 })).toBeVisible();

@@ -5,13 +5,20 @@ import { useRouter } from "next/navigation";
 import { Plus, X } from "lucide-react";
 import { t, type MessageKey } from "@orbit/core/i18n";
 import { Badge, Button, DataTable, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, focusRing, type DataTableProps } from "@orbit/ui";
+import { isPastDue, type CreateLinks } from "@/components/crm/link-options";
 import { formatAmount } from "@/components/crm/money";
 import { CustomFilters } from "@/components/custom-fields/custom-filters";
 import type { CustomFields } from "@/components/custom-fields/values";
+import { ColumnsMenu } from "@/components/directory/columns-menu";
 import type { MemberOption } from "@/components/directory/members";
+import { toSearchParams } from "@/components/directory/parse-view";
+import { useColumns } from "@/components/directory/use-columns";
 import { useListView } from "@/components/directory/use-list-view";
 import { ModuleListPage } from "@/components/module/list-page";
 import { PrintedRows } from "@/components/module/print";
+import { useOrgAction } from "@/components/shell/shown-org";
+import { useToast } from "@/components/toaster";
+import { ExportButton } from "../../directory/export-button";
 import { loadMoreDealsAction } from "./actions";
 import { NewDealDialog, type DealPipeline } from "./new-deal-dialog";
 
@@ -21,8 +28,11 @@ type Item = {
   amount: bigint;
   currency: string;
   stageName: string;
+  status: string;
   companyId: string | null;
   companyName: string | null;
+  personId: string | null;
+  personName: string | null;
   ownerId: string;
   expectedCloseDate: string | null;
   createdAt: Date;
@@ -46,6 +56,7 @@ type Column = DataTableProps<Item>["columns"][number];
 
 const LIST = "/crm/deals";
 const ANY = "__any";
+const OPTIONAL = ["amount", "stage", "company", "person", "owner", "expectedCloseDate", "created"] as const;
 // fixed locale and zone: SSR and client must agree
 const DATE = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const dash = <span className="text-text-muted">—</span>;
@@ -56,16 +67,21 @@ export function DealsView(props: {
   defaults: object;
   items: Item[];
   nextCursor: string | null;
+  /** The organization's date. */
+  today: string;
   members: MemberOption[];
   pipelines: DealPipeline[];
   currencies: { base: string | null; codes: string[] };
   customFields: CustomFields;
   companyChip: { id: string; name: string } | null;
   canCreate: boolean;
+  canCreateLinks: CreateLinks;
   openNew: boolean;
   ownerChoices: readonly Owner[];
 }) {
   const router = useRouter();
+  const toast = useToast();
+  const loadMoreDeals = useOrgAction(loadMoreDealsAction);
   // Optimistic: a second filter change made before the answer builds on the first.
   const { view, go, search } = useListView<View>(props.view, props.defaults, (query, replace) => router[replace ? "replace" : "push"](query ? `${LIST}?${query}` : LIST));
   // Clear remounts the custom inputs: a refused or unapplied text is not part of the view.
@@ -84,15 +100,17 @@ export function DealsView(props: {
   const extra = more && more.base === props.items ? more : null;
   const items = useMemo(() => (extra ? [...props.items, ...extra.items] : props.items), [props.items, extra]);
   const cursor = extra ? extra.cursor : props.nextCursor;
+  const cols = useColumns("deals", OPTIONAL, OPTIONAL);
   const ownerNames = new Map(props.members.map((m) => [m.id, m.name]));
 
   async function loadMore() {
     if (!cursor) return;
-    const page = await loadMoreDealsAction(props.view, cursor);
-    setMore({ base: props.items, items: [...(extra?.items ?? []), ...page.items], cursor: page.nextCursor });
+    const r = await loadMoreDeals(props.view, cursor);
+    if (!r.ok) return void toast({ title: r.toast ?? t("errors.conflict"), tone: "danger" });
+    setMore({ base: props.items, items: [...(extra?.items ?? []), ...r.data.items], cursor: r.data.nextCursor });
   }
 
-  const columns: Column[] = [
+  const allColumns: Column[] = [
     {
       id: "name",
       header: t("crm.deal.field.name"),
@@ -126,20 +144,42 @@ export function DealsView(props: {
           dash
         ),
     },
+    {
+      id: "person",
+      enableSorting: false,
+      header: t("crm.deal.field.person"),
+      cell: ({ row }) =>
+        row.original.personId && row.original.personName ? (
+          <Link href={`/directory/people/${row.original.personId}`} className={`rounded-(--radius-sm) text-accent hover:underline ${focusRing}`}>
+            {row.original.personName}
+          </Link>
+        ) : (
+          dash
+        ),
+    },
     { id: "owner", enableSorting: false, header: t("crm.deal.field.owner"), cell: ({ row }) => ownerNames.get(row.original.ownerId) ?? dash },
     {
-      id: "expectedClose",
+      id: "expectedCloseDate",
       enableSorting: false,
       header: t("crm.deal.field.expectedCloseDate"),
-      cell: ({ row }) => (row.original.expectedCloseDate ? <span className="tabular-nums">{DATE.format(Date.parse(row.original.expectedCloseDate))}</span> : dash),
+      cell: ({ row: { original: d } }) =>
+        d.expectedCloseDate ? (
+          <span className="flex flex-wrap items-center gap-2 tabular-nums">
+            <span className="whitespace-nowrap">{DATE.format(Date.parse(d.expectedCloseDate))}</span>
+            {isPastDue(d.expectedCloseDate, d.status === "open" && !d.archivedAt, props.today) && <Badge tone="warning">{t("crm.deal.pastDue")}</Badge>}
+          </span>
+        ) : (
+          dash
+        ),
     },
     {
       id: "created",
       header: t("crm.deal.field.created"),
       accessorFn: (d: Item) => d.createdAt,
-      cell: ({ row }) => <span className="tabular-nums">{DATE.format(new Date(row.original.createdAt))}</span>,
+      cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{DATE.format(new Date(row.original.createdAt))}</span>,
     },
   ];
+  const columns = allColumns.filter((c) => c.id === "name" || cols.visible.has(c.id!));
 
   const activeFilters =
     (view.owner !== "any" ? 1 : 0) + (view.status !== "any" ? 1 : 0) + (view.stage ? 1 : 0) + (view.archived ? 1 : 0) + (view.company ? 1 : 0) + (view.cf?.length ?? 0);
@@ -202,6 +242,7 @@ export function DealsView(props: {
     <>
       <ModuleListPage
         title={t("crm.deals")}
+        secondaryActions={<ExportButton list={`${LIST}/export?${toSearchParams(view, props.defaults)}`} />}
         primaryAction={
           props.canCreate ? (
             <Button onClick={() => setCreating(true)}>
@@ -222,6 +263,7 @@ export function DealsView(props: {
             <Input type="search" aria-label={t("crm.deals.search")} placeholder={t("crm.deals.search")} value={search.q} onChange={(e) => search.onType(e.target.value)} onBlur={search.submit} />
           </form>
         }
+        columnsMenu={<ColumnsMenu columns={OPTIONAL.map((key) => ({ key, label: t(`crm.deal.field.${key}`) }))} visible={cols.visible} onToggle={cols.toggle} />}
         filters={filters}
         activeFilterCount={activeFilters}
       >
@@ -259,6 +301,8 @@ export function DealsView(props: {
           }}
           pipelines={props.pipelines}
           currencies={props.currencies}
+          today={props.today}
+          canCreateLinks={props.canCreateLinks}
           customFields={props.customFields}
           onCreated={(id) => startTransition(() => router.push(`${LIST}/${id}`))}
         />

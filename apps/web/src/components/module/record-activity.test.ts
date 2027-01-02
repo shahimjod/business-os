@@ -103,7 +103,7 @@ it("labels deal fields and falls back to a readable generic label", () => {
   expect(fieldLabel("pipelineId", "deal")).toBe("Pipeline");
   expect(fieldLabel("stageId", "deal")).toBe("Stage");
   expect(fieldLabel("companyId", "deal")).toBe("Company");
-  expect(fieldLabel("personId", "deal")).toBe("Contact");
+  expect(fieldLabel("personId", "deal")).toBe("Person");
   expect(fieldLabel("expectedCloseDate", "deal")).toBe("Expected close date");
   expect(fieldLabel("createdAt", "deal")).toBe("Created");
   expect(fieldLabel("archivedAt", "deal")).toBe("Archived");

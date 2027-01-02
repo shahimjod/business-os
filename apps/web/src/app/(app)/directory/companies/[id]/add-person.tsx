@@ -61,7 +61,7 @@ export function AddPerson({ companyId, companyName, customFields }: { companyId:
           <DialogDescription>{companyName}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-          <FormField label={t("directory.field.firstName")} error={errors.firstName}>
+          <FormField label={t("directory.field.firstName")} required error={errors.firstName}>
             {(p) => <Input {...p} value={form.firstName} onChange={(e) => set("firstName")(e.target.value)} required maxLength={200} />}
           </FormField>
           <FormField label={t("directory.field.lastName")} error={errors.lastName}>
