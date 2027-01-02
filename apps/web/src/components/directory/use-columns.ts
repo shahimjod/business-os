@@ -13,7 +13,7 @@ export function readColumns(raw: string | null, optional: readonly string[], def
 }
 
 /** Visible optional columns, remembered per module in localStorage. Defaults until mounted (SSR-safe). */
-export function useColumns(module: "companies" | "people", optional: readonly string[], defaults: readonly string[]) {
+export function useColumns(module: "companies" | "people" | "deals", optional: readonly string[], defaults: readonly string[]) {
   const key = `orbit.columns.${module}`;
   const [visible, setVisible] = useState<Set<string>>(() => new Set(defaults));
   useEffect(() => {
