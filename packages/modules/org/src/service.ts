@@ -5,7 +5,7 @@ import { defaultRoleGrants, emitEvent, ValidationError, withTenant, writeAudit, 
 import { ORG_TENANT_CREATED, type OrgTenantCreated } from "./events";
 import { createOrganizationInput, type CreateOrganizationInput } from "./schemas";
 
-export { orgNameSchema, createOrganizationInput, type CreateOrganizationInput } from "./schemas";
+export { orgNameSchema, createOrganizationInput, currentZoneName, timeZones, type CreateOrganizationInput } from "./schemas";
 
 const TRIAL_MS = 14 * 24 * 60 * 60 * 1000;
 const SYSTEM_ROLES = [

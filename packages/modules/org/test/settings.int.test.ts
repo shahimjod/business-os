@@ -22,6 +22,7 @@ import {
   listTaxRates,
   restoreTaxRate,
   setCurrencyEnabled,
+  timeZones,
   updateOrganization,
   updateTaxRate,
 } from "../src/service";
@@ -72,6 +73,21 @@ describe("organization", () => {
     await expect(updateOrganization(ctx, { timeZone: "Mars/Base" })).rejects.toBeInstanceOf(ValidationError);
     await expect(updateOrganization(ctx, { fiscalYearStartMonth: 13 })).rejects.toBeInstanceOf(ValidationError);
     await expect(updateOrganization(ctx, { baseCurrency: "ZZZ" })).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("offers only time zones that Postgres knows, each of them a zone Node knows too", async () => {
+    const { rows } = await owner.query(`select z from unnest($1::text[]) z where z not in (select name from pg_timezone_names)`, [timeZones]);
+    expect(rows.map((r: { z: string }) => r.z)).toEqual([]);
+    await owner.query(`select now() at time zone z from unnest($1::text[]) z`, [timeZones]);
+    expect(new Set(timeZones).size).toBe(timeZones.length);
+    const nodeName = (z: string) => new Intl.DateTimeFormat("en", { timeZone: z }).resolvedOptions().timeZone;
+    expect(timeZones.map(nodeName).sort()).toEqual([...new Set(["UTC", ...Intl.supportedValuesOf("timeZone")])].sort()); // none lost, none mapped to another zone
+  });
+
+  it("saves an organization that still holds an old zone name under the current one", async () => {
+    await owner.query(`update tenants set time_zone = 'Asia/Calcutta' where id = $1`, [other.tenantId]);
+    const old = await getOrganization(other, {});
+    expect((await updateOrganization(other, { name: old.name, timeZone: old.timeZone })).timeZone).toBe("Asia/Kolkata");
   });
 
   it("updates profile, auto-enables new base currency, audits before/after, emits event", async () => {

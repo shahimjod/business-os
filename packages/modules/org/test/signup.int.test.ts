@@ -5,7 +5,7 @@ import { appDb, auditLog, memberships, membershipRoles, outboxEvents, roles, ten
 import { withTenant } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createOrganization } from "../src/service";
+import { createOrganization, timeZones } from "../src/service";
 
 process.loadEnvFile(fileURLToPath(new URL("../../../../.env", import.meta.url)));
 
@@ -36,7 +36,8 @@ describe("user email CHECK", () => {
 describe("createOrganization", () => {
   it.each([
     ["Asia/Riyadh", "Asia/Riyadh"],
-    ["Asia/Kolkata", Intl.DateTimeFormat("en", { timeZone: "Asia/Kolkata" }).resolvedOptions().timeZone], // browsers differ: Kolkata or Calcutta
+    ["Asia/Kolkata", "Asia/Kolkata"], // browsers differ: Kolkata or Calcutta
+    ["Asia/Calcutta", "Asia/Kolkata"],
     ["Mars/Base", "UTC"],
     ["+05:30", "UTC"],
     ["", "UTC"],
@@ -49,7 +50,8 @@ describe("createOrganization", () => {
     const { tenantId } = await createOrganization({ userId: id, name: "Zone Co", timeZone });
     const [org] = await db.select().from(tenants).where(eq(tenants.id, tenantId));
     expect(org!.timeZone).toBe(stored);
-    expect(Intl.supportedValuesOf("timeZone").concat("UTC")).toContain(org!.timeZone); // one the settings page can show
+    expect(timeZones).toContain(org!.timeZone); // one the settings page can show
+    await expect(db.execute(sql`select now() at time zone ${tenants.timeZone} from tenants where id = ${tenantId}`)).resolves.toBeDefined();
   });
 
   it("creates a trial tenant with system roles, owner membership, base currency, audit and event", async () => {
