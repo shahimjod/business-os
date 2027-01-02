@@ -11,7 +11,7 @@ export type SavedView = { id: string; name: string; shared: boolean; mine: boole
 const MAX_VIEWS_PER_MODULE = 50;
 const SHARE = "views.view.share";
 const READ: Record<ViewModule, string> = { "directory.company": "directory.company.read", "directory.person": "directory.person.read" };
-const SCHEMA = { "directory.company": companyViewQuery, "directory.person": personViewQuery } as const;
+const SCHEMA = { "directory.company": companyViewQuery.omit({ ids: true }), "directory.person": personViewQuery.omit({ ids: true }) } as const;
 
 const name = z.string().trim().min(1).max(80).refine(noNul);
 const moduleInput = z.object({ module: z.enum(["directory.company", "directory.person"]) });

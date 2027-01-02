@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { importCompaniesInput } from "../src/csv/contract";
 import { validateRows } from "../src/csv/rows";
-import { createCompanyInput, updateCompanyInput } from "../src/schemas";
+import { createCompanyInput, domainFromWebsite, updateCompanyInput } from "../src/schemas";
 
 const website = (v: string) => createCompanyInput.safeParse({ name: "A", website: v });
 
@@ -79,4 +79,21 @@ describe("a very long international host", () => {
     }
     expect(performance.now() - start).toBeLessThan(500);
   });
+});
+
+describe("the domain of a website", () => {
+  it.each([
+    ["https://www.acme.com/about?x=1", "acme.com"],
+    ["http://shop.acme.co.in:8080", "shop.acme.co.in"],
+    ["https://notgmail.com", "notgmail.com"],
+  ])("of %s is %s", (site, domain) => {
+    expect(domainFromWebsite(site)).toBe(domain);
+  });
+
+  it.each([null, undefined, "https://localhost", "https://10.0.0.12", "https://gmail.com", "https://www.yahoo.co.in", "https://facebook.com/acme", "https://in.linkedin.com/company/acme", "https://sites.google.com/view/acme", "https://acme.wordpress.com"])(
+    "is not derived from %s",
+    (site) => {
+      expect(domainFromWebsite(site)).toBeUndefined();
+    },
+  );
 });

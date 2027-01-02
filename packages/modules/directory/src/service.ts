@@ -45,6 +45,7 @@ import {
   CUSTOM_FIELDS_MAX,
   createCompanyInput,
   createPersonInput,
+  domainFromWebsite,
   idInput,
   listCompaniesInput,
   listPeopleInput,
@@ -97,6 +98,7 @@ const CREATED_SINCE = {
 type ListInput = {
   owner: "any" | "me" | "team";
   created: "any" | "7d" | "30d" | "year";
+  ids?: string[] | undefined;
   archived: boolean;
   sort: Sort;
   dir: Dir;
@@ -132,6 +134,7 @@ async function listPage<T extends typeof companies | typeof people>(
       and(
         visible(ctx, scope, t.ownerId),
         input.owner === "any" ? undefined : visible(ctx, input.owner === "me" ? "own" : "team", t.ownerId),
+        input.ids && inArray(t.id, input.ids),
         input.archived ? isNotNull(t.archivedAt) : isNull(t.archivedAt),
         input.created === "any" ? undefined : gte(t.createdAt, CREATED_SINCE[input.created]),
         ...extra,
@@ -404,7 +407,7 @@ export const createCompany = defineMutation({
     const customFields = await resolveCustomFields(tx, "company", CUSTOM_FIELDS_MAX, input.customFields);
     const [row] = await tx
       .insert(companies)
-      .values({ ...input, customFields, tenantId: ctx.tenantId, ownerId: actor(ctx) })
+      .values({ ...input, domain: input.domain ?? domainFromWebsite(input.website), customFields, tenantId: ctx.tenantId, ownerId: actor(ctx) })
       .returning();
     audit({ action: "company.created", entityType: "company", entityId: row!.id, after: row });
     emit(DIRECTORY_COMPANY_CREATED, { tenantId: ctx.tenantId, companyId: row!.id });
