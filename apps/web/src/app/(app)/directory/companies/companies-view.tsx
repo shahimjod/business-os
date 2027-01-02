@@ -200,7 +200,7 @@ export function CompaniesView(props: {
           id: "created",
           accessorFn: (r: CompanyRow) => r.createdAt,
           header: t("directory.field.created"),
-          cell: ({ row }) => <span className="tabular-nums">{fmt.format(new Date(row.original.createdAt))}</span>,
+          cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{fmt.format(new Date(row.original.createdAt))}</span>,
         } satisfies Column]
       : []),
   ];
