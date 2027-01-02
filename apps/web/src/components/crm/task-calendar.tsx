@@ -118,7 +118,7 @@ export function TaskCalendar(props: { view: "month" | "week"; month: string; day
           ))}
         </tbody>
       </table>
-      <div className="flex flex-col gap-3 sm:hidden max-md:print:flex">
+      <div className="flex flex-col gap-3 sm:hidden max-md:print:flex!">
         {agendaDays.length === 0 && <p className="text-sm text-text-muted">{t("crm.tasks.empty")}</p>}
         {agendaDays.map((d) => (
           <section key={d} aria-labelledby={`ag-${d}`} className="rounded-(--radius-md) border border-border bg-surface-1 p-3">
