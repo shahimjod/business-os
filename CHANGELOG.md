@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Fixed
+- The import says when a file of companies is opened under People, or the reverse, and links to the right import.
+- The organization menu of somebody with one organization no longer offers a switch; it links to the organization and its members. The phone menu links to My account.
+- Home and the Activity page name Finance actions, for example "set up the books", instead of "made a change".
 - Amounts and numbers can be typed with Indian digit groups (1,50,000). A decimal comma is still refused.
 - A file that the same person imports again within one hour does not save the same part twice; the message after a stopped import says what to do (PR #173).
 - The CRM Overview writes dates like the rest of the app, and long task titles no longer break the page (PR #179).
@@ -16,6 +19,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Four findings on custom fields for deals (PR #162).
 
 ### Added
+- "+" in the top bar creates a company, person, deal or task from any page (PR #226).
+- Filters on fields for companies and people, with conditions such as "contains" and "is empty"; they work with saved views and the export (PR #226).
+- CSV import accepts ordinary spreadsheets: country names, one column with the full name, more header names, a sample file; an optional value that is not valid is left out with a warning instead of refusing the row (PR #227).
 - Opening balances on Finance, Accounts: set, correct or remove what an account had before Orbit. The other side goes to account 3900. Not possible for Accounts receivable.
 - Account menu in the top bar: name, email, role and organization, theme, My account, sign out. It replaces the two icons for theme and sign out.
 - My account page (`/settings/account`): change the own name, change the password (asks for the current one and signs the other devices out), see the signed-in devices and sign the others out.

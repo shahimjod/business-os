@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { t } from "@orbit/core/i18n";
 import {
   MAPPING_FIELDS,
+  betterKind,
   mappingProblems,
   type ColumnMapping,
   type ImportField,
@@ -37,9 +39,18 @@ export function MapStep({
   const example = (index: number) => csv.rows.slice(0, 3).find((row) => row[index]?.trim())?.[index];
   const skipped = csv.headers.flatMap((header, index) => (mapping[index] ? [] : [{ header, index }]));
   const names = (list: ImportField[]) => list.map(fieldLabel).join(", ");
+  const other = betterKind(kind, csv.headers);
 
   return (
     <div className="flex flex-col gap-4">
+      {other && (
+        <div role="status" className="flex flex-col items-start gap-2 rounded-(--radius-md) border border-border bg-surface-1 p-4 text-sm">
+          <p>{t(`directory.import.wrongKind.${other}`)}</p>
+          <Button asChild variant="secondary" size="sm">
+            <Link href={`/directory/import/${other}`}>{t(`directory.import.openKind.${other}`)}</Link>
+          </Button>
+        </div>
+      )}
       <div className="overflow-x-auto">
         <table role="table" className="w-full text-left text-sm max-sm:block max-sm:[&_tbody]:block">
           <caption className="sr-only">{t("directory.import.map")}</caption>
