@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 ## [Unreleased]
 
 ### Fixed
+- Time zones: the settings offer only names the database knows, for example Asia/Kolkata (PR #234).
+- Pages no longer scroll sideways on a laptop. A wide list scrolls in its own area, its heading and its page buttons stay in view (PR #235).
+- Long menus fit the window and can be scrolled. Dialogs keep their buttons in view and have a Cancel button; required fields are marked (PRs #234, #235).
+- Open deals whose close date has passed are marked "Past due", and a new deal has no close date filled in. A deal shows "Person" instead of "Contact", as everywhere else (PR #235).
 - Somebody who signs up from an invitation link joins that organization and no longer gets an extra one of their own.
 - The import says when a file of companies is opened under People, or the reverse, and links to the right import.
 - The organization menu of somebody with one organization no longer offers a switch; it links to the organization and its members. The phone menu links to My account.
@@ -20,6 +24,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Four findings on custom fields for deals (PR #162).
 
 ### Added
+- Passwords can be shown while typing (PR #234).
+- A company or person can be created from the deal form; choosing a person fills in the company (PR #235).
+- Deals list: export, choice of columns, and a Person column (PR #235).
+- Lists of companies and people: the active filters are shown and can be removed one by one; the selected rows can be exported (PR #235).
 - Search in the task list and the calendar by title, assignee, company, person or deal; "Go to date" in the calendar; the month grid shows from 640 px (PR #230).
 - "+" in the top bar creates a company, person, deal or task from any page (PR #226).
 - Filters on fields for companies and people, with conditions such as "contains" and "is empty"; they work with saved views and the export (PR #226).

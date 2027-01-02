@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-31 (first Finance screens merged; create and assign tasks in progress; new home page with charts, module menu and task calendar actions in review; repository public)_
+_Last updated: 2027-01-02 (fixes from the Technical Lead's audit merged, #234 and #235; before that: first Finance screens merged; create and assign tasks in progress; new home page with charts, module menu and task calendar actions in review; repository public)_
 
 **Current phase:** 1 — CRM (Directory done; CRM Deals T1–T9 merged; Tasks and Notes, CRM Overview, CSV import/export and custom fields for companies, people and deals merged; the rest of Phase 1 is being finished). 2 — Finance: planning started 2026-12-27 in its own session. 0A done (`v0.1.0-phase0a`); 0B items run alongside
 **Branches:** `main` (released), `develop` (integration, GitHub default); work on `feature/*` PRs into `develop`
