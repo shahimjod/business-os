@@ -1,4 +1,4 @@
-/** English catalog. Keys are flat and dotted; `{name}` placeholders; plural entries pick by `count`. */
+﻿/** English catalog. Keys are flat and dotted; `{name}` placeholders; plural entries pick by `count`. */
 export const en = {
   "app.name": "Orbit",
   "common.loading": "Loading…",
@@ -334,6 +334,14 @@ export const en = {
   "home.activity": "Recent activity",
   "home.viewAll": "View all",
   "home.tasks.viewAll": "View all tasks",
+  "notifications.title": "Notifications",
+  "notifications.unreadCount": {
+    one: "{count} unread",
+    other: "{count} unread",
+  },
+  "notifications.unread": "Unread",
+  "notifications.markAllRead": "Mark all as read",
+  "notifications.empty": "No notifications yet",
   "home.viewAll.activity": "View all activity",
   "home.quickActions": "Quick actions",
   "home.nothing": "Nothing to show here yet",
@@ -1055,6 +1063,7 @@ export const en = {
   "crm.calendar.truncated": "Showing the first tasks only. Narrow the filters to see the rest.",
   "home.tasks": "My open tasks",
   "home.tasks.empty": "No open tasks",
+
   "errors.activity_archived": "This item is archived and cannot be changed.",
   "errors.custom_fields_too_large": "The custom fields are too large together. Shorten a long text.",
   "customFields.title": "Custom fields",
