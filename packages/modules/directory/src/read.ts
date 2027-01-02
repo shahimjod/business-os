@@ -9,16 +9,20 @@ import { companyFieldFilters, personFieldFilters, readFieldFilter, type CompanyF
 export const visible = (ctx: RequestContext, scope: Scope, ownerColumn: AnyPgColumn): SQL | undefined =>
   scope === "all" ? undefined : ctx.userId ? scopeFilter({ userId: ctx.userId, teamUserIds: ctx.teamUserIds }, scope, ownerColumn) : sql`false`;
 
-/** Names of the companies among ids the caller may read (RLS + company read scope), in the caller's transaction. */
-export async function readableCompanyNames(tx: AppTx, ctx: RequestContext, ids: string[]): Promise<Map<string, string>> {
+/** The companies among ids the caller may read (RLS + company read scope), in the caller's transaction. */
+export async function readableCompanies(tx: AppTx, ctx: RequestContext, ids: string[]): Promise<Map<string, { name: string; archivedAt: Date | null }>> {
   const scope = can(ctx.grants, "directory.company.read");
   if (!scope || !ids.length) return new Map();
   const rows = await tx
-    .select({ id: companies.id, name: companies.name })
+    .select({ id: companies.id, name: companies.name, archivedAt: companies.archivedAt })
     .from(companies)
     .where(and(inArray(companies.id, [...new Set(ids)]), visible(ctx, scope, companies.ownerId)));
-  return new Map(rows.map((c) => [c.id, c.name]));
+  return new Map(rows.map((c) => [c.id, c]));
 }
+
+/** Their names only. */
+export const readableCompanyNames = async (tx: AppTx, ctx: RequestContext, ids: string[]): Promise<Map<string, string>> =>
+  new Map([...(await readableCompanies(tx, ctx, ids))].map(([id, c]) => [id, c.name]));
 
 /** Display names ("first last") of the people among ids the caller may read (RLS + person read scope). */
 export async function readablePersonNames(tx: AppTx, ctx: RequestContext, ids: string[]): Promise<Map<string, string>> {

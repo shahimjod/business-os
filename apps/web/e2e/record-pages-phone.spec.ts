@@ -26,7 +26,7 @@ test("record pages at 375 px do not scroll sideways for a long member name", asy
   await expect(page.getByRole("heading", { name: "Globex", level: 1 })).toBeVisible();
   urls.push(page.url());
   await create(page, "/directory/people", "New person", { "First name": "Ada", "Last name": "Lovelace" }, /^Create/);
-  await page.getByRole("link", { name: "Lovelace, Ada" }).first().click();
+  await page.getByRole("link", { name: "Ada Lovelace" }).first().click();
   await expect(page.getByRole("heading", { name: "Ada Lovelace", level: 1 })).toBeVisible();
   urls.push(page.url());
   await page.goto("/crm/deals?new=1");

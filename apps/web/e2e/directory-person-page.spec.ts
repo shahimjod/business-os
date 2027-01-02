@@ -23,7 +23,7 @@ test("person record page: summary, edit, company link, archive and restore", asy
   await page.getByRole("option", { name: "Acme Robotics" }).click();
   await personDialog.getByRole("button", { name: "Create person" }).click();
   await expect(personDialog).toBeHidden();
-  await page.getByRole("link", { name: "Lovelace, Ada" }).first().click();
+  await page.getByRole("link", { name: "Ada Lovelace" }).first().click();
 
   // Summary shows job title and company.
   await expect(page.getByRole("heading", { name: "Ada Lovelace", level: 1 })).toBeVisible();

@@ -18,7 +18,7 @@ export const instant = false;
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, can } = await guardPage("directory.person.read");
   const params = await searchParams;
-  const parsed = parseView(personViewQuery, params);
+  const parsed = { ...parseView(personViewQuery, params), ids: undefined }; // only the export takes ids
   // An unknown or invisible company is ignored: no filter, no chip.
   const company = parsed.company ? await getCompany(ctx, { id: parsed.company }).catch(() => null) : null;
   const known = company ? parsed : { ...parsed, company: undefined };

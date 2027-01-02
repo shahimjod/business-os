@@ -19,7 +19,7 @@ export const instant = false;
 export default async function CompaniesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, can: allowed } = await guardPage("directory.company.read");
   const params = await searchParams;
-  const parsed = parseView(companyViewQuery, params);
+  const parsed = { ...parseView(companyViewQuery, params), ids: undefined }; // only the export takes ids
   const [page, industries, members, menu, customFields, timeZone] = await Promise.all([
     listCompanies(ctx, parsed),
     listIndustries(ctx),
