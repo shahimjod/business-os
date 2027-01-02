@@ -3,6 +3,7 @@ import { deals, pipelines, pipelineStages, tenantCurrencies, tenants } from "@or
 import {
   can,
   ConflictError,
+  consumeUsage,
   decodeListCursor,
   defined,
   defineMutation,
@@ -20,6 +21,7 @@ import {
 } from "@orbit/core";
 import { resolveCustomFields } from "@orbit/core/custom-fields";
 import { assertReadable, CUSTOM_FIELDS_MAX, readableCompanyNames, readablePersonNames, visible } from "@orbit/module-directory/service";
+import { z } from "zod";
 import {
   closeDealInput,
   createDealInput,
@@ -40,15 +42,17 @@ import {
   type CrmDealEvent,
   type CrmDealStageChanged,
 } from "./events";
-import { actor, assertActiveMember, dealCustomFilters, ensureDefaultPipeline, invalid, lockActiveMember, notActiveMember, ownerRuleViolation } from "./internal";
+import { actor, assertActiveMember, dealCustomFilters, ensureDefaultPipeline, invalid, lockActiveMember, notActiveMember, ownerRuleViolation, tenantToday } from "./internal";
 import { loadStages, type PipelineView, type StageKind, type StageView } from "./pipelines-read";
+import { dealViewQuery, type DealViewQuery } from "./view-schema";
 
 export * from "./deal-schemas";
 export * from "./view-schema";
 
 export type Deal = typeof deals.$inferSelect;
-export type DealRow = Deal & { stageName: string; stageKind: StageKind; companyName: string | null; canChange: boolean };
-export type DealDetail = Deal & { pipeline: PipelineView; stage: StageView; companyName: string | null; personName: string | null; canChange: boolean };
+export type DealRow = Deal & { stageName: string; stageKind: StageKind; companyName: string | null; personName: string | null; canChange: boolean };
+/** `companyHidden`: a company is linked that the caller cannot read, so companyId is null. `today` is the tenant's date. */
+export type DealDetail = Deal & { pipeline: PipelineView; stage: StageView; companyName: string | null; companyHidden: boolean; personName: string | null; canChange: boolean; today: string };
 
 type Effects = { emit: (type: string, payload: unknown) => void; audit: (e: AuditEntry) => void };
 
@@ -202,7 +206,7 @@ const dealList = (indexed: boolean) => defineQuery({
   name: "crm.deal.list",
   permission: "crm.deal.read",
   input: listDealsInput,
-  run: async ({ tx, ctx, input, scope }): Promise<{ items: DealRow[]; nextCursor: string | null }> => {
+  run: async ({ tx, ctx, input, scope }): Promise<{ items: DealRow[]; nextCursor: string | null; today: string }> => {
     const after = input.cursor ? decodeListCursor(input.cursor, input.sort, input.dir) : undefined;
     const byName = input.sort === "name";
     const key = byName ? deals.nameKey : deals.createdAt;
@@ -243,9 +247,11 @@ const dealList = (indexed: boolean) => defineQuery({
         stageName: r.stageName,
         stageKind: r.stageKind,
         companyName: (r.row.companyId && names.get(r.row.companyId)) || null,
+        personName: (r.row.personId && persons.get(r.row.personId)) || null,
         canChange: mayChange(ctx, r.row),
       })),
       nextCursor: rows.length > input.limit && last ? encodeListCursor(input.sort, input.dir, last.k, last.row.id) : null,
+      today: await tenantToday(tx, ctx),
     };
   },
 });
@@ -280,9 +286,33 @@ export const getDeal = defineQuery({
       pipeline: { ...p!, stages: await loadStages(tx, d.pipelineId) },
       stage: stage!,
       companyName: (d.companyId && companies.get(d.companyId)) || null,
+      companyHidden: !!d.companyId && !companies.has(d.companyId),
       personName: (d.personId && persons.get(d.personId)) || null,
       canChange: mayChange(ctx, d),
+      today: await tenantToday(tx, ctx),
     };
+  },
+});
+
+// ---------- export ----------
+
+/** The Directory's export limits (its csv entry point is closed to modules); the web export test keeps the two equal. */
+export const DEAL_EXPORT_LIMITS = { maxExportRows: 10_000, exportsPerHour: 20 } as const;
+
+/** Call before an export reads anything. Same counter as companies and people: the limit is per user, over all lists. */
+export const countDealExport = defineMutation({
+  name: "crm.deal.countExport",
+  permission: "crm.deal.read",
+  input: z.strictObject({}),
+  run: ({ tx, ctx }): Promise<void> => consumeUsage(tx, ctx, "directory.export", 1, DEAL_EXPORT_LIMITS.exportsPerHour),
+});
+
+export const recordDealExport: (ctx: RequestContext, input: { count: number; view: DealViewQuery }) => Promise<void> = defineMutation({
+  name: "crm.deal.recordExport",
+  permission: "crm.deal.read",
+  input: z.object({ count: z.number().int().min(0).max(DEAL_EXPORT_LIMITS.maxExportRows), view: dealViewQuery }),
+  run: async ({ ctx, input, audit }) => {
+    audit({ action: "deal.exported", entityType: "tenant", entityId: ctx.tenantId, after: { count: input.count, view: input.view } });
   },
 });
 
