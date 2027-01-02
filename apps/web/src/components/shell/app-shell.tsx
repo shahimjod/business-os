@@ -126,7 +126,8 @@ export function AppShell({ orgs, activeTenantId, me, allowed, panel, children }:
             <AccountMenu key={themeKey} me={me} orgName={orgs.find((o) => o.tenantId === activeTenantId)?.name ?? ""} onSignOut={signOut} />
           </div>
         </header>
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-6 outline-hidden print:overflow-visible print:p-0">
+        {/* relative: hidden absolute elements (sr-only, Radix native selects) stay in this scroller, so the page itself never scrolls under the top bar. */}
+        <main id="main" tabIndex={-1} className="relative min-w-0 flex-1 overflow-y-auto p-6 outline-hidden print:overflow-visible print:p-0">
           {/* The key: no form or dialog of the organization shown before is filled in here, also not from a page Next kept. */}
           <ShownOrgProvider key={org.tenantId} value={org}>{children}</ShownOrgProvider>
         </main>

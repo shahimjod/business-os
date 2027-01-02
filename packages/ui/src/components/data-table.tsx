@@ -86,16 +86,16 @@ export function DataTable<TData>({
 
   return (
     <div className="rounded-(--radius-md) border border-border bg-surface-1">
-      <table ref={tableRef} tabIndex={-1} className={cn("w-full border-collapse text-sm", focusRing)} aria-busy={loading}>
+      <table ref={tableRef} tabIndex={-1} className={cn("w-full border-collapse text-sm [&_td]:border-border [&_td+td]:border-l [&_th]:border-border [&_th+th]:border-l", focusRing)} aria-busy={loading}>
         <caption className="sr-only">{caption}</caption>
-        <thead>
+        <thead className="bg-surface-2">
           {table.getHeaderGroups().map((hg) => (
-            <tr key={hg.id} className="border-b border-border text-left text-text-muted">
+            <tr key={hg.id} className="border-b-2 border-border text-left text-text-muted">
               {hg.headers.map((h) => {
                 const sortable = h.column.getCanSort();
                 const dir = sort?.id === h.column.id ? (sort.desc ? "descending" : "ascending") : "none";
                 return (
-                  <th key={h.id} scope="col" aria-sort={sortable ? dir : undefined} className="h-8 px-3 font-medium">
+                  <th key={h.id} scope="col" aria-sort={sortable ? dir : undefined} className="h-8 px-3 font-medium first:rounded-tl-(--radius-md) last:rounded-tr-(--radius-md)">
                     {h.isPlaceholder ? null : sortable ? (
                       <button type="button" onClick={() => toggleSort(h.column.id)} className={cn("inline-flex items-center gap-1 rounded-(--radius-sm) hover:text-text", focusRing)}>
                         {renderColumn(h.column.columnDef.header, h.getContext())}

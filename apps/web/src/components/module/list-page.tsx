@@ -29,7 +29,7 @@ export function ModuleListPage(props: {
   const { selection, filters } = props;
   const selecting = !!selection && selection.count > 0;
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-4 max-lg:w-full">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-xl font-semibold">{props.title}</h1>
         {/* Some actions are links (Import), which the rule for buttons on paper does not reach. */}

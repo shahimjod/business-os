@@ -30,8 +30,9 @@ export function SelectContent({ className, children, ...props }: React.Component
       <SelectPrimitive.Content
         position="popper"
         sideOffset={4}
+        collisionPadding={8}
         className={cn(
-          "orbit-pop z-50 min-w-(--radix-select-trigger-width) overflow-hidden rounded-(--radius-md) border border-border bg-surface-1 p-1 text-text shadow-md",
+          "orbit-pop z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden rounded-(--radius-md) border border-border bg-surface-1 p-1 text-text shadow-md",
           className,
         )}
         {...props}

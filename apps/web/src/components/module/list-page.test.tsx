@@ -13,6 +13,10 @@ const render = (over: Partial<Parameters<typeof ModuleListPage>[0]> = {}) =>
   renderToStaticMarkup(<ModuleListPage {...base} {...over} />);
 
 describe("ModuleListPage", () => {
+  // Inside a flex column, auto side margins without a width shrink the page to its content.
+  it("fills its column, whatever the table holds", () => {
+    expect(render()).toMatch(/^<div class="mx-auto flex w-full max-w-7xl /);
+  });
   it("prints the title and the rows, without search, views and filters", () => {
     const html = render({ filters: <p>F</p> });
     expect(html).toContain(">Print</button>");

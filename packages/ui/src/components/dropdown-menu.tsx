@@ -24,11 +24,11 @@ export const DropdownMenuRadioGroup = M.RadioGroup;
 /** Shows its children only while the checkbox or radio item around it is on. */
 export const DropdownMenuItemIndicator = M.ItemIndicator;
 
-export function DropdownMenuContent({ className, sideOffset = 4, ...props }: React.ComponentProps<typeof M.Content>) {
+export function DropdownMenuContent({ className, sideOffset = 4, collisionPadding = 8, ...props }: React.ComponentProps<typeof M.Content>) {
   const [triggerId] = React.useContext(TriggerId);
   return (
     <M.Portal>
-      <M.Content sideOffset={sideOffset} className={cn("orbit-pop z-50 min-w-40 rounded-(--radius-md) border border-border bg-surface-1 p-1 text-text shadow-md", className)} {...(triggerId && { "aria-labelledby": triggerId })} {...props} />
+      <M.Content sideOffset={sideOffset} collisionPadding={collisionPadding} className={cn("orbit-pop z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-40 overflow-y-auto rounded-(--radius-md) border border-border bg-surface-1 p-1 text-text shadow-md", className)} {...(triggerId && { "aria-labelledby": triggerId })} {...props} />
     </M.Portal>
   );
 }

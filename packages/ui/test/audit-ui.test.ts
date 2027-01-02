@@ -1,0 +1,61 @@
+import { createElement as h, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { compile } from "tailwindcss";
+import { describe, expect, it } from "vitest";
+import { buttonVariants } from "../src/components/button";
+import { DataTable } from "../src/components/data-table";
+import { DialogContent, DialogFooter } from "../src/components/dialog";
+import { DropdownMenuContent } from "../src/components/dropdown-menu";
+import { PopoverContent } from "../src/components/popover";
+import { SelectContent } from "../src/components/select";
+import { contrastRatio, readTokens } from "../scripts/check-contrast";
+
+type El = ReactElement<{ className?: string; children?: El | El[] }>;
+const classes = (el: El, out: string[] = []): string[] => {
+  out.push(...(el.props.className?.split(" ") ?? []));
+  for (const c of [el.props.children].flat()) if (c && typeof c === "object") classes(c, out);
+  return out;
+};
+
+describe("menus stay inside the screen and scroll", () => {
+  it.each([
+    ["select", () => SelectContent({}), "max-h-(--radix-select-content-available-height)"],
+    ["popover", () => PopoverContent({}), "max-h-(--radix-popover-content-available-height)"],
+  ])("%s", (_, render, limit) => expect(classes(render() as El)).toContain(limit));
+
+  it("dropdown menu, and Tailwind generates the limit and the scroll", async () => {
+    // The menu reads a context, so it has to be rendered; its source class list is checked through Tailwind.
+    const src = DropdownMenuContent.toString();
+    for (const name of ["max-h-(--radix-dropdown-menu-content-available-height)", "overflow-y-auto"]) expect(src).toContain(name);
+    const { build } = await compile("@tailwind utilities;");
+    expect(build(["max-h-(--radix-dropdown-menu-content-available-height)"])).toContain("max-height: var(--radix-dropdown-menu-content-available-height)");
+  });
+});
+
+describe("dialog", () => {
+  it("is never taller than the screen", () => {
+    const c = classes(DialogContent({}) as El);
+    expect(c).toContain("max-h-[calc(100dvh-2rem)]");
+    expect(c).toContain("overflow-y-auto");
+  });
+  it("keeps its footer in sight", () => expect(classes(DialogFooter({}) as El)).toEqual(expect.arrayContaining(["sticky", "-bottom-6", "bg-surface-1"])));
+});
+
+describe("table lines and control borders", () => {
+  const html = renderToStaticMarkup(
+    h(DataTable<{ id: string }>, {
+      caption: "c", columns: [{ id: "a" }, { id: "b" }], rows: [{ id: "1" }], getRowId: (r) => r.id,
+      total: 1, page: 1, pageSize: 10, onPageChange: () => {}, sort: null, onSortChange: () => {},
+    }),
+  );
+  it("fills the header and draws column lines", () => {
+    expect(html).toMatch(/<thead class="bg-surface-2/);
+    expect(html).toContain("[&amp;_td+td]:border-l");
+  });
+  it("secondary buttons have a control border", () => expect(buttonVariants({ variant: "secondary" })).toContain("border-border-strong"));
+  it.each(["light", "dark"] as const)("%s: header text is readable and lines are visible", (theme) => {
+    const t = readTokens(theme);
+    expect(contrastRatio(t["text-muted"]!, t["surface-2"]!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(t["border"]!, t["surface-1"]!)).toBeGreaterThanOrEqual(1.4);
+  });
+});
