@@ -1,17 +1,34 @@
 "use client";
-import { useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import { Input, cn, focusRing } from "@orbit/ui";
 
+/** Runs `hide` at every submit of the form: the next password typed there must not be readable. */
+export function hideOnSubmit(form: EventTarget | null | undefined, hide: () => void) {
+  form?.addEventListener("submit", hide);
+  return () => form?.removeEventListener("submit", hide);
+}
+
 /** The password field of every form, with a button that shows or hides what was typed. */
-export function PasswordInput({ id, className, ...props }: Omit<ComponentProps<typeof Input>, "type" | "id"> & { id: string }) {
+export function PasswordInput({ id, className, ...props }: Omit<ComponentProps<typeof Input>, "type" | "id" | "ref"> & { id: string }) {
   const [shown, setShown] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => hideOnSubmit(input.current?.form, () => setShown(false)), []);
   const Icon = shown ? EyeOff : Eye;
   return (
     <div className="relative">
-      {/* Edge draws an eye of its own. */}
-      <Input {...props} id={id} type={shown ? "text" : "password"} className={cn("pr-9 [&::-ms-reveal]:hidden", className)} />
+      {/* Edge draws an eye of its own. No spell check: some browsers send the text of a readable field to a server. */}
+      <Input
+        {...props}
+        ref={input}
+        id={id}
+        type={shown ? "text" : "password"}
+        spellCheck={false}
+        autoCapitalize="none"
+        autoCorrect="off"
+        className={cn("pr-9 [&::-ms-reveal]:hidden", className)}
+      />
       <button
         type="button"
         aria-pressed={shown}

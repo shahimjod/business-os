@@ -46,9 +46,8 @@ test("My account: name, password with the current one, other devices signed out;
   await show.click();
   await expect(typed).toHaveAttribute("type", "text");
   await expect(show).toHaveAttribute("aria-pressed", "true");
-  await show.click();
+  await change("not my password"); // submitting hides it again
   await expect(typed).toHaveAttribute("type", "password");
-  await change("not my password");
   await expect(password.getByText("The current password is not correct.")).toBeVisible();
   await change(PASSWORD);
   await expect(page.getByText("Password changed. Your other devices are signed out.").first()).toBeVisible();
