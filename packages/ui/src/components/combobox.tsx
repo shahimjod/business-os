@@ -5,7 +5,8 @@ import { Check, ChevronDown } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { cn, focusRing } from "../lib/cn";
 
-export type ComboboxOption = { value: string; label: string };
+/** `action`: an entry that does something (create) instead of naming a record; for server-search lists. */
+export type ComboboxOption = { value: string; label: string; action?: true };
 
 type SearchResult = ComboboxOption[] | "error";
 
@@ -59,6 +60,28 @@ export type ComboboxProps = {
   className?: string;
   disabled?: boolean;
 };
+
+export function ComboboxItems({ options, value, onSelect }: { options: ComboboxOption[]; value: string | null; onSelect: (o: ComboboxOption) => void }) {
+  return (
+    <>
+      {/* cmdk selects the first entry by itself. Before an action this takes that, so Enter alone does nothing. */}
+      {options[0]?.action && <Command.Item value="__none" aria-hidden className="hidden" />}
+      {options.map((o) => (
+        <Command.Item
+          key={o.value}
+          value={o.value}
+          keywords={[o.label]}
+          aria-checked={o.value === value}
+          onSelect={() => onSelect(o)}
+          className="flex h-8 cursor-default items-center justify-between rounded-(--radius-sm) px-2 text-sm data-[selected=true]:bg-surface-2 data-[selected=true]:shadow-[inset_3px_0_0_var(--focus-ring)]"
+        >
+          {o.label}
+          {o.value === value && <Check aria-hidden className="size-4" />}
+        </Command.Item>
+      ))}
+    </>
+  );
+}
 
 export function Combobox({
   options, value, onValueChange, placeholder = "Select…", searchPlaceholder = "Search…", emptyText = "No results",
@@ -134,24 +157,16 @@ export function Combobox({
             )}
           </div>
           <Command.List className="max-h-60 min-h-0 overflow-y-auto">
-            {listed.map((o) => (
-              <Command.Item
-                key={o.value}
-                value={o.value}
-                keywords={[o.label]}
-                aria-checked={o.value === value}
-                onSelect={() => {
-                  const next = pickResult(o, value, { open, loading: loading || failed });
-                  if (next === undefined) return;
-                  onValueChange(next?.value ?? null, next);
-                  toggle(false);
-                }}
-                className="flex h-8 cursor-default items-center justify-between rounded-(--radius-sm) px-2 text-sm data-[selected=true]:bg-surface-2 data-[selected=true]:shadow-[inset_3px_0_0_var(--focus-ring)]"
-              >
-                {o.label}
-                {o.value === value && <Check aria-hidden className="size-4" />}
-              </Command.Item>
-            ))}
+            <ComboboxItems
+              options={listed}
+              value={value}
+              onSelect={(o) => {
+                const next = pickResult(o, value, { open, loading: loading || failed });
+                if (next === undefined) return;
+                onValueChange(next?.value ?? null, next);
+                toggle(false);
+              }}
+            />
           </Command.List>
         </Command>
       </PopoverContent>
