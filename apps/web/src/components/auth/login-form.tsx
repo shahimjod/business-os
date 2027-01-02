@@ -7,6 +7,7 @@ import { Button, FormField, Input } from "@orbit/ui";
 import { authClient } from "@/lib/auth-client";
 import { safeNext } from "@/lib/safe-next";
 import { FormError } from "./auth-card";
+import { PasswordInput } from "./password-input";
 
 export function LoginForm() {
   const params = useSearchParams();
@@ -48,7 +49,7 @@ export function LoginForm() {
         {(p) => <Input {...p} name="email" type="email" autoComplete="email" required />}
       </FormField>
       <FormField label={t("auth.password")}>
-        {(p) => <Input {...p} name="password" type="password" autoComplete="current-password" required />}
+        {(p) => <PasswordInput {...p} name="password" autoComplete="current-password" required />}
       </FormField>
       <FormError message={error} />
       <Button type="submit" disabled={pending}>
