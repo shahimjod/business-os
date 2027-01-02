@@ -9,7 +9,7 @@ test("deals board: the move menu is named, and two quick failed moves leave the 
   await signUpAndLogIn(page, "DealFail");
   await page.goto("/crm/deals?new=1");
   const dialog = page.getByRole("dialog", { name: "New deal" });
-  await dialog.getByLabel("Name", { exact: true }).fill("Beta");
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Beta");
   await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
   await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
   await page.goto("/crm/deals/board");
@@ -79,7 +79,7 @@ test("deals: create, move by drag and by keyboard, won, a11y", async ({ page }) 
   await page.getByRole("button", { name: "New deal", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "New deal" });
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel("Name", { exact: true }).fill("Acme renewal");
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Acme renewal");
   await dialog.getByLabel("Amount", { exact: true }).fill("12,500");
   await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
   await expect(column("Lead").getByRole("article").filter({ hasText: "Acme renewal" })).toBeVisible();
@@ -158,7 +158,7 @@ test("deals: a decimal comma and an unfinished close date are refused, not guess
   const commaError = "Use a point for decimals, for example 12.50. A comma or space only separates thousands.";
   await page.goto("/crm/deals?new=1");
   const dialog = page.getByRole("dialog", { name: "New deal" });
-  await dialog.getByLabel("Name", { exact: true }).fill("Comma deal");
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Comma deal");
   await dialog.getByLabel("Amount", { exact: true }).fill("12,50");
   await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
   await expect(dialog.getByText(commaError)).toBeVisible();
@@ -229,7 +229,7 @@ test("deal custom fields: define, create, edit, timeline label, filter list and 
   // The dialog shows the required field and refuses a deal without it.
   await page.goto("/crm/deals?new=1");
   const dialog = page.getByRole("dialog", { name: "New deal" });
-  await dialog.getByLabel("Name", { exact: true }).fill("Gold deal");
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Gold deal");
   await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
   await expect(dialog.getByText("This field is required.")).toBeVisible();
   await expectNoSeriousA11yViolations(page);
@@ -288,7 +288,7 @@ test("deal custom fields: define, create, edit, timeline label, filter list and 
   await expect(dialog).toBeHidden();
   await expect(newDeal).toBeFocused();
   await newDeal.click();
-  await dialog.getByLabel("Name", { exact: true }).fill("Silver deal");
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Silver deal");
   await pick(dialog, "Silver");
   await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
   await expect(lead.getByRole("article").filter({ hasText: "Silver deal" })).toBeVisible();
@@ -345,7 +345,7 @@ test("deals list: a typed search is applied when a filter changes at once", asyn
   for (const name of ["Alpha", "Beta"]) {
     await page.goto("/crm/deals?new=1");
     const dialog = page.getByRole("dialog", { name: "New deal" });
-    await dialog.getByLabel("Name", { exact: true }).fill(name);
+    await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(name);
     await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
     await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
   }
@@ -367,7 +367,7 @@ test("deal: create the person and company while typing, then columns and export 
   await signUpAndLogIn(page, "DealLinks");
   await page.goto("/crm/deals?new=1");
   const dialog = page.getByRole("dialog", { name: "New deal" });
-  await dialog.getByLabel("Name", { exact: true }).fill("Linked deal");
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Linked deal");
   await dialog.getByLabel("Expected close date").fill("2020-01-15");
   await expect(dialog.getByText("Past due: this date has passed.")).toBeVisible();
   for (const [field, name] of [["Company", "Globex"], ["Person", "Ann Lee"]] as const) {

@@ -34,7 +34,7 @@ test("duplicates: find, merge, undo, merge from two rows, and a Member sees no M
   await addCompany(page, "Acme Inc", domain);
   await page.goto("/crm/deals?new=1");
   const newDeal = page.getByRole("dialog", { name: "New deal" });
-  await newDeal.getByLabel("Name", { exact: true }).fill("Renewal");
+  await newDeal.getByRole("textbox", { name: "Name", exact: true }).fill("Renewal");
   await newDeal.getByRole("combobox", { name: "Company" }).click();
   await page.getByRole("option", { name: "Acme Inc" }).click();
   await newDeal.getByRole("button", { name: "Create deal", exact: true }).click();
