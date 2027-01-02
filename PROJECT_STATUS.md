@@ -43,6 +43,7 @@ _2027-01-01 (checkpoint for new sessions):_ the live state of every session is i
 - **Merged in the evening:** import that accepts ordinary files (#227), "+" menu and field filters (#226), own actions in the history (#223), account menu and My account (#225), opening balances and Indian digit groups (#228). This is the version for the test on 2027-01-02.
 - **In progress:** invoices, credit and debit notes (FIN-5c, Finance session), not part of the test.
 - **Juniors:** one large task each: #217 Hinan, #218 Razeen, #219 Jamal, #220 Ashiq, after their open corrections.
+- **Merged on 2027-01-02, after the test version:** search for tasks (#230), invited people no longer get an extra organization (#231).
 - **Rules since 2027-01-01:** compare every feature with Zoho CRM and Twenty first (ideas only, no code); one shared checkpoint and one code graph for all sessions (`CLAUDE.md`).
 - Nothing is deployed.
 
