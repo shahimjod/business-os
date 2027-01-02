@@ -16,6 +16,8 @@ import { useColumns } from "@/components/directory/use-columns";
 import { useListView } from "@/components/directory/use-list-view";
 import { ModuleListPage } from "@/components/module/list-page";
 import { PrintedRows } from "@/components/module/print";
+import { useOrgAction } from "@/components/shell/shown-org";
+import { useToast } from "@/components/toaster";
 import { ExportButton } from "../../directory/export-button";
 import { loadMoreDealsAction } from "./actions";
 import { NewDealDialog, type DealPipeline } from "./new-deal-dialog";
@@ -78,6 +80,8 @@ export function DealsView(props: {
   ownerChoices: readonly Owner[];
 }) {
   const router = useRouter();
+  const toast = useToast();
+  const loadMoreDeals = useOrgAction(loadMoreDealsAction);
   // Optimistic: a second filter change made before the answer builds on the first.
   const { view, go, search } = useListView<View>(props.view, props.defaults, (query, replace) => router[replace ? "replace" : "push"](query ? `${LIST}?${query}` : LIST));
   // Clear remounts the custom inputs: a refused or unapplied text is not part of the view.
@@ -102,8 +106,9 @@ export function DealsView(props: {
 
   async function loadMore() {
     if (!cursor) return;
-    const page = await loadMoreDealsAction(props.view, cursor);
-    setMore({ base: props.items, items: [...(extra?.items ?? []), ...page.items], cursor: page.nextCursor });
+    const r = await loadMoreDeals(props.view, cursor);
+    if (!r.ok) return void toast({ title: r.toast ?? t("errors.conflict"), tone: "danger" });
+    setMore({ base: props.items, items: [...(extra?.items ?? []), ...r.data.items], cursor: r.data.nextCursor });
   }
 
   const allColumns: Column[] = [

@@ -13,6 +13,7 @@ vi.mock("@orbit/module-crm/timeline", () => ({ getDealTimeline: async () => ({ i
 vi.mock("@/lib/settings-guard", () => ({ guardPage: async () => ({ ctx: { grants: new Map() }, can: () => false }) }));
 vi.mock("@/lib/directory", () => ({ loadMemberOptions: async () => [] }));
 vi.mock("@/components/directory/members", () => ({ memberNameMap: () => new Map() }));
+vi.mock("@/components/crm/link-options", () => import("../../../../../components/crm/link-options"));
 vi.mock("@/components/crm/money", () => import("../../../../../components/crm/money"));
 vi.mock("@/components/module/record-page", () => import("../../../../../components/module/record-page"));
 vi.mock("@/components/module/record-activity", () => ({ RecordActivity: () => null }));
@@ -23,7 +24,7 @@ vi.mock("./deal-actions", () => ({ DealActions: () => null }));
 vi.mock("@/components/custom-fields/load", () => ({ loadCustomFieldsAndLabels: async () => ({ fields: { defs: [] }, labels: {} }), recordCustomFields: () => ({}) }));
 type Linked = { name: string | null; archived: boolean };
 vi.mock("./deal-details", () => ({
-  DealDetails: ({ deal: d }: { deal: { company: Linked; person: Linked } }) => [d.company, d.person].map((l) => (l.archived ? `Archived ${l.name}` : "")).join(),
+  DealDetails: ({ deal: d }: { deal: { company: Linked; person: Linked; companyHidden: boolean } }) => (d.companyHidden ? "hidden company" : "") + [d.company, d.person].map((l) => (l.archived ? `Archived ${l.name}` : "")).join(),
 }));
 
 const stage = { id: "s", name: "Lost" };
@@ -61,4 +62,11 @@ it("marks an archived company and person, and only those", async () => {
   expect((await render()).match(/Archived/g)).toHaveLength(1);
   archivedAt.person = new Date();
   expect((await render()).match(/Archived/g)).toHaveLength(2);
+});
+
+it("tells only a caller who may edit the deal that a company is linked they cannot see", async () => {
+  deal.current.companyHidden = true;
+  expect(await render()).toContain("hidden company");
+  deal.current.canChange = false;
+  expect(await render()).not.toContain("hidden company");
 });

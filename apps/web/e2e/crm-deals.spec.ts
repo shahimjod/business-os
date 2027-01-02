@@ -373,7 +373,16 @@ test("deal: create the person and company while typing, then columns and export 
   for (const [field, name] of [["Company", "Globex"], ["Person", "Ann Lee"]] as const) {
     await dialog.getByRole("combobox", { name: field }).click();
     await page.getByPlaceholder("Search…").fill(name);
-    await page.getByRole("option", { name: `Create ${field.toLowerCase()} "${name}"`, exact: true }).click();
+    const create = page.getByRole("option", { name: `Create ${field.toLowerCase()} "${name}"`, exact: true });
+    await expect(create).toBeVisible();
+    // Enter on typed text creates nothing: the entry must be reached first.
+    await page.keyboard.press("Enter");
+    await expect(create).toBeVisible();
+    if (field === "Company") await create.click();
+    else {
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+    }
     await expect(dialog.getByRole("combobox", { name: `${field}: ${name}` })).toBeVisible();
   }
   await dialog.getByRole("button", { name: "Create deal", exact: true }).click();

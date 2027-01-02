@@ -51,7 +51,6 @@ export async function searchPeopleAction(q: string): Promise<PersonOption[]> {
 }
 
 /** Next keyset page for the current URL view. */
-export async function loadMoreDealsAction(view: unknown, cursor: string) {
-  const ctx = await getRequestContext();
-  return loadDealsPage(ctx, dealViewQuery.parse(view), cursor);
+export async function loadMoreDealsAction(shownOrg: unknown, view: unknown, cursor: string): Promise<ActionResult<Awaited<ReturnType<typeof loadDealsPage>>>> {
+  return inShownOrg(shownOrg, (ctx) => runAction(() => loadDealsPage(ctx, dealViewQuery.parse(view), cursor)));
 }

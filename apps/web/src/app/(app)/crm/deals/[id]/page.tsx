@@ -5,6 +5,7 @@ import { getDeal, getRecordActivities } from "@orbit/module-crm/service";
 import { getDealTimeline } from "@orbit/module-crm/timeline";
 import { getCompany, getPerson } from "@orbit/module-directory/service";
 import { Avatar, AvatarFallback, Badge } from "@orbit/ui";
+import { createLinks } from "@/components/crm/link-options";
 import { formatAmount } from "@/components/crm/money";
 import { RecordNotes } from "@/components/crm/record-notes";
 import { RecordTasks } from "@/components/crm/record-tasks";
@@ -99,10 +100,11 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
                   open: deal.status === "open" && !archived,
                   company: { id: deal.companyId, name: deal.companyName, archived: companyArchived },
                   person: { id: deal.personId, name: deal.personName, archived: personArchived },
-                  companyHidden: deal.companyHidden,
+                  // Only the edit form needs it; other readers are not told.
+                  companyHidden: deal.canChange && deal.companyHidden,
                 }}
                 today={deal.today}
-                canCreateLinks={{ company: can("directory.company.create"), person: can("directory.person.create") }}
+                canCreateLinks={createLinks(can)}
                 stages={stages}
                 custom={recordCustomFields(customFields, deal.customFields as Record<string, unknown>)}
                 ownerName={ownerName}

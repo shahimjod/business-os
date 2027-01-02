@@ -207,6 +207,8 @@ const dealList = (indexed: boolean) => defineQuery({
   permission: "crm.deal.read",
   input: listDealsInput,
   run: async ({ tx, ctx, input, scope }): Promise<{ items: DealRow[]; nextCursor: string | null; today: string }> => {
+    // As nothing found: else a caller who knows the id of an unreadable company would learn which deals belong to it.
+    const companyReadable = !input.company || (await readableCompanyNames(tx, ctx, [input.company])).has(input.company);
     const after = input.cursor ? decodeListCursor(input.cursor, input.sort, input.dir) : undefined;
     const byName = input.sort === "name";
     const key = byName ? deals.nameKey : deals.createdAt;
@@ -222,6 +224,7 @@ const dealList = (indexed: boolean) => defineQuery({
       input.pipeline ? eq(deals.pipelineId, input.pipeline) : undefined,
       input.stage ? eq(deals.stageId, input.stage) : undefined,
       input.company ? eq(deals.companyId, input.company) : undefined,
+      companyReadable ? undefined : sql`false`,
       q ? ilike(deals.name, q) : undefined,
       indexed && q ? await searchIdsFilter(tx, "search_deal_ids", deals.id, q, scopeOwnerIds(ctx, scope)) : undefined,
       ...(await dealCustomFilters(tx, input.cf)),

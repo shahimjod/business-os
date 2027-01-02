@@ -4,13 +4,37 @@ import type { ComboboxOption } from "@orbit/ui";
 export type PersonOption = ComboboxOption & { company?: ComboboxOption };
 /** What the caller may create from a deal's Company and Person fields. */
 export type CreateLinks = { company: boolean; person: boolean };
+/** `action`: a command, not a record. The list must not preselect it, so Enter on typed text creates nothing. */
+type LinkOption = ComboboxOption & { action?: true };
+
+/** Reading is needed too: a new record the caller cannot read could not be linked. */
+export const createLinks = (can: (permission: string) => boolean): CreateLinks => ({
+  company: can("directory.company.create") && can("directory.company.read"),
+  person: can("directory.person.create") && can("directory.person.read"),
+});
 
 const CREATE = "create:";
 
-/** Search results plus a last entry that creates the typed name; `label` is null without the right to create. */
-export function withCreate(found: ComboboxOption[], query: string, label: ((name: string) => string) | null): ComboboxOption[] {
+/** Search results plus a last entry that creates the typed name; `label` is null without the right to create. `unique`: not when a result has that name. */
+export function withCreate(found: ComboboxOption[], query: string, label: ((name: string) => string) | null, unique = false): LinkOption[] {
   const name = query.trim();
-  return label && name ? [...found, { value: CREATE + name, label: label(name) }] : found;
+  if (!label || !name || (unique && found.some((o) => o.label.toLowerCase() === name.toLowerCase()))) return found;
+  return [...found, { value: CREATE + name, label: label(name), action: true }];
+}
+
+/** Per field: `start` makes every earlier answer of that field late; the function it returns says whether its own still counts. */
+export function latestRequest() {
+  const n = { company: 0, person: 0 };
+  return {
+    start(kind: keyof typeof n): () => boolean {
+      const mine = ++n[kind];
+      return () => n[kind] === mine;
+    },
+    drop() {
+      n.company++;
+      n.person++;
+    },
+  };
 }
 
 /** The name to create, or null for an existing record. */

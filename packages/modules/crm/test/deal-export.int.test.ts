@@ -64,5 +64,8 @@ it("the list names the person only for a caller who may read them, and every rea
   // Sees every deal, but only own companies and people.
   const narrow = { ...ownReads(member), grants: [...ownReads(member).grants.filter((g) => g.permission !== "crm.deal.read"), { permission: "crm.deal.read", scope: "all" as const }] };
   expect((await listDeals(narrow, {})).items.find((d) => d.id === linked.id)).toMatchObject({ personId: null, personName: null });
+  // The company's id as a filter does not tell which deals belong to it.
+  expect((await listDeals(owner, { company: company.id })).items).toHaveLength(1);
+  expect((await listDeals(narrow, { company: company.id })).items).toEqual([]);
   expect(await getDeal(narrow, { id: linked.id })).toMatchObject({ companyId: null, companyName: null, companyHidden: true });
 });

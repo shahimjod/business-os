@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { companyToFill, createName, isPastDue, nameParts, withCreate } from "./link-options";
+import { companyToFill, createLinks, createName, isPastDue, latestRequest, nameParts, withCreate } from "./link-options";
 
 const acme = { value: "1", label: "Acme" };
 const label = (name: string) => `Create ${name}`;
@@ -10,6 +10,32 @@ it("offers to create the typed name after the results, only with the right to cr
   expect(list.map(createName)).toEqual([null, "Globex"]);
   expect(withCreate([], " ", label)).toEqual([]);
   expect(withCreate([acme], "Globex", null)).toEqual([acme]);
+});
+
+it("marks the create entry, so that the list never preselects it", () => {
+  expect(withCreate([acme], "Globex", label).map((o) => o.action)).toEqual([undefined, true]);
+});
+
+it("offers no second company of the same name, but a second person", () => {
+  expect(withCreate([acme], " ACME ", label, true)).toEqual([acme]);
+  expect(withCreate([acme], "Acm", label, true)).toHaveLength(2);
+  expect(withCreate([acme], "Acme", label)).toHaveLength(2);
+});
+
+it("creating needs the right to read as well: a record nobody may read cannot be linked", () => {
+  const may = (...granted: string[]) => createLinks((p) => granted.includes(p));
+  expect(may("directory.company.create", "directory.person.create", "directory.person.read")).toEqual({ company: false, person: true });
+});
+
+it("a late answer counts only while nothing newer was chosen in its field", () => {
+  const latest = latestRequest();
+  const company = latest.start("company");
+  const person = latest.start("person");
+  expect([company(), person()]).toEqual([true, true]);
+  latest.start("company");
+  expect([company(), person()]).toEqual([false, true]);
+  latest.drop();
+  expect(person()).toBe(false);
 });
 
 it("splits a typed name: the last word is the last name", () => {

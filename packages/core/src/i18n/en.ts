@@ -814,6 +814,7 @@ export const en = {
   "crm.deal.pastDueHint": "Past due: this date has passed.",
   "crm.deal.createCompany": "Create company \"{name}\"",
   "crm.deal.createPerson": "Create person \"{name}\"",
+  "crm.deal.companyHiddenHint": "Another company is already linked that you cannot see. Choosing one here replaces it.",
   "crm.deal.companyCreated": "Company created: {name}",
   "crm.deal.personCreated": "Person created: {name}",
   "crm.deal.linkNotCreated": "\"{name}\" was not created. Create it on the {page} page, where all fields are shown.",

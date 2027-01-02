@@ -1,15 +1,15 @@
 // Relative imports only: the integration test loads this file and vitest has no "@/" alias.
 // The same guards and response as lib/directory-export.ts, whose helpers are not exported: change both together.
-import { can, ForbiddenError, NotFoundError, UsageLimitError } from "@orbit/core";
+import { can, ForbiddenError, UsageLimitError } from "@orbit/core";
 import { customFieldFilters, listFieldDefinitions } from "@orbit/core/custom-fields";
 import { t, type MessageKey } from "@orbit/core/i18n";
 import { countDealExport, dealViewQuery, listDeals, recordDealExport } from "@orbit/module-crm/service";
 import { IMPORT_LIMITS, toCsv } from "@orbit/module-directory/csv";
-import { getCompany } from "@orbit/module-directory/service";
 import { parseView } from "../../../../../components/directory/parse-view";
 import { fromMinor } from "../../../../../components/money";
 import { loadMemberOptions } from "../../../../../lib/directory";
 import { inShownOrg } from "../../../../../lib/shown-org";
+import { loadCompanyFilter } from "../load";
 
 const HEADER: readonly MessageKey[] = [
   "crm.deal.field.name", "crm.deal.field.amount", "crm.deal.field.currency", "crm.deal.field.stage", "crm.deal.field.status",
@@ -49,14 +49,8 @@ export async function exportDeals(request: Request): Promise<Response> {
   // As the list page: the first value of a repeated key wins, unusable custom field filters and an unreadable company are no filter.
   const parsed = parseView(dealViewQuery, Object.fromEntries(entries.reverse()));
   const cf = parsed.cf && customFieldFilters(await listFieldDefinitions(ctx, { objectType: "deal" }), parsed.cf).map((f) => f.entry);
-  const company = parsed.company && (await getCompany(ctx, { id: parsed.company }).then(
-    (c) => c.id,
-    (e: unknown) => {
-      if (e instanceof NotFoundError || e instanceof ForbiddenError) return undefined;
-      throw e;
-    },
-  ));
-  const view = { ...parsed, company: company || undefined, cf: cf?.length ? cf : undefined };
+  const company = await loadCompanyFilter(ctx, parsed.company);
+  const view = { ...parsed, company: company?.id, cf: cf?.length ? cf : undefined };
   // As the list page: without org.member.read the owner names stay empty.
   const members = await loadMemberOptions(ctx).catch((e: unknown) => {
     if (e instanceof ForbiddenError) return [];
