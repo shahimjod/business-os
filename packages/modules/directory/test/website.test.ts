@@ -86,11 +86,16 @@ describe("the domain of a website", () => {
     ["https://www.acme.com/about?x=1", "acme.com"],
     ["http://shop.acme.co.in:8080", "shop.acme.co.in"],
     ["https://notgmail.com", "notgmail.com"],
+    ["https://www.example.co.in/contact", "example.co.in"],
+    ["https://example.co.uk", "example.co.uk"],
+    ["https://live.acme.com", "live.acme.com"],
+    ["https://www.zohocorp.in", "zohocorp.in"],
+    ["https://münchen.de/rathaus", "xn--mnchen-3ya.de"],
   ])("of %s is %s", (site, domain) => {
     expect(domainFromWebsite(site)).toBe(domain);
   });
 
-  it.each([null, undefined, "https://localhost", "https://10.0.0.12", "https://gmail.com", "https://www.yahoo.co.in", "https://facebook.com/acme", "https://in.linkedin.com/company/acme", "https://sites.google.com/view/acme", "https://acme.wordpress.com"])(
+  it.each([null, undefined, "https://localhost", "https://10.0.0.12", "https://gmail.com", "https://www.yahoo.co.in", "https://facebook.com/acme", "https://in.linkedin.com/company/acme", "https://sites.google.com/view/acme", "https://acme.wordpress.com", "https://outlook.in", "https://live.in", "https://hotmail.co.uk", "https://zoho.in", "https://www.google.co.in/maps", "https://www.amazon.in/stores/acme", "https://www.amazon.co.uk", "https://www.tradeindia.com/acme", "https://exportersindia.com", "https://live.com", "https://gmx.net", "https://yandex.com.tr", "nope"])(
     "is not derived from %s",
     (site) => {
       expect(domainFromWebsite(site)).toBeUndefined();

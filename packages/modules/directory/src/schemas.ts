@@ -21,19 +21,22 @@ export const domainSchema = z
 
 /** Free mail, and hosts where many companies have a page: their domain says nothing about the company. */
 const SHARED_HOSTS = [
-  "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com",
-  "gmx.com", "gmx.net", "gmx.de", "mail.com", "zohomail.com", "yandex.com", "yandex.ru", "ymail.com", "rediffmail.com", "qq.com", "163.com",
+  "gmail.com", "googlemail.com", "msn.com", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com",
+  "mail.com", "zohomail.com", "ymail.com", "rediffmail.com", "qq.com", "163.com",
   "facebook.com", "fb.com", "instagram.com", "linkedin.com", "twitter.com", "x.com", "youtube.com", "tiktok.com", "linktr.ee", "carrd.co",
-  "google.com", "goo.gl", "g.page", "business.site", "bit.ly", "wa.me", "whatsapp.com", "t.me", "indiamart.com", "justdial.com", "etsy.com",
+  "goo.gl", "g.page", "business.site", "bit.ly", "wa.me", "whatsapp.com", "t.me", "indiamart.com", "justdial.com", "tradeindia.com", "exportersindia.com", "etsy.com",
   "github.com", "github.io", "gitlab.io", "wordpress.com", "blogspot.com", "wixsite.com", "weebly.com", "squarespace.com", "webflow.io", "myshopify.com",
   "godaddysites.com", "netlify.app", "vercel.app", "pages.dev", "web.app", "firebaseapp.com", "herokuapp.com", "azurewebsites.net", "amazonaws.com",
   "cloudfront.net", "notion.site", "medium.com", "tumblr.com",
 ];
 
+/** The same under every country ending: outlook.in, google.co.in, yandex.com.tr. Not live.acme.com. */
+const SHARED_IN_ALL_COUNTRIES = /(^|\.)(yahoo|hotmail|outlook|live|google|amazon|zoho|yandex|gmx)\.((com?)\.)?[a-z]{2,3}$/;
+
 /** The domain a website address stands for; undefined for a shared host, an IP address or anything unreadable. */
 export function domainFromWebsite(website: string | null | undefined): string | undefined {
-  const domain = domainSchema.safeParse(website ?? "").data;
-  if (!domain || /\.\d+$/.test(domain) || /(^|\.)yahoo\.[a-z.]+$/.test(domain)) return undefined;
+  const domain = domainSchema.safeParse(website && URL.canParse(website) ? new URL(website).hostname : "").data;
+  if (!domain || /\.\d+$/.test(domain) || SHARED_IN_ALL_COUNTRIES.test(domain)) return undefined;
   return SHARED_HOSTS.some((h) => domain === h || domain.endsWith(`.${h}`)) ? undefined : domain;
 }
 

@@ -38,7 +38,7 @@ import {
   DIRECTORY_PERSON_UPDATED,
 } from "./events";
 import { lockLinkable, mergedAmong } from "./merge";
-import { companyFieldConditions, personFieldConditions, readableCompanyNames, readablePersonNames, visible } from "./read";
+import { companyFieldConditions, personFieldConditions, readableCompanies, readableCompanyNames, readablePersonNames, visible } from "./read";
 import {
   bulkIdsInput,
   bulkSetOwnerInput,
@@ -458,9 +458,16 @@ const personList = (indexed: boolean) => defineQuery({
       q ? or(ilike(sql`${people.firstName} || ' ' || coalesce(${people.lastName}, '')`, q), ilike(people.email, q)) : undefined,
       indexed && q ? await searchIdsFilter(tx, "search_people_ids", people.id, q, scopeOwnerIds(ctx, scope)) : undefined,
     ]);
-    // One query for the page's company names, same rule as readableCompany (getPerson).
-    const nameOf = await readableCompanyNames(tx, ctx, page.items.flatMap((p) => (p.companyId ? [p.companyId] : [])));
-    return { ...page, items: page.items.map((p) => ({ ...p, companyName: (p.companyId && nameOf.get(p.companyId)) || null })) };
+    // One query for the page's companies, same rule as readableCompany (getPerson).
+    const readable = await readableCompanies(tx, ctx, page.items.flatMap((p) => (p.companyId ? [p.companyId] : [])));
+    return {
+      ...page,
+      items: page.items.map((p) => {
+        const c = p.companyId ? readable.get(p.companyId) : undefined;
+        /** `companyArchived` is false as well when the caller may not read the company. */
+        return { ...p, companyName: c?.name ?? null, companyArchived: !!c?.archivedAt };
+      }),
+    };
   },
 });
 
