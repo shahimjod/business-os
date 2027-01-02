@@ -45,7 +45,7 @@ test("paper shows the list and the record, black on white, without menu, top bar
   // The titles in the calendar are buttons (they open the task's menu), and still belong on paper.
   await page.emulateMedia({ media: "screen" });
   await page.goto("/crm/tasks/calendar");
-  await page.getByRole("button", { name: /^New task on / }).first().click();
+  await page.getByRole("button", { name: /^New task on .* 15$/ }).click();
   const task = page.getByRole("dialog", { name: "New task" });
   await task.getByLabel("Title").fill("Call the dock");
   await task.getByRole("combobox", { name: "Linked to" }).click();
@@ -54,5 +54,9 @@ test("paper shows the list and the record, black on white, without menu, top bar
   await task.getByRole("button", { name: "Save" }).click();
   await expect(task).toBeHidden();
   await page.emulateMedia({ media: "print" });
+  await expect(page.locator("#main").getByText("Call the dock").filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByLabel("Go to date")).toBeHidden();
+  await page.setViewportSize({ width: 720, height: 1000 }); // about a portrait page: the day list, not the grid
+  await expect(page.locator("#main table")).toBeHidden();
   await expect(page.locator("#main").getByText("Call the dock").filter({ visible: true })).toHaveCount(1);
 });

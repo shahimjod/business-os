@@ -29,7 +29,9 @@ export const updateTaskInput = z.object({
 });
 export const setTaskDoneInput = z.object({ id: z.uuid(), done: z.boolean() });
 export { idInput };
+const search = z.string().trim().max(200).refine(noNul).optional();
 export const listTasksInput = z.object({
+  q: search,
   owner,
   status: z.enum(["open", "done", "any"]).default("open"),
   due: z.enum(["any", "overdue", "today", "next7"]).default("any"),
@@ -40,6 +42,6 @@ export const listTasksInput = z.object({
 const DAY_MS = 86_400_000;
 /** At most 42 days inclusive: a six-week month grid. */
 export const taskCalendarInput = z
-  .object({ from: dueDate, to: dueDate, owner })
+  .object({ from: dueDate, to: dueDate, owner, q: search })
   .refine((v) => v.to >= v.from, { path: ["to"], message: "to must not be before from" })
   .refine((v) => (Date.parse(v.to) - Date.parse(v.from)) / DAY_MS < 42, { path: ["to"], message: "range must be at most 42 days" });

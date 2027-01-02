@@ -19,6 +19,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions start
 - Four findings on custom fields for deals (PR #162).
 
 ### Added
+- Search in the task list and the calendar by title, assignee, company, person or deal; "Go to date" in the calendar; the month grid shows from 640 px (PR #230).
 - "+" in the top bar creates a company, person, deal or task from any page (PR #226).
 - Filters on fields for companies and people, with conditions such as "contains" and "is empty"; they work with saved views and the export (PR #226).
 - CSV import accepts ordinary spreadsheets: country names, one column with the full name, more header names, a sample file; an optional value that is not valid is left out with a warning instead of refusing the row (PR #227).

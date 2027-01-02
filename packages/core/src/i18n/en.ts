@@ -1006,6 +1006,8 @@ export const en = {
   "crm.note.edited": "Edited",
   "module.section.notes": "Notes",
   "module.section.tasks": "Tasks",
+  "crm.tasks.search": "Search tasks",
+  "crm.tasks.goToDate": "Go to date",
   "crm.tasks.sectionEmpty": "No open tasks for this record",
   "timeline.note.added": "{actor} added a note",
   "timeline.task.added": "{actor} added a task",

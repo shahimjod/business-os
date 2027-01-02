@@ -18,6 +18,15 @@ describe("task view", () => {
     expect(toTaskSearchParams(parseTaskView(back))).toBe(sp);
   });
 
+  it("keeps the search text in the address and in load-more input, and drops what the service would refuse", () => {
+    const view = parseTaskView({ q: "  100% & co ", owner: "any" });
+    expect(view.q).toBe("100% & co");
+    expect(toTaskSearchParams(view)).toBe("owner=any&q=100%25+%26+co");
+    expect(parseMoreInput(view, "abc")?.view.q).toBe("100% & co");
+    for (const q of ["", "  ", "a\0b", "x".repeat(201)]) expect(parseTaskView({ q }).q).toBeUndefined();
+    expect(parseMoreInput({ q: 5 }, "abc")?.view.q).toBeUndefined();
+  });
+
   it("rejects bad load-more input", () => {
     expect(parseMoreInput(null, "abc")).toEqual({ view: { owner: "me", status: "open", due: "any" }, cursor: "abc" });
     expect(parseMoreInput({ owner: 5 }, "abc")?.view.owner).toBe("me");

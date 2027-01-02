@@ -69,7 +69,8 @@ export function TaskCalendar(props: { view: "month" | "week"; month: string; day
   const agendaDays = grid.flat().filter((d) => d.startsWith(props.month) && byDay.has(d));
   return (
     <>
-      <table className="hidden w-full table-fixed border-collapse text-sm md:table">
+      {/* Paper narrower than 768 px gets the day list: a cell of the grid cuts a full day short. */}
+      <table className="hidden w-full table-fixed border-collapse text-sm sm:table max-md:print:hidden">
         <caption className="sr-only">{t("crm.calendar.caption", { month: monthFmt.format(Date.parse(`${props.month}-01`)) })}</caption>
         <thead>
           <tr>
@@ -117,7 +118,7 @@ export function TaskCalendar(props: { view: "month" | "week"; month: string; day
           ))}
         </tbody>
       </table>
-      <div className="flex flex-col gap-3 md:hidden">
+      <div className="flex flex-col gap-3 sm:hidden max-md:print:flex!">
         {agendaDays.length === 0 && <p className="text-sm text-text-muted">{t("crm.tasks.empty")}</p>}
         {agendaDays.map((d) => (
           <section key={d} aria-labelledby={`ag-${d}`} className="rounded-(--radius-md) border border-border bg-surface-1 p-3">
