@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t } from "@orbit/core/i18n";
 import { chunkRows, type ImportChunkPreview, type ImportKind, type ImportRow } from "@orbit/module-directory/csv";
+import { Check } from "lucide-react";
 import { useOrgAction } from "../../shell/shown-org"; // relative: a unit test loads this file and vitest has no "@/" alias
 import type { ActionResult } from "@/lib/action-result";
 import { checkChunks, importReducer, initialImportState, runChunks, type ImportAction, type ImportResponse } from "./import-state";
@@ -30,6 +31,8 @@ const STEPS = {
   importing: { number: 4, title: "directory.import" },
   done: { number: 4, title: "directory.import.done" },
 } as const;
+
+const STEP_NAMES = ["directory.import.upload", "directory.import.map", "directory.import.steps.review", "directory.import"] as const;
 
 export const doneTitle = (failure: string | undefined) =>
   failure === undefined ? "directory.import.done" : "directory.import.stopped";
@@ -95,6 +98,18 @@ export function ImportWizard({ kind, backHref, requiredFields = [], ...actions }
   return (
     <div className="flex max-w-4xl flex-col gap-4">
       <h1 className="text-xl font-semibold">{t(`directory.import.${kind}.title`)}</h1>
+      <ol aria-label={t("directory.import.steps")} className="flex gap-2 text-xs">
+        {STEP_NAMES.map((name, i) => (
+          <li
+            key={name}
+            aria-current={i + 1 === number ? "step" : undefined}
+            className={`flex flex-1 items-start gap-1 border-t-2 pt-2 ${i + 1 <= number ? "border-accent" : "border-border-strong"} ${i + 1 === number ? "font-medium text-text" : "text-text-muted"}`}
+          >
+            {i + 1 < number ? <Check aria-hidden className="size-4 shrink-0" /> : <span className="tabular-nums">{i + 1}.</span>}
+            <span>{t(name)}</span>
+          </li>
+        ))}
+      </ol>
       <div>
         <p id="import-step-count" className="text-xs text-text-muted tabular-nums">
           {t("directory.import.stepOf", { step: number, total: 4 })}
