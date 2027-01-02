@@ -18,6 +18,8 @@ const refuse = vi.fn();
 
 vi.mock("@/lib/settings-guard", () => ({ guardPage: async () => ({ ctx: { tenantId: page.builtFor, userId: "me" }, can: () => true }) }));
 vi.mock("@orbit/module-org/service", () => ({
+  currentZoneName: (zone: string) => zone,
+  timeZones: [],
   getOrganization: async () => ({}),
   listCurrencies: async () => [],
   listInvitations: async () => [],
