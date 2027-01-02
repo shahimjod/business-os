@@ -24,6 +24,13 @@ describe("ModuleListPage", () => {
     expect(html).toMatch(/<aside[^>]*print:hidden/);
   });
 
+  it("keeps the selection bar in sight, and only it", () => {
+    const html = render({ selection: { count: 1, actions: null, onClear: () => {} } });
+    expect(html).toMatch(/<div class="[^"]*print:hidden sticky -top-6 z-10 -my-2 bg-bg py-2"/);
+    expect(html).toContain("scroll-mt-32");
+    expect(render()).not.toMatch(/sticky|scroll-mt/);
+  });
+
   it("shows the selection bar instead of the view row when count > 0", () => {
     const html = render({
       selection: { count: 2, actions: <button>Archive</button>, onClear: () => {} },

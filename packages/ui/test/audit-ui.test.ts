@@ -7,6 +7,7 @@ import { buttonVariants } from "../src/components/button";
 import { DataTable } from "../src/components/data-table";
 import { DialogContent, DialogFooter } from "../src/components/dialog";
 import { DropdownMenuContent } from "../src/components/dropdown-menu";
+import { FormField } from "../src/components/form-field";
 import { PopoverContent } from "../src/components/popover";
 import { SelectContent } from "../src/components/select";
 import { contrastRatio, readTokens } from "../scripts/check-contrast";
@@ -41,6 +42,16 @@ it("select shows that there is more to scroll to", () => {
   };
   walk(SelectContent({}) as El);
   expect(types).toEqual(expect.arrayContaining([SelectPrimitive.ScrollUpButton, SelectPrimitive.ScrollDownButton]));
+});
+
+describe("required form field", () => {
+  const field = (required?: boolean) =>
+    renderToStaticMarkup(h(FormField, { label: "Name", required, children: (p) => h("input", p) }));
+  it("shows a star that is not read out, and marks the control", () => {
+    expect(field(true)).toContain('Name<span aria-hidden="true"> *</span></label>');
+    expect(field(true)).toContain('aria-required="true"');
+  });
+  it("adds nothing otherwise", () => expect(field()).not.toMatch(/\*|aria-required/));
 });
 
 describe("dialog", () => {

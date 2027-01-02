@@ -44,7 +44,8 @@ export function ModuleListPage(props: {
         {selecting ? t("module.selected", { count: selection.count }) : ""}
       </span>
 
-      <div className="flex flex-wrap items-center gap-2 print:hidden">
+      {/* -top-6 undoes the scroller's p-6, so the selection bar sticks to its very top. */}
+      <div className={`flex flex-wrap items-center gap-2 print:hidden${selecting ? " sticky -top-6 z-10 -my-2 bg-bg py-2" : ""}`}>
         {selecting ? (
           <div
             role="region"
@@ -97,7 +98,8 @@ export function ModuleListPage(props: {
             {filters}
           </aside>
         )}
-        <div className="min-w-0 flex-1 max-lg:overflow-x-auto print:overflow-visible">{props.children}</div>
+        {/* The scroll margin keeps a row that takes focus out from under the stuck bar. */}
+        <div className={`min-w-0 flex-1 max-lg:overflow-x-auto print:overflow-visible${selecting ? " [&_tbody_*]:scroll-mt-32 lg:[&_tbody_*]:scroll-mt-16" : ""}`}>{props.children}</div>
       </div>
     </div>
   );
