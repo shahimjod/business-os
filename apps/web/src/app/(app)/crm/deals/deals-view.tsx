@@ -165,7 +165,7 @@ export function DealsView(props: {
       cell: ({ row: { original: d } }) =>
         d.expectedCloseDate ? (
           <span className="flex flex-wrap items-center gap-2 tabular-nums">
-            {DATE.format(Date.parse(d.expectedCloseDate))}
+            <span className="whitespace-nowrap">{DATE.format(Date.parse(d.expectedCloseDate))}</span>
             {isPastDue(d.expectedCloseDate, d.status === "open" && !d.archivedAt, props.today) && <Badge tone="warning">{t("crm.deal.pastDue")}</Badge>}
           </span>
         ) : (
@@ -176,7 +176,7 @@ export function DealsView(props: {
       id: "created",
       header: t("crm.deal.field.created"),
       accessorFn: (d: Item) => d.createdAt,
-      cell: ({ row }) => <span className="tabular-nums">{DATE.format(new Date(row.original.createdAt))}</span>,
+      cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{DATE.format(new Date(row.original.createdAt))}</span>,
     },
   ];
   const columns = allColumns.filter((c) => c.id === "name" || cols.visible.has(c.id!));

@@ -28,7 +28,11 @@ describe("ModuleListPage", () => {
     const html = render({ selection: { count: 1, actions: null, onClear: () => {} } });
     expect(html).toMatch(/<div class="[^"]*print:hidden sticky -top-6 z-10 -my-2 bg-bg py-2"/);
     expect(html).toContain("scroll-mt-32");
-    expect(render()).not.toMatch(/sticky|scroll-mt/);
+    expect(render()).not.toMatch(/sticky -top-6|scroll-mt-32/);
+  });
+
+  it("gives the table its own scroll area on screen, not on paper", () => {
+    expect(render()).toMatch(/lg:max-h-\[max\(20rem[^"]*lg:overflow-auto[^"]*print:max-h-none![^"]*print:overflow-visible!/);
   });
 
   it("shows the selection bar instead of the view row when count > 0", () => {

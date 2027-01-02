@@ -116,7 +116,7 @@ export function NewDealDialog(props: {
           <DialogTitle>{t("crm.deals.new")}</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-          <FormField label={t("crm.deal.field.name")} error={errors.name}>
+          <FormField required label={t("crm.deal.field.name")} error={errors.name}>
             {(p) => <Input {...p} required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />}
           </FormField>
           <div className="grid gap-3 sm:grid-cols-2">

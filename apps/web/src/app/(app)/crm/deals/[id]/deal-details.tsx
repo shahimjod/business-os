@@ -200,7 +200,7 @@ export function DealDetails(props: {
       {header}
       <form onSubmit={submit} noValidate className="flex flex-col gap-4 px-4 pb-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label={t("crm.deal.field.name")} error={errors.name}>
+          <FormField required label={t("crm.deal.field.name")} error={errors.name}>
             {(p) => <Input {...p} required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />}
           </FormField>
           <FormField label={t("crm.deal.field.amount")} error={errors.amount}>
