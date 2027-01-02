@@ -2,13 +2,14 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Upload, X } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import { t } from "@orbit/core/i18n";
 import {
   Badge,
   Button,
   DataTable,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -17,9 +18,11 @@ import {
   focusRing,
   type DataTableProps,
 } from "@orbit/ui";
+import { CellText } from "@/components/directory/cell-text";
 import { ColumnsMenu } from "@/components/directory/columns-menu";
 import { createdDetail } from "@/components/directory/created-detail";
 import type { FieldFilterOptions } from "@/components/directory/field-filters";
+import { FilterChips } from "@/components/directory/filter-chips";
 import { FilterPanel } from "@/components/directory/filter-panel";
 import type { MemberOption } from "@/components/directory/members";
 import { MergeDialog } from "@/components/directory/merge-dialog";
@@ -77,8 +80,9 @@ const DEFAULT_COLUMNS = ["email", "jobTitle", "company", "owner"] as const;
 const LIST = "/directory/people";
 // fixed locale and zone: SSR and client must agree
 const DATE = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
-const displayName = (p: Item) => [p.lastName, p.firstName].filter(Boolean).join(", ");
+const displayName = (p: Item) => [p.firstName, p.lastName].filter(Boolean).join(" ");
 const dash = <span className="text-text-muted">—</span>;
+const text = (value: string | null | undefined) => (value ? <CellText text={value} /> : dash);
 
 export function PeopleView(props: {
   view: View;
@@ -122,6 +126,7 @@ export function PeopleView(props: {
   const bulkRestorePeople = useOrgAction(bulkRestorePeopleAction);
   const bulkSetPersonOwner = useOrgAction(bulkSetPersonOwnerAction);
   const [ownerOpen, setOwnerOpen] = useState(false);
+  const [assigning, startAssign] = useTransition();
   const [newOwner, setNewOwner] = useState<string | null>(null);
   // Extra pages belong to the server page they were loaded after; a refreshed page drops them.
   const [more, setMore] = useState<{ base: Item[]; items: Item[]; cursor: string | null; names: Record<string, string> } | null>(null);
@@ -217,22 +222,22 @@ export function PeopleView(props: {
     },
     {
       id: "name",
-      header: t("directory.field.name"),
+      header: t("directory.field.nameByLast"), // the server sorts by last name
       accessorFn: displayName,
       cell: ({ row }) => (
         <span className="flex items-center gap-2">
           <Link href={`${LIST}/${row.original.id}`} className={`rounded-(--radius-sm) font-medium text-accent hover:underline ${focusRing}`}>
-            {displayName(row.original)}
+            <CellText text={displayName(row.original)} />
           </Link>
           {row.original.archivedAt && <Badge>{t("directory.archived")}</Badge>}
         </span>
       ),
     },
     ...(cols.visible.has("email")
-      ? [{ id: "email", enableSorting: false, header: t("directory.field.email"), cell: ({ row }) => row.original.email ?? dash } satisfies Column]
+      ? [{ id: "email", enableSorting: false, header: t("directory.field.email"), cell: ({ row }) => text(row.original.email) } satisfies Column]
       : []),
     ...(cols.visible.has("jobTitle")
-      ? [{ id: "jobTitle", enableSorting: false, header: t("directory.field.jobTitle"), cell: ({ row }) => row.original.jobTitle ?? dash } satisfies Column]
+      ? [{ id: "jobTitle", enableSorting: false, header: t("directory.field.jobTitle"), cell: ({ row }) => text(row.original.jobTitle) } satisfies Column]
       : []),
     ...(cols.visible.has("company")
       ? [
@@ -245,7 +250,7 @@ export function PeopleView(props: {
               const name = id ? names[id] : undefined;
               return id && name ? (
                 <Link href={`/directory/companies/${id}`} className={`rounded-(--radius-sm) text-accent hover:underline ${focusRing}`}>
-                  {name}
+                  <CellText text={name} />
                 </Link>
               ) : (
                 dash
@@ -255,7 +260,7 @@ export function PeopleView(props: {
         ]
       : []),
     ...(cols.visible.has("owner")
-      ? [{ id: "owner", enableSorting: false, header: t("directory.field.owner"), cell: ({ row }) => ownerNames.get(row.original.ownerId) ?? dash } satisfies Column]
+      ? [{ id: "owner", enableSorting: false, header: t("directory.field.owner"), cell: ({ row }) => text(ownerNames.get(row.original.ownerId)) } satisfies Column]
       : []),
     ...(cols.visible.has("created")
       ? [
@@ -324,6 +329,7 @@ export function PeopleView(props: {
               {props.canUpdate && allChangeable && props.members.length > 0 && (
                 <Button variant="secondary" onClick={() => setOwnerOpen(true)}>{t("directory.changeOwner")}</Button>
               )}
+              <ExportButton label={t("directory.exportSelected")} list={`${LIST}/export?${toSearchParams({ archived: view.archived, sort: view.sort, dir: view.dir, ids: [...sel.selected] }, props.defaults)}`} />
               {props.canMerge && chosen.length === 2 && !chosen.some((c) => c.archivedAt) && (
                 <MergeDialog
                   kind="person"
@@ -340,21 +346,21 @@ export function PeopleView(props: {
           ),
         }}
       >
-        {props.company && (
-          <div className="mb-3">
-            <Badge className="gap-1">
-              {t("directory.people.companyChip", { name: props.company.name })}
-              <button
-                type="button"
-                aria-label={t("directory.people.removeCompanyChip")}
-                onClick={() => go({ ...view, company: undefined })}
-                className={`rounded-(--radius-sm) ${focusRing}`}
-              >
-                <X aria-hidden className="size-3" />
-              </button>
-            </Badge>
-          </div>
-        )}
+        <FilterChips
+          view={view}
+          customFields={props.customFields}
+          onChange={(next) => go(next)}
+          extra={
+            props.company && view.company
+              ? [{
+                  key: "company",
+                  text: t("directory.people.companyChip", { name: props.company.name }),
+                  removeLabel: t("directory.people.removeCompanyChip"),
+                  onRemove: () => go({ ...view, company: undefined }),
+                }]
+              : []
+          }
+        />
         <DataTable
           caption={t("directory.people")}
           columns={columns}
@@ -387,8 +393,10 @@ export function PeopleView(props: {
           </DialogHeader>
           <OwnerSelect options={props.members} value={newOwner} onChange={setNewOwner} label={t("directory.field.owner")} />
           <DialogFooter>
-            <Button variant="secondary" onClick={() => setOwnerOpen(false)}>{t("directory.people.cancel")}</Button>
-            <Button disabled={!newOwner} onClick={applyOwner}>{t("directory.people.ownerApply")}</Button>
+            <DialogClose asChild>
+              <Button variant="secondary" disabled={assigning}>{t("directory.people.cancel")}</Button>
+            </DialogClose>
+            <Button disabled={!newOwner || assigning} onClick={() => startAssign(applyOwner)}>{t("directory.people.ownerApply")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

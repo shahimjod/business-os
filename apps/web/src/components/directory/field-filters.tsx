@@ -7,7 +7,7 @@ import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger, Select
 /** `companyFieldFilters` or `personFieldFilters`, passed by the page: the module's service cannot be imported in the browser. */
 export type FieldFilterOptions = { fields: readonly string[]; max: number; maxLength: number };
 
-const CONDITIONS: Record<FieldCondition, MessageKey> = {
+export const CONDITIONS: Record<FieldCondition, MessageKey> = {
   contains: "directory.filter.contains",
   not_contains: "directory.filter.notContains",
   is: "directory.filter.is",
@@ -15,19 +15,18 @@ const CONDITIONS: Record<FieldCondition, MessageKey> = {
   empty: "directory.filter.empty",
   not_empty: "directory.filter.notEmpty",
 };
-const noValue = (c: FieldCondition) => c === "empty" || c === "not_empty";
+export const noValue = (c: FieldCondition) => c === "empty" || c === "not_empty";
 
 type Draft = { condition: FieldCondition; text: string };
 type Drafts = Record<string, Draft>;
 const fieldOf = (entry: string) => entry.split(":", 1)[0]!;
 /** The view's entries were checked by the server: always "field:condition" or "field:condition:value". */
+export const readEntry = (entry: string) => {
+  const [field, condition, ...rest] = entry.split(":");
+  return { field: field!, condition: condition as FieldCondition, text: rest.join(":") };
+};
 const readDrafts = (entries: readonly string[]): Drafts =>
-  Object.fromEntries(
-    entries.map((entry) => {
-      const [field, condition, ...rest] = entry.split(":");
-      return [field, { condition: condition as FieldCondition, text: rest.join(":") }];
-    }),
-  );
+  Object.fromEntries(entries.map(readEntry).map(({ field, ...draft }) => [field, draft]));
 
 /** One condition per ticked field, applied together with Enter or Apply; `value` holds the applied "field:condition:value" entries. */
 export function FieldFilters(props: { options: FieldFilterOptions; value: readonly string[]; onChange(next: string[] | undefined): void }) {
@@ -68,6 +67,12 @@ export function FieldFilters(props: { options: FieldFilterOptions; value: readon
     setChecked(false);
     const next = ticked.map((d) => (noValue(d.condition) ? `${d.field}:${d.condition}` : `${d.field}:${d.condition}:${d.text.trim()}`));
     onChange(next.length ? next : undefined);
+  }
+
+  function reset() {
+    setChecked(false);
+    setDrafts({});
+    if (value.length) onChange(undefined);
   }
 
   return (
@@ -124,7 +129,10 @@ export function FieldFilters(props: { options: FieldFilterOptions; value: readon
         })}
         {!shown.length && <p className="text-sm text-text-muted">{t("directory.filter.noField")}</p>}
         {full && <p className="text-sm text-text-muted">{t("directory.filter.limit", { max: options.max })}</p>}
-        <Button type="submit" variant="secondary" className="mt-1">{t("directory.filter.apply")}</Button>
+        <div className="mt-1 flex gap-2">
+          <Button type="submit" variant="secondary" className="flex-1">{t("directory.filter.apply")}</Button>
+          <Button type="button" variant="ghost" onClick={reset}>{t("directory.filter.reset")}</Button>
+        </div>
       </form>
     </div>
   );

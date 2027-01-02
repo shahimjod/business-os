@@ -146,7 +146,7 @@ export function CompanyDetails({ id, initial, custom, ownerId, ownerName, ownerO
       {header}
       <form onSubmit={submit} noValidate className="flex flex-col gap-4 px-4 pb-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label={t("directory.field.name")} error={errors.name}>
+          <FormField label={t("directory.field.requiredMark", { field: t("directory.field.name") })} error={errors.name}>
             {(p) => <Input {...p} value={form.name} onChange={(e) => set("name")(e.target.value)} required maxLength={200} />}
           </FormField>
           {FIELDS.map((k) => (
@@ -155,10 +155,7 @@ export function CompanyDetails({ id, initial, custom, ownerId, ownerName, ownerO
             </FormField>
           ))}
           {canAssign ? (
-            <div className="flex flex-col gap-1">
-              <span className="text-sm font-medium">{t("directory.field.owner")}</span>
-              <OwnerSelect options={ownerOptions} value={owner} onChange={(v) => v && setOwnerChoice(v)} label={t("directory.field.owner")} error={errors.ownerId} />
-            </div>
+            <OwnerSelect options={ownerOptions} value={owner} onChange={(v) => v && setOwnerChoice(v)} label={t("directory.field.owner")} error={errors.ownerId} />
           ) : (
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium">{t("directory.field.owner")}</span>

@@ -18,6 +18,12 @@ const schema: ViewSchema<V> = {
 };
 
 describe("parseView", () => {
+  it("reads the chosen ids of an export back as a list", () => {
+    const seen: unknown[] = [];
+    const spy: ViewSchema<V> = { ...schema, safeParse: (input) => (seen.push(input), schema.safeParse(input)) };
+    parseView(spy, Object.fromEntries(new URLSearchParams(toSearchParams({ ids: ["a", "b"] }, {}))));
+    expect(seen[0]).toEqual({ ids: ["a", "b"] });
+  });
   it("drops only the invalid key", () => {
     expect(parseView(schema, { sort: "bogus", q: "acme" })).toMatchObject({ q: "acme", sort: "name", archived: false });
   });

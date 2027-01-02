@@ -52,6 +52,13 @@ test("people: create linked to a company, search, validation, company filter, bu
   await expect(page.getByRole("row", { name: new RegExp(`Ada${stamp}`) })).toBeVisible();
   await expect(page.getByRole("row", { name: new RegExp(`Bob${stamp}`) })).toHaveCount(0);
 
+  // the Created column is off at first and can be shown
+  await expect(page.getByRole("columnheader", { name: "Created" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Columns" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Created" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("columnheader", { name: "Created" })).toBeVisible();
+
   // company filter chip
   await page.goto("/directory/people");
   const href = await page.getByRole("row", { name: new RegExp(`Ada${stamp}`) }).getByRole("link", { name: company }).getAttribute("href");

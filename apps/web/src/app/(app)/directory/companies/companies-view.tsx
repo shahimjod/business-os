@@ -5,15 +5,17 @@ import { Upload } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { t } from "@orbit/core/i18n";
 import {
-  Badge, Button, DataTable, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FormField, Input, focusRing,
+  Badge, Button, DataTable, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FormField, Input, focusRing,
   type DataTableProps, type SortState,
 } from "@orbit/ui";
 import { CustomFieldInputs } from "@/components/custom-fields/custom-field-input";
 import { createCustomFields, customFieldErrorKeys, customFieldRefused, unreadableInputs, type CustomFields, type CustomForm } from "@/components/custom-fields/values";
 import type { MenuView } from "@/components/module/views-menu";
+import { CellText } from "@/components/directory/cell-text";
 import { ColumnsMenu } from "@/components/directory/columns-menu";
 import { createdDetail } from "@/components/directory/created-detail";
 import type { FieldFilterOptions } from "@/components/directory/field-filters";
+import { FilterChips } from "@/components/directory/filter-chips";
 import { FilterPanel } from "@/components/directory/filter-panel";
 import type { MemberOption } from "@/components/directory/members";
 import { MergeDialog } from "@/components/directory/merge-dialog";
@@ -182,16 +184,16 @@ export function CompaniesView(props: {
       cell: ({ row }) => (
         <span className="flex items-center gap-2">
           <Link href={`/directory/companies/${row.original.id}`} className={`orbit-transition rounded-(--radius-sm) font-medium hover:underline ${focusRing}`}>
-            {row.original.name}
+            <CellText text={row.original.name} />
           </Link>
           {row.original.archived && <Badge>{t("directory.archived")}</Badge>}
         </span>
       ),
     },
-    ...(cols.visible.has("domain") ? [{ id: "domain", enableSorting: false, header: t("directory.field.domain"), cell: ({ row }) => row.original.domain ?? "" } satisfies Column] : []),
-    ...(cols.visible.has("industry") ? [{ id: "industry", enableSorting: false, header: t("directory.field.industry"), cell: ({ row }) => row.original.industry ?? "" } satisfies Column] : []),
+    ...(cols.visible.has("domain") ? [{ id: "domain", enableSorting: false, header: t("directory.field.domain"), cell: ({ row }) => <CellText text={row.original.domain ?? ""} /> } satisfies Column] : []),
+    ...(cols.visible.has("industry") ? [{ id: "industry", enableSorting: false, header: t("directory.field.industry"), cell: ({ row }) => <CellText text={row.original.industry ?? ""} /> } satisfies Column] : []),
     ...(cols.visible.has("owner")
-      ? [{ id: "owner", enableSorting: false, header: t("directory.field.owner"), cell: ({ row }) => props.names[row.original.ownerId] ?? t("directory.companies.noOwner") } satisfies Column]
+      ? [{ id: "owner", enableSorting: false, header: t("directory.field.owner"), cell: ({ row }) => <CellText text={props.names[row.original.ownerId] ?? t("directory.companies.noOwner")} /> } satisfies Column]
       : []),
     ...(cols.visible.has("created")
       ? [{
@@ -264,6 +266,7 @@ export function CompaniesView(props: {
               {props.canAssign && picked.length > 0 && picked.every((r) => r.canChange) && (
                 <Button variant="secondary" onClick={() => setOwnerDialog(true)}>{t("directory.changeOwner")}</Button>
               )}
+              <ExportButton label={t("directory.exportSelected")} list={`/directory/companies/export?${toSearchParams({ archived: view.archived, sort: view.sort, dir: view.dir, ids: [...sel.selected] }, DEFAULT_VIEW)}`} />
               {props.canMerge && picked.length === 2 && picked.every((r) => !r.archived) && (
                 <MergeDialog
                   kind="company"
@@ -276,6 +279,7 @@ export function CompaniesView(props: {
           ),
         }}
       >
+        <FilterChips view={view} customFields={props.customFields} onChange={go} />
         <DataTable
           caption={t("directory.companies.table")}
           columns={columns}
@@ -362,8 +366,8 @@ function NewCompanyForm(props: { customFields: CustomFields; members: MemberOpti
     });
   }
 
-  const field = (k: keyof typeof f, label: string, extra?: { required?: boolean }) => (
-    <FormField label={label} error={errors[k]}>
+  const field = (k: keyof typeof f, label: string, extra?: { required?: boolean; hint?: string }) => (
+    <FormField label={extra?.required ? t("directory.field.requiredMark", { field: label }) : label} hint={extra?.hint} error={errors[k]}>
       {(p) => <Input {...p} value={f[k]} onChange={set(k)} required={extra?.required} aria-required={extra?.required} />}
     </FormField>
   );
@@ -374,13 +378,16 @@ function NewCompanyForm(props: { customFields: CustomFields; members: MemberOpti
         <DialogDescription className="sr-only">{t("directory.newCompany")}</DialogDescription>
       </DialogHeader>
       {field("name", t("directory.field.name"), { required: true })}
-      {field("domain", t("directory.field.domain"))}
+      {field("domain", t("directory.field.domain"), { hint: t("directory.field.domainHint") })}
       {field("website", t("directory.field.website"))}
       {field("phone", t("directory.field.phone"))}
       {field("industry", t("directory.field.industry"))}
       {props.canAssign && <OwnerSelect options={props.members} value={owner} onChange={setOwner} label={t("directory.field.owner")} />}
       <CustomFieldInputs fields={props.customFields} form={custom} errors={errors} onChange={setCustom} />
       <DialogFooter>
+        <DialogClose asChild>
+          <Button type="button" variant="secondary" disabled={pending}>{t("common.cancel")}</Button>
+        </DialogClose>
         <Button type="submit" disabled={pending}>{t("common.save")}</Button>
       </DialogFooter>
     </form>
@@ -404,6 +411,9 @@ function OwnerForm(props: { members: MemberOption[]; onSubmit(ownerId: string): 
       </DialogHeader>
       <OwnerSelect options={props.members} value={owner} onChange={setOwner} label={t("directory.field.owner")} />
       <DialogFooter>
+        <DialogClose asChild>
+          <Button type="button" variant="secondary" disabled={pending}>{t("common.cancel")}</Button>
+        </DialogClose>
         <Button type="submit" disabled={pending || !owner}>{t("common.save")}</Button>
       </DialogFooter>
     </form>
