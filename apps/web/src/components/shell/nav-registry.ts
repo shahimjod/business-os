@@ -21,6 +21,7 @@ export const settingsNav: NavPage[] = [
   { label: "settings.taxRates", href: "/settings/tax-rates", permission: "org.settings.read" },
   { label: "settings.pipelines", href: "/settings/pipelines", permission: "crm.pipeline.manage" },
   { label: "settings.customFields", href: "/settings/custom-fields", permission: "org.field.manage" },
+  { label: "account.title", href: "/settings/account" }, // last: the organization menu shows the first two
 ];
 
 /** Sidebar rows. Filtered by permission now; by plan entitlement later. */

@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
-import { account, appDb, invitations, memberships, roles, session, user, type Db } from "@orbit/db";
+import { account, appDb, invitations, memberships, roles, session, tenants, user, type Db } from "@orbit/db";
 import { createOrganization, inviteMember, revokeInvitation } from "@orbit/module-org/service";
 import { withTenant, type RequestContext } from "@orbit/core";
 import { setAppDb } from "@orbit/core/testing";
@@ -16,7 +16,7 @@ let db: Db;
 const sent: Mail[] = [];
 let auth: ReturnType<typeof createAuth>;
 // orgName and inviteToken are read by the signup hooks; Better Auth's inferred body type does not list them.
-const signUp = (body: { name: string; email: string; password: string; orgName?: string; inviteToken?: unknown }) =>
+const signUp = (body: { name: string; email: string; password: string; orgName?: string; inviteToken?: unknown; timeZone?: unknown }) =>
   auth.api.signUpEmail({ body: body as { name: string; email: string; password: string } });
 
 beforeAll(() => {
@@ -42,6 +42,14 @@ describe("email signup", () => {
     expect(await withTenant(tenantIds[0]!.tenant_id, (tx) => tx.select().from(memberships))).toHaveLength(1);
     expect(sent.at(-1)).toMatchObject({ to: "bo@example.com" });
     expect(sent.at(-1)!.text).toContain("/verify-email?token=");
+  });
+
+  it("gives the organization the browser's time zone, and UTC for one that does not exist", async () => {
+    for (const [name, timeZone, stored] of [["zone1", "Asia/Riyadh", "Asia/Riyadh"], ["zone2", "Mars/Base", "UTC"]] as const) {
+      await signUp({ name, email: `${name}@x.com`, password: "correct horse battery", orgName: `${name} Co`, timeZone });
+      const [org] = await db.select().from(tenants).where(eq(tenants.name, `${name} Co`));
+      expect(org!.timeZone).toBe(stored);
+    }
   });
 
   it("rejects signup without an organization name before creating a user", async () => {

@@ -3,6 +3,7 @@ import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, FormField, Input } from "@orbit/ui";
 import { t } from "@orbit/core/i18n";
+import { PasswordInput } from "@/components/auth/password-input";
 import { useToast } from "@/components/toaster";
 import { authClient } from "@/lib/auth-client";
 import { SHOWN_USER_HEADER } from "@/lib/shown-user";
@@ -102,10 +103,10 @@ function PasswordForm({ userId, email }: { userId: string; email: string }) {
         <p className="text-sm text-text-muted">{t("account.password.hint")}</p>
         <div className="flex w-full flex-col gap-4">
           <FormField label={t("account.password.current")} error={errors.current}>
-            {(p) => <Input {...p} name="current" type="password" autoComplete="current-password" required />}
+            {(p) => <PasswordInput {...p} name="current" autoComplete="current-password" required />}
           </FormField>
           <FormField label={t("auth.newPassword")} hint={t("auth.passwordHint")} error={errors.next}>
-            {(p) => <Input {...p} name="next" type="password" autoComplete="new-password" minLength={8} required />}
+            {(p) => <PasswordInput {...p} name="next" autoComplete="new-password" minLength={8} required />}
           </FormField>
         </div>
         <Button type="submit" disabled={pending}>{t("account.password")}</Button>
@@ -137,10 +138,12 @@ function Devices({ userId, devices }: { userId: string; devices: DeviceRow[] }) 
           </li>
         ))}
       </ul>
-      {devices.some((d) => !d.current) && (
+      {devices.some((d) => !d.current) ? (
         <div>
           <Button variant="secondary" disabled={pending} onClick={signOutOthers}>{t("account.devices.signOutOthers")}</Button>
         </div>
+      ) : (
+        <p className="text-sm text-text-muted">{t("account.devices.onlyThis")}</p>
       )}
     </Section>
   );

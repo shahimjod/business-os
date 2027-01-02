@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { Sheet } from "@orbit/ui";
 import { t } from "@orbit/core/i18n";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toTaxRateRow } from "./rows";
@@ -63,7 +64,7 @@ describe("category and exemption code of a tax rate", () => {
     expect(sent(service.createTaxRate)).toMatchObject({ rateBps: 1500, inclusive: false, category: undefined, exemptionCode: undefined });
   });
   it("are shown only at 0 %", () => {
-    const render = (rateBps: number) => renderToStaticMarkup(createElement(TaxRateForm, { rate: toTaxRateRow({ ...stored, rateBps }), readOnly: false, onSaved: () => {}, onError: () => {} }));
+    const render = (rateBps: number) => renderToStaticMarkup(createElement(Sheet, { open: true }, createElement(TaxRateForm, { rate: toTaxRateRow({ ...stored, rateBps }), readOnly: false, onSaved: () => {}, onError: () => {} })));
     expect(render(0)).toContain('value="VATEX-SA-32"');
     expect(render(0)).toContain(t("tax.category"));
     expect(render(1500)).not.toContain(t("tax.category"));

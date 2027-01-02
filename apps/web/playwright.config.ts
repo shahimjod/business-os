@@ -15,7 +15,7 @@ export default defineConfig({
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
-  use: { baseURL, trace: "retain-on-failure", navigationTimeout: 60_000 },
+  use: { timezoneId: "UTC", baseURL, trace: "retain-on-failure", navigationTimeout: 60_000 },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: prod ? "pnpm start" : "pnpm dev", // prod mode expects `pnpm build` first

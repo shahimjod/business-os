@@ -35,6 +35,7 @@ import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/action-result";
 import { bpsToPercent } from "@/lib/tax-percent";
+import { CancelButton } from "./cancel-button";
 import { PageHeader } from "./page-states";
 import { useReturnFocus } from "@/components/use-return-focus";
 
@@ -246,6 +247,7 @@ function DialogForm({ title, description, onSubmit, submitLabel, danger, childre
       </DialogHeader>
       {children && <div className="flex flex-col gap-4">{children}</div>}
       <DialogFooter>
+        <CancelButton disabled={pending} />
         <Button type="submit" variant={danger ? "danger" : "primary"} disabled={pending}>
           {submitLabel}
         </Button>
@@ -286,24 +288,22 @@ function StageForm({ title, stage, onSubmit }: { title: string; stage: StageView
         {(p) => <Input {...p} value={probability} onChange={(e) => setProbability(e.target.value)} inputMode="decimal" required />}
       </FormField>
       {/* kind is immutable after creation (the service rejects it on update) */}
-      {stage === null && (
-        <FormField label={t("pipelines.stage.kind")} hint={t("pipelines.stage.kindHint")} error={errors.kind}>
-          {(p) => (
-            <Select value={kind} onValueChange={(v) => setKind(v as StageKind)}>
-              <SelectTrigger {...p}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {KINDS.map((k) => (
-                  <SelectItem key={k} value={k}>
-                    {t(`pipelines.stage.kind.${k}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        </FormField>
-      )}
+      <FormField label={t("pipelines.stage.kind")} hint={t(stage ? "pipelines.stage.kindLocked" : "pipelines.stage.kindHint")} error={errors.kind}>
+        {(p) => (
+          <Select value={kind} onValueChange={(v) => setKind(v as StageKind)} disabled={stage !== null}>
+            <SelectTrigger {...p}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {KINDS.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {t(`pipelines.stage.kind.${k}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </FormField>
     </DialogForm>
   );
 }

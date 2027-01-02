@@ -5,17 +5,17 @@ import { currentHref, navPages, navRegistry, SHELL_PERMISSIONS, shellPermissions
 const nav = (allowed: string[]) => Object.fromEntries(visibleNav(allowed).map((m) => [m.id, m.pages?.map((p) => p.href) ?? m.href]));
 
 describe("visibleNav", () => {
-  it("shows Home only when the user holds no shell permission", () => {
-    expect(nav([])).toEqual({ home: "/" });
+  it("shows Home and My account when the user holds no shell permission", () => {
+    expect(nav([])).toEqual({ home: "/", settings: ["/settings/account"] });
   });
 
   it("lists the pages of a module the user may read, each by its own right", () => {
-    expect(nav(["directory.company.read"])).toEqual({ home: "/", sales: ["/directory/companies"] });
+    expect(nav(["directory.company.read"])).toEqual({ home: "/", sales: ["/directory/companies"], settings: ["/settings/account"] });
     expect(nav(["crm.deal.read"]).sales).toEqual(["/crm", "/crm/deals/board", "/crm/deals"]);
     expect(nav(["crm.task.read"]).sales).toEqual(["/crm/tasks", "/crm/tasks/calendar"]);
     expect(nav(["finance.books.view"]).finance).toEqual(["/finance", "/finance/accounts", "/finance/journal"]);
-    expect(nav(["org.settings.read"]).settings).toEqual(["/settings/organization", "/settings/currencies", "/settings/tax-rates"]);
-    expect(nav(["org.settings.read", "org.member.read"]).settings).toEqual(["/settings/organization", "/settings/members", "/settings/teams", "/settings/currencies", "/settings/tax-rates"]);
+    expect(nav(["org.settings.read"]).settings).toEqual(["/settings/organization", "/settings/currencies", "/settings/tax-rates", "/settings/account"]);
+    expect(nav(["org.settings.read", "org.member.read"]).settings).toEqual(["/settings/organization", "/settings/members", "/settings/teams", "/settings/currencies", "/settings/tax-rates", "/settings/account"]);
   });
 
   it("puts companies and people between the overview and the deals", () => {
@@ -35,8 +35,8 @@ describe("visibleNav", () => {
       const grants: Grant[] = [{ permission: "finance.books.view", scope }, { permission: "crm.deal.read", scope }];
       return Object.keys(nav(shellPermissions((p) => can(grants, p))));
     };
-    for (const scope of ["own", "team"] as const) expect(modules(scope)).toEqual(["home", "sales"]);
-    expect(modules("all")).toEqual(["home", "sales", "finance"]);
+    for (const scope of ["own", "team"] as const) expect(modules(scope)).toEqual(["home", "sales", "settings"]);
+    expect(modules("all")).toEqual(["home", "sales", "finance", "settings"]);
   });
 });
 
@@ -57,6 +57,7 @@ it.each([
   ["/finance/accounts", "/finance/accounts"],
   ["/finance/journal/abc", "/finance/journal"],
   ["/settings/tax-rates/abc", "/settings/tax-rates"],
+  ["/settings/account", "/settings/account"],
   ["/settings/unknown", null],
   ["/activity", null],
 ])("the page %s is on the link %s", (path, href) => expect(currentHref(path)).toBe(href));
