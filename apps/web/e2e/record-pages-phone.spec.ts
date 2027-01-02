@@ -8,7 +8,7 @@ async function create(page: Page, url: string, button: string, fields: Record<st
   await page.goto(url);
   await page.getByRole("button", { name: button }).click();
   const dialog = page.getByRole("dialog", { name: button });
-  for (const [label, value] of Object.entries(fields)) await dialog.getByLabel(label, { exact: true }).fill(value);
+  for (const [label, value] of Object.entries(fields)) await dialog.getByRole("textbox", { name: label, exact: true }).fill(value);
   await dialog.getByRole("button", { name: save }).click();
 }
 
