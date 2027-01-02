@@ -42,7 +42,7 @@ test("owner invites a member; the member joins via the emailed link; last owner 
   await expect(b.getByText("You have been invited")).toBeVisible();
   await b.getByRole("link", { name: "Create an account" }).click();
   await expect(b).toHaveURL(/\/signup\?next=/);
-  await fillSignup(b, { name: "Bea Member", email: bEmail, orgName: `B Own Org ${uniqueStamp()}` });
+  await fillSignup(b, { name: "Bea Member", email: bEmail });
   await verifyAndLogIn(b, bEmail);
   await expect(b).toHaveURL(/\/invite\//);
   await b.getByRole("button", { name: "Accept invitation" }).click();

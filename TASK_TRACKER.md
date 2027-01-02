@@ -186,7 +186,7 @@ Follow-ups still open: Combobox server search (company picker capped at 100/20);
 - Billing provider (Stripe invite-only in India; Razorpay or Paddle) and when to bring up the free staging server: see the 2026-12-23 manager summary.
 - Member and Viewer roles currently get `org.audit.read` (full audit log incl. before/after values). Confirm, or restrict to Admin/Owner. 2027-01-01: the values and the history of the whole organization need `org.audit.values` (Owner, Admin).
 - Duplicate signup returns a generic success (anti-enumeration) instead of a "user exists" error. Confirm (UI will say "check your email").
-- Invitees must create their own organization at signup (they become Owner of an extra trial tenant). Proposed: 0B adds an invite-aware signup that skips org creation. Confirm. The simulation (F-2) showed the effect: login opens that empty organization, and invited people do not find their company.
+- Invitees must create their own organization at signup (they become Owner of an extra trial tenant). Confirmed by the TL on 2027-01-02: signup from an invitation link skips the organization (branch `fix/invite-signup-no-org`, issue 5). The simulation (F-2) showed the effect: login opens that empty organization, and invited people do not find their company.
 - Should giving a task to somebody else need `crm.task.create` for the team or for all?
 - Invite cap 50 per tenant per hour. Confirm the number.
 - Module ownership and developer skills/capacity (`docs/team/MODULE_OWNERSHIP.md` is a proposal).

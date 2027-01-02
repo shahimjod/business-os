@@ -11,6 +11,8 @@ import { FormError } from "./auth-card";
 export function SignupForm() {
   const router = useRouter();
   const next = safeNext(useSearchParams().get("next"));
+  // From an invitation link: the person joins that organization and gets none of their own.
+  const inviteToken = /^\/invite\/([\w-]+)$/.exec(next)?.[1];
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | undefined>();
@@ -21,18 +23,19 @@ export function SignupForm() {
     setPending(true);
     setError(null);
     setPasswordError(undefined);
-    // orgName is an extra body field read by the server's sign-up hook; not in the client's types.
+    // orgName and inviteToken are extra body fields read by the server's sign-up hook; not in the client's types.
     const body = {
       name: String(f.get("name")),
       email: String(f.get("email")),
       password: String(f.get("password")),
-      orgName: String(f.get("orgName")),
+      ...(inviteToken ? { inviteToken } : { orgName: String(f.get("orgName")) }),
       // The verification link lands on login (no auto sign-in: the password must still be proven).
       callbackURL: next === "/" ? "/login?verified=1" : `/login?verified=1&next=${encodeURIComponent(next)}`,
     };
     const { error: err } = await authClient.signUp.email(body);
     setPending(false);
     if (err?.code?.includes("PASSWORD")) return setPasswordError(t("auth.passwordHint"));
+    if (err?.code === "INVITATION_INVALID") return setError(t("auth.invite.invalid"));
     if (err) return setError(t("auth.genericError"));
     // Success and duplicate emails look identical (no account enumeration).
     router.push("/verify");
@@ -47,9 +50,11 @@ export function SignupForm() {
       <FormField label={t("auth.password")} hint={passwordError ? undefined : t("auth.passwordHint")} error={passwordError}>
         {(p) => <Input {...p} name="password" type="password" autoComplete="new-password" minLength={8} required />}
       </FormField>
-      <FormField label={t("auth.orgName")}>
-        {(p) => <Input {...p} name="orgName" autoComplete="organization" required maxLength={100} />}
-      </FormField>
+      {!inviteToken && (
+        <FormField label={t("auth.orgName")}>
+          {(p) => <Input {...p} name="orgName" autoComplete="organization" required maxLength={100} />}
+        </FormField>
+      )}
       <FormError message={error} />
       <Button type="submit" disabled={pending}>
         {t("auth.signup.submit")}

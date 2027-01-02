@@ -195,7 +195,7 @@ test("a page without permission says so in words", async ({ page, browser }) => 
   const viewer = await context.newPage();
   await viewer.goto(link!);
   await viewer.getByRole("link", { name: "Create an account" }).click();
-  await fillSignup(viewer, { name: "Vera Viewer", email, orgName: `Own ${uniqueStamp()}` });
+  await fillSignup(viewer, { name: "Vera Viewer", email });
   await verifyAndLogIn(viewer, email);
   await viewer.getByRole("button", { name: "Accept invitation" }).click();
   await expect(viewer).toHaveURL(/\/$/);

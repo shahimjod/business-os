@@ -105,7 +105,7 @@ test("owner manages pipelines and stages; a member without crm.pipeline.manage i
   const b = await memberContext.newPage();
   await b.goto(link!);
   await b.getByRole("link", { name: "Create an account" }).click();
-  await fillSignup(b, { name: "Mo Member", email, orgName: `Mo Own ${uniqueStamp()}` });
+  await fillSignup(b, { name: "Mo Member", email });
   await verifyAndLogIn(b, email);
   await expect(b).toHaveURL(/\/invite\//);
   await b.getByRole("button", { name: "Accept invitation" }).click();

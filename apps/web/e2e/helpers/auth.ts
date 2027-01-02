@@ -23,12 +23,13 @@ export async function clickAuth(page: Page, name: string) {
   throw new Error(`"${name}" still rate limited (429) after 4 attempts`);
 }
 
-/** Fills and submits the signup form on the current page (expects to be on /signup). */
-export async function fillSignup(page: Page, u: { name: string; email: string; orgName: string }) {
+/** Fills and submits the signup form on the current page (expects to be on /signup). Without orgName: from an invitation. */
+export async function fillSignup(page: Page, u: { name: string; email: string; orgName?: string }) {
   await page.getByLabel("Your name").fill(u.name);
   await page.getByLabel("Work email").fill(u.email);
   await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByLabel("Organization name").fill(u.orgName);
+  if (u.orgName) await page.getByLabel("Organization name").fill(u.orgName);
+  else await expect(page.getByLabel("Organization name")).toHaveCount(0);
   await clickAuth(page, "Create account");
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
 }
