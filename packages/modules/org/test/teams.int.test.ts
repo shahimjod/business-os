@@ -148,6 +148,73 @@ describe("teams", () => {
     await expect(createTeam(ctxOf(o.ownerId, o.tenantId, defaultRoleGrants("member")), { name: "Z" })).rejects.toThrow(ForbiddenError);
   });
 
+  it.each(["member", "viewer"] as const)(
+    "%s cannot delete a team",
+    async (key) => {
+      const o = await org();
+      const [role] = await withTenant(o.tenantId, (tx) =>
+        tx.select().from(roles).where(eq(roles.key, key)),
+      );
+      const actor = await newUser();
+      const { token } = await inviteMember(o.ctx, {
+        email: actor.email,
+        roleId: role!.id,
+      });
+      await acceptInvitation(ctxOf(actor.id, o.tenantId, []), { token });
+
+      const { teamId } = await createTeam(o.ctx, { name: "Protected" });
+      const actorCtx = ctxOf(
+        actor.id,
+        o.tenantId,
+        defaultRoleGrants(key),
+      );
+
+      await expect(deleteTeam(actorCtx, { teamId })).rejects.toThrow(
+        ForbiddenError,
+      );
+
+      const remaining = await withTenant(o.tenantId, (tx) =>
+        tx.select().from(teams).where(eq(teams.id, teamId)),
+      );
+      expect(remaining).toHaveLength(1);
+    },
+  );
+
+  it.each(["member", "viewer"] as const)(
+    "%s cannot change team members",
+    async (key) => {
+      const o = await org();
+      const [role] = await withTenant(o.tenantId, (tx) =>
+        tx.select().from(roles).where(eq(roles.key, key)),
+      );
+      const actor = await newUser();
+      const { token } = await inviteMember(o.ctx, {
+        email: actor.email,
+        roleId: role!.id,
+      });
+      await acceptInvitation(ctxOf(actor.id, o.tenantId, []), { token });
+
+      const { teamId } = await createTeam(o.ctx, { name: "Protected" });
+      const actorCtx = ctxOf(
+        actor.id,
+        o.tenantId,
+        defaultRoleGrants(key),
+      );
+
+      await expect(
+        setTeamMembers(actorCtx, {
+          teamId,
+          userIds: [o.ownerId],
+        }),
+      ).rejects.toThrow(ForbiddenError);
+
+      const remaining = await withTenant(o.tenantId, (tx) =>
+        tx.select().from(teamMembers).where(eq(teamMembers.teamId, teamId)),
+      );
+      expect(remaining).toEqual([]);
+    },
+  );
+
   it("concurrent creates with same name (case-insensitive): one wins, other team_name_taken", async () => {
     const o = await org();
     const r = await Promise.allSettled([createTeam(o.ctx, { name: "Ops" }), createTeam(o.ctx, { name: "ops" })]);
