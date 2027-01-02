@@ -57,6 +57,16 @@ test("owner manages pipelines and stages; a member without crm.pipeline.manage i
   await expect(stages.nth(7)).toContainText("Contract");
   await expect(stages.nth(7)).toContainText("60.5%");
 
+  // The type is shown on an existing stage but cannot be changed; Cancel saves nothing.
+  await stages.nth(6).getByRole("button", { name: "Edit stage Discovery" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit stage" });
+  await expect(edit.getByRole("combobox", { name: "Type" })).toBeDisabled();
+  await expect(edit.getByRole("combobox", { name: "Type" })).toHaveText("Open");
+  await edit.getByLabel("Stage name").fill("Never saved");
+  await edit.getByRole("button", { name: "Cancel" }).click();
+  await expect(edit).toBeHidden();
+  await expect(stages.nth(6)).toContainText("Discovery");
+
   // Reorder with the keyboard: Contract moves above Discovery and keeps focus.
   const up = page.getByRole("button", { name: "Move Contract up" });
   await up.focus();

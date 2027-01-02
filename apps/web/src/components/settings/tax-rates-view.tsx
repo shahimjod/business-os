@@ -9,6 +9,7 @@ import { changedFields } from "@/components/finance/changed-fields";
 import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import { bpsToPercent, percentToBps } from "@/lib/tax-percent";
+import { CancelButton } from "./cancel-button";
 import { CheckField } from "./check-field";
 import { PageHeader } from "./page-states";
 import type { TaxRateRow } from "./rows";
@@ -227,7 +228,8 @@ export function TaxRateForm({ rate, readOnly, onSaved, onError }: { rate: TaxRat
         {(p) => <Input {...p} value={form.regionTag} onChange={(e) => set({ regionTag: e.target.value })} disabled={readOnly} maxLength={50} />}
       </FormField>
       {!readOnly && (
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
+          <CancelButton />
           <Button type="submit" disabled={pending}>{t("common.save")}</Button>
         </div>
       )}

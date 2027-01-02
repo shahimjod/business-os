@@ -39,6 +39,7 @@ import { moveId } from "@/app/(app)/settings/pipelines/helpers";
 import { useOrgAction } from "@/components/shell/shown-org";
 import { useToast } from "@/components/toaster";
 import type { ActionResult } from "@/lib/action-result";
+import { CancelButton } from "./cancel-button";
 import { CheckField } from "./check-field";
 import { PageHeader } from "./page-states";
 import { tableLabels } from "./table-labels";
@@ -440,6 +441,7 @@ function FieldForm({ objectType, types, field, onSaved, onFailed }: { objectType
         )}
       </div>
       <DialogFooter>
+        <CancelButton />
         <Button type="submit" disabled={pending}>
           {t("common.save")}
         </Button>
