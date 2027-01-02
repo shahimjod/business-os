@@ -362,3 +362,36 @@ test("deals list: a typed search is applied when a filter changes at once", asyn
   await page.getByRole("complementary", { name: "Filters" }).getByRole("button", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(/\/crm\/deals\?q=Alp$/);
 });
+
+test("deal: create the person and company while typing, then columns and export on the list", async ({ page }) => {
+  await signUpAndLogIn(page, "DealLinks");
+  await page.goto("/crm/deals?new=1");
+  const dialog = page.getByRole("dialog", { name: "New deal" });
+  await dialog.getByLabel("Name", { exact: true }).fill("Linked deal");
+  await dialog.getByLabel("Expected close date").fill("2020-01-15");
+  await expect(dialog.getByText("Past due: this date has passed.")).toBeVisible();
+  for (const [field, name] of [["Company", "Globex"], ["Person", "Ann Lee"]] as const) {
+    await dialog.getByRole("combobox", { name: field }).click();
+    await page.getByPlaceholder("Search…").fill(name);
+    await page.getByRole("option", { name: `Create ${field.toLowerCase()} "${name}"`, exact: true }).click();
+    await expect(dialog.getByRole("combobox", { name: `${field}: ${name}` })).toBeVisible();
+  }
+  await dialog.getByRole("button", { name: "Create deal", exact: true }).click();
+  await expect(page).toHaveURL(/\/crm\/deals\/[0-9a-f-]{36}$/);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: "Globex", exact: true })).toHaveCount(1);
+  await expect(main.getByRole("link", { name: "Ann Lee", exact: true })).toHaveCount(1);
+  await expect(main.getByText("Past due", { exact: true })).toBeVisible();
+
+  await page.goto("/crm/deals");
+  const table = page.getByRole("table");
+  await expect(table.getByRole("link", { name: "Ann Lee", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Columns", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Person", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(table.getByRole("columnheader", { name: "Person" })).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Export", exact: true }).click();
+  expect((await download).suggestedFilename()).toMatch(/^deals-.*\.csv$/);
+  await expectNoSeriousA11yViolations(page);
+});

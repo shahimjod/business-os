@@ -2,12 +2,12 @@ import { expect, it, vi } from "vitest";
 import { loadDealsPage } from "./load";
 
 const row = vi.hoisted(() => ({
-  id: "d", name: "Deal", amount: 1n, currency: "USD", stageName: "Lead", companyId: null, companyName: null,
+  id: "d", name: "Deal", amount: 1n, currency: "USD", stageName: "Lead", status: "open", companyId: null, companyName: null, personId: null, personName: null,
   ownerId: "u", expectedCloseDate: null, createdAt: new Date(0), archivedAt: null,
 }));
 vi.mock("@orbit/module-crm/service", () => ({
   listDeals: async (_: unknown, input: { cursor?: string }) => ({
-    items: [{ ...row, tenantId: "t", personId: null, lostReason: null, customFields: { secret: "x" }, canChange: true }],
+    items: [{ ...row, tenantId: "t", lostReason: null, customFields: { secret: "x" }, canChange: true }],
     nextCursor: input.cursor ? null : "c",
   }),
 }));

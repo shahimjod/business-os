@@ -40,7 +40,7 @@ export default async function DealsBoardPage({ searchParams }: { searchParams: P
       {board ? (
         <BoardView
           board={board}
-          newDeal={pipelines && currencies && { pipelines, currencies }}
+          newDeal={pipelines && currencies && { pipelines, currencies, canCreateLinks: { company: can("directory.company.create"), person: can("directory.person.create") } }}
           fields={customFields}
           pipeline={typeof pipeline === "string" ? board.pipeline.id : undefined}
           cf={cf}

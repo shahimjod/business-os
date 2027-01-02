@@ -11,8 +11,11 @@ const toRow = (d: DealRow) => ({
   amount: d.amount,
   currency: d.currency,
   stageName: d.stageName,
+  status: d.status,
   companyId: d.companyId,
   companyName: d.companyName,
+  personId: d.personId,
+  personName: d.personName,
   ownerId: d.ownerId,
   expectedCloseDate: d.expectedCloseDate,
   createdAt: d.createdAt,
@@ -21,7 +24,7 @@ const toRow = (d: DealRow) => ({
 
 export async function loadDealsPage(ctx: RequestContext, view: DealViewQuery, cursor?: string) {
   const page = await listDeals(ctx, { ...view, limit: PAGE_LIMIT, ...(cursor ? { cursor } : {}) });
-  return { items: page.items.map(toRow), nextCursor: page.nextCursor };
+  return { items: page.items.map(toRow), nextCursor: page.nextCursor, today: page.today };
 }
 
 /** Enabled currency codes and the base currency. Without org.settings.read: no choice, the service defaults to the base currency. */

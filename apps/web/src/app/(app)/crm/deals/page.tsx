@@ -21,30 +21,32 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
   const customFields = await loadCustomFields(ctx, "deal");
   // Only the filters the service applies are shown as active.
   const cf = customFieldFilters(customFields.defs, parsed.cf).map((f) => f.entry);
-  const view = { ...parsed, cf: cf.length ? cf : undefined };
-  const [page, members, pipelines, currencies, company] = await Promise.all([
+  // An unknown or invisible company filter is dropped, for the rows as well: the list and its export show the same deals.
+  const company = parsed.company ? await getCompany(ctx, { id: parsed.company }).catch(() => null) : null;
+  const view = { ...parsed, company: company?.id, cf: cf.length ? cf : undefined };
+  const [page, members, pipelines, currencies] = await Promise.all([
     loadDealsPage(ctx, view),
     loadMemberOptions(ctx).catch(() => []), // no org.member.read: page renders with an empty owner list
     listPipelines(ctx, {}),
     loadCurrencies(ctx),
-    view.company ? getCompany(ctx, { id: view.company }).catch(() => null) : null,
   ]);
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">{t("crm.deals")}</h1>
       <DealTabs active="list" />
       <DealsView
-        // An unknown or invisible company filter is dropped.
-        view={company || !view.company ? view : { ...view, company: undefined }}
+        view={view}
         defaults={dealViewQuery.parse({})}
         items={page.items}
         nextCursor={page.nextCursor}
+        today={page.today}
         members={members}
         pipelines={pipelines}
         currencies={currencies}
         customFields={customFields}
         companyChip={company ? { id: company.id, name: company.name } : null}
         canCreate={can("crm.deal.create")}
+        canCreateLinks={{ company: can("directory.company.create"), person: can("directory.person.create") }}
         openNew={sp.new === "1"}
         ownerChoices={scopeOf(ctx.grants, "crm.deal.read") === "own" ? (["any", "me"] as const) : (["any", "me", "team"] as const)}
       />

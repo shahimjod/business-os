@@ -1,11 +1,10 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { can as scopeOf, ForbiddenError, NotFoundError, ValidationError } from "@orbit/core";
 import { t, type MessageKey } from "@orbit/core/i18n";
 import { getDeal, getRecordActivities } from "@orbit/module-crm/service";
 import { getDealTimeline } from "@orbit/module-crm/timeline";
 import { getCompany, getPerson } from "@orbit/module-directory/service";
-import { Avatar, AvatarFallback, Badge, focusRing } from "@orbit/ui";
+import { Avatar, AvatarFallback, Badge } from "@orbit/ui";
 import { formatAmount } from "@/components/crm/money";
 import { RecordNotes } from "@/components/crm/record-notes";
 import { RecordTasks } from "@/components/crm/record-tasks";
@@ -97,9 +96,13 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
                   currency: deal.currency,
                   expectedCloseDate: deal.expectedCloseDate,
                   stageId: deal.stageId,
-                  company: { id: deal.companyId, name: deal.companyName },
-                  person: { id: deal.personId, name: deal.personName },
+                  open: deal.status === "open" && !archived,
+                  company: { id: deal.companyId, name: deal.companyName, archived: companyArchived },
+                  person: { id: deal.personId, name: deal.personName, archived: personArchived },
+                  companyHidden: deal.companyHidden,
                 }}
+                today={deal.today}
+                canCreateLinks={{ company: can("directory.company.create"), person: can("directory.person.create") }}
                 stages={stages}
                 custom={recordCustomFields(customFields, deal.customFields as Record<string, unknown>)}
                 ownerName={ownerName}
@@ -113,43 +116,6 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
                 </dl>
               )}
             </>
-          ),
-        },
-        {
-          id: "related",
-          label: t("crm.deal.related"),
-          content: (
-            <div>
-              <h2 className="flex h-11 items-center px-4 text-sm font-medium">{t("crm.deal.related")}</h2>
-              <dl className="grid gap-3 border-t border-border p-4 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className="text-text-muted">{t("crm.deal.field.company")}</dt>
-                  <dd>
-                    {deal.companyId && deal.companyName ? (
-                      <Link href={`/directory/companies/${deal.companyId}`} className={`rounded-(--radius-sm) text-accent-text underline ${focusRing}`}>
-                        {deal.companyName}
-                      </Link>
-                    ) : (
-                      "—"
-                    )}
-                    {companyArchived && <Badge className="ml-2">{t("directory.archived")}</Badge>}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-text-muted">{t("crm.deal.field.person")}</dt>
-                  <dd>
-                    {deal.personId && deal.personName ? (
-                      <Link href={`/directory/people/${deal.personId}`} className={`rounded-(--radius-sm) text-accent-text underline ${focusRing}`}>
-                        {deal.personName}
-                      </Link>
-                    ) : (
-                      "—"
-                    )}
-                    {personArchived && <Badge className="ml-2">{t("directory.archived")}</Badge>}
-                  </dd>
-                </div>
-              </dl>
-            </div>
           ),
         },
         ...(acts?.tasks

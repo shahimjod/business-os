@@ -21,13 +21,16 @@ vi.mock("@/components/crm/record-tasks", () => ({ RecordTasks: () => null }));
 vi.mock("../load", () => ({ loadCurrencies: async () => ({ codes: ["USD"] }) }));
 vi.mock("./deal-actions", () => ({ DealActions: () => null }));
 vi.mock("@/components/custom-fields/load", () => ({ loadCustomFieldsAndLabels: async () => ({ fields: { defs: [] }, labels: {} }), recordCustomFields: () => ({}) }));
-vi.mock("./deal-details", () => ({ DealDetails: () => null }));
+type Linked = { name: string | null; archived: boolean };
+vi.mock("./deal-details", () => ({
+  DealDetails: ({ deal: d }: { deal: { company: Linked; person: Linked } }) => [d.company, d.person].map((l) => (l.archived ? `Archived ${l.name}` : "")).join(),
+}));
 
 const stage = { id: "s", name: "Lost" };
 const base = {
   id: "d", name: "Deal", amount: 100n, currency: "USD", expectedCloseDate: null, stageId: "s", stage, pipeline: { stages: [stage] },
   ownerId: "u", status: "lost", lostReason: null, archivedAt: null, canChange: true,
-  companyId: null, companyName: null, personId: null, personName: null,
+  companyId: null, companyName: null, companyHidden: false, personId: null, personName: null, today: "2027-01-02",
 };
 
 const render = async () => renderToStaticMarkup(createElement(Fragment, null, await DealPage({ params: Promise.resolve({ id: "d" }) })));
